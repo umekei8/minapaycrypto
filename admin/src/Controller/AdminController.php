@@ -202,12 +202,13 @@ class AdminController
             }
         }
 
-        // Split by semicolon and execute each statement
+        // Set execution time limit for DDL/DML
+        set_time_limit(60);
+
+        // Split by semicolon and execute each statement individually (no transaction — DDL auto-commits in MySQL)
         $statements = array_filter(array_map('trim', explode(';', $sqlRaw)));
         $log        = [];
-        $errors     = [];
 
-        $this->db->beginTransaction();
         try {
             foreach ($statements as $stmt) {
                 if (!$stmt) continue;
@@ -215,9 +216,7 @@ class AdminController
                 $preview = strlen($stmt) > 80 ? substr($stmt, 0, 80) . '…' : $stmt;
                 $log[] = "✓ " . $preview;
             }
-            $this->db->commit();
         } catch (\PDOException $e) {
-            $this->db->rollBack();
             echo json_encode(['success' => false, 'message' => 'エラー: ' . $e->getMessage(), 'log' => $log]);
             exit;
         }
