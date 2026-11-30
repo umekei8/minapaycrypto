@@ -107,11 +107,56 @@ class AnalyticsController
         $stKpi->execute([$dateFrom]);
         $kpi = $stKpi->fetch();
 
+        // CSV export
+        if (isset($_GET['csv'])) {
+            $this->exportCsv($dateFrom, $period);
+            return;
+        }
+
         ob_start();
         require BASE_DIR . '/src/View/analytics.php';
         $pageBody   = ob_get_clean();
         $pageTitle  = '売上分析';
         $activePage = 'analytics';
         require BASE_DIR . '/src/View/layout.php';
+    }
+
+    // ── CSV エクスポート ──────────────────────────────────────────────────
+    private function exportCsv(string $dateFrom, string $period): void
+    {
+        $rows = $this->db->prepare(
+            "SELECT p.created_at, p.payment_code, m.name AS merchant_name, m.code AS merchant_code,
+                    p.currency, p.amount_crypto, p.amount_jpy, p.fee_jpy, p.status
+             FROM payments p
+             LEFT JOIN merchants m ON m.id = p.merchant_id
+             WHERE p.created_at >= ?
+             ORDER BY p.created_at DESC"
+        );
+        $rows->execute([$dateFrom]);
+
+        $filename = 'analytics_' . $period . '_' . date('Ymd') . '.csv';
+        header('Content-Type: text/csv; charset=UTF-8');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Cache-Control: no-cache');
+
+        $out = fopen('php://output', 'w');
+        // BOM for Excel
+        fwrite($out, "\xEF\xBB\xBF");
+        fputcsv($out, ['日時', '決済コード', '加盟店コード', '加盟店名', '通貨', '暗号通貨額', 'JPY換算', '手数料(JPY)', 'ステータス']);
+        foreach ($rows->fetchAll() as $r) {
+            fputcsv($out, [
+                $r['created_at'],
+                $r['payment_code'],
+                $r['merchant_code'] ?? '',
+                $r['merchant_name'] ?? '',
+                $r['currency'],
+                $r['amount_crypto'],
+                $r['amount_jpy'],
+                $r['fee_jpy'],
+                $r['status'],
+            ]);
+        }
+        fclose($out);
+        exit;
     }
 }

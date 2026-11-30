@@ -635,4 +635,22 @@ document.getElementById('edit-form').addEventListener('submit', async e => {
     showToast('保存に失敗しました', 'error');
   } finally { btn.disabled = false; }
 });
+
+// ── 加盟店削除
+async function deleteMerchant(id) {
+  if (!confirm('この加盟店を削除しますか？\n\n※ 関連する決済履歴も含めて削除されます。この操作は取り消せません。')) return;
+  const data = new URLSearchParams({_csrf: CSRF_TOKEN, id});
+  try {
+    const res  = await fetch('index.php?page=merchant-delete', {method:'POST', body:data});
+    const json = await res.json();
+    if (json.success) {
+      showToast('削除しました', 'success');
+      setTimeout(() => window.location.href = 'index.php?page=merchants', 1200);
+    } else {
+      showToast(json.message || '削除に失敗しました', 'error');
+    }
+  } catch(err) {
+    showToast('削除に失敗しました', 'error');
+  }
+}
 </script>
