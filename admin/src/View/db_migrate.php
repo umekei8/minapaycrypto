@@ -44,6 +44,9 @@ declare(strict_types=1);
     <div class="card-header">
       <span style="font-weight:600">SQLを実行</span>
       <div style="display:flex;gap:8px">
+        <button class="btn btn-primary btn-sm" onclick="loadPreset('migrate_v3')">
+          migrate_v3 を読み込む ★
+        </button>
         <button class="btn btn-secondary btn-sm" onclick="loadPreset('migrate_v2')">
           migrate_v2 を読み込む
         </button>
@@ -108,6 +111,23 @@ CREATE TABLE IF NOT EXISTS ...;"></textarea>
 
 <script>
 const SQL_PRESETS = {
+  migrate_v3: `-- migrate_v3: Add viewer role + operator wallet settings keys
+ALTER TABLE \`admins\`
+  MODIFY COLUMN \`role\` ENUM('super','admin','viewer') NOT NULL DEFAULT 'admin';
+
+INSERT IGNORE INTO \`settings\` (\`key\`, \`value\`) VALUES
+  ('wallet_BTC_merchant', ''),
+  ('wallet_BTC_operator', ''),
+  ('wallet_BTC_network',  'mainnet'),
+  ('wallet_ETH_merchant', ''),
+  ('wallet_ETH_operator', ''),
+  ('wallet_ETH_network',  'ERC-20 (mainnet)'),
+  ('wallet_XRP_merchant', ''),
+  ('wallet_XRP_operator', ''),
+  ('wallet_XRP_network',  'XRPL mainnet');
+
+INSERT IGNORE INTO \`settings\` (\`key\`, \`value\`) VALUES ('migration_history', '');`,
+
   migrate_v2: `-- migrate_v2: Add columns for merchant review flow
 ALTER TABLE merchants
   ADD COLUMN IF NOT EXISTS reviewed_by       INT UNSIGNED NULL COMMENT 'Reviewer admin id',
@@ -189,4 +209,12 @@ async function runMigration() {
 function escHtml(s) {
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
+
+// Auto-load migrate_v3 on page open if editor is empty
+document.addEventListener('DOMContentLoaded', function() {
+  const editor = document.getElementById('sqlEditor');
+  if (!editor.value.trim()) {
+    loadPreset('migrate_v3');
+  }
+});
 </script>
