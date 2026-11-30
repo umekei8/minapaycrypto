@@ -157,13 +157,34 @@ $nav = [
   </ul>
   <?php endif; ?>
 
-  <div class="sidebar-footer">
-    <div class="admin-avatar"><?= $icons['user'] ?></div>
-    <div class="admin-info">
-      <span class="admin-name"><?= htmlspecialchars($adminName) ?></span>
-      <a href="index.php?page=logout" class="logout-link">ログアウト</a>
+  <!-- Account dropdown (SWAPay-style details element) -->
+  <details class="sidebar-account" id="sidebarAccount">
+    <summary class="sidebar-account-summary">
+      <div class="admin-avatar"><?= $icons['user'] ?></div>
+      <div class="admin-info">
+        <span class="admin-name"><?= htmlspecialchars($adminName) ?></span>
+        <span class="admin-role-badge">
+          <?= $isSuperAdmin ? 'スーパー管理者' : (Auth::role() === 'viewer' ? '閲覧者' : '管理者') ?>
+        </span>
+      </div>
+      <svg class="account-chevron" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+    </summary>
+    <div class="sidebar-account-menu">
+      <a href="index.php?page=admins" class="account-menu-item">
+        <?= $icons['user'] ?> プロフィール設定
+      </a>
+      <?php if ($isSuperAdmin): ?>
+      <a href="index.php?page=settings" class="account-menu-item">
+        <?= $icons['settings'] ?> システム設定
+      </a>
+      <?php endif; ?>
+      <div class="account-menu-divider"></div>
+      <a href="index.php?page=logout" class="account-menu-item account-menu-logout">
+        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        ログアウト
+      </a>
     </div>
-  </div>
+  </details>
 </nav>
 
 <!-- Main area -->

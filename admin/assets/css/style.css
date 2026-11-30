@@ -206,37 +206,92 @@ img { max-width: 100%; display: block; }
   stroke-width: 1.8;
 }
 
-/* ── Sidebar Footer ──────────────────────────────────────── */
-.sidebar-footer {
-  padding: 14px 16px;
+/* ── Sidebar Account (SWAPay-style details dropdown) ─────── */
+.sidebar-account {
   border-top: 1px solid var(--sidebar-border);
+  margin-top: auto;
+}
+
+.sidebar-account-summary {
+  list-style: none;
   display: flex;
   align-items: center;
   gap: 10px;
+  padding: 14px 16px;
+  cursor: pointer;
+  transition: background var(--transition);
 }
+.sidebar-account-summary::-webkit-details-marker { display: none; }
+.sidebar-account-summary:hover { background: var(--sidebar-hover); }
 
 .admin-avatar {
   width: 32px; height: 32px;
-  background: var(--sidebar-hover);
+  background: rgba(255,255,255,.12);
   border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
   flex-shrink: 0;
 }
-
-.admin-avatar svg { width: 16px; height: 16px; color: var(--text-muted); }
+.admin-avatar svg { width: 16px; height: 16px; color: rgba(255,255,255,.7); }
 
 .admin-info { flex: 1; min-width: 0; }
 
 .admin-name {
   font-size: 12px;
   font-weight: 600;
-  color: rgba(255,255,255,.8);
+  color: rgba(255,255,255,.85);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   display: block;
 }
 
+.admin-role-badge {
+  font-size: 10px;
+  color: var(--text-muted);
+  display: block;
+}
+
+.account-chevron {
+  color: var(--text-muted);
+  transition: transform var(--transition);
+  flex-shrink: 0;
+}
+.sidebar-account[open] .account-chevron { transform: rotate(180deg); }
+
+.sidebar-account-menu {
+  padding: 6px 10px 10px;
+  background: rgba(0,0,0,.2);
+  border-top: 1px solid var(--sidebar-border);
+}
+
+.account-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  color: rgba(255,255,255,.65);
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+  transition: all var(--transition);
+}
+.account-menu-item:hover {
+  background: var(--sidebar-hover);
+  color: rgba(255,255,255,.9);
+  text-decoration: none;
+}
+.account-menu-item svg { width: 14px; height: 14px; flex-shrink: 0; }
+
+.account-menu-divider {
+  height: 1px;
+  background: var(--sidebar-border);
+  margin: 6px 0;
+}
+
+.account-menu-logout { color: rgba(239,68,68,.75); }
+.account-menu-logout:hover { color: #ef4444; background: rgba(239,68,68,.1); }
+
+/* Legacy logout-link (kept for backward compat) */
 .logout-link {
   font-size: 11px;
   color: var(--text-muted);
@@ -245,6 +300,68 @@ img { max-width: 100%; display: block; }
   text-decoration: none;
 }
 .logout-link:hover { color: var(--red); text-decoration: none; }
+
+/* ── Chip / Status badge (SWAPay-style) ──────────────────── */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .02em;
+  white-space: nowrap;
+}
+.chip.ok     { background: var(--green-bg);  color: var(--green-text); }
+.chip.warn   { background: var(--orange-bg); color: var(--orange-text); }
+.chip.bad    { background: var(--red-bg);    color: var(--red-text); }
+.chip.info   { background: var(--blue-bg);   color: var(--blue-text); }
+.chip.purple { background: var(--purple-bg); color: var(--purple-text); }
+
+/* Dot indicator inside chip */
+.chip::before {
+  content: '';
+  display: inline-block;
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: .7;
+}
+
+/* ── KPI cards (SWAPay-style) ────────────────────────────── */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.kpi {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  box-shadow: var(--shadow-sm);
+}
+.kpi-label {
+  font-size: 11px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.kpi-value {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.1;
+}
+.kpi-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
 
 /* ── Topbar ──────────────────────────────────────────────── */
 .topbar {
