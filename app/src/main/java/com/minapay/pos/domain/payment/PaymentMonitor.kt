@@ -22,8 +22,37 @@ data class MonitorEvent(
 
 enum class PaymentAlert { NONE, AMOUNT_SHORTAGE, AMOUNT_EXCESS, DUPLICATE_PAYMENT }
 
+/**
+ * Required confirmations per currency × ConfirmationMode.
+ *
+ * ZERO_CONF    = 0 (detect in mempool / ledger; complete immediately on DETECTED)
+ * ONE_CONF     = 1 (first block; default)
+ * IRREVERSIBLE = chain-specific deep finality
+ *   BTC  → 6   (commonly accepted as practically irreversible)
+ *   ETH  → 12  (post-merge: 2 epochs ≈ 12 slots for finality)
+ *   XRP  → 1   (XRPL consensus is inherently final on validated=true)
+ *   SOL  → 32  (confirmed → finalized typically ~32 slots)
+ *   JPYC → 12  (ERC-20 on Ethereum; same as ETH)
+ */
+private fun requiredConfirmations(currency: CryptoCurrency, mode: ConfirmationMode): Int =
+    when (mode) {
+        ConfirmationMode.ZERO_CONF    -> 0
+        ConfirmationMode.ONE_CONF     -> 1
+        ConfirmationMode.IRREVERSIBLE -> when (currency) {
+            CryptoCurrency.BTC  -> 6
+            CryptoCurrency.ETH  -> 12
+            CryptoCurrency.XRP  -> 1   // XRPL finality is immediate on validated ledger
+            CryptoCurrency.SOL  -> 32
+            CryptoCurrency.JPYC -> 12
+        }
+    }
+
 interface PaymentMonitor {
-    fun startMonitoring(payment: Payment, usedTxHashes: Set<String> = emptySet()): Flow<MonitorEvent>
+    fun startMonitoring(
+        payment: Payment,
+        usedTxHashes: Set<String> = emptySet(),
+        confirmationMode: ConfirmationMode = ConfirmationMode.ONE_CONF
+    ): Flow<MonitorEvent>
     fun stopMonitoring()
 }
 
@@ -33,7 +62,11 @@ class DemoPaymentMonitor : PaymentMonitor {
 
     fun triggerManualConfirm() { trigger.tryEmit(Unit) }
 
-    override fun startMonitoring(payment: Payment, usedTxHashes: Set<String>): Flow<MonitorEvent> =
+    override fun startMonitoring(
+        payment: Payment,
+        usedTxHashes: Set<String>,
+        confirmationMode: ConfirmationMode
+    ): Flow<MonitorEvent> =
         trigger.map {
             MonitorEvent(
                 status          = PaymentStatus.CONFIRMED,

@@ -28,5 +28,11 @@ data class DemoConfig(
     @SerializedName("eth_confirm_threshold")    val ethConfirmThreshold: Int = 1,
     @SerializedName("api_base_url")             val apiBaseUrl: String = "",
     @SerializedName("terminal_api_key")         val terminalApiKey: String = "",
-    @SerializedName("demo_mode")                val demoMode: Boolean = false
+    @SerializedName("demo_mode")                val demoMode: Boolean = false,
+
+    /**
+     * Payment confirmation mode: "ZERO_CONF" | "ONE_CONF" | "IRREVERSIBLE"
+     * Determines how many on-chain confirmations are required before marking a payment complete.
+     */
+    @SerializedName("confirmation_mode")        val confirmationMode: String = "ONE_CONF"
 )

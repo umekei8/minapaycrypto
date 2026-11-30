@@ -6,6 +6,36 @@ enum class PaymentStatus {
     CREATED, WAITING_PAYMENT, DETECTED, CONFIRMED, EXPIRED, CANCELLED, FAILED
 }
 
+/**
+ * Confirmation mode: determines when a payment is marked CONFIRMED.
+ *
+ * ZERO_CONF    — Marked complete as soon as a matching TX is detected in mempool/ledger
+ *                (fastest; highest risk of double-spend on reorg-capable chains)
+ * ONE_CONF     — Waits for the first block confirmation (default; balanced)
+ * IRREVERSIBLE — Waits for chain-defined irreversibility:
+ *                BTC=6 confs, ETH=12 confs (post-merge finality), XRP=1 (inherently final),
+ *                SOL=32 slots (finalized)
+ */
+enum class ConfirmationMode(val displayName: String, val description: String) {
+    ZERO_CONF(
+        displayName = "即時（ゼロ確認）",
+        description = "送信検知直後に決済完了。最速だが二重払いリスクあり（BTC等）"
+    ),
+    ONE_CONF(
+        displayName = "1ブロック確認",
+        description = "最初のブロック承認で完了。速度とセキュリティのバランス型"
+    ),
+    IRREVERSIBLE(
+        displayName = "不可逆確認",
+        description = "BTC:6件、ETH:12件（Finality）、XRP:1件、SOL:32slot。最高安全性"
+    );
+
+    companion object {
+        fun fromString(value: String): ConfirmationMode =
+            entries.firstOrNull { it.name == value } ?: ONE_CONF
+    }
+}
+
 // 新通貨: USDT削除、BTC/ETH/SOL/XRP/JPYC
 enum class CryptoCurrency(
     val displayName: String,
