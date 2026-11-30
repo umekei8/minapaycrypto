@@ -179,22 +179,48 @@ async function runMigration() {
   const status = document.getElementById('runStatus');
   const log    = document.getElementById('migrateLog');
   btn.disabled = true;
-  status.textContent = '実行中...';
-
-  const res  = await fetch('index.php?page=db-migrate-run', {
-    method:'POST',
-    headers:{'Content-Type':'application/x-www-form-urlencoded'},
-    body: new URLSearchParams({ sql, _csrf: CSRF }),
-  });
-  const json = await res.json();
-
-  btn.disabled = false;
   log.style.display = 'block';
+  log.innerHTML = '';
+
+  // Split into individual statements and execute one by one
+  const stmts = sql.split(';').map(s => s.trim()).filter(s => s && !s.startsWith('--') && s.replace(/--[^\n]*/g,'').trim());
+  let successCount = 0;
+
+  for (const stmt of stmts) {
+    status.textContent = `実行中 ${successCount + 1}/${stmts.length}...`;
+    try {
+      const res  = await fetch('index.php?page=db-migrate-run', {
+        method:'POST',
+        headers:{'Content-Type':'application/x-www-form-urlencoded'},
+        body: new URLSearchParams({ sql: stmt + ';', _csrf: CSRF }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        successCount++;
+        (json.log ?? []).forEach(l => {
+          log.innerHTML += `<div class="log-ok">${escHtml(l)}</div>`;
+        });
+      } else {
+        log.innerHTML += `<div class="log-err">ERROR: ${escHtml(json.message)}</div>`;
+        status.textContent = '✗ エラー';
+        status.style.color = 'var(--danger)';
+        btn.disabled = false;
+        showToast(json.message, 'error');
+        return;
+      }
+    } catch (e) {
+      log.innerHTML += `<div class="log-err">ネットワークエラー: ${escHtml(e.message)}</div>`;
+      btn.disabled = false;
+      return;
+    }
+  }
+
+  const json = { success: true, message: `${successCount}件のSQL文を実行しました。` };
+  btn.disabled = false;
 
   if (json.success) {
     status.textContent = '✓ ' + json.message;
     status.style.color = 'var(--success)';
-    log.innerHTML = (json.log ?? []).map(l => `<div class="log-ok">${escHtml(l)}</div>`).join('');
     log.innerHTML += `<div class="log-info">完了: ${new Date().toLocaleString('ja-JP')}</div>`;
     showToast(json.message, 'success');
   } else {
