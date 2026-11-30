@@ -5,41 +5,119 @@
  */
 
 $statusLabels = [
-    'applied'   => ['label'=>'新規申込','class'=>'applied'],
-    'reviewing' => ['label'=>'審査中',  'class'=>'reviewing'],
-    'active'    => ['label'=>'審査通過','class'=>'active'],
-    'suspended' => ['label'=>'停止中',  'class'=>'suspended'],
-    'rejected'  => ['label'=>'否決',    'class'=>'rejected'],
+    'applied'   => ['label'=>'新規申込', 'class'=>'applied',   'step'=>0],
+    'reviewing' => ['label'=>'審査中',   'class'=>'reviewing', 'step'=>1],
+    'active'    => ['label'=>'審査通過', 'class'=>'active',    'step'=>2],
+    'suspended' => ['label'=>'停止中',   'class'=>'suspended', 'step'=>3],
+    'rejected'  => ['label'=>'否決',     'class'=>'rejected',  'step'=>-1],
 ];
 
 $pages = (int)ceil($totalCount / $limit);
+
+// SVG icons
+$svgSearch  = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>';
+$svgDl      = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+$svgPlus    = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
+$svgKey     = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 2-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>';
+$svgDone    = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+$svgX       = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+$svgClock   = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
+$svgPause   = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>';
+
+// Step dot icons
+$stepIcons = [
+    'applied'   => $svgClock,
+    'reviewing' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>',
+    'active'    => $svgDone,
+    'suspended' => $svgPause,
+    'rejected'  => $svgX,
+];
+
+// Determine active stepper status
+$currentStatus = $status ?: 'all';
 ?>
 
-<!-- Page actions -->
-<div class="page-actions">
-  <a href="?page=merchants&<?= http_build_query(['q'=>$q,'status'=>$status,'csv'=>1]) ?>"
-     class="btn btn-outline btn-sm">📥 CSV</a>
-  <button class="btn btn-primary btn-sm" onclick="openCreateModal()">＋ 新規登録</button>
+<!-- ── 審査ステッパー ───────────────────────────────────── -->
+<div class="review-stepper">
+  <?php
+  $steps = [
+    ['key'=>'applied',   'label'=>'新規申込',  'sub'=>'申請受付'],
+    ['key'=>'reviewing', 'label'=>'審査中',    'sub'=>'書類確認'],
+    ['key'=>'active',    'label'=>'審査通過',  'sub'=>'アクティブ'],
+  ];
+
+  // Determine which step is currently highlighted
+  $highlightStep = -1;
+  if (in_array($currentStatus, ['applied','reviewing','active'])) {
+    foreach ($steps as $i => $s) {
+      if ($s['key'] === $currentStatus) { $highlightStep = $i; break; }
+    }
+  }
+
+  foreach ($steps as $i => $step):
+    $isDone   = $highlightStep >= 0 && $i < $highlightStep;
+    $isActive = $highlightStep === $i;
+    $cls = $isDone ? 'done' : ($isActive ? 'active' : '');
+  ?>
+  <div class="review-step <?= $cls ?>">
+    <a class="review-step-inner" href="?page=merchants&status=<?= $step['key'] ?>" style="text-decoration:none">
+      <div class="review-step-dot">
+        <?php if ($isDone): echo $svgDone; elseif ($isActive): echo $stepIcons[$step['key']]; else: echo $i + 1; endif; ?>
+      </div>
+      <div class="review-step-label"><?= $step['label'] ?></div>
+      <div style="font-size:10px;color:var(--text-muted)"><?= $step['sub'] ?></div>
+    </a>
+  </div>
+  <?php if ($i < count($steps) - 1): ?>
+  <div class="review-step-line" style="<?= $isDone ? 'background:var(--green)' : '' ?>"></div>
+  <?php endif; ?>
+  <?php endforeach; ?>
+
+  <!-- Suspended / Rejected buttons -->
+  <div style="display:flex;flex-direction:column;gap:4px;margin-left:12px;padding-left:12px;border-left:1px solid var(--border)">
+    <a href="?page=merchants&status=suspended"
+       class="badge <?= $status==='suspended'?'badge-suspended':'badge-pending' ?>"
+       style="text-decoration:none;cursor:pointer">
+      <?= $svgPause ?> 停止中
+    </a>
+    <a href="?page=merchants&status=rejected"
+       class="badge <?= $status==='rejected'?'badge-rejected':'' ?>"
+       style="text-decoration:none;cursor:pointer;background:var(--bg);color:var(--text-muted)">
+      <?= $svgX ?> 否決
+    </a>
+  </div>
 </div>
 
-<!-- Search bar -->
-<form method="get" action="index.php" class="search-bar">
-  <input type="hidden" name="page" value="merchants">
-  <input type="text" name="q" placeholder="加盟店名 / コード / メール" value="<?= htmlspecialchars($q) ?>" style="flex:1;min-width:200px">
-  <select name="status">
-    <option value="">すべてのステータス</option>
-    <?php foreach ($statusLabels as $val => $info): ?>
-    <option value="<?= $val ?>" <?= $status===$val ? 'selected' : '' ?>><?= $info['label'] ?></option>
-    <?php endforeach; ?>
-  </select>
-  <button type="submit" class="btn btn-outline btn-sm">🔍 絞込</button>
-  <a href="?page=merchants" class="btn btn-outline btn-sm">クリア</a>
-</form>
+<!-- ── Action Bar ──────────────────────────────────────── -->
+<div class="action-bar">
+  <form method="get" action="index.php" class="filter-bar" style="flex:1;margin-bottom:0">
+    <input type="hidden" name="page" value="merchants">
+    <div class="filter-bar-search">
+      <?= $svgSearch ?>
+      <input type="text" name="q"
+             placeholder="加盟店名 / コード / メールで検索…"
+             value="<?= htmlspecialchars($q) ?>">
+    </div>
+    <select name="status" class="filter-select">
+      <option value="">すべてのステータス</option>
+      <?php foreach ($statusLabels as $val => $info): ?>
+      <option value="<?= $val ?>" <?= $status===$val ? 'selected' : '' ?>><?= $info['label'] ?></option>
+      <?php endforeach; ?>
+    </select>
+    <button type="submit" class="btn btn-primary btn-sm"><?= $svgSearch ?> 絞込</button>
+    <a href="?page=merchants" class="btn btn-outline btn-sm">クリア</a>
+  </form>
+  <div class="action-bar-right">
+    <a href="?page=merchants&<?= http_build_query(['q'=>$q,'status'=>$status,'csv'=>1]) ?>"
+       class="btn btn-outline btn-sm"><?= $svgDl ?> CSV</a>
+    <button class="btn btn-primary btn-sm" onclick="openCreateModal()"><?= $svgPlus ?> 新規登録</button>
+  </div>
+</div>
 
 <!-- Status tabs -->
 <div class="tabs" style="margin-bottom:0">
   <a href="?page=merchants" class="tab-btn <?= $status==='' ? 'active' : '' ?>">
-    全件 (<?= $totalCount ?>)
+    全件 <span class="tab-count"><?= $totalCount ?></span>
   </a>
   <?php foreach ($statusLabels as $val => $info): ?>
   <a href="?page=merchants&status=<?= $val ?>" class="tab-btn <?= $status===$val ? 'active' : '' ?>">
@@ -69,7 +147,8 @@ $pages = (int)ceil($totalCount / $limit);
         <tbody>
         <?php if (empty($merchants)): ?>
           <tr>
-            <td colspan="9" class="text-center text-muted" style="padding:32px">
+            <td colspan="9" class="text-center text-muted" style="padding:48px">
+              <div style="margin-bottom:8px;font-size:32px;opacity:.3">🏪</div>
               該当する加盟店はありません
             </td>
           </tr>
@@ -79,29 +158,34 @@ $pages = (int)ceil($totalCount / $limit);
             <td><code><?= htmlspecialchars($m['code']) ?></code></td>
             <td>
               <strong><?= htmlspecialchars($m['name']) ?></strong>
-              <?php if ($m['name_kana']): ?>
+              <?php if (!empty($m['name_kana'])): ?>
               <br><small class="text-muted"><?= htmlspecialchars($m['name_kana']) ?></small>
               <?php endif; ?>
             </td>
-            <td><?= htmlspecialchars($m['email']) ?></td>
+            <td style="color:var(--text-secondary)"><?= htmlspecialchars($m['email']) ?></td>
             <td>
               <?php $si = $statusLabels[$m['status']] ?? ['label'=>$m['status'],'class'=>'pending']; ?>
               <span class="badge badge-<?= $si['class'] ?>"><?= $si['label'] ?></span>
-              <?php if ($m['portal_enabled']): ?>
-              <span class="badge" style="background:#ede9fe;color:#6d28d9;margin-left:4px" title="ポータル有効">🔑</span>
+              <?php if (!empty($m['portal_enabled'])): ?>
+              <span class="badge" style="background:var(--purple-bg);color:var(--purple-text);margin-left:4px" title="ポータル有効">
+                <?= $svgKey ?>
+              </span>
               <?php endif; ?>
             </td>
             <td><?= number_format((float)$m['fee_percent'], 2) ?>%</td>
             <td>
               <?= (int)$m['wallet_count'] ?>
-              <?= (int)$m['wallet_count'] === 0 ? ' <span class="badge badge-pending">未設定</span>' : '' ?>
+              <?php if ((int)$m['wallet_count'] === 0): ?>
+              <span class="badge badge-pending" style="margin-left:4px">未設定</span>
+              <?php endif; ?>
             </td>
             <td><?= (int)$m['device_count'] ?></td>
-            <td style="white-space:nowrap"><?= date('Y/m/d', strtotime($m['created_at'])) ?></td>
+            <td style="white-space:nowrap;color:var(--text-muted)"><?= date('Y/m/d', strtotime($m['created_at'])) ?></td>
             <td>
               <div class="btn-group">
                 <a href="?page=merchants&action=detail&id=<?= $m['id'] ?>" class="btn btn-sm btn-outline">詳細</a>
-                <button class="btn btn-sm btn-primary" onclick="openEditModal(<?= htmlspecialchars(json_encode($m)) ?>)">編集</button>
+                <button class="btn btn-sm btn-primary"
+                        onclick="openEditModal(<?= htmlspecialchars(json_encode($m)) ?>)">編集</button>
               </div>
             </td>
           </tr>
@@ -130,7 +214,7 @@ $pages = (int)ceil($totalCount / $limit);
   <div class="modal-box modal-box-lg">
     <div class="modal-header">
       <h3 id="modal-title">加盟店 新規登録</h3>
-      <button class="modal-close" onclick="closeMerchantModal()">✕</button>
+      <button class="modal-close" onclick="closeMerchantModal()"><?= $svgX ?></button>
     </div>
     <div class="modal-body">
       <form id="merchant-form">
@@ -138,9 +222,15 @@ $pages = (int)ceil($totalCount / $limit);
         <input type="hidden" name="id" id="fm-id" value="0">
 
         <div class="tabs" id="form-tabs">
-          <button type="button" class="tab-btn active" data-tab-group="form" data-tab="basic" onclick="switchTab('form','basic')">加盟店情報</button>
-          <button type="button" class="tab-btn" data-tab-group="form" data-tab="contract" onclick="switchTab('form','contract')">契約条件</button>
-          <button type="button" class="tab-btn" data-tab-group="form" data-tab="memo" onclick="switchTab('form','memo')">メモ</button>
+          <button type="button" class="tab-btn active"
+                  data-tab-group="form" data-tab="basic"
+                  onclick="switchTab('form','basic')">加盟店情報</button>
+          <button type="button" class="tab-btn"
+                  data-tab-group="form" data-tab="contract"
+                  onclick="switchTab('form','contract')">契約条件</button>
+          <button type="button" class="tab-btn"
+                  data-tab-group="form" data-tab="memo"
+                  onclick="switchTab('form','memo')">メモ</button>
         </div>
 
         <!-- 加盟店情報 -->
@@ -188,7 +278,7 @@ $pages = (int)ceil($totalCount / $limit);
               <input type="text" name="business_category" id="fm-category" placeholder="飲食業 / EC / IT など">
             </div>
           </div>
-          <div class="form-group">
+          <div class="form-group" style="margin-bottom:16px">
             <label>住所</label>
             <input type="text" name="address" id="fm-address" placeholder="東京都渋谷区○○1-2-3">
           </div>
@@ -255,7 +345,7 @@ function openEditModal(m) {
   document.getElementById('fm-csrf').value         = CSRF_TOKEN;
   document.getElementById('fm-name').value         = m.name ?? '';
   document.getElementById('fm-name-kana').value    = m.name_kana ?? '';
-  document.getElementById('fm-business-type').value = m.business_type ?? 'individual';
+  document.getElementById('fm-business-type').value= m.business_type ?? 'individual';
   document.getElementById('fm-representative').value = m.representative ?? '';
   document.getElementById('fm-email').value        = m.email ?? '';
   document.getElementById('fm-phone').value        = m.phone ?? '';

@@ -16,13 +16,25 @@ $pageTitle  = $pageTitle  ?? 'Admin';
 $activePage = $activePage ?? '';
 $adminName  = Auth::name();
 
+// SVG icon definitions (Lucide-style, stroke-based)
+$icons = [
+    'dashboard' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>',
+    'payments'  => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>',
+    'merchants' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>',
+    'rates'     => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>',
+    'analytics' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6"  y1="20" x2="6"  y2="14"/></svg>',
+    'settings'  => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+    'user'      => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
+    'menu'      => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6"  x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>',
+];
+
 $nav = [
-    ['page'=>'dashboard',  'icon'=>'📊', 'label'=>'ダッシュボード'],
-    ['page'=>'payments',   'icon'=>'💳', 'label'=>'決済管理'],
-    ['page'=>'merchants',  'icon'=>'🏪', 'label'=>'加盟店管理'],
-    ['page'=>'rates',      'icon'=>'📈', 'label'=>'為替レート'],
-    ['page'=>'analytics',  'icon'=>'📉', 'label'=>'マーケティング分析'],
-    ['page'=>'settings',   'icon'=>'⚙️', 'label'=>'設定'],
+    ['page'=>'dashboard', 'icon'=>'dashboard', 'label'=>'ダッシュボード'],
+    ['page'=>'payments',  'icon'=>'payments',  'label'=>'決済管理'],
+    ['page'=>'merchants', 'icon'=>'merchants', 'label'=>'加盟店管理'],
+    ['page'=>'rates',     'icon'=>'rates',     'label'=>'為替レート'],
+    ['page'=>'analytics', 'icon'=>'analytics', 'label'=>'マーケティング分析'],
+    ['page'=>'settings',  'icon'=>'settings',  'label'=>'設定'],
 ];
 ?>
 <!DOCTYPE html>
@@ -37,22 +49,29 @@ $nav = [
 
 <!-- Sidebar -->
 <nav class="sidebar" id="sidebar">
+  <!-- Logo -->
   <div class="sidebar-logo">
     <img src="/assets/img/logo.svg"
          alt="MinaPay Crypto"
-         onerror="this.style.display='none'; document.getElementById('sb-fallback').style.display='flex'">
-    <div id="sb-fallback" class="logo-text-fallback" style="display:none">
-      <span class="logo-mark">₿</span>
-      <span>MinaPay<br><small style="font-weight:400;font-size:11px">Crypto Admin</small></span>
+         id="sb-logo-img"
+         style="max-height:36px;width:auto"
+         onerror="this.style.display='none'; document.getElementById('sb-logo-fallback').style.display='flex'">
+    <div id="sb-logo-fallback" class="logo-text-fallback" style="display:none">
+      <div class="logo-mark">₿</div>
+      <div class="logo-name">
+        MinaPay
+        <small>Crypto Admin</small>
+      </div>
     </div>
   </div>
 
   <div class="nav-section-label">メインメニュー</div>
+
   <ul class="nav-list">
     <?php foreach ($nav as $item): ?>
     <li class="nav-item <?= $activePage === $item['page'] ? 'active' : '' ?>">
       <a href="index.php?page=<?= $item['page'] ?>">
-        <span class="nav-icon"><?= $item['icon'] ?></span>
+        <span class="nav-icon"><?= $icons[$item['icon']] ?? '' ?></span>
         <?= $item['label'] ?>
       </a>
     </li>
@@ -60,22 +79,29 @@ $nav = [
   </ul>
 
   <div class="sidebar-footer">
-    <span class="admin-name">👤 <?= htmlspecialchars($adminName) ?></span>
-    <a href="index.php?page=logout" class="logout-link">ログアウト →</a>
+    <div class="admin-avatar"><?= $icons['user'] ?></div>
+    <div class="admin-info">
+      <span class="admin-name"><?= htmlspecialchars($adminName) ?></span>
+      <a href="index.php?page=logout" class="logout-link">ログアウト</a>
+    </div>
   </div>
 </nav>
 
 <!-- Main area -->
 <div class="main-wrap">
   <header class="topbar">
-    <button class="menu-toggle" onclick="toggleSidebar()" aria-label="メニュー">☰</button>
+    <button class="menu-toggle" onclick="toggleSidebar()" aria-label="メニュー">
+      <?= $icons['menu'] ?>
+    </button>
     <div class="topbar-logo">
-      <img src="/assets/img/logo.svg" alt="MinaPay Crypto">
+      <img src="/assets/img/logo.svg" alt="MinaPay Crypto" style="height:28px;width:auto"
+           onerror="this.style.display='none'">
     </div>
     <h1 class="page-title"><?= htmlspecialchars($pageTitle) ?></h1>
-    <span style="font-size:12px;color:var(--text-muted)">
+    <div class="topbar-meta">
+      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
       <?= date('Y/m/d H:i') ?>
-    </span>
+    </div>
   </header>
 
   <main class="content">
@@ -83,7 +109,7 @@ $nav = [
     <div id="toast-container"></div>
 
     <?php if (isset($_SESSION['flash'])): ?>
-    <div class="alert alert-<?= htmlspecialchars($_SESSION['flash']['type']) ?>">
+    <div class="alert alert-<?= htmlspecialchars($_SESSION['flash']['type']) ?>" style="margin-bottom:16px">
       <?= htmlspecialchars($_SESSION['flash']['message']) ?>
     </div>
     <?php unset($_SESSION['flash']); endif; ?>
@@ -92,7 +118,10 @@ $nav = [
   </main>
 </div>
 
+<meta name="csrf" content="<?= Auth::csrfToken() ?>">
+
 <script>
+// Sidebar toggle
 function toggleSidebar() {
   document.getElementById('sidebar').classList.toggle('open');
 }
@@ -113,12 +142,19 @@ function switchTab(group, name) {
   });
 }
 
-// Toast
+// Toast notification
 function showToast(message, type = 'success') {
   const c = document.getElementById('toast-container');
   const t = document.createElement('div');
   t.className = `toast toast-${type}`;
-  t.textContent = message;
+
+  const icons = {
+    success: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
+    error:   '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>',
+    info:    '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>',
+  };
+
+  t.innerHTML = (icons[type] ?? '') + message;
   c.appendChild(t);
   setTimeout(() => t.remove(), 4000);
 }
@@ -136,6 +172,5 @@ async function postJson(url, data) {
   return res.json();
 }
 </script>
-<meta name="csrf" content="<?= Auth::csrfToken() ?>">
 </body>
 </html>
