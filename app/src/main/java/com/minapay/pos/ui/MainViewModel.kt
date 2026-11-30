@@ -217,7 +217,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val usedHashes = try { repo.getUsedTxHashes() } catch (_: Exception) { emptySet() }
             Log.i(TAG, "Starting monitor with ${usedHashes.size} used TX hashes to exclude")
             try {
-                monitor!!.startMonitoring(payment, usedHashes).collect { event ->
+                val mode = ConfirmationMode.fromString(config.confirmationMode)
+            monitor!!.startMonitoring(payment, usedHashes, mode).collect { event ->
                     Log.i(TAG, "📡 Monitor event: ${event.status} tx=${event.txHash} " +
                             "amount=${event.receivedAmount} alert=${event.alert}")
                     // UIの更新はMainスレッドで

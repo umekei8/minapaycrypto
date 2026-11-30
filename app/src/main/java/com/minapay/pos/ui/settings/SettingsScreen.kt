@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.gson.Gson
+import com.minapay.pos.data.model.ConfirmationMode
 import com.minapay.pos.data.model.DemoConfig
 import com.minapay.pos.ui.*
 import com.minapay.pos.ui.components.*
@@ -42,6 +43,7 @@ fun SettingsScreen(
     var jpycAddr by remember { mutableStateOf(config.merchantJpycAddress) }
     var xrpTag   by remember { mutableStateOf(config.xrpDestinationTag) }
     var saved    by remember { mutableStateOf(false) }
+    var confirmationMode by remember { mutableStateOf(ConfirmationMode.fromString(config.confirmationMode)) }
 
     // スキャナー制御: どのフィールドをスキャン中か
     var scanningField by remember { mutableStateOf<String?>(null) }
@@ -121,6 +123,53 @@ fun SettingsScreen(
                 }
             }
 
+            // 決済確認モード
+            SettingsGroup(title = "決済確認モード") {
+                Text("ブロックチェーン上の承認をどの段階で決済完了とするか設定します",
+                    fontSize = 11.sp, color = TextLight,
+                    modifier = Modifier.padding(bottom = 4.dp))
+                ConfirmationMode.entries.forEach { mode ->
+                    val selected = confirmationMode == mode
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                if (selected) Primary.copy(alpha = 0.08f) else Color.Transparent,
+                                RoundedCornerShape(8.dp)
+                            )
+                            .border(
+                                1.dp,
+                                if (selected) Primary else BorderCard,
+                                RoundedCornerShape(8.dp)
+                            )
+                            .clickable { confirmationMode = mode; saved = false }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        RadioButton(
+                            selected = selected,
+                            onClick = { confirmationMode = mode; saved = false },
+                            colors = RadioButtonDefaults.colors(
+                                selectedColor   = Primary,
+                                unselectedColor = TextLight
+                            )
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(mode.displayName,
+                                fontSize = 13.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                color = if (selected) Primary else TextDark)
+                            Text(mode.description,
+                                fontSize = 11.sp,
+                                color = TextLight,
+                                modifier = Modifier.padding(top = 2.dp))
+                        }
+                    }
+                    if (mode != ConfirmationMode.entries.last()) Spacer(Modifier.height(6.dp))
+                }
+            }
+
             // 加盟店ウォレット（QRスキャン対応）
             SettingsGroup(title = "加盟店 受取ウォレット") {
                 Text("📷 カメラアイコンをタップするとQRコードでアドレスを読み取れます",
@@ -183,7 +232,8 @@ fun SettingsScreen(
                         merchantXrpAddress  = xrpAddr,
                         merchantJpycAddress = jpycAddr,
                         xrpDestinationTag   = xrpTag,
-                        demoMode            = demoMode
+                        demoMode            = demoMode,
+                        confirmationMode    = confirmationMode.name
                     )
                     saveConfig(ctx, updated)
                     ConfigLoader.invalidate()

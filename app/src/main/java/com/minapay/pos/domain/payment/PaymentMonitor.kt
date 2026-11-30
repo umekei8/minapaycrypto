@@ -87,31 +87,44 @@ class BlockchainPaymentMonitor : PaymentMonitor {
 
     override fun startMonitoring(
         payment: Payment,
-        usedTxHashes: Set<String>
+        usedTxHashes: Set<String>,
+        confirmationMode: ConfirmationMode
     ): Flow<MonitorEvent> = channelFlow {
 
-        Log.i(TAG, "Start ${payment.cryptoCurrency.name} wallet=${payment.merchantWallet}")
+        val reqConf = requiredConfirmations(payment.cryptoCurrency, confirmationMode)
+        Log.i(TAG, "Start ${payment.cryptoCurrency.name} mode=$confirmationMode reqConf=$reqConf wallet=${payment.merchantWallet}")
 
         when (payment.cryptoCurrency) {
             CryptoCurrency.BTC ->
-                poll("BTC", 10_000, 1, payment, usedTxHashes) { fetchBtcTx(payment.merchantWallet) }
+                poll("BTC", 10_000, reqConf, payment, usedTxHashes, confirmationMode) { fetchBtcTx(payment.merchantWallet) }
             CryptoCurrency.ETH ->
-                poll("ETH", 5_000, 1, payment, usedTxHashes) { fetchEthTx(payment.merchantWallet) }
+                poll("ETH", 5_000, reqConf, payment, usedTxHashes, confirmationMode) { fetchEthTx(payment.merchantWallet) }
             CryptoCurrency.SOL ->
-                poll("SOL", 4_000, 1, payment, usedTxHashes) { fetchSolTx(payment.merchantWallet) }
+                poll("SOL", 4_000, reqConf, payment, usedTxHashes, confirmationMode) { fetchSolTx(payment.merchantWallet) }
             CryptoCurrency.JPYC ->
-                poll("JPYC", 5_000, 1, payment, usedTxHashes) { fetchJpycTx(payment.merchantWallet) }
+                poll("JPYC", 5_000, reqConf, payment, usedTxHashes, confirmationMode) { fetchJpycTx(payment.merchantWallet) }
             CryptoCurrency.XRP -> {
+                // ZERO_CONF: onDetected で即完了、それ以外は onConfirmed (validated=true) で完了
+                // XRP Ledger は validated=true が確定的なのでONE_CONFとIRREVERSIBLEは同じ挙動
                 xrplMonitor = XrplWebSocketMonitor(
                     address          = payment.merchantWallet,
                     paymentCreatedAt = payment.createdAt,
                     onDetected  = { hash, amount ->
                         val alert = checkAmt(payment.cryptoAmount, amount)
-                        trySend(MonitorEvent(PaymentStatus.DETECTED, hash, 0, amount, alert = alert))
+                        if (confirmationMode == ConfirmationMode.ZERO_CONF) {
+                            // ZERO_CONF: 検知直後に CONFIRMED として発行
+                            Log.i(TAG, "XRP ZERO_CONF: immediate complete on detected hash=${hash.take(16)}")
+                            trySend(MonitorEvent(PaymentStatus.CONFIRMED, hash, 0, amount, alert = alert))
+                        } else {
+                            trySend(MonitorEvent(PaymentStatus.DETECTED, hash, 0, amount, alert = alert))
+                        }
                     },
                     onConfirmed = { hash, amount ->
                         val alert = checkAmt(payment.cryptoAmount, amount)
-                        trySend(MonitorEvent(PaymentStatus.CONFIRMED, hash, 1, amount, alert = alert))
+                        // ZERO_CONF は既に CONFIRMED 発行済みのため無視
+                        if (confirmationMode != ConfirmationMode.ZERO_CONF) {
+                            trySend(MonitorEvent(PaymentStatus.CONFIRMED, hash, 1, amount, alert = alert))
+                        }
                     }
                 )
                 xrplMonitor?.start()
@@ -162,13 +175,14 @@ class BlockchainPaymentMonitor : PaymentMonitor {
         requiredConfirms: Int,
         payment: Payment,
         usedTxHashes: Set<String>,
+        confirmationMode: ConfirmationMode,
         fetch: suspend () -> TxResult?
     ) {
         var errors   = 0
         var detected = false
         var lastHash = ""
 
-        Log.i(TAG, "$label poll start interval=${intervalMs}ms")
+        Log.i(TAG, "$label poll start interval=${intervalMs}ms mode=$confirmationMode reqConf=$requiredConfirms")
 
         while (currentCoroutineContext().isActive) {
             try {
@@ -194,7 +208,7 @@ class BlockchainPaymentMonitor : PaymentMonitor {
 
                 val alert = checkAmt(payment.cryptoAmount, result.receivedAmount)
 
-                // 二重支払い
+                // 二重支払い検知
                 if (detected && result.hash.isNotBlank() && result.hash != lastHash) {
                     send(MonitorEvent(PaymentStatus.DETECTED, result.hash, 0,
                         result.receivedAmount, alert = PaymentAlert.DUPLICATE_PAYMENT))
@@ -203,26 +217,38 @@ class BlockchainPaymentMonitor : PaymentMonitor {
                 }
 
                 when {
-                    // CONFIRMED: 金額が正しいTXが確認された場合のみ完了
-                    result.confirmations >= requiredConfirms && alert != PaymentAlert.AMOUNT_SHORTAGE -> {
-                        Log.i(TAG, "✅ $label CONFIRMED ${result.hash.take(16)}")
+                    // ── ZERO_CONF: TX検知（mempool含む）直後に完了 ─────────────────────
+                    confirmationMode == ConfirmationMode.ZERO_CONF && !detected
+                            && alert != PaymentAlert.AMOUNT_SHORTAGE -> {
+                        Log.i(TAG, "✅ $label ZERO_CONF complete on detected ${result.hash.take(16)}")
                         send(MonitorEvent(PaymentStatus.CONFIRMED, result.hash,
                             result.confirmations, result.receivedAmount, alert = alert))
                         return
                     }
-                    // CONFIRMED: 金額不足でも確認済みの場合は警告付きで完了
+
+                    // ── ONE_CONF / IRREVERSIBLE: 必要承認数に達したら完了 ─────────────
+                    result.confirmations >= requiredConfirms && alert != PaymentAlert.AMOUNT_SHORTAGE -> {
+                        Log.i(TAG, "✅ $label CONFIRMED conf=${result.confirmations}/$requiredConfirms ${result.hash.take(16)}")
+                        send(MonitorEvent(PaymentStatus.CONFIRMED, result.hash,
+                            result.confirmations, result.receivedAmount, alert = alert))
+                        return
+                    }
+
+                    // 金額不足TX → 無視して次のTXを待つ
                     result.confirmations >= requiredConfirms && alert == PaymentAlert.AMOUNT_SHORTAGE -> {
-                        // 金額不足のTXは無視して次のTXを待つ
                         Log.w(TAG, "▶ $label AMOUNT_SHORTAGE TX ignored, waiting for correct TX")
                         delay(intervalMs); continue
                     }
+
+                    // 未検知 → DETECTED イベントを発行してポーリング継続
                     !detected -> {
                         detected = true
                         lastHash = result.hash
-                        Log.i(TAG, "▶ $label DETECTED ${result.hash.take(16)}")
+                        Log.i(TAG, "▶ $label DETECTED ${result.hash.take(16)} conf=${result.confirmations}/$requiredConfirms")
                         send(MonitorEvent(PaymentStatus.DETECTED, result.hash,
                             0, result.receivedAmount, alert = alert))
                     }
+
                     else ->
                         Log.d(TAG, "$label waiting conf=${result.confirmations}/$requiredConfirms")
                 }
