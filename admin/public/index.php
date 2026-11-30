@@ -160,6 +160,71 @@ switch ($page) {
         echo json_encode(['success'=>true,'message'=>'パスワードを変更しました。']);
         break;
 
+    // Agents
+    case 'agents':
+        $action = $_GET['action'] ?? '';
+        if ($action === 'detail') {
+            (new AgentController())->detail();
+        } else {
+            (new AgentController())->index();
+        }
+        break;
+    case 'agent-save':
+        header('Content-Type: application/json');
+        (new AgentController())->save();
+        break;
+    case 'agent-toggle-status':
+        header('Content-Type: application/json');
+        (new AgentController())->toggleStatus();
+        break;
+    case 'agent-calc-commissions':
+        header('Content-Type: application/json');
+        (new AgentController())->calcMonthlyCommissions();
+        break;
+
+    // Settlement (精算管理)
+    case 'settlement':
+        $action = $_GET['action'] ?? '';
+        if ($action === 'detail') {
+            (new SettlementController())->detail();
+        } else {
+            (new SettlementController())->index();
+        }
+        break;
+    case 'settlement-generate':
+        header('Content-Type: application/json');
+        (new SettlementController())->generate();
+        break;
+    case 'settlement-mark-paid':
+        header('Content-Type: application/json');
+        (new SettlementController())->markPaid();
+        break;
+    case 'settlement-resend-mail':
+        header('Content-Type: application/json');
+        (new SettlementController())->resendMail();
+        break;
+    case 'settlement-update-status':
+        header('Content-Type: application/json');
+        (new SettlementController())->updateStatus();
+        break;
+    case 'settlement-tts-rates':
+        header('Content-Type: application/json');
+        (new SettlementController())->getTtsRates();
+        break;
+
+    // SMTP settings
+    case 'smtp-settings':
+        (new SettingsController())->smtpSettings();
+        break;
+    case 'smtp-settings-save':
+        header('Content-Type: application/json');
+        (new SettingsController())->smtpSettingsSave();
+        break;
+    case 'smtp-test':
+        header('Content-Type: application/json');
+        (new SettingsController())->smtpTest();
+        break;
+
     default:
         http_response_code(404);
         echo '<p>ページが見つかりません。</p>';

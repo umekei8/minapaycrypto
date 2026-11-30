@@ -77,6 +77,77 @@ class SettingsController
         exit;
     }
 
+    // ── SMTP設定画面 ─────────────────────────────────────────────────────────
+    public function smtpSettings(): void
+    {
+        Auth::requireSuperAdmin();
+
+        $smtp = MailService::loadConfig();
+
+        ob_start();
+        require BASE_DIR . '/src/View/smtp_settings.php';
+        $pageBody    = ob_get_clean();
+        $pageTitle   = 'SMTP設定';
+        $activePage  = 'smtp-settings';
+        $breadcrumbs = [
+            ['label' => 'ダッシュボード', 'url' => 'index.php?page=dashboard'],
+            ['label' => 'システム管理',  'url' => 'index.php?page=db-migrate'],
+            ['label' => 'SMTP設定'],
+        ];
+        require BASE_DIR . '/src/View/layout.php';
+    }
+
+    // ── SMTP設定保存 ──────────────────────────────────────────────────────────
+    public function smtpSettingsSave(): void
+    {
+        Auth::requireSuperAdmin();
+        header('Content-Type: application/json');
+
+        if (!Auth::verifyCsrf($_POST['_csrf'] ?? '')) {
+            http_response_code(403); exit('CSRF error');
+        }
+
+        $keys = [
+            'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass',
+            'smtp_encryption', 'smtp_from_email', 'smtp_from_name',
+        ];
+
+        foreach ($keys as $key) {
+            $val = trim($_POST[$key] ?? '');
+            $st  = $this->db->prepare(
+                "INSERT INTO settings (`key`,`value`) VALUES (?,?)
+                 ON DUPLICATE KEY UPDATE `value`=VALUES(`value`)"
+            );
+            $st->execute([$key, $val]);
+        }
+
+        echo json_encode(['success' => true, 'message' => 'SMTP設定を保存しました。']);
+    }
+
+    // ── SMTPテストメール ──────────────────────────────────────────────────────
+    public function smtpTest(): void
+    {
+        Auth::requireSuperAdmin();
+        header('Content-Type: application/json');
+
+        if (!Auth::verifyCsrf($_POST['_csrf'] ?? '')) {
+            http_response_code(403); exit;
+        }
+
+        $to = trim($_POST['to'] ?? '');
+        if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
+            echo json_encode(['success' => false, 'message' => '有効なメールアドレスを入力してください。']);
+            return;
+        }
+
+        try {
+            MailService::sendTest($to);
+            echo json_encode(['success' => true, 'message' => 'テストメールを送信しました。']);
+        } catch (\Throwable $e) {
+            echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+        }
+    }
+
     // ── Helpers ─────────────────────────────────────────────────────────────
     private function getSupportedCurrencies(): array
     {

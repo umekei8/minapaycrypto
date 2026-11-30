@@ -44,8 +44,11 @@ declare(strict_types=1);
     <div class="card-header">
       <span style="font-weight:600">SQLを実行</span>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn btn-primary btn-sm" onclick="loadPreset('migrate_v4')">
-          migrate_v4 を読み込む ★
+        <button class="btn btn-primary btn-sm" onclick="loadPreset('migrate_v5')">
+          migrate_v5 を読み込む ★
+        </button>
+        <button class="btn btn-secondary btn-sm" onclick="loadPreset('migrate_v4')">
+          migrate_v4 を読み込む
         </button>
         <button class="btn btn-secondary btn-sm" onclick="loadPreset('migrate_v3')">
           migrate_v3 を読み込む
@@ -114,6 +117,47 @@ CREATE TABLE IF NOT EXISTS ...;"></textarea>
 
 <script>
 const SQL_PRESETS = {
+  migrate_v5: `-- migrate_v5: Settlement management tables (精算管理)
+-- ① Invoice table (one row per merchant per billing month)
+CREATE TABLE IF NOT EXISTS \`settlement_invoices\` (
+  \`id\`                 INT           NOT NULL AUTO_INCREMENT,
+  \`invoice_no\`         VARCHAR(30)   NOT NULL COMMENT 'INV-YYYYMM-NNN',
+  \`merchant_id\`        INT           NOT NULL,
+  \`billing_period\`     CHAR(7)       NOT NULL COMMENT 'YYYY-MM',
+  \`total_sales_jpy\`    BIGINT        NOT NULL DEFAULT 0 COMMENT 'Total crypto sales in JPY',
+  \`fee_percent\`        DECIMAL(5,2)  NOT NULL DEFAULT 5.00 COMMENT 'Operator fee rate applied',
+  \`invoice_amount_jpy\` BIGINT        NOT NULL DEFAULT 0 COMMENT 'Fee billed to merchant in JPY',
+  \`tx_count\`           INT           NOT NULL DEFAULT 0 COMMENT 'Number of completed payments',
+  \`tts_rate_json\`      TEXT          NULL COMMENT 'TTS rate snapshot at invoice generation (JSON)',
+  \`due_date\`           DATE          NULL,
+  \`status\`             ENUM('unpaid','partial','paid','overdue','cancelled') NOT NULL DEFAULT 'unpaid',
+  \`notified_at\`        DATETIME      NULL COMMENT 'Invoice email sent at',
+  \`paid_at\`            DATETIME      NULL COMMENT 'Fully paid at',
+  \`created_at\`         DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  \`updated_at\`         DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (\`id\`),
+  UNIQUE KEY uq_invoice_no (\`invoice_no\`),
+  UNIQUE KEY uq_merchant_period (\`merchant_id\`, \`billing_period\`),
+  INDEX idx_status (\`status\`),
+  INDEX idx_billing_period (\`billing_period\`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ② Receipt table (payment receipts / 消し込み records)
+CREATE TABLE IF NOT EXISTS \`settlement_receipts\` (
+  \`id\`             INT           NOT NULL AUTO_INCREMENT,
+  \`invoice_id\`     INT           NOT NULL,
+  \`amount_jpy\`     BIGINT        NOT NULL COMMENT 'Amount received in JPY',
+  \`payment_method\` ENUM('bank_transfer','cash','credit_card','other') NOT NULL DEFAULT 'bank_transfer',
+  \`reference\`      VARCHAR(255)  NULL COMMENT 'Bank transfer reference number etc.',
+  \`received_at\`    DATE          NOT NULL,
+  \`note\`           TEXT          NULL,
+  \`created_by\`     INT           NULL COMMENT 'Admin user id who recorded this',
+  \`created_at\`     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (\`id\`),
+  INDEX idx_invoice (\`invoice_id\`),
+  INDEX idx_received_at (\`received_at\`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`,
+
   migrate_v4: `-- migrate_v4: Agency & Merchant cashback system
 -- ① 代理店テーブル
 CREATE TABLE IF NOT EXISTS \`agents\` (

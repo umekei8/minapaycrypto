@@ -73,21 +73,26 @@ $icons = [
     'settings'  => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
     'user'      => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
     'menu'      => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6"  x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>',
-    'db'        => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>',
+    'db'         => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>',
+    'settlement' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>',
+    'agents'     => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/><circle cx="20" cy="8" r="2"/><path d="M22 14c1 1 2 2.5 2 4"/></svg>',
+    'mail'       => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>',
 ];
 
 // Build navigation — super admin sees extra items
 $isSuperAdmin = Auth::isSuperAdmin();
 
 $nav = [
-    ['page'=>'dashboard', 'icon'=>'dashboard', 'label'=>'ダッシュボード'],
-    ['page'=>'payments',  'icon'=>'payments',  'label'=>'決済管理'],
-    ['page'=>'merchants', 'icon'=>'merchants', 'label'=>'加盟店管理'],
-    ['page'=>'rates',     'icon'=>'rates',     'label'=>'為替レート'],
-    ['page'=>'analytics', 'icon'=>'analytics', 'label'=>'マーケティング分析'],
-    ['page'=>'wallets',   'icon'=>'wallets',   'label'=>'ウォレット管理'],
-    ['page'=>'admins',    'icon'=>'admins',    'label'=>'担当者管理'],
-    ['page'=>'settings',  'icon'=>'settings',  'label'=>'設定'],
+    ['page'=>'dashboard',  'icon'=>'dashboard', 'label'=>'ダッシュボード'],
+    ['page'=>'payments',   'icon'=>'payments',  'label'=>'決済管理'],
+    ['page'=>'merchants',  'icon'=>'merchants', 'label'=>'加盟店管理'],
+    ['page'=>'settlement', 'icon'=>'settlement','label'=>'精算管理'],
+    ['page'=>'agents',     'icon'=>'agents',    'label'=>'代理店管理'],
+    ['page'=>'rates',      'icon'=>'rates',     'label'=>'為替レート'],
+    ['page'=>'analytics',  'icon'=>'analytics', 'label'=>'マーケティング分析'],
+    ['page'=>'wallets',    'icon'=>'wallets',   'label'=>'ウォレット管理'],
+    ['page'=>'admins',     'icon'=>'admins',    'label'=>'担当者管理'],
+    ['page'=>'settings',   'icon'=>'settings',  'label'=>'設定'],
 ];
 
 // DB migrate link only for super admin — appended below nav list
@@ -141,6 +146,12 @@ $nav = [
       <a href="index.php?page=db-migrate">
         <span class="nav-icon"><?= $icons['db'] ?></span>
         DBマイグレーション
+      </a>
+    </li>
+    <li class="nav-item <?= $activePage === 'smtp-settings' ? 'active' : '' ?>">
+      <a href="index.php?page=smtp-settings">
+        <span class="nav-icon"><?= $icons['mail'] ?></span>
+        SMTP設定
       </a>
     </li>
   </ul>
