@@ -1,0 +1,387 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * AgentController — 代理店管理
+ *
+ * Ranks:
+ *   L1 ベーシック    / L2 スタンダード / L3 プレミアム
+ *   L4 エグゼクティブ / L5 マスター
+ *
+ * Reward types:
+ *   ① terminal_reward   — 端末販売報酬 (one-time per device)
+ *   ② monthly_commission — 継続報酬 (% of merchant monthly jpy volume)
+ *   ③ referral_reward   — 代理店紹介報酬 (% of joinee's 加盟金)
+ */
+class AgentController
+{
+    private \PDO $db;
+
+    // Rank master data (matches DB enum)
+    public const RANKS = [
+        'L1' => [
+            'label'              => 'L1 ベーシック',
+            'admission_fee'      => 0,
+            'monthly_fee'        => 3000,
+            'terminal_reward'    => 20000,
+            'commission_rate'    => 0.20,   // %
+            'referral_rate'      => 5.0,    // %
+        ],
+        'L2' => [
+            'label'              => 'L2 スタンダード',
+            'admission_fee'      => 398000,
+            'monthly_fee'        => 10000,
+            'terminal_reward'    => 30000,
+            'commission_rate'    => 0.40,
+            'referral_rate'      => 6.0,
+        ],
+        'L3' => [
+            'label'              => 'L3 プレミアム',
+            'admission_fee'      => 980000,
+            'monthly_fee'        => 30000,
+            'terminal_reward'    => 40000,
+            'commission_rate'    => 0.60,
+            'referral_rate'      => 7.0,
+        ],
+        'L4' => [
+            'label'              => 'L4 エグゼクティブ',
+            'admission_fee'      => 5000000,
+            'monthly_fee'        => 50000,
+            'terminal_reward'    => 50000,
+            'commission_rate'    => 0.80,
+            'referral_rate'      => 8.0,
+        ],
+        'L5' => [
+            'label'              => 'L5 マスター',
+            'admission_fee'      => 10000000,
+            'monthly_fee'        => 0,
+            'terminal_reward'    => 60000,
+            'commission_rate'    => 1.00,
+            'referral_rate'      => 10.0,
+        ],
+    ];
+
+    public function __construct()
+    {
+        $this->db = Database::getInstance();
+    }
+
+    // ── 一覧 ───────────────────────────────────────────────────────────────
+    public function index(): void
+    {
+        $q      = trim($_GET['q'] ?? '');
+        $rank   = $_GET['rank'] ?? '';
+        $status = $_GET['status'] ?? '';
+        $page   = max(1, (int)($_GET['p'] ?? 1));
+        $limit  = 25;
+        $offset = ($page - 1) * $limit;
+
+        $where  = ['1=1'];
+        $params = [];
+        if ($q !== '') {
+            $where[]  = '(a.name LIKE ? OR a.email LIKE ? OR a.code LIKE ?)';
+            $params[] = "%{$q}%";
+            $params[] = "%{$q}%";
+            $params[] = "%{$q}%";
+        }
+        if ($rank !== '') {
+            $where[]  = 'a.rank = ?';
+            $params[] = $rank;
+        }
+        if ($status !== '') {
+            $where[]  = 'a.status = ?';
+            $params[] = $status;
+        }
+        $whereStr = implode(' AND ', $where);
+
+        $total = $this->db->prepare("SELECT COUNT(*) FROM agents a WHERE {$whereStr}");
+        $total->execute($params);
+        $totalCount = (int)$total->fetchColumn();
+
+        $st = $this->db->prepare(
+            "SELECT a.*,
+                    p.name AS parent_name,
+                    (SELECT COUNT(*) FROM merchants m WHERE m.agent_id=a.id AND m.status='active') AS merchant_count,
+                    (SELECT COUNT(*) FROM devices d JOIN merchants m ON m.id=d.merchant_id WHERE m.agent_id=a.id AND d.status='active') AS device_count
+             FROM agents a
+             LEFT JOIN agents p ON p.id = a.parent_agent_id
+             WHERE {$whereStr}
+             ORDER BY a.created_at DESC
+             LIMIT {$limit} OFFSET {$offset}"
+        );
+        $st->execute($params);
+        $agents = $st->fetchAll();
+
+        $totalPages = max(1, (int)ceil($totalCount / $limit));
+        $ranks      = self::RANKS;
+
+        ob_start();
+        require BASE_DIR . '/src/View/agents.php';
+        $pageBody    = ob_get_clean();
+        $pageTitle   = '代理店管理';
+        $activePage  = 'agents';
+        $breadcrumbs = [
+            ['label' => 'ダッシュボード', 'url' => 'index.php?page=dashboard'],
+            ['label' => '代理店管理'],
+        ];
+        require BASE_DIR . '/src/View/layout.php';
+    }
+
+    // ── 詳細 ───────────────────────────────────────────────────────────────
+    public function detail(): void
+    {
+        $id    = (int)($_GET['id'] ?? 0);
+        $agent = $this->findOrAbort($id);
+
+        // 紹介加盟店
+        $stM = $this->db->prepare(
+            "SELECT m.id, m.name, m.code, m.status, m.created_at,
+                    (SELECT SUM(amount_jpy) FROM payments WHERE merchant_id=m.id AND status='confirmed') AS total_jpy
+             FROM merchants m WHERE m.agent_id=? ORDER BY m.created_at DESC"
+        );
+        $stM->execute([$id]);
+        $merchants = $stM->fetchAll();
+
+        // 端末販売報酬履歴
+        $stT = $this->db->prepare(
+            "SELECT atr.*, d.name AS device_name, m.name AS merchant_name
+             FROM agent_terminal_rewards atr
+             JOIN devices d ON d.id = atr.device_id
+             JOIN merchants m ON m.id = atr.merchant_id
+             WHERE atr.agent_id=? ORDER BY atr.created_at DESC LIMIT 50"
+        );
+        $stT->execute([$id]);
+        $terminalRewards = $stT->fetchAll();
+
+        // 継続報酬履歴（直近12ヶ月）
+        $stC = $this->db->prepare(
+            "SELECT amc.*, m.name AS merchant_name
+             FROM agent_monthly_commissions amc
+             JOIN merchants m ON m.id = amc.merchant_id
+             WHERE amc.agent_id=? ORDER BY amc.year_month DESC LIMIT 60"
+        );
+        $stC->execute([$id]);
+        $commissions = $stC->fetchAll();
+
+        // 代理店紹介報酬履歴
+        $stR = $this->db->prepare(
+            "SELECT arr.*, c.name AS child_name
+             FROM agent_referral_rewards arr
+             JOIN agents c ON c.id = arr.child_agent_id
+             WHERE arr.agent_id=? ORDER BY arr.created_at DESC LIMIT 30"
+        );
+        $stR->execute([$id]);
+        $referralRewards = $stR->fetchAll();
+
+        // 紹介した代理店
+        $stCh = $this->db->prepare(
+            "SELECT id, name, code, rank, status, created_at FROM agents WHERE parent_agent_id=? ORDER BY created_at DESC"
+        );
+        $stCh->execute([$id]);
+        $childAgents = $stCh->fetchAll();
+
+        $ranks = self::RANKS;
+
+        ob_start();
+        require BASE_DIR . '/src/View/agent_detail.php';
+        $pageBody    = ob_get_clean();
+        $pageTitle   = '代理店詳細: ' . $agent['name'];
+        $activePage  = 'agents';
+        $breadcrumbs = [
+            ['label' => 'ダッシュボード', 'url' => 'index.php?page=dashboard'],
+            ['label' => '代理店管理',    'url' => 'index.php?page=agents'],
+            ['label' => $agent['name']],
+        ];
+        require BASE_DIR . '/src/View/layout.php';
+    }
+
+    // ── 新規作成 / 更新 ────────────────────────────────────────────────────
+    public function save(): void
+    {
+        if (!Auth::verifyCsrf($_POST['_csrf'] ?? '')) {
+            http_response_code(403); exit('CSRF error');
+        }
+        header('Content-Type: application/json');
+
+        $id   = (int)($_POST['id'] ?? 0);
+        $name = trim($_POST['name'] ?? '');
+        $email= trim($_POST['email'] ?? '');
+        $rank = $_POST['rank'] ?? 'L1';
+        $parentId = (int)($_POST['parent_agent_id'] ?? 0) ?: null;
+
+        if (!$name || !$email) {
+            echo json_encode(['success'=>false,'message'=>'名前とメールアドレスは必須です。']);
+            return;
+        }
+        if (!array_key_exists($rank, self::RANKS)) {
+            echo json_encode(['success'=>false,'message'=>'ランクが正しくありません。']);
+            return;
+        }
+
+        $fields = [
+            'name'            => $name,
+            'email'           => $email,
+            'phone'           => trim($_POST['phone'] ?? ''),
+            'company'         => trim($_POST['company'] ?? ''),
+            'rank'            => $rank,
+            'parent_agent_id' => $parentId,
+            'memo'            => trim($_POST['memo'] ?? ''),
+        ];
+
+        if ($id) {
+            $this->findOrAbort($id);
+            $set    = implode(', ', array_map(fn($k) => "`{$k}`=?", array_keys($fields)));
+            $values = array_values($fields);
+            $values[] = $id;
+            $this->db->prepare("UPDATE agents SET {$set}, updated_at=NOW() WHERE id=?")->execute($values);
+            echo json_encode(['success'=>true,'message'=>'代理店情報を更新しました。','id'=>$id]);
+        } else {
+            // 紹介報酬を発生させる
+            $fields['code']   = $this->generateCode();
+            $fields['status'] = 'active';
+            $cols  = implode(',', array_map(fn($k) => "`{$k}`", array_keys($fields)));
+            $phs   = implode(',', array_fill(0, count($fields), '?'));
+            $this->db->prepare("INSERT INTO agents ({$cols}) VALUES ({$phs})")->execute(array_values($fields));
+            $newId = (int)$this->db->lastInsertId();
+
+            // 紹介報酬を記録
+            if ($parentId) {
+                $this->recordReferralReward($parentId, $newId, $rank);
+            }
+
+            echo json_encode(['success'=>true,'message'=>'代理店を登録しました。','id'=>$newId]);
+        }
+    }
+
+    // ── ステータス変更 ─────────────────────────────────────────────────────
+    public function toggleStatus(): void
+    {
+        if (!Auth::verifyCsrf($_POST['_csrf'] ?? '')) {
+            http_response_code(403); exit;
+        }
+        header('Content-Type: application/json');
+
+        $id     = (int)($_POST['id'] ?? 0);
+        $status = $_POST['status'] ?? '';
+        if (!in_array($status, ['active','suspended'], true)) {
+            echo json_encode(['success'=>false,'message'=>'不正なステータス']);
+            return;
+        }
+        $this->findOrAbort($id);
+        $this->db->prepare("UPDATE agents SET status=? WHERE id=?")->execute([$status, $id]);
+        echo json_encode(['success'=>true,'message'=>'ステータスを変更しました。']);
+    }
+
+    // ── 端末販売報酬を記録（MerchantControllerから呼ぶ用） ────────────────
+    public static function recordTerminalReward(int $agentId, int $deviceId, int $merchantId): void
+    {
+        $db   = Database::getInstance();
+        $rank = $db->prepare("SELECT rank FROM agents WHERE id=?")->execute([$agentId])
+                   ? $db->prepare("SELECT rank FROM agents WHERE id=?")->execute([$agentId]) : null;
+
+        $st = $db->prepare("SELECT rank FROM agents WHERE id=?");
+        $st->execute([$agentId]);
+        $row  = $st->fetch();
+        if (!$row) return;
+
+        $amount = self::RANKS[$row['rank']]['terminal_reward'] ?? 20000;
+
+        // 重複防止
+        $dup = $db->prepare("SELECT id FROM agent_terminal_rewards WHERE device_id=? AND agent_id=?");
+        $dup->execute([$deviceId, $agentId]);
+        if ($dup->fetch()) return;
+
+        $db->prepare(
+            "INSERT INTO agent_terminal_rewards (agent_id,device_id,merchant_id,amount,status)
+             VALUES (?,?,?,?,'pending')"
+        )->execute([$agentId, $deviceId, $merchantId, $amount]);
+    }
+
+    // ── 継続報酬を月次計算（cronまたは手動実行） ───────────────────────────
+    public function calcMonthlyCommissions(): void
+    {
+        Auth::requireSuperAdmin();
+        header('Content-Type: application/json');
+
+        $ym    = $_POST['year_month'] ?? date('Y-m', strtotime('-1 month')); // 先月分
+        $ymDay = $ym . '-01';
+
+        // 全アクティブ代理店の紹介加盟店取引を集計
+        $rows = $this->db->prepare(
+            "SELECT m.agent_id, m.id AS merchant_id,
+                    SUM(p.amount_jpy) AS total_jpy
+             FROM payments p
+             JOIN merchants m ON m.id = p.merchant_id
+             WHERE p.status='confirmed'
+               AND DATE_FORMAT(p.created_at,'%Y-%m') = ?
+               AND m.agent_id IS NOT NULL
+             GROUP BY m.agent_id, m.id"
+        );
+        $rows->execute([$ym]);
+        $data = $rows->fetchAll();
+
+        $count = 0;
+        foreach ($data as $r) {
+            $st = $this->db->prepare("SELECT rank FROM agents WHERE id=? AND status='active'");
+            $st->execute([$r['agent_id']]);
+            $agent = $st->fetch();
+            if (!$agent) continue;
+
+            $rate   = self::RANKS[$agent['rank']]['commission_rate'] ?? 0;
+            $amount = (int)round($r['total_jpy'] * $rate / 100);
+            if ($amount <= 0) continue;
+
+            // upsert
+            $dup = $this->db->prepare(
+                "SELECT id FROM agent_monthly_commissions WHERE agent_id=? AND merchant_id=? AND year_month=?"
+            );
+            $dup->execute([$r['agent_id'], $r['merchant_id'], $ym]);
+            if ($dup->fetch()) continue;
+
+            $this->db->prepare(
+                "INSERT INTO agent_monthly_commissions (agent_id,merchant_id,year_month,base_jpy,rate,amount,status)
+                 VALUES (?,?,?,?,?,?,'pending')"
+            )->execute([$r['agent_id'], $r['merchant_id'], $ym, $r['total_jpy'], $rate, $amount]);
+            $count++;
+        }
+
+        echo json_encode(['success'=>true,'message'=>"{$ym} の継続報酬を {$count} 件計算しました。"]);
+    }
+
+    // ── Helpers ─────────────────────────────────────────────────────────────
+    private function findOrAbort(int $id): array
+    {
+        $st = $this->db->prepare("SELECT * FROM agents WHERE id=?");
+        $st->execute([$id]);
+        $row = $st->fetch();
+        if (!$row) { http_response_code(404); exit('Agent not found'); }
+        return $row;
+    }
+
+    private function generateCode(): string
+    {
+        $row = $this->db->query(
+            "SELECT MAX(CAST(SUBSTRING(code,2) AS UNSIGNED)) AS n FROM agents WHERE code LIKE 'A%'"
+        )->fetch();
+        $n = (int)($row['n'] ?? 0) + 1;
+        return 'A' . str_pad((string)$n, 4, '0', STR_PAD_LEFT);
+    }
+
+    private function recordReferralReward(int $parentId, int $childId, string $childRank): void
+    {
+        $st = $this->db->prepare("SELECT rank FROM agents WHERE id=?");
+        $st->execute([$parentId]);
+        $parent = $st->fetch();
+        if (!$parent) return;
+
+        $rate        = self::RANKS[$parent['rank']]['referral_rate'] ?? 5.0;
+        $admissionFee= self::RANKS[$childRank]['admission_fee']      ?? 0;
+        $amount      = (int)round($admissionFee * $rate / 100);
+        if ($amount <= 0) return;
+
+        $this->db->prepare(
+            "INSERT INTO agent_referral_rewards (agent_id,child_agent_id,child_rank,admission_fee,rate,amount,status)
+             VALUES (?,?,?,?,?,?,'pending')"
+        )->execute([$parentId, $childId, $childRank, $admissionFee, $rate, $amount]);
+    }
+}

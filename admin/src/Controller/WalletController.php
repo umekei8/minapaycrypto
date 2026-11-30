@@ -40,8 +40,12 @@ class WalletController
         ob_start();
         require BASE_DIR . '/src/View/wallets.php';
         $pageBody   = ob_get_clean();
-        $pageTitle  = 'ウォレット管理';
-        $activePage = 'wallets';
+        $pageTitle   = 'ウォレット管理';
+        $activePage  = 'wallets';
+        $breadcrumbs = [
+            ['label'=>'ダッシュボード','url'=>'index.php?page=dashboard'],
+            ['label'=>'ウォレット管理'],
+        ];
         require BASE_DIR . '/src/View/layout.php';
     }
 

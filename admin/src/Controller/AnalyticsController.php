@@ -116,8 +116,12 @@ class AnalyticsController
         ob_start();
         require BASE_DIR . '/src/View/analytics.php';
         $pageBody   = ob_get_clean();
-        $pageTitle  = '売上分析';
-        $activePage = 'analytics';
+        $pageTitle   = '売上分析';
+        $activePage  = 'analytics';
+        $breadcrumbs = [
+            ['label'=>'ダッシュボード','url'=>'index.php?page=dashboard'],
+            ['label'=>'マーケティング分析'],
+        ];
         require BASE_DIR . '/src/View/layout.php';
     }
 

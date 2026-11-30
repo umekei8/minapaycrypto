@@ -12,9 +12,54 @@
  */
 declare(strict_types=1);
 
-$pageTitle  = $pageTitle  ?? 'Admin';
-$activePage = $activePage ?? '';
-$adminName  = Auth::name();
+$pageTitle   = $pageTitle   ?? 'Admin';
+$activePage  = $activePage  ?? '';
+$adminName   = Auth::name();
+$breadcrumbs = $breadcrumbs ?? [];   // array of ['label'=>'...','url'=>'...'] + last item has no url
+
+/**
+ * Render a breadcrumb bar + optional back button.
+ * Usage in a view:
+ *   $breadcrumbs = [
+ *       ['label'=>'ダッシュボード','url'=>'index.php?page=dashboard'],
+ *       ['label'=>'加盟店管理',   'url'=>'index.php?page=merchants'],
+ *       ['label'=>$merchant['name']],   // ← current page (no url)
+ *   ];
+ */
+function renderBreadcrumb(array $crumbs): string {
+    if (empty($crumbs)) return '';
+    $back_svg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>';
+    $home_svg = '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+    $sep = '<span class="bc-sep">›</span>';
+    $html = '<nav class="breadcrumb-bar">';
+
+    // Back button — link to parent (second-to-last) if exists
+    $parent = count($crumbs) >= 2 ? $crumbs[count($crumbs)-2] : null;
+    if ($parent && !empty($parent['url'])) {
+        $html .= '<a href="'.htmlspecialchars($parent['url']).'" class="breadcrumb-back">'.$back_svg.'戻る</a>';
+        $html .= '<span class="bc-sep" style="margin:0 2px">|</span>';
+    }
+
+    foreach ($crumbs as $i => $c) {
+        if ($i === 0) {
+            // Home icon on first item
+            if (!empty($c['url'])) {
+                $html .= '<a href="'.htmlspecialchars($c['url']).'">'.$home_svg.' '.htmlspecialchars($c['label']).'</a>';
+            } else {
+                $html .= '<span class="bc-current">'.$home_svg.' '.htmlspecialchars($c['label']).'</span>';
+            }
+        } else {
+            $html .= $sep;
+            if (!empty($c['url'])) {
+                $html .= '<a href="'.htmlspecialchars($c['url']).'">'.htmlspecialchars($c['label']).'</a>';
+            } else {
+                $html .= '<span class="bc-current">'.htmlspecialchars($c['label']).'</span>';
+            }
+        }
+    }
+    $html .= '</nav>';
+    return $html;
+}
 
 // SVG icon definitions (Lucide-style, stroke-based)
 $icons = [
@@ -53,7 +98,7 @@ $nav = [
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?= htmlspecialchars($pageTitle) ?> — MinaPay Crypto Admin</title>
+<title><?= htmlspecialchars($pageTitle) ?> — みなペイ Crypto Admin</title>
 <link rel="stylesheet" href="/assets/css/style.css">
 </head>
 <body>
@@ -62,15 +107,15 @@ $nav = [
 <nav class="sidebar" id="sidebar">
   <!-- Logo -->
   <div class="sidebar-logo">
-    <img src="/assets/img/logo.svg"
-         alt="MinaPay Crypto"
+    <img src="/assets/img/logo.png"
+         alt="みなペイ Crypto"
          id="sb-logo-img"
-         style="max-height:36px;width:auto"
+         style="max-height:48px;width:auto;object-fit:contain"
          onerror="this.style.display='none'; document.getElementById('sb-logo-fallback').style.display='flex'">
     <div id="sb-logo-fallback" class="logo-text-fallback" style="display:none">
       <div class="logo-mark">₿</div>
       <div class="logo-name">
-        MinaPay
+        みなペイ
         <small>Crypto Admin</small>
       </div>
     </div>
@@ -117,7 +162,7 @@ $nav = [
       <?= $icons['menu'] ?>
     </button>
     <div class="topbar-logo">
-      <img src="/assets/img/logo.svg" alt="MinaPay Crypto" style="height:28px;width:auto"
+      <img src="/assets/img/logo.png" alt="みなペイ Crypto" style="height:36px;width:auto;object-fit:contain"
            onerror="this.style.display='none'">
     </div>
     <h1 class="page-title"><?= htmlspecialchars($pageTitle) ?></h1>
@@ -130,6 +175,10 @@ $nav = [
   <main class="content">
     <!-- Toast container -->
     <div id="toast-container"></div>
+
+    <?php if (!empty($breadcrumbs)): ?>
+    <?= renderBreadcrumb($breadcrumbs) ?>
+    <?php endif; ?>
 
     <?php if (isset($_SESSION['flash'])): ?>
     <div class="alert alert-<?= htmlspecialchars($_SESSION['flash']['type']) ?>" style="margin-bottom:16px">

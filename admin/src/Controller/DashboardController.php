@@ -79,8 +79,9 @@ class DashboardController
         ob_start();
         require BASE_DIR . '/src/View/dashboard.php';
         $pageBody   = ob_get_clean();
-        $pageTitle  = 'ダッシュボード';
-        $activePage = 'dashboard';
+        $pageTitle   = 'ダッシュボード';
+        $activePage  = 'dashboard';
+        $breadcrumbs = [['label'=>'ダッシュボード']];
         require BASE_DIR . '/src/View/layout.php';
     }
 

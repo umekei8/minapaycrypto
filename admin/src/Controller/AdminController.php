@@ -29,8 +29,12 @@ class AdminController
         ob_start();
         require BASE_DIR . '/src/View/admins.php';
         $pageBody   = ob_get_clean();
-        $pageTitle  = '担当者管理';
-        $activePage = 'admins';
+        $pageTitle   = '担当者管理';
+        $activePage  = 'admins';
+        $breadcrumbs = [
+            ['label'=>'ダッシュボード','url'=>'index.php?page=dashboard'],
+            ['label'=>'担当者管理'],
+        ];
         require BASE_DIR . '/src/View/layout.php';
     }
 
@@ -170,8 +174,13 @@ class AdminController
         ob_start();
         require BASE_DIR . '/src/View/db_migrate.php';
         $pageBody   = ob_get_clean();
-        $pageTitle  = 'DBマイグレーション';
-        $activePage = 'settings';
+        $pageTitle   = 'DBマイグレーション';
+        $activePage  = 'db-migrate';
+        $breadcrumbs = [
+            ['label'=>'ダッシュボード','url'=>'index.php?page=dashboard'],
+            ['label'=>'システム管理'],
+            ['label'=>'DBマイグレーション'],
+        ];
         require BASE_DIR . '/src/View/layout.php';
     }
 

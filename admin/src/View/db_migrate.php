@@ -43,9 +43,12 @@ declare(strict_types=1);
   <div class="card">
     <div class="card-header">
       <span style="font-weight:600">SQLを実行</span>
-      <div style="display:flex;gap:8px">
-        <button class="btn btn-primary btn-sm" onclick="loadPreset('migrate_v3')">
-          migrate_v3 を読み込む ★
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-primary btn-sm" onclick="loadPreset('migrate_v4')">
+          migrate_v4 を読み込む ★
+        </button>
+        <button class="btn btn-secondary btn-sm" onclick="loadPreset('migrate_v3')">
+          migrate_v3 を読み込む
         </button>
         <button class="btn btn-secondary btn-sm" onclick="loadPreset('migrate_v2')">
           migrate_v2 を読み込む
@@ -111,6 +114,99 @@ CREATE TABLE IF NOT EXISTS ...;"></textarea>
 
 <script>
 const SQL_PRESETS = {
+  migrate_v4: `-- migrate_v4: Agency & Merchant cashback system
+-- ① 代理店テーブル
+CREATE TABLE IF NOT EXISTS \`agents\` (
+  \`id\`              INT UNSIGNED   NOT NULL AUTO_INCREMENT,
+  \`code\`            VARCHAR(10)    NOT NULL UNIQUE COMMENT 'A0001形式',
+  \`name\`            VARCHAR(200)   NOT NULL,
+  \`email\`           VARCHAR(255)   NOT NULL,
+  \`phone\`           VARCHAR(30)    NULL,
+  \`company\`         VARCHAR(200)   NULL,
+  \`rank\`            ENUM('L1','L2','L3','L4','L5') NOT NULL DEFAULT 'L1',
+  \`parent_agent_id\` INT UNSIGNED   NULL COMMENT '紹介元代理店',
+  \`status\`          ENUM('active','suspended') NOT NULL DEFAULT 'active',
+  \`memo\`            TEXT           NULL,
+  \`created_at\`      DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  \`updated_at\`      DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (\`id\`),
+  INDEX idx_rank (\`rank\`),
+  INDEX idx_status (\`status\`),
+  INDEX idx_parent (\`parent_agent_id\`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ② merchantsテーブルに代理店IDを追加
+ALTER TABLE \`merchants\`
+  ADD COLUMN IF NOT EXISTS \`agent_id\` INT UNSIGNED NULL COMMENT '紹介代理店ID' AFTER \`memo\`;
+
+-- ③ 端末販売報酬テーブル（端末1台登録ごとに1回）
+CREATE TABLE IF NOT EXISTS \`agent_terminal_rewards\` (
+  \`id\`          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  \`agent_id\`    INT UNSIGNED NOT NULL,
+  \`device_id\`   INT UNSIGNED NOT NULL,
+  \`merchant_id\` INT UNSIGNED NOT NULL,
+  \`amount\`      INT          NOT NULL COMMENT '報酬額(円)',
+  \`status\`      ENUM('pending','paid') NOT NULL DEFAULT 'pending',
+  \`paid_at\`     DATETIME NULL,
+  \`created_at\`  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (\`id\`),
+  UNIQUE KEY uq_device_agent (\`device_id\`,\`agent_id\`),
+  INDEX idx_agent (\`agent_id\`),
+  INDEX idx_status (\`status\`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ④ 継続報酬テーブル（月次・加盟店別）
+CREATE TABLE IF NOT EXISTS \`agent_monthly_commissions\` (
+  \`id\`          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  \`agent_id\`    INT UNSIGNED NOT NULL,
+  \`merchant_id\` INT UNSIGNED NOT NULL,
+  \`year_month\`  CHAR(7)      NOT NULL COMMENT 'YYYY-MM',
+  \`base_jpy\`    BIGINT       NOT NULL COMMENT '対象月の決済総額(円)',
+  \`rate\`        DECIMAL(5,2) NOT NULL COMMENT '継続報酬率(%)',
+  \`amount\`      INT          NOT NULL COMMENT '報酬額(円)',
+  \`status\`      ENUM('pending','paid') NOT NULL DEFAULT 'pending',
+  \`paid_at\`     DATETIME NULL,
+  \`created_at\`  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (\`id\`),
+  UNIQUE KEY uq_agent_merchant_month (\`agent_id\`,\`merchant_id\`,\`year_month\`),
+  INDEX idx_agent (\`agent_id\`),
+  INDEX idx_ym (\`year_month\`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ⑤ 代理店紹介報酬テーブル（新規代理店入会時1回）
+CREATE TABLE IF NOT EXISTS \`agent_referral_rewards\` (
+  \`id\`             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  \`agent_id\`       INT UNSIGNED NOT NULL COMMENT '報酬受取代理店',
+  \`child_agent_id\` INT UNSIGNED NOT NULL COMMENT '入会した代理店',
+  \`child_rank\`     ENUM('L1','L2','L3','L4','L5') NOT NULL,
+  \`admission_fee\`  INT          NOT NULL COMMENT '入会金(円)',
+  \`rate\`           DECIMAL(5,2) NOT NULL COMMENT '紹介報酬率(%)',
+  \`amount\`         INT          NOT NULL COMMENT '報酬額(円)',
+  \`status\`         ENUM('pending','paid') NOT NULL DEFAULT 'pending',
+  \`paid_at\`        DATETIME NULL,
+  \`created_at\`     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (\`id\`),
+  UNIQUE KEY uq_child (\`child_agent_id\`),
+  INDEX idx_agent (\`agent_id\`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ⑥ 加盟店キャッシュバックテーブル（月次）
+CREATE TABLE IF NOT EXISTS \`merchant_cashback\` (
+  \`id\`             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  \`merchant_id\`    INT UNSIGNED NOT NULL,
+  \`year_month\`     CHAR(7)      NOT NULL COMMENT 'YYYY-MM',
+  \`tx_count\`       INT          NOT NULL COMMENT '月内決済件数',
+  \`rate\`           DECIMAL(5,2) NOT NULL COMMENT 'キャッシュバック率(%)',
+  \`base_jpy\`       BIGINT       NOT NULL COMMENT '対象月の決済総額(円)',
+  \`amount\`         INT          NOT NULL COMMENT 'キャッシュバック額(円)',
+  \`status\`         ENUM('pending','paid','skipped') NOT NULL DEFAULT 'pending',
+  \`paid_at\`        DATETIME NULL,
+  \`created_at\`     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (\`id\`),
+  UNIQUE KEY uq_merchant_month (\`merchant_id\`,\`year_month\`),
+  INDEX idx_status (\`status\`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`,
+
   migrate_v3: `-- migrate_v3: Add viewer role + operator wallet settings keys
 ALTER TABLE \`admins\`
   MODIFY COLUMN \`role\` ENUM('super','admin','viewer') NOT NULL DEFAULT 'admin';

@@ -55,8 +55,12 @@ class PaymentController
         ob_start();
         require BASE_DIR . '/src/View/payments.php';
         $pageBody   = ob_get_clean();
-        $pageTitle  = '決済一覧';
-        $activePage = 'payments';
+        $pageTitle   = '決済一覧';
+        $activePage  = 'payments';
+        $breadcrumbs = [
+            ['label'=>'ダッシュボード','url'=>'index.php?page=dashboard'],
+            ['label'=>'決済管理'],
+        ];
         require BASE_DIR . '/src/View/layout.php';
     }
 

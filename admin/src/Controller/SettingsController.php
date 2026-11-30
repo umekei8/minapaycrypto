@@ -20,8 +20,12 @@ class SettingsController
         ob_start();
         require BASE_DIR . '/src/View/rates.php';
         $pageBody   = ob_get_clean();
-        $pageTitle  = '為替レート';
-        $activePage = 'rates';
+        $pageTitle   = '為替レート';
+        $activePage  = 'rates';
+        $breadcrumbs = [
+            ['label'=>'ダッシュボード','url'=>'index.php?page=dashboard'],
+            ['label'=>'為替レート'],
+        ];
         require BASE_DIR . '/src/View/layout.php';
     }
 
@@ -36,8 +40,12 @@ class SettingsController
         ob_start();
         require BASE_DIR . '/src/View/settings.php';
         $pageBody   = ob_get_clean();
-        $pageTitle  = '設定';
-        $activePage = 'settings';
+        $pageTitle   = '設定';
+        $activePage  = 'settings';
+        $breadcrumbs = [
+            ['label'=>'ダッシュボード','url'=>'index.php?page=dashboard'],
+            ['label'=>'設定'],
+        ];
         require BASE_DIR . '/src/View/layout.php';
     }
 

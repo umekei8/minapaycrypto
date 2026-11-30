@@ -61,9 +61,13 @@ class MerchantController
 
         ob_start();
         require BASE_DIR . '/src/View/merchants.php';
-        $pageBody   = ob_get_clean();
-        $pageTitle  = '加盟店管理';
-        $activePage = 'merchants';
+        $pageBody    = ob_get_clean();
+        $pageTitle   = '加盟店管理';
+        $activePage  = 'merchants';
+        $breadcrumbs = [
+            ['label'=>'ダッシュボード','url'=>'index.php?page=dashboard'],
+            ['label'=>'加盟店管理'],
+        ];
         require BASE_DIR . '/src/View/layout.php';
     }
 
@@ -89,9 +93,14 @@ class MerchantController
 
         ob_start();
         require BASE_DIR . '/src/View/merchant_detail.php';
-        $pageBody   = ob_get_clean();
-        $pageTitle  = '加盟店詳細: ' . $merchant['name'];
-        $activePage = 'merchants';
+        $pageBody    = ob_get_clean();
+        $pageTitle   = '加盟店詳細: ' . $merchant['name'];
+        $activePage  = 'merchants';
+        $breadcrumbs = [
+            ['label'=>'ダッシュボード','url'=>'index.php?page=dashboard'],
+            ['label'=>'加盟店管理',    'url'=>'index.php?page=merchants'],
+            ['label'=>$merchant['name']],
+        ];
         require BASE_DIR . '/src/View/layout.php';
     }
 
