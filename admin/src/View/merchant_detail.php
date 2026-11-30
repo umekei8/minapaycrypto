@@ -342,6 +342,111 @@ $si = $statusLabels[$merchant['status']] ?? ['label'=>$merchant['status'],'class
   </div>
 </div>
 
+<!-- ── 加盟店情報編集モーダル ──────────────────────── -->
+<div id="edit-modal" class="modal" hidden>
+  <div class="modal-backdrop" onclick="document.getElementById('edit-modal').hidden=true"></div>
+  <div class="modal-box" style="max-width:640px">
+    <div class="modal-header">
+      <h3 id="edit-modal-title">加盟店情報を編集</h3>
+      <button class="modal-close" onclick="document.getElementById('edit-modal').hidden=true">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="edit-form">
+        <input type="hidden" name="_csrf" value="<?= Auth::csrfToken() ?>">
+        <input type="hidden" name="id" value="<?= $merchant['id'] ?>">
+        <input type="hidden" name="edit_tab" id="edit-tab-input" value="info">
+
+        <!-- 基本情報 -->
+        <div id="edit-section-info">
+          <div class="form-row">
+            <div class="form-group">
+              <label>加盟店名 <span class="req">*</span></label>
+              <input type="text" name="name" id="ed-name" required value="<?= htmlspecialchars($merchant['name']) ?>">
+            </div>
+            <div class="form-group">
+              <label>フリガナ</label>
+              <input type="text" name="name_kana" id="ed-name-kana" value="<?= htmlspecialchars($merchant['name_kana'] ?? '') ?>">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>事業者区分</label>
+              <select name="business_type" id="ed-business-type">
+                <option value="individual" <?= ($merchant['business_type'] ?? '') === 'individual' ? 'selected' : '' ?>>個人事業主</option>
+                <option value="corporation" <?= ($merchant['business_type'] ?? '') === 'corporation' ? 'selected' : '' ?>>法人</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>代表者名</label>
+              <input type="text" name="representative" id="ed-rep" value="<?= htmlspecialchars($merchant['representative'] ?? '') ?>">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>メールアドレス <span class="req">*</span></label>
+              <input type="email" name="email" id="ed-email" required value="<?= htmlspecialchars($merchant['email']) ?>">
+            </div>
+            <div class="form-group">
+              <label>電話番号</label>
+              <input type="tel" name="phone" id="ed-phone" value="<?= htmlspecialchars($merchant['phone'] ?? '') ?>">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group" style="flex:0 0 140px">
+              <label>郵便番号</label>
+              <input type="text" name="postal_code" id="ed-postal" value="<?= htmlspecialchars($merchant['postal_code'] ?? '') ?>" placeholder="123-4567">
+            </div>
+            <div class="form-group">
+              <label>住所</label>
+              <input type="text" name="address" id="ed-address" value="<?= htmlspecialchars($merchant['address'] ?? '') ?>">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Webサイト</label>
+              <input type="url" name="website" id="ed-website" value="<?= htmlspecialchars($merchant['website'] ?? '') ?>" placeholder="https://">
+            </div>
+            <div class="form-group">
+              <label>業種</label>
+              <input type="text" name="business_category" id="ed-category" value="<?= htmlspecialchars($merchant['business_category'] ?? '') ?>">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>メモ</label>
+            <textarea name="memo" id="ed-memo" rows="3"><?= htmlspecialchars($merchant['memo'] ?? '') ?></textarea>
+          </div>
+        </div>
+
+        <!-- 契約条件（契約タブから開いた場合） -->
+        <div id="edit-section-contract" style="display:none">
+          <div class="form-row">
+            <div class="form-group">
+              <label>手数料率 (%)</label>
+              <input type="number" name="fee_percent" id="ed-fee" step="0.01" min="0" max="100" value="<?= number_format((float)$merchant['fee_percent'], 2) ?>">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>契約開始日</label>
+              <input type="date" name="contract_start" id="ed-contract-start" value="<?= htmlspecialchars($merchant['contract_start'] ?? '') ?>">
+            </div>
+            <div class="form-group">
+              <label>契約終了日</label>
+              <input type="date" name="contract_end" id="ed-contract-end" value="<?= htmlspecialchars($merchant['contract_end'] ?? '') ?>">
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-danger btn-sm" onclick="deleteMerchant(<?= $merchant['id'] ?>)" style="margin-right:auto">🗑 削除</button>
+          <button type="button" class="btn btn-outline" onclick="document.getElementById('edit-modal').hidden=true">キャンセル</button>
+          <button type="submit" class="btn btn-primary">保存する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
 <!-- ── 端末モーダル ───────────────────────────────── -->
 <div id="device-modal" class="modal" hidden>
   <div class="modal-backdrop" onclick="document.getElementById('device-modal').hidden=true"></div>
@@ -478,9 +583,56 @@ document.getElementById('device-form').addEventListener('submit', async e => {
   } finally { btn.disabled = false; }
 });
 
-// ── 編集モーダル（情報タブ / 契約タブへのジャンプ）
+// ── 編集モーダル（情報タブ / 契約タブ）
 function openEditModal(m, tab) {
-  // 一覧ページのモーダル関数が必要なので、一覧ページへの簡易リンク
-  window.location.href = `?page=merchants`;
+  const modal  = document.getElementById('edit-modal');
+  const isInfo = !tab || tab === 'info';
+
+  document.getElementById('edit-modal-title').textContent =
+    isInfo ? '加盟店情報を編集' : '契約条件を編集';
+  document.getElementById('edit-tab-input').value = tab || 'info';
+
+  // セクション切替
+  document.getElementById('edit-section-info').style.display     = isInfo ? '' : 'none';
+  document.getElementById('edit-section-contract').style.display = isInfo ? 'none' : '';
+
+  if (isInfo && m) {
+    document.getElementById('ed-name').value         = m.name         ?? '';
+    document.getElementById('ed-name-kana').value    = m.name_kana    ?? '';
+    document.getElementById('ed-business-type').value= m.business_type ?? 'individual';
+    document.getElementById('ed-rep').value          = m.representative ?? '';
+    document.getElementById('ed-email').value        = m.email        ?? '';
+    document.getElementById('ed-phone').value        = m.phone        ?? '';
+    document.getElementById('ed-postal').value       = m.postal_code  ?? '';
+    document.getElementById('ed-address').value      = m.address      ?? '';
+    document.getElementById('ed-website').value      = m.website      ?? '';
+    document.getElementById('ed-category').value     = m.business_category ?? '';
+    document.getElementById('ed-memo').value         = m.memo         ?? '';
+  }
+  if (!isInfo && m) {
+    document.getElementById('ed-fee').value            = parseFloat(m.fee_percent   || '0').toFixed(2);
+    document.getElementById('ed-contract-start').value = m.contract_start ?? '';
+    document.getElementById('ed-contract-end').value   = m.contract_end   ?? '';
+  }
+
+  modal.hidden = false;
 }
+
+document.getElementById('edit-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = e.target.querySelector('[type=submit]');
+  btn.disabled = true;
+  const data = new URLSearchParams(new FormData(e.target));
+  try {
+    const res  = await fetch('index.php?page=merchant-save', {method:'POST', body:data});
+    const json = await res.json();
+    showToast(json.message, json.success ? 'success' : 'error');
+    if (json.success) {
+      document.getElementById('edit-modal').hidden = true;
+      setTimeout(() => location.reload(), 1000);
+    }
+  } catch(err) {
+    showToast('保存に失敗しました', 'error');
+  } finally { btn.disabled = false; }
+});
 </script>

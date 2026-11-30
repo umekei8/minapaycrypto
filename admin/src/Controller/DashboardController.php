@@ -49,8 +49,8 @@ class DashboardController
             "
         )->fetch();
 
-        // --- Live exchange rates (3 sources averaged) ---
-        $rates = $this->fetchRates($supported);
+        // --- Live exchange rates (3 sources averaged via shared RateService) ---
+        $rates = RateService::fetchRates($supported);
 
         // --- Daily totals for sparkline (last 14 days) ---
         $daily = $db->query(
@@ -91,127 +91,5 @@ class DashboardController
         $row = $db->query("SELECT value FROM settings WHERE `key`='supported_currencies'")->fetch();
         $str = $row['value'] ?? 'BTC,ETH,XRP,USDT_ERC20,USDT_TRC20';
         return array_map('trim', explode(',', $str));
-    }
-
-    /**
-     * Fetch JPY rates from CoinGecko, Binance, and Kraken and return average.
-     * Returns ['BTC'=>['avg'=>7000000,'sources'=>[...]], ...]
-     */
-    private function fetchRates(array $currencies): array
-    {
-        $coinGeckoIds = [
-            'BTC'        => 'bitcoin',
-            'ETH'        => 'ethereum',
-            'XRP'        => 'ripple',
-            'USDT_ERC20' => 'tether',
-            'USDT_TRC20' => 'tether',
-            'SOL'        => 'solana',
-        ];
-
-        $binanceSymbols = [
-            'BTC'        => 'BTCJPY',
-            'ETH'        => 'ETHJPY',
-            'XRP'        => 'XRPJPY',
-            'USDT_ERC20' => null,
-            'USDT_TRC20' => null,
-            'SOL'        => 'SOLJPY',
-        ];
-
-        $results = [];
-
-        // CoinGecko (free, no key)
-        $ids = implode(',', array_unique(array_filter(
-            array_map(fn($c) => $coinGeckoIds[$c] ?? null, $currencies)
-        )));
-        $cgData = [];
-        if ($ids) {
-            $json = @file_get_contents(
-                "https://api.coingecko.com/api/v3/simple/price?ids={$ids}&vs_currencies=jpy",
-                false,
-                stream_context_create(['http' => ['timeout' => 5]])
-            );
-            if ($json) {
-                $cgData = json_decode($json, true) ?? [];
-            }
-        }
-
-        // Binance
-        $binanceData = [];
-        $json = @file_get_contents(
-            'https://api.binance.com/api/v3/ticker/price',
-            false,
-            stream_context_create(['http' => ['timeout' => 5]])
-        );
-        if ($json) {
-            $tickers = json_decode($json, true) ?? [];
-            foreach ($tickers as $t) {
-                $binanceData[$t['symbol']] = (float)$t['price'];
-            }
-        }
-
-        // Kraken (BTC=XBT, ETH, XRP, SOL vs JPY)
-        $krakenData = [];
-        $json = @file_get_contents(
-            'https://api.kraken.com/0/public/Ticker?pair=XBTJPY,ETHJPY,XRPJPY,SOLJPY',
-            false,
-            stream_context_create(['http' => ['timeout' => 5]])
-        );
-        if ($json) {
-            $kr = json_decode($json, true)['result'] ?? [];
-            foreach ($kr as $pair => $info) {
-                $krakenData[$pair] = (float)($info['c'][0] ?? 0);
-            }
-        }
-
-        $krakenMap = [
-            'BTC' => 'XBTJPY',
-            'ETH' => 'ETHJPY',
-            'XRP' => 'XRPJPY',
-            'SOL' => 'SOLJPY',
-        ];
-
-        foreach ($currencies as $currency) {
-            $values  = [];
-            $sources = [];
-
-            // CoinGecko
-            $cgId = $coinGeckoIds[$currency] ?? null;
-            if ($cgId && isset($cgData[$cgId]['jpy'])) {
-                $v = (float)$cgData[$cgId]['jpy'];
-                if ($v > 0) { $values[] = $v; $sources[] = 'CoinGecko'; }
-            }
-
-            // Binance
-            $bSym = $binanceSymbols[$currency] ?? null;
-            if ($bSym && isset($binanceData[$bSym])) {
-                $v = $binanceData[$bSym];
-                if ($v > 0) { $values[] = $v; $sources[] = 'Binance'; }
-            }
-
-            // Kraken
-            $kSym = $krakenMap[$currency] ?? null;
-            if ($kSym && isset($krakenData[$kSym])) {
-                $v = $krakenData[$kSym];
-                if ($v > 0) { $values[] = $v; $sources[] = 'Kraken'; }
-            }
-
-            // USDT special: 1 USD ≈ JPY from Binance USDTJPY or fallback
-            if (in_array($currency, ['USDT_ERC20', 'USDT_TRC20']) && empty($values)) {
-                // Try USDTJPY on Binance
-                if (isset($binanceData['USDTJPY'])) {
-                    $v = $binanceData['USDTJPY'];
-                    if ($v > 0) { $values[] = $v; $sources[] = 'Binance'; }
-                }
-            }
-
-            $avg = $values ? array_sum($values) / count($values) : 0;
-            $results[$currency] = [
-                'avg'     => round($avg, 2),
-                'sources' => $sources,
-                'values'  => $values,
-            ];
-        }
-
-        return $results;
     }
 }

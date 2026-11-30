@@ -25,7 +25,7 @@ spl_autoload_register(function (string $class): void {
         return;
     }
     // Fall back to known subdirectories for bare class names
-    foreach (['Helper', 'Controller', 'Model'] as $sub) {
+    foreach (['Helper', 'Controller', 'Model', 'Service'] as $sub) {
         $file = BASE_DIR . '/src/' . $sub . '/' . $relative;
         if (file_exists($file)) {
             require_once $file;

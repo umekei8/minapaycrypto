@@ -14,7 +14,7 @@ class SettingsController
     public function rates(): void
     {
         $supported = $this->getSupportedCurrencies();
-        $rates     = $this->fetchMultiSourceRates($supported);
+        $rates     = RateService::fetchRates($supported);
         $markup    = (float)($this->getSetting('rate_markup_percent') ?? 1.0);
 
         ob_start();
@@ -84,109 +84,4 @@ class SettingsController
         return $r ? $r['value'] : null;
     }
 
-    public function fetchMultiSourceRates(array $currencies): array
-    {
-        $coinGeckoIds = [
-            'BTC'        => 'bitcoin',
-            'ETH'        => 'ethereum',
-            'XRP'        => 'ripple',
-            'USDT_ERC20' => 'tether',
-            'USDT_TRC20' => 'tether',
-            'SOL'        => 'solana',
-        ];
-        $binanceSymbols = [
-            'BTC' => 'BTCJPY', 'ETH' => 'ETHJPY',
-            'XRP' => 'XRPJPY', 'SOL' => 'SOLJPY',
-        ];
-        $krakenPairMap = [
-            'BTC' => 'XBTJPY', 'ETH' => 'ETHJPY',
-            'XRP' => 'XRPJPY', 'SOL' => 'SOLJPY',
-        ];
-
-        $ctx = stream_context_create(['http' => ['timeout' => 5, 'ignore_errors' => true]]);
-
-        // CoinGecko
-        $cgData = [];
-        $ids = implode(',', array_unique(array_filter(
-            array_map(fn($c) => $coinGeckoIds[$c] ?? null, $currencies)
-        )));
-        if ($ids) {
-            $json = @file_get_contents(
-                "https://api.coingecko.com/api/v3/simple/price?ids={$ids}&vs_currencies=jpy",
-                false, $ctx
-            );
-            if ($json) $cgData = json_decode($json, true) ?? [];
-        }
-
-        // Binance
-        $binanceData = [];
-        $json = @file_get_contents('https://api.binance.com/api/v3/ticker/price', false, $ctx);
-        if ($json) {
-            foreach (json_decode($json, true) ?? [] as $t) {
-                $binanceData[$t['symbol']] = (float)$t['price'];
-            }
-        }
-
-        // Kraken
-        $krakenData = [];
-        $pairs = implode(',', array_unique(array_filter(
-            array_map(fn($c) => $krakenPairMap[$c] ?? null, $currencies)
-        )));
-        if ($pairs) {
-            $json = @file_get_contents(
-                "https://api.kraken.com/0/public/Ticker?pair={$pairs}",
-                false, $ctx
-            );
-            if ($json) {
-                foreach (json_decode($json, true)['result'] ?? [] as $pair => $info) {
-                    $krakenData[$pair] = (float)($info['c'][0] ?? 0);
-                }
-            }
-        }
-
-        $results = [];
-        foreach ($currencies as $currency) {
-            $values  = [];
-            $sources = [];
-
-            // CoinGecko
-            $cgId = $coinGeckoIds[$currency] ?? null;
-            if ($cgId && isset($cgData[$cgId]['jpy']) && $cgData[$cgId]['jpy'] > 0) {
-                $values[] = (float)$cgData[$cgId]['jpy'];
-                $sources['CoinGecko'] = round((float)$cgData[$cgId]['jpy'], 2);
-            }
-
-            // Binance
-            $bSym = $binanceSymbols[$currency] ?? null;
-            if ($bSym && isset($binanceData[$bSym]) && $binanceData[$bSym] > 0) {
-                $values[] = $binanceData[$bSym];
-                $sources['Binance'] = round($binanceData[$bSym], 2);
-            }
-
-            // Kraken
-            $kSym = $krakenPairMap[$currency] ?? null;
-            if ($kSym && isset($krakenData[$kSym]) && $krakenData[$kSym] > 0) {
-                $values[] = $krakenData[$kSym];
-                $sources['Kraken'] = round($krakenData[$kSym], 2);
-            }
-
-            // USDT fallback: Binance USDTJPY
-            if (in_array($currency, ['USDT_ERC20', 'USDT_TRC20']) && empty($values)) {
-                if (isset($binanceData['USDTJPY']) && $binanceData['USDTJPY'] > 0) {
-                    $values[] = $binanceData['USDTJPY'];
-                    $sources['Binance(USDT)'] = round($binanceData['USDTJPY'], 2);
-                }
-            }
-
-            $avg = $values ? array_sum($values) / count($values) : 0;
-            $results[$currency] = [
-                'avg'          => round($avg, 2),
-                'sources'      => $sources,
-                'source_count' => count($values),
-                'fetched_at'   => date('H:i:s'),
-            ];
-        }
-
-        return $results;
-    }
 }

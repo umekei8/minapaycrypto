@@ -104,7 +104,6 @@ if (empty($periodData)): ?>
 <?php foreach ($rates as $currency => $rate):
   $meta = $currencyLabel[$currency] ?? ['icon'=>'?','name'=>$currency,'color'=>'#999'];
   $avg  = $rate['avg'];
-  $srcs = implode(' · ', $rate['sources']);
 ?>
   <div class="rate-card">
     <div class="rate-label">
@@ -115,7 +114,11 @@ if (empty($periodData)): ?>
       <?= $avg > 0 ? $fmtJpy($avg) : '—' ?>
     </div>
     <div class="rate-sources">
-      <?= $srcs ?: '取得失敗' ?>（平均 <?= count($rate['values']) ?> ソース）
+      <?php
+        // sources is assoc [name=>value]; implode the keys for display
+        $srcNames = is_array($rate['sources']) ? implode(' · ', array_keys($rate['sources'])) : '';
+      ?>
+      <?= $srcNames ?: '取得失敗' ?>（<?= (int)($rate['source_count'] ?? 0) ?> ソース平均）
     </div>
   </div>
 <?php endforeach; ?>
