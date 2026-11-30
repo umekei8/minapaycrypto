@@ -76,10 +76,43 @@ switch ($page) {
         (new MerchantController())->stats();
         break;
 
-    // Wallet management (inside merchant)
+    // Wallet management (operator settings + merchant wallets)
+    case 'wallets':
+        (new WalletController())->index();
+        break;
+    case 'wallet-save-operator':
+        header('Content-Type: application/json');
+        (new WalletController())->saveOperator();
+        break;
     case 'wallet-save':
         header('Content-Type: application/json');
         (new MerchantController())->saveWallet();
+        break;
+
+    // Sub-admin (staff) management
+    case 'admins':
+        (new AdminController())->index();
+        break;
+    case 'admin-save':
+        header('Content-Type: application/json');
+        (new AdminController())->save();
+        break;
+    case 'admin-toggle-status':
+        header('Content-Type: application/json');
+        (new AdminController())->toggleStatus();
+        break;
+    case 'admin-delete':
+        header('Content-Type: application/json');
+        (new AdminController())->delete();
+        break;
+
+    // DB migration runner (super admin only)
+    case 'db-migrate':
+        (new AdminController())->dbMigrate();
+        break;
+    case 'db-migrate-run':
+        header('Content-Type: application/json');
+        (new AdminController())->dbMigrateRun();
         break;
 
     // Device management (inside merchant)

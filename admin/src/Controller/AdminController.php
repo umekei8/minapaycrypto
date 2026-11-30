@@ -1,0 +1,248 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * AdminController
+ * - Sub-admin (staff) management  → GET  ?page=admins
+ * - Database migration runner     → GET  ?page=db-migrate
+ */
+class AdminController
+{
+    private \PDO $db;
+
+    public function __construct()
+    {
+        $this->db = Database::getInstance();
+    }
+
+    // ── Sub-admin list ──────────────────────────────────────────────────────
+    public function index(): void
+    {
+        Auth::require();
+
+        $admins = $this->db->query(
+            "SELECT id, name, email, role, status, last_login_at, created_at
+               FROM admins
+              ORDER BY role ASC, created_at ASC"
+        )->fetchAll();
+
+        ob_start();
+        require BASE_DIR . '/src/View/admins.php';
+        $pageBody   = ob_get_clean();
+        $pageTitle  = '担当者管理';
+        $activePage = 'admins';
+        require BASE_DIR . '/src/View/layout.php';
+    }
+
+    // ── Create / update sub-admin ───────────────────────────────────────────
+    public function save(): void
+    {
+        Auth::requireSuperAdmin();
+        header('Content-Type: application/json');
+
+        if (!Auth::verifyCsrf($_POST['_csrf'] ?? '')) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'CSRF error']);
+            exit;
+        }
+
+        $id    = (int)($_POST['id'] ?? 0);
+        $name  = trim($_POST['name'] ?? '');
+        $email = trim($_POST['email'] ?? '');
+        $role  = in_array($_POST['role'] ?? '', ['super', 'admin', 'viewer']) ? $_POST['role'] : 'admin';
+        $pw    = $_POST['password'] ?? '';
+
+        if (!$name || !$email) {
+            echo json_encode(['success' => false, 'message' => '名前とメールアドレスは必須です。']);
+            exit;
+        }
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            echo json_encode(['success' => false, 'message' => 'メールアドレスの形式が正しくありません。']);
+            exit;
+        }
+
+        try {
+            if ($id > 0) {
+                // Update existing
+                if ($pw !== '') {
+                    if (strlen($pw) < 8) {
+                        echo json_encode(['success' => false, 'message' => 'パスワードは8文字以上が必要です。']);
+                        exit;
+                    }
+                    $hash = password_hash($pw, PASSWORD_BCRYPT, ['cost' => 12]);
+                    $st = $this->db->prepare(
+                        "UPDATE admins SET name=?, email=?, role=?, password=? WHERE id=?"
+                    );
+                    $st->execute([$name, $email, $role, $hash, $id]);
+                } else {
+                    $st = $this->db->prepare(
+                        "UPDATE admins SET name=?, email=?, role=? WHERE id=?"
+                    );
+                    $st->execute([$name, $email, $role, $id]);
+                }
+                echo json_encode(['success' => true, 'message' => '担当者情報を更新しました。']);
+            } else {
+                // Create new
+                if (strlen($pw) < 8) {
+                    echo json_encode(['success' => false, 'message' => '初期パスワードは8文字以上が必要です。']);
+                    exit;
+                }
+                $hash = password_hash($pw, PASSWORD_BCRYPT, ['cost' => 12]);
+                $st = $this->db->prepare(
+                    "INSERT INTO admins (name, email, password, role, status) VALUES (?,?,?,?,'active')"
+                );
+                $st->execute([$name, $email, $hash, $role]);
+                echo json_encode(['success' => true, 'message' => '担当者を追加しました。']);
+            }
+        } catch (\PDOException $e) {
+            if (str_contains($e->getMessage(), 'Duplicate entry')) {
+                echo json_encode(['success' => false, 'message' => 'そのメールアドレスは既に使用されています。']);
+            } else {
+                echo json_encode(['success' => false, 'message' => 'DBエラー: ' . $e->getMessage()]);
+            }
+        }
+    }
+
+    // ── Toggle active / inactive ────────────────────────────────────────────
+    public function toggleStatus(): void
+    {
+        Auth::requireSuperAdmin();
+        header('Content-Type: application/json');
+
+        if (!Auth::verifyCsrf($_POST['_csrf'] ?? '')) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'CSRF error']);
+            exit;
+        }
+
+        $id = (int)($_POST['id'] ?? 0);
+
+        // Cannot deactivate yourself
+        if ($id === Auth::id()) {
+            echo json_encode(['success' => false, 'message' => '自分自身を無効化することはできません。']);
+            exit;
+        }
+
+        $st = $this->db->prepare("SELECT status FROM admins WHERE id=?");
+        $st->execute([$id]);
+        $admin = $st->fetch();
+        if (!$admin) {
+            echo json_encode(['success' => false, 'message' => '担当者が見つかりません。']);
+            exit;
+        }
+
+        $newStatus = $admin['status'] === 'active' ? 'inactive' : 'active';
+        $this->db->prepare("UPDATE admins SET status=? WHERE id=?")->execute([$newStatus, $id]);
+        $label = $newStatus === 'active' ? '有効' : '無効';
+        echo json_encode(['success' => true, 'message' => "担当者を{$label}にしました。", 'status' => $newStatus]);
+    }
+
+    // ── Delete sub-admin ────────────────────────────────────────────────────
+    public function delete(): void
+    {
+        Auth::requireSuperAdmin();
+        header('Content-Type: application/json');
+
+        if (!Auth::verifyCsrf($_POST['_csrf'] ?? '')) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'CSRF error']);
+            exit;
+        }
+
+        $id = (int)($_POST['id'] ?? 0);
+
+        if ($id === Auth::id()) {
+            echo json_encode(['success' => false, 'message' => '自分自身を削除することはできません。']);
+            exit;
+        }
+
+        $this->db->prepare("DELETE FROM admins WHERE id=?")->execute([$id]);
+        echo json_encode(['success' => true, 'message' => '担当者を削除しました。']);
+    }
+
+    // ── DB Migration runner ─────────────────────────────────────────────────
+    public function dbMigrate(): void
+    {
+        Auth::requireSuperAdmin();
+
+        $history = $this->getMigrationHistory();
+
+        ob_start();
+        require BASE_DIR . '/src/View/db_migrate.php';
+        $pageBody   = ob_get_clean();
+        $pageTitle  = 'DBマイグレーション';
+        $activePage = 'settings';
+        require BASE_DIR . '/src/View/layout.php';
+    }
+
+    public function dbMigrateRun(): void
+    {
+        Auth::requireSuperAdmin();
+        header('Content-Type: application/json');
+
+        if (!Auth::verifyCsrf($_POST['_csrf'] ?? '')) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'CSRF error']);
+            exit;
+        }
+
+        $sqlRaw = trim($_POST['sql'] ?? '');
+        if (!$sqlRaw) {
+            echo json_encode(['success' => false, 'message' => 'SQLが空です。']);
+            exit;
+        }
+
+        // Safety: allow only DDL + DML on own schema; forbid DROP DATABASE / TRUNCATE admins etc.
+        $forbidden = ['drop database', 'drop schema', 'truncate admins'];
+        $lowerSql  = strtolower($sqlRaw);
+        foreach ($forbidden as $f) {
+            if (str_contains($lowerSql, $f)) {
+                echo json_encode(['success' => false, 'message' => "危険なSQL: \"{$f}\" は使用できません。"]);
+                exit;
+            }
+        }
+
+        // Split by semicolon and execute each statement
+        $statements = array_filter(array_map('trim', explode(';', $sqlRaw)));
+        $log        = [];
+        $errors     = [];
+
+        $this->db->beginTransaction();
+        try {
+            foreach ($statements as $stmt) {
+                if (!$stmt) continue;
+                $this->db->exec($stmt);
+                $preview = strlen($stmt) > 80 ? substr($stmt, 0, 80) . '…' : $stmt;
+                $log[] = "✓ " . $preview;
+            }
+            $this->db->commit();
+        } catch (\PDOException $e) {
+            $this->db->rollBack();
+            echo json_encode(['success' => false, 'message' => 'エラー: ' . $e->getMessage(), 'log' => $log]);
+            exit;
+        }
+
+        // Record in settings as migration history
+        $entry = date('Y-m-d H:i:s') . ' by admin#' . Auth::id() . ' (' . count($statements) . ' statements)';
+        $existing = $this->getSetting('migration_history') ?? '';
+        $newHistory = $entry . "\n" . $existing;
+        $this->db->prepare("INSERT INTO settings (`key`,`value`) VALUES ('migration_history',?) ON DUPLICATE KEY UPDATE `value`=?")
+            ->execute([$newHistory, $newHistory]);
+
+        echo json_encode(['success' => true, 'message' => count($statements) . '件のSQL文を実行しました。', 'log' => $log]);
+    }
+
+    // ── Helpers ──────────────────────────────────────────────────────────────
+    private function getMigrationHistory(): string
+    {
+        return $this->getSetting('migration_history') ?? '（実行履歴なし）';
+    }
+
+    private function getSetting(string $key): ?string
+    {
+        $st = $this->db->prepare("SELECT `value` FROM settings WHERE `key`=?");
+        $st->execute([$key]);
+        $r = $st->fetch();
+        return $r ? $r['value'] : null;
+    }
+}

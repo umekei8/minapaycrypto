@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS `admins` (
   `name`          VARCHAR(100)  NOT NULL,
   `email`         VARCHAR(255)  NOT NULL UNIQUE,
   `password`      VARCHAR(255)  NOT NULL COMMENT 'bcrypt hash',
-  `role`          ENUM('super','admin') NOT NULL DEFAULT 'admin',
+  `role`          ENUM('super','admin','viewer') NOT NULL DEFAULT 'admin',
   `status`        ENUM('active','inactive') NOT NULL DEFAULT 'active',
   `last_login_at` DATETIME     NULL,
   `created_at`    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,

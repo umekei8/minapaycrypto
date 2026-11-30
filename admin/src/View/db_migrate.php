@@ -1,0 +1,192 @@
+<?php
+declare(strict_types=1);
+// $history — string with past migration log
+?>
+
+<style>
+.migrate-editor {
+  width: 100%; min-height: 220px; font-family: 'Courier New', monospace;
+  font-size: 13px; line-height: 1.6; padding: 14px; border: 1px solid var(--border);
+  border-radius: 10px; background: var(--bg-secondary); color: var(--text-primary);
+  resize: vertical; outline: none;
+}
+.migrate-editor:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(192,57,43,.1); }
+.migrate-log {
+  background: #0f172a; color: #94a3b8; border-radius: 10px;
+  padding: 16px; font-family: monospace; font-size: 12px; line-height: 1.8;
+  max-height: 280px; overflow-y: auto; white-space: pre-wrap;
+}
+.migrate-log .log-ok   { color: #4ade80; }
+.migrate-log .log-err  { color: #f87171; }
+.migrate-log .log-info { color: #60a5fa; }
+.history-list { font-family: monospace; font-size: 12px; color: var(--text-secondary); line-height: 2; }
+</style>
+
+<div class="action-bar">
+  <div class="action-bar-title">
+    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+    <span>DBマイグレーション</span>
+  </div>
+</div>
+
+<div class="alert-box alert-warning" style="margin-bottom:20px">
+  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div>
+    <strong>スーパー管理者専用機能</strong> — 誤ったSQLを実行するとデータが失われる可能性があります。
+    実行前に必ずバックアップを取得してください。<code>DROP DATABASE</code>・<code>TRUNCATE admins</code>は安全のためブロックされています。
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 340px;gap:20px;align-items:start">
+
+  <!-- Left: SQL editor -->
+  <div class="card">
+    <div class="card-header">
+      <span style="font-weight:600">SQLを実行</span>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-secondary btn-sm" onclick="loadPreset('migrate_v2')">
+          migrate_v2 を読み込む
+        </button>
+        <button class="btn btn-secondary btn-sm" onclick="clearSql()">クリア</button>
+      </div>
+    </div>
+    <div class="card-body">
+      <textarea id="sqlEditor" class="migrate-editor" placeholder="ALTER TABLE merchants ADD COLUMN ...;
+CREATE TABLE IF NOT EXISTS ...;"></textarea>
+
+      <div style="margin-top:12px;display:flex;align-items:center;gap:10px">
+        <button class="btn btn-primary" id="runBtn" onclick="runMigration()">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          実行する
+        </button>
+        <span id="runStatus" style="font-size:13px;color:var(--text-secondary)"></span>
+      </div>
+
+      <!-- Log output -->
+      <div id="migrateLog" class="migrate-log" style="margin-top:16px;display:none"></div>
+    </div>
+  </div>
+
+  <!-- Right: Presets + History -->
+  <div style="display:flex;flex-direction:column;gap:16px">
+
+    <div class="card">
+      <div class="card-header" style="font-size:13px;font-weight:600">よく使うSQL</div>
+      <div class="card-body" style="display:flex;flex-direction:column;gap:8px">
+        <button class="btn btn-secondary btn-sm" style="justify-content:flex-start" onclick="loadPreset('add_column')">
+          カラム追加テンプレート
+        </button>
+        <button class="btn btn-secondary btn-sm" style="justify-content:flex-start" onclick="loadPreset('add_index')">
+          インデックス追加
+        </button>
+        <button class="btn btn-secondary btn-sm" style="justify-content:flex-start" onclick="loadPreset('show_tables')">
+          テーブル一覧を確認
+        </button>
+        <button class="btn btn-secondary btn-sm" style="justify-content:flex-start" onclick="loadPreset('show_columns')">
+          カラム一覧を確認 (payments)
+        </button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header" style="font-size:13px;font-weight:600">実行履歴</div>
+      <div class="card-body">
+        <?php if (trim($history) && $history !== '（実行履歴なし）'): ?>
+        <div class="history-list">
+          <?php foreach (array_slice(array_filter(explode("\n", $history)), 0, 15) as $line): ?>
+            <div><?= htmlspecialchars($line) ?></div>
+          <?php endforeach; ?>
+        </div>
+        <?php else: ?>
+        <p style="font-size:13px;color:var(--text-secondary)">実行履歴はありません。</p>
+        <?php endif; ?>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const SQL_PRESETS = {
+  migrate_v2: `-- migrate_v2: Add columns for merchant review flow
+ALTER TABLE merchants
+  ADD COLUMN IF NOT EXISTS reviewed_by       INT UNSIGNED NULL COMMENT 'Reviewer admin id',
+  ADD COLUMN IF NOT EXISTS reviewed_at       DATETIME     NULL,
+  ADD COLUMN IF NOT EXISTS review_note       TEXT         NULL,
+  ADD COLUMN IF NOT EXISTS portal_email      VARCHAR(255) NULL,
+  ADD COLUMN IF NOT EXISTS portal_password   VARCHAR(255) NULL,
+  ADD COLUMN IF NOT EXISTS portal_enabled    TINYINT(1)   NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS name_kana         VARCHAR(200) NULL,
+  ADD COLUMN IF NOT EXISTS representative    VARCHAR(100) NULL,
+  ADD COLUMN IF NOT EXISTS website           VARCHAR(400) NULL,
+  ADD COLUMN IF NOT EXISTS business_category VARCHAR(100) NULL,
+  ADD COLUMN IF NOT EXISTS contract_start    DATE         NULL,
+  ADD COLUMN IF NOT EXISTS contract_end      DATE         NULL,
+  ADD COLUMN IF NOT EXISTS memo              TEXT         NULL;
+
+ALTER TABLE devices
+  ADD COLUMN IF NOT EXISTS supported_currencies VARCHAR(100) NULL DEFAULT 'BTC,ETH,XRP';`,
+
+  add_column: `-- Column addition template
+ALTER TABLE table_name
+  ADD COLUMN IF NOT EXISTS new_column VARCHAR(255) NULL COMMENT 'description';`,
+
+  add_index: `-- Index addition template
+ALTER TABLE table_name
+  ADD INDEX IF NOT EXISTS idx_column_name (column_name);`,
+
+  show_tables: `SHOW TABLES;`,
+
+  show_columns: `SHOW COLUMNS FROM payments;`,
+};
+
+function loadPreset(key) {
+  document.getElementById('sqlEditor').value = SQL_PRESETS[key] ?? '';
+}
+
+function clearSql() {
+  document.getElementById('sqlEditor').value = '';
+  document.getElementById('migrateLog').style.display = 'none';
+}
+
+async function runMigration() {
+  const sql = document.getElementById('sqlEditor').value.trim();
+  if (!sql) { showToast('SQLが空です。', 'error'); return; }
+
+  if (!confirm('以下のSQLを実行します。よろしいですか？\n\n' + sql.substring(0,200) + (sql.length>200?'…':''))) return;
+
+  const btn    = document.getElementById('runBtn');
+  const status = document.getElementById('runStatus');
+  const log    = document.getElementById('migrateLog');
+  btn.disabled = true;
+  status.textContent = '実行中...';
+
+  const res  = await fetch('index.php?page=db-migrate-run', {
+    method:'POST',
+    headers:{'Content-Type':'application/x-www-form-urlencoded'},
+    body: new URLSearchParams({ sql, _csrf: CSRF }),
+  });
+  const json = await res.json();
+
+  btn.disabled = false;
+  log.style.display = 'block';
+
+  if (json.success) {
+    status.textContent = '✓ ' + json.message;
+    status.style.color = 'var(--success)';
+    log.innerHTML = (json.log ?? []).map(l => `<div class="log-ok">${escHtml(l)}</div>`).join('');
+    log.innerHTML += `<div class="log-info">完了: ${new Date().toLocaleString('ja-JP')}</div>`;
+    showToast(json.message, 'success');
+  } else {
+    status.textContent = '✗ エラー';
+    status.style.color = 'var(--danger)';
+    log.innerHTML = (json.log ?? []).map(l => `<div class="log-ok">${escHtml(l)}</div>`).join('');
+    log.innerHTML += `<div class="log-err">ERROR: ${escHtml(json.message)}</div>`;
+    showToast(json.message, 'error');
+  }
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+</script>

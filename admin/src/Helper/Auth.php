@@ -64,6 +64,20 @@ class Auth
         return $_SESSION['admin_role'] ?? '';
     }
 
+    public static function isSuperAdmin(): bool
+    {
+        return self::role() === 'super';
+    }
+
+    public static function requireSuperAdmin(): void
+    {
+        self::require();
+        if (!self::isSuperAdmin()) {
+            http_response_code(403);
+            exit('権限がありません。');
+        }
+    }
+
     // ─── CSRF ───────────────────────────────────────────────────────────────
 
     public static function csrfToken(): string
