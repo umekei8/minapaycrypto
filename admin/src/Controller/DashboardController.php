@@ -89,7 +89,7 @@ class DashboardController
     private function getSupportedCurrencies($db): array
     {
         $row = $db->query("SELECT value FROM settings WHERE `key`='supported_currencies'")->fetch();
-        $str = $row['value'] ?? 'BTC,ETH,XRP,USDT_ERC20,USDT_TRC20';
+        $str = $row['value'] ?? 'BTC,ETH,XRP'; // USDT removed per Japanese regulations
         return array_map('trim', explode(',', $str));
     }
 }

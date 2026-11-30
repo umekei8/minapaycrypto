@@ -5,17 +5,14 @@
  * Variables: $cryptoStats, $kpi, $rates, $daily, $recent, $reviewQueue
  */
 
+// Japan-compliant currencies only (USDT/SOL removed per Japanese regulations)
 $currencyLabel = [
-    'BTC'        => ['icon'=>'₿',  'name'=>'Bitcoin',    'color'=>'#f7931a'],
-    'ETH'        => ['icon'=>'Ξ',  'name'=>'Ethereum',   'color'=>'#627eea'],
-    'XRP'        => ['icon'=>'✕',  'name'=>'XRP',        'color'=>'#346aa9'],
-    'USDT_ERC20' => ['icon'=>'₮',  'name'=>'USDT (ERC)', 'color'=>'#26a17b'],
-    'USDT_TRC20' => ['icon'=>'₮',  'name'=>'USDT (TRC)', 'color'=>'#26a17b'],
-    'SOL'        => ['icon'=>'◎',  'name'=>'Solana',     'color'=>'#9945ff'],
+    'BTC' => ['icon'=>'₿', 'name'=>'Bitcoin',  'color'=>'#f7931a'],
+    'ETH' => ['icon'=>'Ξ', 'name'=>'Ethereum', 'color'=>'#627eea'],
+    'XRP' => ['icon'=>'✕', 'name'=>'XRP',      'color'=>'#346aa9'],
 ];
 
 $fmtCrypto = function(float $v, string $currency): string {
-    if (in_array($currency, ['USDT_ERC20','USDT_TRC20'])) return number_format($v, 2);
     if ($currency === 'XRP') return number_format($v, 4);
     if ($currency === 'BTC') return number_format($v, 6);
     return number_format($v, 4);

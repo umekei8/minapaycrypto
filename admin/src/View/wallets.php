@@ -64,7 +64,7 @@ ob_start();
       <div class="form-group">
         <label>通貨 <span class="req">*</span></label>
         <select name="currency" required>
-          <?php foreach (['BTC','ETH','XRP','USDT_ERC20','USDT_TRC20','USDT_BEP20'] as $c): ?>
+          <?php foreach (['BTC','ETH','XRP'] as $c): ?>
           <option value="<?= $c ?>"><?= $c ?></option>
           <?php endforeach; ?>
         </select>

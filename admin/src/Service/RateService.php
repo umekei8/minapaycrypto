@@ -17,27 +17,23 @@ declare(strict_types=1);
  */
 class RateService
 {
+    // Japan-compliant currencies only (USDT removed per Japanese regulations)
     private const COINGECKO_IDS = [
-        'BTC'        => 'bitcoin',
-        'ETH'        => 'ethereum',
-        'XRP'        => 'ripple',
-        'USDT_ERC20' => 'tether',
-        'USDT_TRC20' => 'tether',
-        'SOL'        => 'solana',
+        'BTC' => 'bitcoin',
+        'ETH' => 'ethereum',
+        'XRP' => 'ripple',
     ];
 
     private const BINANCE_SYMBOLS = [
         'BTC' => 'BTCJPY',
         'ETH' => 'ETHJPY',
         'XRP' => 'XRPJPY',
-        'SOL' => 'SOLJPY',
     ];
 
     private const KRAKEN_PAIRS = [
         'BTC' => 'XBTJPY',
         'ETH' => 'ETHJPY',
         'XRP' => 'XRPJPY',
-        'SOL' => 'SOLJPY',
     ];
 
     /**
@@ -129,15 +125,6 @@ class RateService
                 if ($v > 0) {
                     $values[]          = $v;
                     $sources['Kraken'] = round($v, 2);
-                }
-            }
-
-            // USDT special: try Binance USDTJPY if nothing else worked
-            if (in_array($currency, ['USDT_ERC20', 'USDT_TRC20'], true) && empty($values)) {
-                $v = $binanceData['USDTJPY'] ?? 0;
-                if ($v > 0) {
-                    $values[]                = $v;
-                    $sources['Binance(USDT)'] = round($v, 2);
                 }
             }
 

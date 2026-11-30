@@ -12,18 +12,15 @@ $statusLabels = [
     'failed'    => ['label'=>'失敗',     'class'=>'rejected'],
 ];
 
+// Japan-compliant currencies only (USDT/SOL removed per Japanese regulations)
 $currencyLabel = [
-    'BTC'        => ['icon'=>'₿', 'color'=>'#f7931a'],
-    'ETH'        => ['icon'=>'Ξ', 'color'=>'#627eea'],
-    'XRP'        => ['icon'=>'✕', 'color'=>'#346aa9'],
-    'USDT_ERC20' => ['icon'=>'₮', 'color'=>'#26a17b'],
-    'USDT_TRC20' => ['icon'=>'₮', 'color'=>'#1db999'],
-    'SOL'        => ['icon'=>'◎', 'color'=>'#9945ff'],
+    'BTC' => ['icon'=>'₿', 'color'=>'#f7931a'],
+    'ETH' => ['icon'=>'Ξ', 'color'=>'#627eea'],
+    'XRP' => ['icon'=>'✕', 'color'=>'#346aa9'],
 ];
 
 $fmtJpy    = fn(float $v): string => '¥' . number_format((int)$v);
 $fmtCrypto = function(float $v, string $cur): string {
-    if (in_array($cur, ['USDT_ERC20','USDT_TRC20'])) return number_format($v, 2);
     if ($cur === 'BTC') return number_format($v, 6);
     return number_format($v, 4);
 };

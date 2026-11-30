@@ -5,18 +5,15 @@
  *            $merchantStatus, $heatmap, $kpi, $period, $dateFrom
  */
 
+// Japan-compliant currencies only (USDT/SOL removed per Japanese regulations)
 $currencyLabel = [
-    'BTC'        => ['icon'=>'₿', 'name'=>'Bitcoin',       'color'=>'#f7931a'],
-    'ETH'        => ['icon'=>'Ξ', 'name'=>'Ethereum',      'color'=>'#627eea'],
-    'XRP'        => ['icon'=>'✕', 'name'=>'XRP',           'color'=>'#346aa9'],
-    'USDT_ERC20' => ['icon'=>'₮', 'name'=>'USDT (ERC-20)', 'color'=>'#26a17b'],
-    'USDT_TRC20' => ['icon'=>'₮', 'name'=>'USDT (TRC-20)', 'color'=>'#1db999'],
-    'SOL'        => ['icon'=>'◎', 'name'=>'Solana',        'color'=>'#9945ff'],
+    'BTC' => ['icon'=>'₿', 'name'=>'Bitcoin',  'color'=>'#f7931a'],
+    'ETH' => ['icon'=>'Ξ', 'name'=>'Ethereum', 'color'=>'#627eea'],
+    'XRP' => ['icon'=>'✕', 'name'=>'XRP',      'color'=>'#346aa9'],
 ];
 
 $fmtJpy    = fn(float $v): string => '¥' . number_format((int)$v);
 $fmtCrypto = function(float $v, string $cur): string {
-    if (in_array($cur, ['USDT_ERC20','USDT_TRC20'])) return number_format($v, 2);
     if ($cur === 'BTC') return number_format($v, 6);
     return number_format($v, 4);
 };

@@ -72,7 +72,7 @@ class SettingsController
     // ── Helpers ─────────────────────────────────────────────────────────────
     private function getSupportedCurrencies(): array
     {
-        $v = $this->getSetting('supported_currencies') ?? 'BTC,ETH,XRP,USDT_ERC20,USDT_TRC20';
+        $v = $this->getSetting('supported_currencies') ?? 'BTC,ETH,XRP'; // USDT removed per Japanese regulations
         return array_map('trim', explode(',', $v));
     }
 

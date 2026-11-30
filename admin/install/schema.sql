@@ -62,7 +62,7 @@ CREATE TABLE IF NOT EXISTS `merchants` (
 CREATE TABLE IF NOT EXISTS `wallets` (
   `id`           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   `merchant_id`  INT UNSIGNED  NOT NULL,
-  `currency`     VARCHAR(10)   NOT NULL COMMENT 'BTC/ETH/USDT_ERC20/USDT_TRC20/XRP/SOL',
+  `currency`     VARCHAR(10)   NOT NULL COMMENT 'BTC/ETH/XRP (USDT/SOL excluded per Japanese regulations)',
   `network`      VARCHAR(30)   NULL COMMENT 'mainnet/ERC20/TRC20 etc',
   `address`      VARCHAR(200)  NOT NULL COMMENT '受取アドレスのみ。秘密鍵は保存しない',
   `label`        VARCHAR(100)  NULL,
@@ -101,7 +101,7 @@ CREATE TABLE IF NOT EXISTS `payments` (
   `payment_code`      VARCHAR(20)    NOT NULL UNIQUE COMMENT 'PAY001形式',
   `merchant_id`       INT UNSIGNED   NOT NULL,
   `device_id`         INT UNSIGNED   NULL,
-  `currency`          VARCHAR(20)    NOT NULL COMMENT 'BTC/ETH/XRP/USDT_ERC20/USDT_TRC20/SOL',
+  `currency`          VARCHAR(20)    NOT NULL COMMENT 'BTC/ETH/XRP (USDT/SOL excluded per Japanese regulations)',
   `amount_jpy`        DECIMAL(14,0)  NOT NULL COMMENT '日本円換算金額',
   `amount_crypto`     DECIMAL(26,10) NOT NULL COMMENT '暗号通貨金額',
   `rate_jpy`          DECIMAL(18,2)  NOT NULL COMMENT '決済時レート(JPY/1コイン)',
@@ -144,7 +144,7 @@ INSERT IGNORE INTO `settings` (`key`, `value`) VALUES
   ('rate_markup_percent',    '1.00'),
   ('payment_timeout_minutes','15'),
   ('min_payment_jpy',        '100'),
-  ('supported_currencies',   'BTC,ETH,XRP,USDT_ERC20,USDT_TRC20'),
+  ('supported_currencies',   'BTC,ETH,XRP'),  -- USDT excluded per Japanese regulations
   ('coingecko_api_key',      ''),
   ('notify_email',           ''),
   ('notify_on_fail',         '1'),

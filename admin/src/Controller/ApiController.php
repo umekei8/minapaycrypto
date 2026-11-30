@@ -140,7 +140,7 @@ class ApiController
      *
      * Body (JSON or form-encoded):
      *   payment_code      string  e.g. "PAY-20261127-001234"
-     *   currency          string  BTC | ETH | XRP | USDT_ERC20 | USDT_TRC20
+     *   currency          string  BTC | ETH | XRP (USDT removed per Japanese regulations)
      *   amount_jpy        int     fiat amount in JPY
      *   amount_crypto     string  crypto amount as decimal string
      *   rate_jpy          string  exchange rate used (JPY per 1 coin)

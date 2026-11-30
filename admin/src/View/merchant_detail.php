@@ -11,7 +11,8 @@ $statusLabels = [
     'suspended' => ['label'=>'停止中',  'class'=>'suspended'],
     'rejected'  => ['label'=>'否決',    'class'=>'rejected'],
 ];
-$currencies = ['BTC','ETH','XRP','USDT_ERC20','USDT_TRC20'];
+// Japan-compliant currencies only (USDT removed per Japanese regulations)
+$currencies = ['BTC','ETH','XRP'];
 
 $si = $statusLabels[$merchant['status']] ?? ['label'=>$merchant['status'],'class'=>'pending'];
 ?>

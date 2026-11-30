@@ -4,13 +4,11 @@
  * Variables: $rates (array), $markup (float)
  */
 
+// Japan-compliant currencies only (USDT/SOL removed per Japanese regulations)
 $currencyLabel = [
-    'BTC'        => ['icon'=>'₿',  'name'=>'Bitcoin',       'color'=>'#f7931a'],
-    'ETH'        => ['icon'=>'Ξ',  'name'=>'Ethereum',      'color'=>'#627eea'],
-    'XRP'        => ['icon'=>'✕',  'name'=>'XRP',           'color'=>'#346aa9'],
-    'USDT_ERC20' => ['icon'=>'₮',  'name'=>'USDT (ERC-20)', 'color'=>'#26a17b'],
-    'USDT_TRC20' => ['icon'=>'₮',  'name'=>'USDT (TRC-20)', 'color'=>'#26a17b'],
-    'SOL'        => ['icon'=>'◎',  'name'=>'Solana',        'color'=>'#9945ff'],
+    'BTC' => ['icon'=>'₿', 'name'=>'Bitcoin',  'color'=>'#f7931a'],
+    'ETH' => ['icon'=>'Ξ', 'name'=>'Ethereum', 'color'=>'#627eea'],
+    'XRP' => ['icon'=>'✕', 'name'=>'XRP',      'color'=>'#346aa9'],
 ];
 
 $fmtJpy = fn(float $v): string => '¥' . number_format((int)$v);
@@ -108,27 +106,27 @@ $fmtJpy = fn(float $v): string => '¥' . number_format((int)$v);
           <tr>
             <td><strong>CoinGecko</strong></td>
             <td><code>api.coingecko.com/api/v3/simple/price</code></td>
-            <td>BTC, ETH, XRP, USDT, SOL</td>
+            <td>BTC, ETH, XRP</td>
             <td>リアルタイム（無料プラン: ~30秒）</td>
           </tr>
           <tr>
             <td><strong>Binance</strong></td>
             <td><code>api.binance.com/api/v3/ticker/price</code></td>
-            <td>BTC, ETH, XRP, SOL, USDT</td>
+            <td>BTC, ETH, XRP</td>
             <td>リアルタイム</td>
           </tr>
           <tr>
             <td><strong>Kraken</strong></td>
             <td><code>api.kraken.com/0/public/Ticker</code></td>
-            <td>BTC (XBT), ETH, XRP, SOL</td>
+            <td>BTC (XBT), ETH, XRP</td>
             <td>リアルタイム</td>
           </tr>
         </tbody>
       </table>
     </div>
     <div class="alert alert-info" style="margin-top:16px">
-      <strong>注意:</strong> USDT (ERC-20/TRC-20) のレートはCoinGeckoの "tether" IDとBinanceのUSDT/JPYペアから取得します。
-      Krakenは現時点でUSDTのJPYペアを提供していないため、2ソース平均になる場合があります。
+      <strong>注意:</strong> USDTは日本の暗号資産規制により取り扱いを除外しています。
+      BTC・ETH・XRPの3通貨のみを対象とし、3ソース平均レートを使用します。
     </div>
   </div>
 </div>

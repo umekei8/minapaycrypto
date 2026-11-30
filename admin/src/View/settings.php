@@ -41,9 +41,9 @@ $get = fn(string $k, mixed $default = '') => $settings[$k] ?? $default;
         <div class="form-group">
           <label>対応通貨（カンマ区切り）</label>
           <input type="text" name="supported_currencies"
-                 value="<?= htmlspecialchars($get('supported_currencies', 'BTC,ETH,XRP,USDT_ERC20,USDT_TRC20')) ?>"
-                 placeholder="BTC,ETH,XRP,USDT_ERC20,USDT_TRC20">
-          <div class="form-hint">BTC, ETH, XRP, USDT_ERC20, USDT_TRC20, SOL</div>
+                 value="<?= htmlspecialchars($get('supported_currencies', 'BTC,ETH,XRP')) ?>"
+                 placeholder="BTC,ETH,XRP">
+          <div class="form-hint">BTC, ETH, XRP（日本の規制によりUSDTは除外）</div>
         </div>
       </div>
     </div>
