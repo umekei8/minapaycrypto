@@ -28,9 +28,8 @@ class MerchantPaymentController
         if ($dateFrom) { $where[] = 'DATE(created_at) >= ?'; $params[] = $dateFrom; }
         if ($dateTo)   { $where[] = 'DATE(created_at) <= ?'; $params[] = $dateTo; }
 
-        $sql = 'SELECT COUNT(*) FROM payments WHERE ' . implode(' AND ', $where);
-        $total = (int)$this->db->prepare($sql)->execute($params) ? 0 : 0;
-        $stmt  = $this->db->prepare($sql);
+        $sql  = 'SELECT COUNT(*) FROM payments WHERE ' . implode(' AND ', $where);
+        $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
         $total = (int)$stmt->fetchColumn();
 
