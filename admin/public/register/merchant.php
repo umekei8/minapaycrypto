@@ -47,11 +47,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($error === '') {
-        // Resolve agent from referral code
+        // Resolve agent from referral code (agents.code = AG001 format)
         $agentId = null;
         if ($referral !== '') {
             $stA = $db->prepare(
-                "SELECT id FROM agents WHERE referral_code=? AND status='active' LIMIT 1"
+                "SELECT id FROM agents WHERE code=? AND status='active' LIMIT 1"
             );
             $stA->execute([$referral]);
             $agent = $stA->fetch(\PDO::FETCH_ASSOC);
