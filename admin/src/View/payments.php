@@ -28,7 +28,9 @@ $fmtCrypto = function(float $v, string $cur): string {
 $csvParams = http_build_query([
     'page' => 'payments', 'q' => $q, 'status' => $status,
     'currency' => $currency, 'merchant_id' => $merchantId,
-    'date_from' => $dateFrom, 'date_to' => $dateTo, 'csv' => 1,
+    'date_from' => $dateFrom, 'date_to' => $dateTo,
+    'amount_min' => $amountMin ?? '', 'amount_max' => $amountMax ?? '',
+    'csv' => 1,
 ]);
 ?>
 
@@ -65,6 +67,11 @@ $csvParams = http_build_query([
   <input type="date" name="date_from" value="<?= htmlspecialchars($dateFrom) ?>">
   <span style="color:var(--text-muted)">〜</span>
   <input type="date" name="date_to" value="<?= htmlspecialchars($dateTo) ?>">
+  <input type="number" name="amount_min" value="<?= htmlspecialchars((string)($amountMin ?? '')) ?>"
+         placeholder="最小金額(JPY)" min="0" style="width:130px">
+  <span style="color:var(--text-muted)">〜</span>
+  <input type="number" name="amount_max" value="<?= htmlspecialchars((string)($amountMax ?? '')) ?>"
+         placeholder="最大金額(JPY)" min="0" style="width:130px">
   <button type="submit" class="btn btn-outline btn-sm">🔍 絞込</button>
   <a href="?page=payments" class="btn btn-outline btn-sm">クリア</a>
 </form>

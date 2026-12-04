@@ -95,7 +95,7 @@ $currentStatus = $status ?: 'all';
     <div class="filter-bar-search">
       <?= $svgSearch ?>
       <input type="text" name="q"
-             placeholder="加盟店名 / コード / メールで検索…"
+             placeholder="加盟店名 / コード / メール / 電話 / 代表者…"
              value="<?= htmlspecialchars($q) ?>">
     </div>
     <select name="status" class="filter-select">
@@ -104,12 +104,36 @@ $currentStatus = $status ?: 'all';
       <option value="<?= $val ?>" <?= $status===$val ? 'selected' : '' ?>><?= $info['label'] ?></option>
       <?php endforeach; ?>
     </select>
+    <input type="text" name="business_category" class="filter-select"
+           placeholder="業種フィルター" value="<?= htmlspecialchars($businessCategory ?? '') ?>"
+           style="width:130px">
+    <?php if (!empty($agents)): ?>
+    <select name="agent_id" class="filter-select" style="width:150px">
+      <option value="">代理店: 全件</option>
+      <?php foreach ($agents as $ag): ?>
+      <option value="<?= $ag['id'] ?>" <?= (int)($agentId ?? 0)===$ag['id'] ? 'selected' : '' ?>>
+        <?= htmlspecialchars($ag['name']) ?>
+      </option>
+      <?php endforeach; ?>
+    </select>
+    <?php endif; ?>
+    <input type="date" name="date_from" value="<?= htmlspecialchars($dateFrom ?? '') ?>" style="width:140px">
+    <span style="color:var(--text-muted)">〜</span>
+    <input type="date" name="date_to" value="<?= htmlspecialchars($dateTo ?? '') ?>" style="width:140px">
     <button type="submit" class="btn btn-primary btn-sm"><?= $svgSearch ?> 絞込</button>
     <a href="?page=merchants" class="btn btn-outline btn-sm">クリア</a>
   </form>
   <div class="action-bar-right">
-    <a href="?page=merchants&<?= http_build_query(['q'=>$q,'status'=>$status,'csv'=>1]) ?>"
-       class="btn btn-outline btn-sm"><?= $svgDl ?> CSV</a>
+    <?php
+    $csvQ = http_build_query([
+        'q' => $q, 'status' => $status,
+        'business_category' => $businessCategory ?? '',
+        'agent_id' => $agentId ?? '',
+        'date_from' => $dateFrom ?? '', 'date_to' => $dateTo ?? '',
+        'csv' => 1,
+    ]);
+    ?>
+    <a href="?page=merchants&<?= $csvQ ?>" class="btn btn-outline btn-sm"><?= $svgDl ?> CSV</a>
     <button class="btn btn-primary btn-sm" onclick="openCreateModal()"><?= $svgPlus ?> 新規登録</button>
   </div>
 </div>

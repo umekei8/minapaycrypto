@@ -45,22 +45,55 @@ $statusLabels = [
   </button>
 </div>
 
-<!-- Filters -->
-<form method="get" action="index.php" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;align-items:center">
+<!-- Filters + CSV export -->
+<div style="display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:16px">
+<form method="get" action="index.php" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;flex:1;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r-lg);padding:14px 18px;box-shadow:var(--sh-xs)">
   <input type="hidden" name="page" value="settlement">
-  <input type="text" name="q" value="<?= htmlspecialchars($q) ?>" placeholder="加盟店名・請求書番号" class="form-input" style="flex:1;min-width:200px;max-width:300px">
-  <input type="month" name="ym" value="<?= htmlspecialchars($ym) ?>" class="form-input" style="width:150px">
+  <input type="text" name="q" value="<?= htmlspecialchars($q) ?>" placeholder="加盟店名・コード・請求書番号" class="form-input" style="flex:1;min-width:200px;max-width:280px">
+  <?php if (!empty($merchantList)): ?>
+  <select name="merchant_id" class="form-input" style="width:170px">
+    <option value="">加盟店: 全件</option>
+    <?php foreach ($merchantList as $ml): ?>
+    <option value="<?= $ml['id'] ?>" <?= (int)($merchantId ?? 0)===$ml['id'] ? 'selected' : '' ?>>
+      [<?= htmlspecialchars($ml['code']) ?>] <?= htmlspecialchars($ml['name']) ?>
+    </option>
+    <?php endforeach; ?>
+  </select>
+  <?php endif; ?>
+  <input type="month" name="ym" value="<?= htmlspecialchars($ym) ?>" class="form-input" style="width:145px">
   <select name="status" class="form-input" style="width:140px">
     <option value="">全ステータス</option>
     <?php foreach ($statusLabels as $k => $s): ?>
     <option value="<?= $k ?>" <?= $status===$k?'selected':'' ?>><?= $s['label'] ?></option>
     <?php endforeach; ?>
   </select>
+  <input type="date" name="date_from" value="<?= htmlspecialchars($dateFrom ?? '') ?>" class="form-input" style="width:145px">
+  <span style="color:var(--text-muted)">〜</span>
+  <input type="date" name="date_to" value="<?= htmlspecialchars($dateTo ?? '') ?>" class="form-input" style="width:145px">
+  <input type="number" name="amount_min" value="<?= htmlspecialchars((string)($amountMin ?? '')) ?>"
+         placeholder="最小金額(JPY)" min="0" class="form-input" style="width:135px">
+  <span style="color:var(--text-muted)">〜</span>
+  <input type="number" name="amount_max" value="<?= htmlspecialchars((string)($amountMax ?? '')) ?>"
+         placeholder="最大金額(JPY)" min="0" class="form-input" style="width:135px">
   <button type="submit" class="btn btn-secondary btn-sm">絞り込み</button>
-  <?php if ($q || $status || $ym): ?>
+  <?php if ($q || $status || $ym || ($merchantId ?? 0) || ($dateFrom ?? '') || ($dateTo ?? '') || ($amountMin ?? null) !== null || ($amountMax ?? null) !== null): ?>
   <a href="index.php?page=settlement" class="btn btn-ghost btn-sm">クリア</a>
   <?php endif; ?>
 </form>
+<?php
+$csvSettleQ = http_build_query([
+    'q' => $q, 'status' => $status, 'ym' => $ym,
+    'merchant_id' => $merchantId ?? '',
+    'date_from' => $dateFrom ?? '', 'date_to' => $dateTo ?? '',
+    'amount_min' => $amountMin ?? '', 'amount_max' => $amountMax ?? '',
+    'csv' => 1,
+]);
+?>
+<a href="index.php?page=settlement&<?= $csvSettleQ ?>" class="btn btn-outline btn-sm" style="white-space:nowrap;align-self:flex-start;margin-top:14px">
+  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+  CSV出力
+</a>
+</div>
 
 <!-- Table -->
 <div class="card">

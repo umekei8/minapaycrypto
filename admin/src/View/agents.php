@@ -431,11 +431,12 @@ select.form-control-lg {
   <?php endforeach; ?>
 </div>
 
-<!-- Filter bar -->
-<form method="get" action="index.php" class="filter-bar">
+<!-- Filter bar + CSV export -->
+<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px">
+<form method="get" action="index.php" class="filter-bar" style="flex:1;margin-bottom:0">
   <input type="hidden" name="page" value="agents">
   <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--text-muted);flex-shrink:0"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-  <input type="text" name="q" value="<?= htmlspecialchars($q) ?>" placeholder="代理店名・メール・コードで検索" class="form-control">
+  <input type="text" name="q" value="<?= htmlspecialchars($q) ?>" placeholder="代理店名・会社名・メール・電話…" class="form-control">
   <select name="rank" class="form-control" style="width:160px">
     <option value="">全ランク</option>
     <?php foreach ($ranks as $key => $r): ?>
@@ -447,14 +448,40 @@ select.form-control-lg {
     <option value="active"    <?= $status==='active'   ?'selected':'' ?>>アクティブ</option>
     <option value="suspended" <?= $status==='suspended'?'selected':'' ?>>停止中</option>
   </select>
+  <?php if (!empty($parentAgents)): ?>
+  <select name="parent_agent_id" class="form-control" style="width:160px">
+    <option value="">上位代理店: 全件</option>
+    <?php foreach ($parentAgents as $pa): ?>
+    <option value="<?= $pa['id'] ?>" <?= (int)($parentId ?? 0)===$pa['id'] ? 'selected' : '' ?>>
+      <?= htmlspecialchars($pa['name']) ?>
+    </option>
+    <?php endforeach; ?>
+  </select>
+  <?php endif; ?>
+  <input type="date" name="date_from" value="<?= htmlspecialchars($dateFrom ?? '') ?>" class="form-control" style="width:145px">
+  <span style="color:var(--text-muted)">〜</span>
+  <input type="date" name="date_to" value="<?= htmlspecialchars($dateTo ?? '') ?>" class="form-control" style="width:145px">
   <button type="submit" class="btn btn-primary btn-sm">絞り込み</button>
-  <?php if ($q || $rank || $status): ?>
+  <?php if ($q || $rank || $status || ($parentId ?? 0) || ($dateFrom ?? '') || ($dateTo ?? '')): ?>
   <a href="index.php?page=agents" class="btn btn-ghost btn-sm">
     <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
     クリア
   </a>
   <?php endif; ?>
 </form>
+<?php
+$csvAgentsQ = http_build_query([
+    'page' => 'agents', 'q' => $q, 'rank' => $rank, 'status' => $status,
+    'parent_agent_id' => $parentId ?? '',
+    'date_from' => $dateFrom ?? '', 'date_to' => $dateTo ?? '',
+    'csv' => 1,
+]);
+?>
+<a href="index.php?<?= $csvAgentsQ ?>" class="btn btn-outline btn-sm" style="white-space:nowrap">
+  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+  CSV出力
+</a>
+</div>
 
 <!-- Table -->
 <div class="card" style="overflow:hidden">
