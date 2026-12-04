@@ -158,11 +158,11 @@ $remaining = (int)$invoice['invoice_amount_jpy'] - $totalPaid;
 </div>
 
 <!-- Mark Paid Modal -->
-<div id="markPaidModal" class="modal-overlay" style="display:none">
+<div id="markPaidModal" class="modal-overlay">
   <div class="modal" style="max-width:420px">
     <div class="modal-header">
       <h3>消し込み（入金登録）</h3>
-      <button class="modal-close" onclick="document.getElementById('markPaidModal').style.display='none'">×</button>
+      <button class="modal-close" onclick="document.getElementById('markPaidModal').classList.remove('is-open')">×</button>
     </div>
     <div class="modal-body">
       <div class="form-row" style="grid-template-columns:1fr 1fr">
@@ -189,7 +189,7 @@ $remaining = (int)$invoice['invoice_amount_jpy'] - $totalPaid;
         <input type="text" id="markRef" class="form-input" placeholder="振込確認番号など">
       </div>
       <div style="display:flex;gap:10px;justify-content:flex-end">
-        <button class="btn btn-secondary" onclick="document.getElementById('markPaidModal').style.display='none'">キャンセル</button>
+        <button class="btn btn-secondary" onclick="document.getElementById('markPaidModal').classList.remove('is-open')">キャンセル</button>
         <button class="btn btn-primary" onclick="submitMarkPaid()">入金登録</button>
       </div>
     </div>
@@ -200,7 +200,7 @@ $remaining = (int)$invoice['invoice_amount_jpy'] - $totalPaid;
 const INVOICE_ID = <?= (int)$invoice['id'] ?>;
 
 function openMarkPaidModal() {
-  document.getElementById('markPaidModal').style.display = 'flex';
+  document.getElementById('markPaidModal').classList.add('is-open');
 }
 
 async function submitMarkPaid() {
@@ -216,7 +216,7 @@ async function submitMarkPaid() {
   });
   if (res.success) {
     showToast(res.message, 'success');
-    document.getElementById('markPaidModal').style.display = 'none';
+    document.getElementById('markPaidModal').classList.remove('is-open');
     setTimeout(() => location.reload(), 1000);
   } else {
     showToast(res.message ?? 'エラーが発生しました。', 'error');
@@ -230,6 +230,6 @@ async function resendMail() {
 }
 
 document.getElementById('markPaidModal').addEventListener('click', e => {
-  if (e.target === e.currentTarget) e.currentTarget.style.display = 'none';
+  if (e.target === e.currentTarget) e.currentTarget.classList.remove('is-open');
 });
 </script>

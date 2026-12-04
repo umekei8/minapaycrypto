@@ -166,7 +166,7 @@ $csvSettleQ = http_build_query([
 </div>
 
 <!-- Generate Invoice Modal -->
-<div id="generateModal" class="modal-overlay" style="display:none">
+<div id="generateModal" class="modal-overlay">
   <div class="modal" style="max-width:440px">
     <div class="modal-header">
       <h3>請求書を生成</h3>
@@ -197,11 +197,11 @@ $csvSettleQ = http_build_query([
 </div>
 
 <!-- Mark Paid Modal -->
-<div id="markPaidModal" class="modal-overlay" style="display:none">
+<div id="markPaidModal" class="modal-overlay">
   <div class="modal" style="max-width:440px">
     <div class="modal-header">
       <h3>消し込み（入金登録）</h3>
-      <button class="modal-close" onclick="document.getElementById('markPaidModal').style.display='none'">×</button>
+      <button class="modal-close" onclick="document.getElementById('markPaidModal').classList.remove('is-open')">×</button>
     </div>
     <div class="modal-body">
       <p id="markPaidTitle" style="font-weight:600;margin-bottom:14px"></p>
@@ -230,7 +230,7 @@ $csvSettleQ = http_build_query([
         <input type="text" id="markRef" class="form-input" placeholder="振込確認番号など">
       </div>
       <div style="display:flex;gap:10px;justify-content:flex-end">
-        <button class="btn btn-secondary" onclick="document.getElementById('markPaidModal').style.display='none'">キャンセル</button>
+        <button class="btn btn-secondary" onclick="document.getElementById('markPaidModal').classList.remove('is-open')">キャンセル</button>
         <button class="btn btn-primary" onclick="submitMarkPaid()">入金登録</button>
       </div>
     </div>
@@ -238,8 +238,8 @@ $csvSettleQ = http_build_query([
 </div>
 
 <script>
-function openGenerateModal() { document.getElementById('generateModal').style.display = 'flex'; }
-function closeGenerateModal() { document.getElementById('generateModal').style.display = 'none'; }
+function openGenerateModal() { document.getElementById('generateModal').classList.add('is-open'); }
+function closeGenerateModal() { document.getElementById('generateModal').classList.remove('is-open'); }
 
 async function loadTtsRates() {
   const box = document.getElementById('ttsRateBox');
@@ -297,7 +297,7 @@ function openMarkPaidModal(id, invoiceNo, amount) {
   document.getElementById('markPaidId').value = id;
   document.getElementById('markPaidTitle').textContent = `${invoiceNo}  ¥${amount.toLocaleString()}`;
   document.getElementById('markAmount').value = amount;
-  document.getElementById('markPaidModal').style.display = 'flex';
+  document.getElementById('markPaidModal').classList.add('is-open');
 }
 
 async function submitMarkPaid() {
@@ -313,7 +313,7 @@ async function submitMarkPaid() {
   });
   if (res.success) {
     showToast(res.message, 'success');
-    document.getElementById('markPaidModal').style.display = 'none';
+    document.getElementById('markPaidModal').classList.remove('is-open');
     setTimeout(() => location.reload(), 1000);
   } else {
     showToast(res.message ?? 'エラーが発生しました。', 'error');
@@ -321,5 +321,5 @@ async function submitMarkPaid() {
 }
 
 document.getElementById('generateModal').addEventListener('click', e => { if (e.target===e.currentTarget) closeGenerateModal(); });
-document.getElementById('markPaidModal').addEventListener('click', e => { if (e.target===e.currentTarget) e.currentTarget.style.display='none'; });
+document.getElementById('markPaidModal').addEventListener('click', e => { if (e.target===e.currentTarget) e.currentTarget.classList.remove('is-open'); });
 </script>

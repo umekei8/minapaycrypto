@@ -104,7 +104,7 @@
 </div>
 
 <!-- Test Mail Modal -->
-<div id="testMailModal" class="modal-overlay" style="display:none">
+<div id="testMailModal" class="modal-overlay">
   <div class="modal" style="max-width:380px">
     <div class="modal-header">
       <h3>テストメール送信</h3>
@@ -165,10 +165,10 @@ async function saveSMTP(e) {
 }
 
 function openTestModal() {
-  document.getElementById('testMailModal').style.display = 'flex';
+  document.getElementById('testMailModal').classList.add('is-open');
 }
 function closeTestModal() {
-  document.getElementById('testMailModal').style.display = 'none';
+  document.getElementById('testMailModal').classList.remove('is-open');
 }
 
 async function sendTestMail() {

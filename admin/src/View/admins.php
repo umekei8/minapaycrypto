@@ -168,7 +168,7 @@ $svgEye    = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" vie
 </div>
 
 <!-- Modal: Add / Edit Admin -->
-<div id="adminModal" class="modal-overlay" style="display:none" onclick="if(event.target===this)closeAdminModal()">
+<div id="adminModal" class="modal-overlay" onclick="if(event.target===this)closeAdminModal()">
   <div class="modal-box" style="max-width:520px">
     <div class="modal-header">
       <h3 class="modal-title" id="adminModalTitle">担当者を追加</h3>
@@ -256,11 +256,11 @@ function openAdminModal(admin = null) {
     ? 'パスワード変更 <span style="color:var(--text-secondary);font-weight:400">（変更しない場合は空白）</span>'
     : '初期パスワード <span style="color:var(--danger)">*</span>';
   updatePermPreview();
-  document.getElementById('adminModal').style.display = 'flex';
+  document.getElementById('adminModal').classList.add('is-open');
 }
 
 function closeAdminModal() {
-  document.getElementById('adminModal').style.display = 'none';
+  document.getElementById('adminModal').classList.remove('is-open');
 }
 
 async function saveAdmin(e) {

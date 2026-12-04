@@ -119,17 +119,12 @@ $rankColors = [
 
 /* ── New large modal ─────────────────────────────────────── */
 .modal-overlay {
-  display: none;
-  position: fixed; inset: 0;
   background: rgba(10,12,18,.55);
   backdrop-filter: blur(8px) saturate(140%);
-  z-index: 400;
   align-items: flex-start;
-  justify-content: center;
   padding: 24px 16px;
   overflow-y: auto;
 }
-.modal-overlay.is-open { display: flex !important; }
 
 .agent-modal-wrap {
   background: var(--bg-card);
@@ -368,7 +363,7 @@ select.form-control-lg {
   position: fixed; inset: 0;
   background: rgba(0,0,0,.5);
   backdrop-filter: blur(4px);
-  z-index: 500;
+  z-index: 1100;
   align-items: center;
   justify-content: center;
 }
