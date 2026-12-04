@@ -37,6 +37,14 @@ class SettingsController
             $settings[$row['key']] = $row['value'];
         }
 
+        $apkHistory = $this->db->query(
+            "SELECT r.*, a.username AS uploaded_by_name
+             FROM apk_releases r
+             LEFT JOIN admins a ON a.id = r.uploaded_by
+             ORDER BY r.uploaded_at DESC
+             LIMIT 20"
+        )->fetchAll();
+
         ob_start();
         require BASE_DIR . '/src/View/settings.php';
         $pageBody   = ob_get_clean();
@@ -146,6 +154,116 @@ class SettingsController
         } catch (\Throwable $e) {
             echo json_encode(['success' => false, 'message' => $e->getMessage()]);
         }
+    }
+
+    // ── APK distribution ────────────────────────────────────────────────────
+    public function apkUpload(): void
+    {
+        Auth::requireSuperAdmin();
+        if (!Auth::verifyCsrf($_POST['_csrf'] ?? '')) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'CSRF error']);
+            return;
+        }
+
+        $file = $_FILES['apk_file'] ?? null;
+        if (!$file || $file['error'] !== UPLOAD_ERR_OK) {
+            http_response_code(422);
+            echo json_encode(['success' => false, 'message' => 'ファイルのアップロードに失敗しました。']);
+            return;
+        }
+
+        // Validate .apk extension
+        $origName = $file['name'];
+        if (!str_ends_with(strtolower($origName), '.apk')) {
+            http_response_code(422);
+            echo json_encode(['success' => false, 'message' => '.apkファイルのみアップロード可能です。']);
+            return;
+        }
+
+        // Size limit: 100 MB
+        if ($file['size'] > 100 * 1024 * 1024) {
+            http_response_code(422);
+            echo json_encode(['success' => false, 'message' => 'ファイルサイズは100MB以下にしてください。']);
+            return;
+        }
+
+        $version = trim($_POST['apk_version'] ?? '');
+        $note    = trim($_POST['apk_note']    ?? '');
+
+        if ($version === '') {
+            http_response_code(422);
+            echo json_encode(['success' => false, 'message' => 'バージョン番号を入力してください。']);
+            return;
+        }
+
+        // Store in uploads/apk/
+        $uploadDir = BASE_DIR . '/../uploads/apk/';
+        if (!is_dir($uploadDir)) {
+            mkdir($uploadDir, 0755, true);
+        }
+
+        $safeVersion = preg_replace('/[^a-zA-Z0-9._-]/', '', $version);
+        $filename    = 'minapay-' . $safeVersion . '-' . date('Ymd') . '.apk';
+        $destPath    = $uploadDir . $filename;
+
+        if (!move_uploaded_file($file['tmp_name'], $destPath)) {
+            http_response_code(500);
+            echo json_encode(['success' => false, 'message' => 'ファイルの保存に失敗しました。']);
+            return;
+        }
+
+        $baseUrl     = rtrim($this->getSetting('app_url') ?? '', '/');
+        $downloadUrl = $baseUrl . '/uploads/apk/' . $filename;
+
+        $st = $this->db->prepare(
+            "INSERT INTO apk_releases (filename, version, file_size, note, download_url, uploaded_by)
+             VALUES (?, ?, ?, ?, ?, ?)"
+        );
+        $st->execute([$filename, $version, $file['size'], $note ?: null, $downloadUrl, Auth::id()]);
+
+        echo json_encode([
+            'success'      => true,
+            'message'      => 'APKをアップロードしました。',
+            'filename'     => $filename,
+            'version'      => $version,
+            'download_url' => $downloadUrl,
+        ]);
+    }
+
+    public function apkDelete(): void
+    {
+        Auth::requireSuperAdmin();
+        if (!Auth::verifyCsrf($_POST['_csrf'] ?? '')) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'CSRF error']);
+            return;
+        }
+
+        $id = (int)($_POST['id'] ?? 0);
+        if ($id <= 0) {
+            http_response_code(422);
+            echo json_encode(['success' => false, 'message' => '不正なID。']);
+            return;
+        }
+
+        $st = $this->db->prepare("SELECT filename FROM apk_releases WHERE id=?");
+        $st->execute([$id]);
+        $row = $st->fetch();
+        if (!$row) {
+            http_response_code(404);
+            echo json_encode(['success' => false, 'message' => '見つかりません。']);
+            return;
+        }
+
+        // Remove physical file
+        $filePath = BASE_DIR . '/../uploads/apk/' . $row['filename'];
+        if (file_exists($filePath)) {
+            unlink($filePath);
+        }
+
+        $this->db->prepare("DELETE FROM apk_releases WHERE id=?")->execute([$id]);
+        echo json_encode(['success' => true, 'message' => '削除しました。']);
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────

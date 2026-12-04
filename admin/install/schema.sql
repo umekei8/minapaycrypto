@@ -394,4 +394,20 @@ INSERT IGNORE INTO `settings` (`key`, `value`) VALUES
   ('notify_daily_report',    '0'),
   ('notify_new_merchant',    '1');
 
+-- ─────────────────────────────────────────────
+-- APK release history (POS terminal app distribution)
+-- ─────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS `apk_releases` (
+  `id`          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `filename`    VARCHAR(255)  NOT NULL,
+  `version`     VARCHAR(50)   NOT NULL,
+  `file_size`   INT UNSIGNED  NOT NULL DEFAULT 0,
+  `note`        TEXT          NULL,
+  `download_url` VARCHAR(500) NOT NULL,
+  `uploaded_by` INT UNSIGNED  NULL COMMENT 'admin id who uploaded',
+  `uploaded_at` DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (`uploaded_by`) REFERENCES `admins`(`id`) ON DELETE SET NULL,
+  INDEX `idx_uploaded_at` (`uploaded_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 SET FOREIGN_KEY_CHECKS = 1;

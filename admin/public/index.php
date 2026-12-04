@@ -267,6 +267,16 @@ switch ($page) {
         (new SettlementController())->getTtsRates();
         break;
 
+    // APK distribution
+    case 'apk-upload':
+        header('Content-Type: application/json');
+        (new SettingsController())->apkUpload();
+        break;
+    case 'apk-delete':
+        header('Content-Type: application/json');
+        (new SettingsController())->apkDelete();
+        break;
+
     // SMTP settings
     case 'smtp-settings':
         (new SettingsController())->smtpSettings();
