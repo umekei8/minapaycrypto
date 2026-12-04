@@ -142,10 +142,10 @@ $nav = [
   <?php if ($isSuperAdmin): ?>
   <div class="nav-section-label" style="margin-top:8px">システム管理</div>
   <ul class="nav-list">
-    <li class="nav-item <?= $activePage === 'db-migrate' ? 'active' : '' ?>">
-      <a href="index.php?page=db-migrate">
+    <li class="nav-item <?= in_array($activePage, ['system-manage','db-migrate']) ? 'active' : '' ?>">
+      <a href="index.php?page=system-manage">
         <span class="nav-icon"><?= $icons['db'] ?></span>
-        DBマイグレーション
+        システム管理
       </a>
     </li>
     <li class="nav-item <?= $activePage === 'smtp-settings' ? 'active' : '' ?>">

@@ -106,9 +106,18 @@ switch ($page) {
         (new AdminController())->delete();
         break;
 
-    // DB migration runner (super admin only)
+    // System management (super admin only): DB migrate + ZIP deploy unified
+    case 'system-manage':
+        (new AdminController())->systemManage();
+        break;
+    case 'deploy-zip':
+        header('Content-Type: application/json');
+        (new AdminController())->deployZip();
+        break;
+
+    // DB migration runner (super admin only) — legacy direct URL kept for backward compat
     case 'db-migrate':
-        (new AdminController())->dbMigrate();
+        (new AdminController())->systemManage();
         break;
     case 'db-migrate-run':
         header('Content-Type: application/json');

@@ -9,44 +9,59 @@
 </head>
 <body class="login-body">
 
-<div class="login-card">
-  <div class="login-logo">
-    <img src="/assets/img/logo.svg"
-         alt="MinaPay Crypto"
-         onerror="this.src='/assets/img/logo.png'; this.onerror=function(){ this.style.display='none'; document.getElementById('logo-fallback').style.display='block'; }">
-    <div id="logo-fallback" style="display:none">
-      <span class="logo-mark-lg">₿</span>
+<div class="login-wrap">
+
+  <!-- Left: brand panel -->
+  <div class="login-brand">
+    <div class="login-brand-logo">
+      <div class="login-brand-icon">M</div>
+      <div class="login-brand-name">
+        MinaPay
+        <span>Crypto Admin</span>
+      </div>
     </div>
-    <p>Admin Panel</p>
+    <div class="login-brand-tagline">
+      Secure multi-currency crypto payment<br>
+      management platform
+    </div>
   </div>
 
-  <?php if ($error): ?>
-  <div class="alert alert-error"><?= htmlspecialchars($error) ?></div>
-  <?php endif; ?>
-
-  <form method="post" action="index.php?page=login" autocomplete="off">
-    <input type="hidden" name="_csrf" value="<?= Auth::csrfToken() ?>">
-
-    <div class="form-group">
-      <label for="email">メールアドレス</label>
-      <input type="email" id="email" name="email" required autofocus
-             placeholder="admin@example.com"
-             value="<?= htmlspecialchars($_POST['email'] ?? '') ?>">
+  <!-- Right: form panel -->
+  <div class="login-card">
+    <div class="login-card-heading">
+      <h2>管理者ログイン</h2>
+      <p>アカウント情報を入力してください</p>
     </div>
 
-    <div class="form-group">
-      <label for="password">パスワード</label>
-      <input type="password" id="password" name="password" required placeholder="••••••••">
-    </div>
+    <?php if ($error): ?>
+    <div class="alert alert-error"><?= htmlspecialchars($error) ?></div>
+    <?php endif; ?>
 
-    <button type="submit" class="btn btn-primary btn-block" style="margin-top:20px;">
-      ログイン
-    </button>
-  </form>
+    <form method="post" action="index.php?page=login" autocomplete="off">
+      <input type="hidden" name="_csrf" value="<?= Auth::csrfToken() ?>">
 
-  <p style="text-align:center;margin-top:18px;font-size:11px;color:var(--text-muted)">
-    MinaPay Crypto Admin v2.0
-  </p>
+      <div class="form-group">
+        <label for="email">メールアドレス</label>
+        <input type="email" id="email" name="email" required autofocus
+               placeholder="admin@example.com"
+               value="<?= htmlspecialchars($_POST['email'] ?? '') ?>">
+      </div>
+
+      <div class="form-group">
+        <label for="password">パスワード</label>
+        <input type="password" id="password" name="password" required placeholder="••••••••">
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block" style="margin-top:24px;">
+        ログイン
+      </button>
+    </form>
+
+    <p style="text-align:center;margin-top:24px;font-size:11px;color:var(--text-muted)">
+      MinaPay Crypto Admin v2.0
+    </p>
+  </div>
+
 </div>
 
 </body>

@@ -240,6 +240,107 @@ class AdminController
         echo json_encode(['success' => true, 'message' => count($statements) . '件のSQL文を実行しました。', 'log' => $log]);
     }
 
+    // ── System management page (ZIP deploy + DB migrate unified) ───────────
+    public function systemManage(): void
+    {
+        Auth::requireSuperAdmin();
+        $history = $this->getMigrationHistory();
+
+        ob_start();
+        require BASE_DIR . '/src/View/system_manage.php';
+        $pageBody   = ob_get_clean();
+        $pageTitle   = 'システム管理';
+        $activePage  = 'system-manage';
+        $breadcrumbs = [
+            ['label'=>'ダッシュボード','url'=>'index.php?page=dashboard'],
+            ['label'=>'システム管理'],
+        ];
+        require BASE_DIR . '/src/View/layout.php';
+    }
+
+    // ── ZIP file deploy ─────────────────────────────────────────────────────
+    public function deployZip(): void
+    {
+        Auth::requireSuperAdmin();
+        header('Content-Type: application/json');
+
+        if (!Auth::verifyCsrf($_POST['_csrf'] ?? '')) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'CSRF error']);
+            exit;
+        }
+
+        $file = $_FILES['zipfile'] ?? null;
+        if (!$file || $file['error'] !== UPLOAD_ERR_OK) {
+            echo json_encode(['success' => false, 'message' => 'ファイルのアップロードに失敗しました。']);
+            exit;
+        }
+
+        // Validate MIME type and extension
+        $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+        if ($ext !== 'zip') {
+            echo json_encode(['success' => false, 'message' => 'ZIPファイルのみアップロード可能です。']);
+            exit;
+        }
+
+        $finfo = new \finfo(FILEINFO_MIME_TYPE);
+        $mime  = $finfo->file($file['tmp_name']);
+        if (!in_array($mime, ['application/zip', 'application/x-zip-compressed', 'application/octet-stream'], true)) {
+            echo json_encode(['success' => false, 'message' => 'ファイル形式が不正です。ZIPファイルを選択してください。']);
+            exit;
+        }
+
+        // Target directory: admin root (one level up from public/)
+        $targetBase = realpath(BASE_DIR . '/..');
+        if ($targetBase === false) {
+            echo json_encode(['success' => false, 'message' => 'デプロイ先ディレクトリが見つかりません。']);
+            exit;
+        }
+
+        // Open ZIP
+        $zip = new \ZipArchive();
+        $res = $zip->open($file['tmp_name']);
+        if ($res !== true) {
+            echo json_encode(['success' => false, 'message' => 'ZIPファイルを開けませんでした。(code: ' . $res . ')']);
+            exit;
+        }
+
+        // Security: check for path traversal in zip entries
+        $count = $zip->numFiles;
+        for ($i = 0; $i < $count; $i++) {
+            $name = $zip->getNameIndex($i);
+            // Reject entries with absolute paths or traversal sequences
+            if (str_starts_with($name, '/') || str_contains($name, '../') || str_contains($name, '..\\')) {
+                $zip->close();
+                echo json_encode(['success' => false, 'message' => "危険なパスが含まれています: {$name}"]);
+                exit;
+            }
+        }
+
+        // Extract to target directory
+        set_time_limit(120);
+        $ok = $zip->extractTo($targetBase);
+        $zip->close();
+
+        if (!$ok) {
+            echo json_encode(['success' => false, 'message' => '展開に失敗しました。サーバーの書き込み権限を確認してください。']);
+            exit;
+        }
+
+        // Record deploy log
+        $entry    = date('Y-m-d H:i:s') . ' deploy:' . basename($file['name']) . ' by admin#' . Auth::id() . ' (' . $count . ' files)';
+        $existing = $this->getSetting('deploy_history') ?? '';
+        $newHistory = $entry . "\n" . $existing;
+        $this->db->prepare("INSERT INTO settings (`key`,`value`) VALUES ('deploy_history',?) ON DUPLICATE KEY UPDATE `value`=?")
+            ->execute([$newHistory, $newHistory]);
+
+        echo json_encode([
+            'success' => true,
+            'message' => basename($file['name']) . ' を展開しました。(' . $count . ' ファイル)',
+            'count'   => $count,
+        ]);
+    }
+
     // ── Helpers ──────────────────────────────────────────────────────────────
     private function getMigrationHistory(): string
     {
