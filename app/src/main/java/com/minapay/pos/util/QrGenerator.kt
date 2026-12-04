@@ -11,7 +11,7 @@ private const val TAG = "QrGenerator"
 
 object QrGenerator {
     fun generate(payload: String, size: Int = 512): Bitmap {
-        // デバッグログ: QRに埋め込む文字列を出力
+        // Debug log: output the URI string embedded in the QR code
         Log.i(TAG, "=========================")
         Log.i(TAG, "Generated URI: $payload")
         Log.i(TAG, "=========================")
