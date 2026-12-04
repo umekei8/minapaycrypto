@@ -18,13 +18,22 @@ if (file_exists($dbConfig)) {
 // Autoloader
 spl_autoload_register(function (string $class): void {
     $relative = str_replace('\\', '/', $class) . '.php';
+
+    // Merchant src root (bare class files)
     $file = MERCHANT_BASE . '/src/' . $relative;
     if (file_exists($file)) { require_once $file; return; }
+
+    // Merchant src subdirectories
     foreach (['Helper', 'Controller'] as $sub) {
         $file = MERCHANT_BASE . '/src/' . $sub . '/' . $relative;
         if (file_exists($file)) { require_once $file; return; }
     }
-    // Fall back to admin shared helpers
+
+    // Admin src root (Database.php, Auth.php shared classes)
+    $file = MERCHANT_BASE . '/../admin/src/' . $relative;
+    if (file_exists($file)) { require_once $file; return; }
+
+    // Admin src subdirectories (shared helpers, models, services)
     foreach (['Helper', 'Model', 'Service'] as $sub) {
         $file = MERCHANT_BASE . '/../admin/src/' . $sub . '/' . $relative;
         if (file_exists($file)) { require_once $file; return; }
