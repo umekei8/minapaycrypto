@@ -175,6 +175,12 @@ class SettlementController
         $stR->execute([$id]);
         $receipts = $stR->fetchAll();
 
+        // Decode stored TTS rates from JSON column for display
+        $ttsRates = [];
+        if (!empty($invoice['tts_rate_json'])) {
+            $ttsRates = json_decode($invoice['tts_rate_json'], true) ?: [];
+        }
+
         ob_start();
         require BASE_DIR . '/src/View/settlement_detail.php';
         $pageBody    = ob_get_clean();
@@ -354,10 +360,10 @@ class SettlementController
             return;
         }
 
-        // Record receipt
+        // Record receipt (column names match settlement_receipts schema: method/memo/recorded_by)
         $this->db->prepare(
             "INSERT INTO settlement_receipts
-               (invoice_id, amount_jpy, payment_method, reference, received_at, note, created_by)
+               (invoice_id, amount_jpy, method, reference, received_at, memo, recorded_by)
              VALUES (?,?,?,?,?,?,?)"
         )->execute([$id, $amount, $method, $ref, $receivedAt, $note, Auth::id()]);
 

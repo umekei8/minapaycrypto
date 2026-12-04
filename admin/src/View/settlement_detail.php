@@ -130,7 +130,7 @@ $remaining = (int)$invoice['invoice_amount_jpy'] - $totalPaid;
             <td style="text-align:right;color:var(--green);font-weight:600">¥<?= number_format((int)$r['amount_jpy']) ?></td>
             <td><?php
               $methods = ['bank_transfer'=>'銀行振込','cash'=>'現金','credit_card'=>'カード','other'=>'その他'];
-              echo htmlspecialchars($methods[$r['payment_method']] ?? $r['payment_method']);
+              echo htmlspecialchars($methods[$r['method']] ?? $r['method']);
             ?></td>
             <td style="font-size:11px;color:var(--text-muted)"><?= htmlspecialchars($r['reference'] ?? '—') ?></td>
           </tr>
