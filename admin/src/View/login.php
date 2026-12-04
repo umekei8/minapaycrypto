@@ -13,12 +13,11 @@
   <div class="login-logo">
     <img src="/assets/img/logo.svg"
          alt="MinaPay Crypto"
-         onerror="this.style.display='none'; document.getElementById('logo-fallback').style.display='block'">
+         onerror="this.src='/assets/img/logo.png'; this.onerror=function(){ this.style.display='none'; document.getElementById('logo-fallback').style.display='block'; }">
     <div id="logo-fallback" style="display:none">
       <span class="logo-mark-lg">₿</span>
-      <h1>MinaPay Crypto</h1>
-      <p>Admin Panel</p>
     </div>
+    <p>Admin Panel</p>
   </div>
 
   <?php if ($error): ?>
@@ -40,7 +39,7 @@
       <input type="password" id="password" name="password" required placeholder="••••••••">
     </div>
 
-    <button type="submit" class="btn btn-primary btn-block" style="margin-top:20px;padding:10px;">
+    <button type="submit" class="btn btn-primary btn-block" style="margin-top:20px;">
       ログイン
     </button>
   </form>
