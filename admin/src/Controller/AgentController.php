@@ -75,10 +75,16 @@ class AgentController
         $limit  = 25;
         $offset = ($page - 1) * $limit;
 
+        $dateFrom   = $_GET['date_from'] ?? '';
+        $dateTo     = $_GET['date_to']   ?? '';
+        $parentId   = (int)($_GET['parent_agent_id'] ?? 0);
+
         $where  = ['1=1'];
         $params = [];
         if ($q !== '') {
-            $where[]  = '(a.name LIKE ? OR a.email LIKE ? OR a.code LIKE ?)';
+            $where[]  = '(a.name LIKE ? OR a.email LIKE ? OR a.code LIKE ? OR a.phone LIKE ? OR a.company LIKE ?)';
+            $params[] = "%{$q}%";
+            $params[] = "%{$q}%";
             $params[] = "%{$q}%";
             $params[] = "%{$q}%";
             $params[] = "%{$q}%";
@@ -91,25 +97,52 @@ class AgentController
             $where[]  = 'a.status = ?';
             $params[] = $status;
         }
+        if ($parentId) {
+            $where[]  = 'a.parent_agent_id = ?';
+            $params[] = $parentId;
+        }
+        if ($dateFrom !== '') {
+            $where[]  = 'DATE(a.created_at) >= ?';
+            $params[] = $dateFrom;
+        }
+        if ($dateTo !== '') {
+            $where[]  = 'DATE(a.created_at) <= ?';
+            $params[] = $dateTo;
+        }
         $whereStr = implode(' AND ', $where);
 
         $total = $this->db->prepare("SELECT COUNT(*) FROM agents a WHERE {$whereStr}");
         $total->execute($params);
         $totalCount = (int)$total->fetchColumn();
 
+        $csvMode  = isset($_GET['csv']);
+        $limitSql = $csvMode ? '' : "LIMIT {$limit} OFFSET {$offset}";
+
         $st = $this->db->prepare(
             "SELECT a.*,
                     p.name AS parent_name,
+                    p.code AS parent_code,
                     (SELECT COUNT(*) FROM merchants m WHERE m.agent_id=a.id AND m.status='active') AS merchant_count,
-                    (SELECT COUNT(*) FROM devices d JOIN merchants m ON m.id=d.merchant_id WHERE m.agent_id=a.id AND d.status='active') AS device_count
+                    (SELECT COUNT(*) FROM devices d JOIN merchants m ON m.id=d.merchant_id WHERE m.agent_id=a.id AND d.status='active') AS device_count,
+                    (SELECT COALESCE(SUM(p2.amount_jpy),0) FROM payments p2 JOIN merchants m2 ON m2.id=p2.merchant_id WHERE m2.agent_id=a.id AND p2.status='confirmed') AS total_jpy
              FROM agents a
              LEFT JOIN agents p ON p.id = a.parent_agent_id
              WHERE {$whereStr}
              ORDER BY a.created_at DESC
-             LIMIT {$limit} OFFSET {$offset}"
+             {$limitSql}"
         );
         $st->execute($params);
         $agents = $st->fetchAll();
+
+        if ($csvMode) {
+            $this->exportCsv($agents);
+            return;
+        }
+
+        // Parent agent list for filter dropdown
+        $parentAgents = $this->db->query(
+            "SELECT id, name, code FROM agents WHERE parent_agent_id IS NULL ORDER BY name"
+        )->fetchAll();
 
         $totalPages = max(1, (int)ceil($totalCount / $limit));
         $ranks      = self::RANKS;
@@ -291,6 +324,40 @@ class AgentController
             "INSERT INTO agent_terminal_rewards (agent_id,device_id,merchant_id,amount,status)
              VALUES (?,?,?,?,'pending')"
         )->execute([$agentId, $deviceId, $merchantId, $amount]);
+    }
+
+    // ── CSV export ────────────────────────────────────────────────────────
+    private function exportCsv(array $rows): void
+    {
+        header('Content-Type: text/csv; charset=UTF-8');
+        header('Content-Disposition: attachment; filename="agents_' . date('Ymd_His') . '.csv"');
+        $out = fopen('php://output', 'w');
+        fputs($out, "\xEF\xBB\xBF"); // BOM for Excel
+        fputcsv($out, [
+            '代理店コード','代理店名','会社名','ランク','ステータス',
+            'メール','電話',
+            '上位代理店','上位代理店コード',
+            '紹介加盟店数','稼働端末数','累計決済(JPY)',
+            '登録日',
+        ]);
+        foreach ($rows as $r) {
+            fputcsv($out, [
+                $r['code'],
+                $r['name'],
+                $r['company'] ?? '',
+                self::RANKS[$r['rank']]['label'] ?? $r['rank'],
+                $r['status'],
+                $r['email'],
+                $r['phone'] ?? '',
+                $r['parent_name'] ?? '',
+                $r['parent_code'] ?? '',
+                $r['merchant_count'] ?? 0,
+                $r['device_count'] ?? 0,
+                $r['total_jpy'] ?? 0,
+                date('Y/m/d', strtotime($r['created_at'])),
+            ]);
+        }
+        fclose($out);
     }
 
     // ── Calculate monthly commissions (cron or manual) ────────────────────

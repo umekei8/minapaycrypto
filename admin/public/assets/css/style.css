@@ -91,14 +91,15 @@ body > .main-wrap { margin-left: var(--sidebar-w); min-height: 100vh; display: f
 }
 
 .sidebar-logo {
-  padding: 18px 10px 14px;
+  padding: 20px 16px 16px;
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: center;
   border-bottom: 1px solid rgba(255,255,255,.18);
   margin-bottom: 10px;
+  min-height: 80px;
 }
-.sidebar-logo img { max-height: 40px; width: auto; object-fit: contain; }
+.sidebar-logo img { max-height: 64px; max-width: 190px; width: auto; object-fit: contain; }
 .logo-text-fallback {
   display: flex; align-items: center; gap: 10px;
 }

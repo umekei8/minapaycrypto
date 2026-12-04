@@ -36,12 +36,17 @@ class SettlementController
     {
         Auth::require();
 
-        $status  = $_GET['status']  ?? '';
-        $q       = trim($_GET['q']  ?? '');
-        $ym      = $_GET['ym']      ?? '';
-        $page    = max(1, (int)($_GET['p'] ?? 1));
-        $limit   = 25;
-        $offset  = ($page - 1) * $limit;
+        $status     = $_GET['status']     ?? '';
+        $q          = trim($_GET['q']     ?? '');
+        $ym         = $_GET['ym']         ?? '';
+        $dateFrom   = $_GET['date_from']  ?? '';
+        $dateTo     = $_GET['date_to']    ?? '';
+        $amountMin  = $_GET['amount_min'] !== '' ? (int)$_GET['amount_min'] : null;
+        $amountMax  = $_GET['amount_max'] !== '' ? (int)$_GET['amount_max'] : null;
+        $merchantId = (int)($_GET['merchant_id'] ?? 0);
+        $page       = max(1, (int)($_GET['p'] ?? 1));
+        $limit      = 25;
+        $offset     = ($page - 1) * $limit;
 
         $where  = ['1=1'];
         $params = [];
@@ -51,13 +56,34 @@ class SettlementController
             $params[] = $status;
         }
         if ($q !== '') {
-            $where[]  = '(m.name LIKE ? OR si.invoice_no LIKE ?)';
+            $where[]  = '(m.name LIKE ? OR si.invoice_no LIKE ? OR m.code LIKE ?)';
+            $params[] = "%{$q}%";
             $params[] = "%{$q}%";
             $params[] = "%{$q}%";
         }
         if ($ym !== '') {
             $where[]  = 'si.billing_period = ?';
             $params[] = $ym;
+        }
+        if ($dateFrom !== '') {
+            $where[]  = 'DATE(si.created_at) >= ?';
+            $params[] = $dateFrom;
+        }
+        if ($dateTo !== '') {
+            $where[]  = 'DATE(si.created_at) <= ?';
+            $params[] = $dateTo;
+        }
+        if ($amountMin !== null) {
+            $where[]  = 'si.invoice_amount_jpy >= ?';
+            $params[] = $amountMin;
+        }
+        if ($amountMax !== null) {
+            $where[]  = 'si.invoice_amount_jpy <= ?';
+            $params[] = $amountMax;
+        }
+        if ($merchantId) {
+            $where[]  = 'si.merchant_id = ?';
+            $params[] = $merchantId;
         }
 
         $whereStr = implode(' AND ', $where);
@@ -70,16 +96,29 @@ class SettlementController
         $total->execute($params);
         $totalCount = (int)$total->fetchColumn();
 
+        $csvMode  = isset($_GET['csv']);
+        $limitSql = $csvMode ? '' : "LIMIT {$limit} OFFSET {$offset}";
+
         $st = $this->db->prepare(
-            "SELECT si.*, m.name AS merchant_name, m.email AS merchant_email
+            "SELECT si.*, m.name AS merchant_name, m.email AS merchant_email, m.code AS merchant_code
              FROM settlement_invoices si
              JOIN merchants m ON m.id = si.merchant_id
              WHERE {$whereStr}
              ORDER BY si.created_at DESC
-             LIMIT {$limit} OFFSET {$offset}"
+             {$limitSql}"
         );
         $st->execute($params);
         $invoices = $st->fetchAll();
+
+        if ($csvMode) {
+            $this->exportCsv($invoices);
+            return;
+        }
+
+        // Merchant list for filter dropdown
+        $merchantList = $this->db->query(
+            "SELECT id, name, code FROM merchants WHERE status='active' ORDER BY name"
+        )->fetchAll();
 
         $totalPages = max(1, (int)ceil($totalCount / $limit));
 
@@ -359,6 +398,39 @@ class SettlementController
             "UPDATE settlement_invoices SET status=?, paid_at=IF(?='paid',NOW(),NULL) WHERE id=?"
         )->execute([$status, $status, $id]);
         echo json_encode(['success' => true, 'message' => 'ステータスを変更しました。']);
+    }
+
+    // ── CSV export ────────────────────────────────────────────────────────
+    private function exportCsv(array $rows): void
+    {
+        header('Content-Type: text/csv; charset=UTF-8');
+        header('Content-Disposition: attachment; filename="settlement_' . date('Ymd_His') . '.csv"');
+        $out = fopen('php://output', 'w');
+        fputs($out, "\xEF\xBB\xBF"); // BOM for Excel
+        fputcsv($out, [
+            '請求書番号','加盟店コード','加盟店名','請求対象月',
+            '総売上(JPY)','手数料率(%)','請求金額(JPY)',
+            '取引件数','ステータス','支払期限',
+            '入金確認日','メール通知日','作成日',
+        ]);
+        foreach ($rows as $r) {
+            fputcsv($out, [
+                $r['invoice_no'],
+                $r['merchant_code'] ?? '',
+                $r['merchant_name'],
+                $r['billing_period'],
+                $r['total_sales_jpy'],
+                $r['fee_percent'],
+                $r['invoice_amount_jpy'],
+                $r['tx_count'],
+                $r['status'],
+                $r['due_date'] ?? '',
+                $r['paid_at'] ? date('Y/m/d', strtotime($r['paid_at'])) : '',
+                $r['notified_at'] ? date('Y/m/d H:i', strtotime($r['notified_at'])) : '',
+                date('Y/m/d', strtotime($r['created_at'])),
+            ]);
+        }
+        fclose($out);
     }
 
     // ── Fetch TTS rates (3-source average) ───────────────────────────────

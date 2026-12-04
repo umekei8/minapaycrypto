@@ -24,17 +24,35 @@ CREATE TABLE IF NOT EXISTS `admins` (
 CREATE TABLE IF NOT EXISTS `merchants` (
   `id`              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   `code`            VARCHAR(20)   NOT NULL UNIQUE COMMENT 'M001形式',
-  -- 基本情報
-  `name`            VARCHAR(200)  NOT NULL COMMENT '屋号/法人名',
-  `name_kana`       VARCHAR(200)  NULL COMMENT 'フリガナ',
-  `business_type`   ENUM('individual','corporation') NOT NULL DEFAULT 'individual',
-  `representative`  VARCHAR(100)  NULL COMMENT '代表者名',
-  `email`           VARCHAR(255)  NOT NULL,
-  `phone`           VARCHAR(50)   NULL,
-  `postal_code`     VARCHAR(10)   NULL,
-  `address`         VARCHAR(400)  NULL,
-  `website`         VARCHAR(400)  NULL,
-  `business_category` VARCHAR(100) NULL COMMENT '業種',
+  -- Business entity information
+  `name`               VARCHAR(200)  NOT NULL COMMENT 'Trade name / corporate name',
+  `name_kana`          VARCHAR(200)  NULL     COMMENT 'Furigana (phonetic reading)',
+  `business_type`      ENUM('individual','corporation') NOT NULL DEFAULT 'individual',
+  `corporate_number`   VARCHAR(13)   NULL     COMMENT '13-digit corporate number (法人番号)',
+  `representative`     VARCHAR(100)  NULL     COMMENT 'Representative name (代表者名)',
+  `representative_kana` VARCHAR(100) NULL     COMMENT 'Representative furigana',
+  `email`              VARCHAR(255)  NOT NULL,
+  `phone`              VARCHAR(50)   NULL,
+  `postal_code`        VARCHAR(10)   NULL,
+  `address`            VARCHAR(400)  NULL,
+  `website`            VARCHAR(400)  NULL,
+  `business_category`  VARCHAR(100)  NULL     COMMENT 'Industry / 業種',
+  -- Contact person (ご担当者)
+  `contact_name`       VARCHAR(100)  NULL     COMMENT 'Contact person name',
+  `contact_name_kana`  VARCHAR(100)  NULL     COMMENT 'Contact person furigana',
+  `contact_phone`      VARCHAR(50)   NULL     COMMENT 'Contact person phone',
+  -- Store / service details
+  `store_name`         VARCHAR(200)  NULL     COMMENT 'Display name shown to customers (加盟店名)',
+  `store_name_kana`    VARCHAR(200)  NULL     COMMENT 'Store name furigana',
+  `products_services`  TEXT          NULL     COMMENT 'Products and services description',
+  `sales_channels`     VARCHAR(200)  NULL     COMMENT 'JSON array: storefront/online/event/invoice',
+  `monthly_volume_jpy` BIGINT        NULL     COMMENT 'Expected monthly transaction volume (JPY)',
+  `avg_ticket_jpy`     INT           NULL     COMMENT 'Average transaction amount (JPY)',
+  -- Requested payment methods
+  `requested_methods`  VARCHAR(300)  NULL     COMMENT 'JSON array of requested payment types',
+  -- Terminal request
+  `terminal_requested` TINYINT(1)    NOT NULL DEFAULT 0 COMMENT 'Whether POS terminal is requested',
+  `terminal_count`     TINYINT       NOT NULL DEFAULT 1 COMMENT 'Number of terminals requested',
   -- 契約条件
   `fee_percent`     DECIMAL(5,2)  NOT NULL DEFAULT 6.50 COMMENT '加盟店手数料率',
   `contract_start`  DATE          NULL,
@@ -75,6 +93,32 @@ CREATE TABLE IF NOT EXISTS `wallets` (
   FOREIGN KEY (`merchant_id`) REFERENCES `merchants`(`id`) ON DELETE CASCADE,
   UNIQUE KEY `uq_merchant_currency` (`merchant_id`, `currency`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ─────────────────────────────────────────────
+-- Merchant application documents (file uploads)
+-- ─────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS `merchant_documents` (
+  `id`           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `merchant_id`  INT UNSIGNED  NOT NULL,
+  `doc_type`     ENUM(
+                   'corporate_registry',   -- 履歴事項全部証明書
+                   'license_front',        -- 運転免許証（表）
+                   'license_back',         -- 運転免許証（裏）
+                   'menu',                 -- メニュー表
+                   'business_license',     -- 営業許可証
+                   'other'
+                 ) NOT NULL,
+  `original_name` VARCHAR(255) NOT NULL COMMENT 'Original filename from uploader',
+  `stored_name`   VARCHAR(255) NOT NULL COMMENT 'UUID-based filename on disk',
+  `mime_type`     VARCHAR(100) NOT NULL,
+  `file_size`     INT UNSIGNED NOT NULL COMMENT 'Bytes',
+  `uploaded_by`   ENUM('merchant','admin') NOT NULL DEFAULT 'admin',
+  `uploaded_by_id` INT UNSIGNED NULL,
+  `created_at`    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+ALTER TABLE `merchant_documents`
+  ADD CONSTRAINT `fk_md_merchant`
+  FOREIGN KEY (`merchant_id`) REFERENCES `merchants`(`id`) ON DELETE CASCADE;
 
 -- ─────────────────────────────────────────────
 -- Merchant portal user accounts (used by POS devices to authenticate via API)

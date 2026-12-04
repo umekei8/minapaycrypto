@@ -13,16 +13,30 @@ class MerchantController
     // ── Index (list) ──────────────────────────────────────────────────────
     public function index(): void
     {
-        $q      = trim($_GET['q'] ?? '');
-        $status = $_GET['status'] ?? '';
-        $page   = max(1, (int)($_GET['p'] ?? 1));
-        $limit  = 25;
-        $offset = ($page - 1) * $limit;
+        $q                = trim($_GET['q'] ?? '');
+        $status           = $_GET['status'] ?? '';
+        $businessCategory = $_GET['business_category'] ?? '';
+        $agentId          = (int)($_GET['agent_id'] ?? 0);
+        $dateFrom         = $_GET['date_from'] ?? '';
+        $dateTo           = $_GET['date_to'] ?? '';
+        $sortBy           = $_GET['sort'] ?? 'created_at';
+        $sortDir          = strtoupper($_GET['dir'] ?? 'DESC') === 'ASC' ? 'ASC' : 'DESC';
+        $page             = max(1, (int)($_GET['p'] ?? 1));
+        $limit            = 25;
+        $offset           = ($page - 1) * $limit;
+
+        $allowedSorts = ['created_at','name','code','status','fee_percent'];
+        if (!in_array($sortBy, $allowedSorts, true)) {
+            $sortBy = 'created_at';
+        }
 
         $where  = ['1=1'];
         $params = [];
+
         if ($q !== '') {
-            $where[]  = '(m.name LIKE ? OR m.code LIKE ? OR m.email LIKE ?)';
+            $where[]  = '(m.name LIKE ? OR m.code LIKE ? OR m.email LIKE ? OR m.phone LIKE ? OR m.representative LIKE ?)';
+            $params[] = "%{$q}%";
+            $params[] = "%{$q}%";
             $params[] = "%{$q}%";
             $params[] = "%{$q}%";
             $params[] = "%{$q}%";
@@ -31,6 +45,22 @@ class MerchantController
             $where[]  = 'm.status = ?';
             $params[] = $status;
         }
+        if ($businessCategory !== '') {
+            $where[]  = 'm.business_category LIKE ?';
+            $params[] = "%{$businessCategory}%";
+        }
+        if ($agentId) {
+            $where[]  = 'm.agent_id = ?';
+            $params[] = $agentId;
+        }
+        if ($dateFrom !== '') {
+            $where[]  = 'DATE(m.created_at) >= ?';
+            $params[] = $dateFrom;
+        }
+        if ($dateTo !== '') {
+            $where[]  = 'DATE(m.created_at) <= ?';
+            $params[] = $dateTo;
+        }
 
         $whereStr = implode(' AND ', $where);
 
@@ -38,26 +68,37 @@ class MerchantController
         $total->execute($params);
         $totalCount = (int)$total->fetchColumn();
 
+        // For CSV: fetch all matching rows (no pagination)
+        $csvMode = isset($_GET['csv']);
+        $limitSql = $csvMode ? '' : "LIMIT {$limit} OFFSET {$offset}";
+
         $st = $this->db->prepare(
             "SELECT m.*,
                     a.name AS reviewer_name,
+                    ag.name AS agent_name,
                     (SELECT COUNT(*) FROM wallets WHERE merchant_id=m.id AND status='active') AS wallet_count,
                     (SELECT COUNT(*) FROM devices WHERE merchant_id=m.id AND status='active') AS device_count,
                     (SELECT SUM(amount_jpy) FROM payments WHERE merchant_id=m.id AND status='confirmed') AS total_jpy
              FROM merchants m
              LEFT JOIN admins a ON a.id = m.reviewed_by
+             LEFT JOIN agents ag ON ag.id = m.agent_id
              WHERE {$whereStr}
-             ORDER BY m.created_at DESC
-             LIMIT {$limit} OFFSET {$offset}"
+             ORDER BY m.{$sortBy} {$sortDir}
+             {$limitSql}"
         );
         $st->execute($params);
         $merchants = $st->fetchAll();
 
         // CSV download
-        if (isset($_GET['csv'])) {
+        if ($csvMode) {
             $this->exportCsv($merchants);
             return;
         }
+
+        // Agent list for filter dropdown
+        $agents = $this->db->query(
+            "SELECT id, name, code FROM agents WHERE status='active' ORDER BY name"
+        )->fetchAll();
 
         ob_start();
         require BASE_DIR . '/src/View/merchants.php';
@@ -89,6 +130,10 @@ class MerchantController
         $stP = $this->db->prepare("SELECT * FROM payments WHERE merchant_id=? ORDER BY created_at DESC LIMIT 20");
         $stP->execute([$id]);
         $payments = $stP->fetchAll();
+
+        // Load uploaded documents
+        $model     = new MerchantModel();
+        $documents = $model->getDocuments($id);
 
         ob_start();
         require BASE_DIR . '/src/View/merchant_detail.php';
@@ -304,15 +349,47 @@ class MerchantController
         header('Content-Type: text/csv; charset=UTF-8');
         header('Content-Disposition: attachment; filename="merchants_' . date('Ymd_His') . '.csv"');
         $out = fopen('php://output', 'w');
-        // BOM for Excel
-        fputs($out, "\xEF\xBB\xBF");
-        fputcsv($out, ['加盟店コード','加盟店名','メール','電話','ステータス','手数料率','ウォレット数','端末数','登録日']);
+        fputs($out, "\xEF\xBB\xBF"); // BOM for Excel
+        fputcsv($out, [
+            '加盟店コード','加盟店名','カナ','業種',
+            'メール','電話','郵便番号','住所','ウェブサイト',
+            '代表者名','法人番号',
+            '担当者名','担当電話',
+            '月間予測売上(JPY)','平均客単価(JPY)',
+            '希望決済方法','端末希望','端末台数',
+            'ステータス','手数料率','代理店',
+            'ウォレット数','端末数','累計決済(JPY)',
+            '登録日','承認日',
+        ]);
         foreach ($rows as $r) {
+            $methods = $r['requested_methods'] ? implode('/', json_decode($r['requested_methods'], true) ?? []) : '';
             fputcsv($out, [
-                $r['code'], $r['name'], $r['email'], $r['phone'] ?? '',
-                $r['status'], $r['fee_percent'] . '%',
-                $r['wallet_count'] ?? 0, $r['device_count'] ?? 0,
+                $r['code'],
+                $r['name'],
+                $r['name_kana'] ?? '',
+                $r['business_category'] ?? '',
+                $r['email'],
+                $r['phone'] ?? '',
+                $r['postal_code'] ?? '',
+                $r['address'] ?? '',
+                $r['website'] ?? '',
+                $r['representative'] ?? '',
+                $r['corporate_number'] ?? '',
+                $r['contact_name'] ?? '',
+                $r['contact_phone'] ?? '',
+                $r['monthly_volume_jpy'] ?? '',
+                $r['avg_ticket_jpy'] ?? '',
+                $methods,
+                $r['terminal_requested'] ? '希望あり' : '希望なし',
+                $r['terminal_count'] ?? '',
+                $r['status'],
+                $r['fee_percent'] . '%',
+                $r['agent_name'] ?? '',
+                $r['wallet_count'] ?? 0,
+                $r['device_count'] ?? 0,
+                $r['total_jpy'] ?? 0,
                 date('Y/m/d', strtotime($r['created_at'])),
+                $r['reviewed_at'] ? date('Y/m/d', strtotime($r['reviewed_at'])) : '',
             ]);
         }
         fclose($out);
@@ -328,6 +405,59 @@ class MerchantController
         return $row;
     }
 
+    // ── Upload document ───────────────────────────────────────────────────
+    public function uploadDocument(): void
+    {
+        if (!Auth::verifyCsrf($_POST['_csrf'] ?? '')) {
+            http_response_code(403); exit;
+        }
+        $merchantId = (int)($_POST['merchant_id'] ?? 0);
+        $docType    = trim($_POST['doc_type'] ?? '');
+        $allowed    = ['corporate_registry','license_front','license_back','menu','business_license','other'];
+
+        if (!$merchantId || !in_array($docType, $allowed, true)) {
+            echo json_encode(['success'=>false,'message'=>'不正なリクエスト']);
+            return;
+        }
+        $this->findOrAbort($merchantId);
+
+        if (empty($_FILES['doc_file']) || $_FILES['doc_file']['error'] !== UPLOAD_ERR_OK) {
+            $errMsg = match($_FILES['doc_file']['error'] ?? -1) {
+                UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'ファイルサイズが上限を超えています。',
+                UPLOAD_ERR_NO_FILE => 'ファイルが選択されていません。',
+                default => 'アップロードに失敗しました。',
+            };
+            echo json_encode(['success'=>false,'message'=>$errMsg]);
+            return;
+        }
+
+        try {
+            $model = new MerchantModel();
+            $docId = $model->saveDocument($merchantId, $docType, $_FILES['doc_file'], Auth::id(), 'admin');
+            echo json_encode(['success'=>true,'message'=>'ファイルをアップロードしました。','doc_id'=>$docId]);
+        } catch (\Exception $e) {
+            echo json_encode(['success'=>false,'message'=>$e->getMessage()]);
+        }
+    }
+
+    // ── Delete document ───────────────────────────────────────────────────
+    public function deleteDocument(): void
+    {
+        if (!Auth::verifyCsrf($_POST['_csrf'] ?? '')) {
+            http_response_code(403); exit;
+        }
+        $docId      = (int)($_POST['doc_id'] ?? 0);
+        $merchantId = (int)($_POST['merchant_id'] ?? 0);
+        if (!$docId || !$merchantId) {
+            echo json_encode(['success'=>false,'message'=>'不正なリクエスト']);
+            return;
+        }
+        $this->findOrAbort($merchantId);
+        $model = new MerchantModel();
+        $model->deleteDocument($docId, $merchantId);
+        echo json_encode(['success'=>true,'message'=>'ファイルを削除しました。']);
+    }
+
     private function validateMerchantFields(): array
     {
         $required = ['name', 'email'];
@@ -337,21 +467,39 @@ class MerchantController
             }
         }
 
+        // Parse JSON checkbox arrays
+        $salesChannels    = $_POST['sales_channels']    ?? [];
+        $requestedMethods = $_POST['requested_methods'] ?? [];
+
         return [
-            'name'              => trim($_POST['name']),
-            'name_kana'         => trim($_POST['name_kana'] ?? ''),
-            'business_type'     => in_array($_POST['business_type'] ?? '', ['individual','corporation']) ? $_POST['business_type'] : 'individual',
-            'representative'    => trim($_POST['representative'] ?? ''),
-            'email'             => trim($_POST['email']),
-            'phone'             => trim($_POST['phone'] ?? ''),
-            'postal_code'       => trim($_POST['postal_code'] ?? ''),
-            'address'           => trim($_POST['address'] ?? ''),
-            'website'           => trim($_POST['website'] ?? ''),
-            'business_category' => trim($_POST['business_category'] ?? ''),
-            'fee_percent'       => max(0, min(100, (float)($_POST['fee_percent'] ?? 6.5))),
-            'contract_start'    => $_POST['contract_start'] ?: null,
-            'contract_end'      => $_POST['contract_end'] ?: null,
-            'memo'              => trim($_POST['memo'] ?? ''),
+            'name'                => trim($_POST['name']),
+            'name_kana'           => trim($_POST['name_kana'] ?? ''),
+            'business_type'       => in_array($_POST['business_type'] ?? '', ['individual','corporation']) ? $_POST['business_type'] : 'individual',
+            'corporate_number'    => trim($_POST['corporate_number'] ?? ''),
+            'representative'      => trim($_POST['representative'] ?? ''),
+            'representative_kana' => trim($_POST['representative_kana'] ?? ''),
+            'email'               => trim($_POST['email']),
+            'phone'               => trim($_POST['phone'] ?? ''),
+            'postal_code'         => trim($_POST['postal_code'] ?? ''),
+            'address'             => trim($_POST['address'] ?? ''),
+            'website'             => trim($_POST['website'] ?? ''),
+            'business_category'   => trim($_POST['business_category'] ?? ''),
+            'contact_name'        => trim($_POST['contact_name'] ?? ''),
+            'contact_name_kana'   => trim($_POST['contact_name_kana'] ?? ''),
+            'contact_phone'       => trim($_POST['contact_phone'] ?? ''),
+            'store_name'          => trim($_POST['store_name'] ?? ''),
+            'store_name_kana'     => trim($_POST['store_name_kana'] ?? ''),
+            'products_services'   => trim($_POST['products_services'] ?? ''),
+            'sales_channels'      => is_array($salesChannels) ? json_encode($salesChannels) : ($salesChannels ?: null),
+            'monthly_volume_jpy'  => $_POST['monthly_volume_jpy'] !== '' ? (int)$_POST['monthly_volume_jpy'] : null,
+            'avg_ticket_jpy'      => $_POST['avg_ticket_jpy'] !== '' ? (int)$_POST['avg_ticket_jpy'] : null,
+            'requested_methods'   => is_array($requestedMethods) ? json_encode($requestedMethods) : ($requestedMethods ?: null),
+            'terminal_requested'  => isset($_POST['terminal_requested']) ? 1 : 0,
+            'terminal_count'      => max(1, (int)($_POST['terminal_count'] ?? 1)),
+            'fee_percent'         => max(0, min(100, (float)($_POST['fee_percent'] ?? 6.5))),
+            'contract_start'      => $_POST['contract_start'] ?: null,
+            'contract_end'        => $_POST['contract_end'] ?: null,
+            'memo'                => trim($_POST['memo'] ?? ''),
         ];
     }
 

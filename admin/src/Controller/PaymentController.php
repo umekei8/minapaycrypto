@@ -18,15 +18,36 @@ class PaymentController
         $merchantId = (int)($_GET['merchant_id'] ?? 0);
         $dateFrom   = $_GET['date_from'] ?? '';
         $dateTo     = $_GET['date_to'] ?? '';
+        $amountMin  = $_GET['amount_min'] !== '' ? (int)$_GET['amount_min'] : null;
+        $amountMax  = $_GET['amount_max'] !== '' ? (int)$_GET['amount_max'] : null;
         $page       = max(1, (int)($_GET['p'] ?? 1));
         $limit      = 50;
         $offset     = ($page - 1) * $limit;
 
-        [$where, $params] = $this->buildWhere($q, $status, $currency, $merchantId, $dateFrom, $dateTo);
+        [$where, $params] = $this->buildWhere($q, $status, $currency, $merchantId, $dateFrom, $dateTo, $amountMin, $amountMax);
         $whereStr = implode(' AND ', $where);
 
-        $total = (int)$this->db->prepare("SELECT COUNT(*) FROM payments p WHERE {$whereStr}")
-            ->execute($params) ? $this->countQuery($whereStr, $params) : 0;
+        $total = $this->countQuery($whereStr, $params);
+
+        // Merchant list for filter dropdown
+        $merchants = $this->db->query(
+            "SELECT id, name, code FROM merchants WHERE status='active' ORDER BY name"
+        )->fetchAll();
+
+        // CSV export — fetch all matching rows
+        $csvMode = isset($_GET['csv']);
+        if ($csvMode) {
+            $stAll = $this->db->prepare(
+                "SELECT p.*, m.name AS merchant_name, m.code AS merchant_code
+                 FROM payments p
+                 LEFT JOIN merchants m ON m.id = p.merchant_id
+                 WHERE {$whereStr}
+                 ORDER BY p.created_at DESC"
+            );
+            $stAll->execute($params);
+            $this->exportCsv($stAll->fetchAll());
+            return;
+        }
 
         $stP = $this->db->prepare(
             "SELECT p.*, m.name AS merchant_name, m.code AS merchant_code
@@ -40,17 +61,6 @@ class PaymentController
         $payments = $stP->fetchAll();
 
         $totalPages = (int)ceil($total / $limit);
-
-        // Merchant list for filter dropdown
-        $merchants = $this->db->query(
-            "SELECT id, name, code FROM merchants WHERE status='active' ORDER BY name"
-        )->fetchAll();
-
-        // CSV export
-        if (isset($_GET['csv'])) {
-            $this->exportCsv($payments);
-            return;
-        }
 
         ob_start();
         require BASE_DIR . '/src/View/payments.php';
@@ -78,13 +88,18 @@ class PaymentController
         echo json_encode($payment ?: ['error' => 'Not found']);
     }
 
-    private function buildWhere(string $q, string $status, string $currency, int $merchantId, string $dateFrom, string $dateTo): array
-    {
+    private function buildWhere(
+        string $q, string $status, string $currency, int $merchantId,
+        string $dateFrom, string $dateTo,
+        ?int $amountMin = null, ?int $amountMax = null
+    ): array {
         $where  = ['1=1'];
         $params = [];
 
         if ($q !== '') {
-            $where[]  = '(p.payment_code LIKE ? OR p.tx_hash LIKE ?)';
+            $where[]  = '(p.payment_code LIKE ? OR p.tx_hash LIKE ? OR m.name LIKE ? OR m.code LIKE ?)';
+            $params[] = "%{$q}%";
+            $params[] = "%{$q}%";
             $params[] = "%{$q}%";
             $params[] = "%{$q}%";
         }
@@ -108,13 +123,25 @@ class PaymentController
             $where[]  = 'DATE(p.created_at) <= ?';
             $params[] = $dateTo;
         }
+        if ($amountMin !== null) {
+            $where[]  = 'p.amount_jpy >= ?';
+            $params[] = $amountMin;
+        }
+        if ($amountMax !== null) {
+            $where[]  = 'p.amount_jpy <= ?';
+            $params[] = $amountMax;
+        }
 
         return [$where, $params];
     }
 
     private function countQuery(string $whereStr, array $params): int
     {
-        $st = $this->db->prepare("SELECT COUNT(*) FROM payments p WHERE {$whereStr}");
+        $st = $this->db->prepare(
+            "SELECT COUNT(*) FROM payments p
+             LEFT JOIN merchants m ON m.id = p.merchant_id
+             WHERE {$whereStr}"
+        );
         $st->execute($params);
         return (int)$st->fetchColumn();
     }

@@ -118,7 +118,7 @@ $nav = [
     <img src="/assets/img/logo.png"
          alt="みなペイ Crypto"
          id="sb-logo-img"
-         style="max-height:52px;max-width:160px;width:auto;object-fit:contain;display:block"
+         style="max-height:64px;max-width:190px;width:auto;object-fit:contain;display:block"
          onerror="this.style.display='none'; document.getElementById('sb-logo-fallback').style.display='flex'">
     <div id="sb-logo-fallback" class="logo-text-fallback" style="display:none">
       <div class="logo-mark">₿</div>

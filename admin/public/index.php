@@ -71,6 +71,14 @@ switch ($page) {
         header('Content-Type: application/json');
         (new MerchantController())->delete();
         break;
+    case 'merchant-doc-upload':
+        header('Content-Type: application/json');
+        (new MerchantController())->uploadDocument();
+        break;
+    case 'merchant-doc-delete':
+        header('Content-Type: application/json');
+        (new MerchantController())->deleteDocument();
+        break;
     case 'merchant-stats':
         header('Content-Type: application/json');
         (new MerchantController())->stats();
