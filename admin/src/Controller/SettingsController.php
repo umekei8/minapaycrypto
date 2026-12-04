@@ -10,7 +10,7 @@ class SettingsController
         $this->db = Database::getInstance();
     }
 
-    // ── 為替レートページ ───────────────────────────────────────────────────
+    // ── Exchange rate page ────────────────────────────────────────────────
     public function rates(): void
     {
         $supported = $this->getSupportedCurrencies();
@@ -29,7 +29,7 @@ class SettingsController
         require BASE_DIR . '/src/View/layout.php';
     }
 
-    // ── 設定ページ ─────────────────────────────────────────────────────────
+    // ── Settings page ─────────────────────────────────────────────────────
     public function index(): void
     {
         $settings = [];
@@ -49,7 +49,7 @@ class SettingsController
         require BASE_DIR . '/src/View/layout.php';
     }
 
-    // ── 設定保存 ──────────────────────────────────────────────────────────
+    // ── Save settings ─────────────────────────────────────────────────────
     public function save(): void
     {
         if (!Auth::verifyCsrf($_POST['_csrf'] ?? '')) {
@@ -77,7 +77,7 @@ class SettingsController
         exit;
     }
 
-    // ── SMTP設定画面 ─────────────────────────────────────────────────────────
+    // ── SMTP settings page ────────────────────────────────────────────────
     public function smtpSettings(): void
     {
         Auth::requireSuperAdmin();
@@ -97,7 +97,7 @@ class SettingsController
         require BASE_DIR . '/src/View/layout.php';
     }
 
-    // ── SMTP設定保存 ──────────────────────────────────────────────────────────
+    // ── Save SMTP settings ────────────────────────────────────────────────
     public function smtpSettingsSave(): void
     {
         Auth::requireSuperAdmin();
@@ -124,7 +124,7 @@ class SettingsController
         echo json_encode(['success' => true, 'message' => 'SMTP設定を保存しました。']);
     }
 
-    // ── SMTPテストメール ──────────────────────────────────────────────────────
+    // ── Send SMTP test email ──────────────────────────────────────────────
     public function smtpTest(): void
     {
         Auth::requireSuperAdmin();

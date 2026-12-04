@@ -10,7 +10,7 @@ class MerchantController
         $this->db = Database::getInstance();
     }
 
-    // ── 一覧 ───────────────────────────────────────────────────────────────
+    // ── Index (list) ──────────────────────────────────────────────────────
     public function index(): void
     {
         $q      = trim($_GET['q'] ?? '');
@@ -71,14 +71,13 @@ class MerchantController
         require BASE_DIR . '/src/View/layout.php';
     }
 
-    // ── 詳細 ───────────────────────────────────────────────────────────────
+    // ── Detail view ───────────────────────────────────────────────────────
     public function detail(): void
     {
         $id = (int)($_GET['id'] ?? 0);
         if (!$id) { $this->redirect('merchants'); }
 
         $merchant = $this->findOrAbort($id);
-        $wallets  = $this->db->prepare("SELECT * FROM wallets WHERE merchant_id=? ORDER BY currency")->execute([$id]) ? null : null;
         $stW = $this->db->prepare("SELECT * FROM wallets WHERE merchant_id=? ORDER BY currency");
         $stW->execute([$id]);
         $wallets = $stW->fetchAll();
@@ -104,7 +103,7 @@ class MerchantController
         require BASE_DIR . '/src/View/layout.php';
     }
 
-    // ── 新規作成 / 更新 (POST) ─────────────────────────────────────────────
+    // ── Create / Update (POST) ────────────────────────────────────────────
     public function save(): void
     {
         if (!Auth::verifyCsrf($_POST['_csrf'] ?? '')) {
@@ -138,7 +137,7 @@ class MerchantController
         }
     }
 
-    // ── 審査ステータス変更 ─────────────────────────────────────────────────
+    // ── Review status change ──────────────────────────────────────────────
     public function review(): void
     {
         if (!Auth::verifyCsrf($_POST['_csrf'] ?? '')) {
@@ -161,7 +160,7 @@ class MerchantController
             "UPDATE merchants SET status=?, review_note=?, reviewed_by=?, reviewed_at=NOW() WHERE id=?"
         )->execute([$status, $note, Auth::id(), $id]);
 
-        // 審査通過 → ポータルアカウント自動発行
+        // On approval: auto-issue a merchant portal account
         $issued = false;
         if ($status === 'active' && !$merchant['portal_enabled']) {
             $portalEmail = $merchant['portal_email'] ?: $merchant['email'];
@@ -191,7 +190,7 @@ class MerchantController
         echo json_encode($response);
     }
 
-    // ── ウォレット保存 ─────────────────────────────────────────────────────
+    // ── Save wallet address ───────────────────────────────────────────────
     public function saveWallet(): void
     {
         if (!Auth::verifyCsrf($_POST['_csrf'] ?? '')) {
@@ -229,7 +228,7 @@ class MerchantController
         echo json_encode(['success' => true, 'message' => 'ウォレットアドレスを保存しました。']);
     }
 
-    // ── 端末保存 ───────────────────────────────────────────────────────────
+    // ── Save device ───────────────────────────────────────────────────────
     public function saveDevice(): void
     {
         if (!Auth::verifyCsrf($_POST['_csrf'] ?? '')) {
@@ -266,7 +265,7 @@ class MerchantController
         }
     }
 
-    // ── 削除 ───────────────────────────────────────────────────────────────
+    // ── Delete ────────────────────────────────────────────────────────────
     public function delete(): void
     {
         if (!Auth::verifyCsrf($_POST['_csrf'] ?? '')) {
@@ -278,7 +277,7 @@ class MerchantController
         echo json_encode(['success' => true, 'message' => '加盟店を削除しました。']);
     }
 
-    // ── 統計 (加盟店別) ────────────────────────────────────────────────────
+    // ── Per-merchant stats ────────────────────────────────────────────────
     public function stats(): void
     {
         $id = (int)($_GET['id'] ?? 0);
@@ -299,7 +298,7 @@ class MerchantController
         echo json_encode(['merchant' => $merchant, 'stats' => $cryptoStats]);
     }
 
-    // ── CSV エクスポート ────────────────────────────────────────────────────
+    // ── CSV export ────────────────────────────────────────────────────────
     private function exportCsv(array $rows): void
     {
         header('Content-Type: text/csv; charset=UTF-8');

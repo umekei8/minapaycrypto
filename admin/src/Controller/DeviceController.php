@@ -33,6 +33,37 @@ class DeviceController
         $this->jsonOk(['device' => $device, 'message' => '端末を登録しました。']);
     }
 
+    public function update(): void
+    {
+        Auth::require();
+        if (!Auth::verifyCsrf($_POST['_csrf'] ?? '')) { http_response_code(403); exit; }
+
+        $id = (int)($_POST['id'] ?? 0);
+        if (!$id) { $this->jsonError('端末IDが不正です。'); return; }
+
+        $this->model->update($id, [
+            'name'     => trim($_POST['name'] ?? ''),
+            'location' => trim($_POST['location'] ?? ''),
+            'status'   => in_array($_POST['status'] ?? '', ['online','offline','active'], true)
+                            ? $_POST['status'] : 'offline',
+        ]);
+        $device = $this->model->find($id);
+        $this->jsonOk(['device' => $device, 'message' => '端末情報を更新しました。']);
+    }
+
+    public function delete(): void
+    {
+        Auth::require();
+        Auth::requireSuperAdmin();
+        if (!Auth::verifyCsrf($_POST['_csrf'] ?? '')) { http_response_code(403); exit; }
+
+        $id = (int)($_POST['id'] ?? 0);
+        if (!$id) { $this->jsonError('端末IDが不正です。'); return; }
+
+        $this->model->delete($id);
+        $this->jsonOk(['message' => '端末を削除しました。']);
+    }
+
     public function regenerateToken(): void
     {
         Auth::require();

@@ -63,6 +63,12 @@ class DeviceModel
         ]);
     }
 
+    public function delete(int $id): void
+    {
+        $st = $this->db->prepare('DELETE FROM devices WHERE id=?');
+        $st->execute([$id]);
+    }
+
     public function regenerateToken(int $id): string
     {
         $token = 'mp_live_' . bin2hex(random_bytes(16));

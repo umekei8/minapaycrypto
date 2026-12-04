@@ -31,7 +31,7 @@ class SettlementController
         $this->db = Database::getInstance();
     }
 
-    // ── 一覧 ───────────────────────────────────────────────────────────────
+    // ── Index (list) ──────────────────────────────────────────────────────
     public function index(): void
     {
         Auth::require();
@@ -106,7 +106,7 @@ class SettlementController
         require BASE_DIR . '/src/View/layout.php';
     }
 
-    // ── 請求書詳細 ─────────────────────────────────────────────────────────
+    // ── Invoice detail ────────────────────────────────────────────────────
     public function detail(): void
     {
         Auth::require();
@@ -117,7 +117,7 @@ class SettlementController
         $st->execute([$invoice['merchant_id']]);
         $merchant = $st->fetch();
 
-        // 対象決済一覧
+        // Payments included in this invoice period
         $stP = $this->db->prepare(
             "SELECT p.*, p.amount_crypto, p.currency, p.amount_jpy, p.fee_jpy
              FROM payments p
@@ -129,7 +129,7 @@ class SettlementController
         $stP->execute([$invoice['merchant_id'], $invoice['billing_period']]);
         $payments = $stP->fetchAll();
 
-        // 消し込み履歴
+        // Payment receipts (reconciliation history)
         $stR = $this->db->prepare(
             "SELECT * FROM settlement_receipts WHERE invoice_id=? ORDER BY received_at DESC"
         );
@@ -149,7 +149,7 @@ class SettlementController
         require BASE_DIR . '/src/View/layout.php';
     }
 
-    // ── 請求書生成（月次バッチ or 手動） ─────────────────────────────────
+    // ── Generate invoices (monthly batch or manual) ───────────────────────
     public function generate(): void
     {
         Auth::requireSuperAdmin();
@@ -254,7 +254,7 @@ class SettlementController
         ]);
     }
 
-    // ── メール再送 ─────────────────────────────────────────────────────────
+    // ── Resend invoice email ──────────────────────────────────────────────
     public function resendMail(): void
     {
         Auth::require();
@@ -287,7 +287,7 @@ class SettlementController
         }
     }
 
-    // ── 消し込み（入金登録） ───────────────────────────────────────────────
+    // ── Mark paid / record receipt ────────────────────────────────────────
     public function markPaid(): void
     {
         Auth::require();
@@ -323,12 +323,6 @@ class SettlementController
         )->execute([$id, $amount, $method, $ref, $receivedAt, $note, Auth::id()]);
 
         // Check total paid vs invoice amount
-        $totalPaid = (int)$this->db->prepare(
-            "SELECT COALESCE(SUM(amount_jpy),0) FROM settlement_receipts WHERE invoice_id=?"
-        )->execute([$id]) ? $this->db->prepare(
-            "SELECT COALESCE(SUM(amount_jpy),0) FROM settlement_receipts WHERE invoice_id=?"
-        )->execute([$id]) : 0;
-
         $stSum = $this->db->prepare(
             "SELECT COALESCE(SUM(amount_jpy),0) AS s FROM settlement_receipts WHERE invoice_id=?"
         );
@@ -344,7 +338,7 @@ class SettlementController
         echo json_encode(['success' => true, 'message' => "{$label}しました。（入金累計: ¥" . number_format($totalPaid) . "）"]);
     }
 
-    // ── ステータス手動変更 ──────────────────────────────────────────────────
+    // ── Manual status override ────────────────────────────────────────────
     public function updateStatus(): void
     {
         Auth::requireSuperAdmin();
@@ -367,7 +361,7 @@ class SettlementController
         echo json_encode(['success' => true, 'message' => 'ステータスを変更しました。']);
     }
 
-    // ── TTS レート取得（3箇所平均） ─────────────────────────────────────────
+    // ── Fetch TTS rates (3-source average) ───────────────────────────────
     public function getTtsRates(): void
     {
         header('Content-Type: application/json');

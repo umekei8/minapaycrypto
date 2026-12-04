@@ -137,5 +137,5 @@ async function regenToken() {
 }
 </script>
 <?php
-$content = ob_get_clean();
+$pageBody = ob_get_clean();
 require __DIR__ . '/layout.php';

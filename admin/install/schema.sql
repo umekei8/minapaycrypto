@@ -50,6 +50,8 @@ CREATE TABLE IF NOT EXISTS `merchants` (
   `portal_email`    VARCHAR(255)  NULL COMMENT '加盟店ログイン用メール',
   `portal_password` VARCHAR(255)  NULL COMMENT 'bcrypt',
   `portal_enabled`  TINYINT(1)    NOT NULL DEFAULT 0,
+  -- Agent link (nullable — merchant may have no introducing agent)
+  `agent_id`        INT UNSIGNED  NULL COMMENT 'Introducing agent id',
   -- メモ
   `memo`            TEXT          NULL,
   `created_at`      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -75,6 +77,24 @@ CREATE TABLE IF NOT EXISTS `wallets` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ─────────────────────────────────────────────
+-- Merchant portal user accounts (used by POS devices to authenticate via API)
+-- ─────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS `users` (
+  `id`           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `merchant_id`  INT UNSIGNED  NOT NULL,
+  `name`         VARCHAR(100)  NOT NULL,
+  `email`        VARCHAR(255)  NOT NULL,
+  `password_hash` VARCHAR(255)  NOT NULL COMMENT 'bcrypt hash',
+  `role`         ENUM('owner','staff') NOT NULL DEFAULT 'owner',
+  `status`       ENUM('active','inactive') NOT NULL DEFAULT 'active',
+  `last_login_at` DATETIME     NULL,
+  `created_at`   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at`   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (`merchant_id`) REFERENCES `merchants`(`id`) ON DELETE CASCADE,
+  UNIQUE KEY `uq_merchant_email` (`merchant_id`, `email`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ─────────────────────────────────────────────
 -- POS端末テーブル（加盟店に紐付く）
 -- ─────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS `devices` (
@@ -85,6 +105,7 @@ CREATE TABLE IF NOT EXISTS `devices` (
   `model`        VARCHAR(100)  NULL DEFAULT 'ZCS Z108',
   `serial_number` VARCHAR(100) NULL,
   `location`     VARCHAR(200)  NULL COMMENT '設置場所',
+  `terminal_id`  VARCHAR(100)  NULL COMMENT 'Self-reported ID from the Android app',
   `api_token`    VARCHAR(64)   NOT NULL UNIQUE,
   `last_seen_at` DATETIME      NULL,
   `status`       ENUM('active','offline','disabled') NOT NULL DEFAULT 'offline',
@@ -123,6 +144,185 @@ CREATE TABLE IF NOT EXISTS `payments` (
   INDEX `idx_merchant_id` (`merchant_id`),
   INDEX `idx_currency`    (`currency`),
   INDEX `idx_created_at`  (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ─────────────────────────────────────────────
+-- Online payment links (shareable / embeddable)
+-- ─────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS `payment_links` (
+  `id`                INT UNSIGNED  AUTO_INCREMENT PRIMARY KEY,
+  `merchant_id`       INT UNSIGNED  NOT NULL,
+  `token`             VARCHAR(64)   NOT NULL UNIQUE COMMENT 'URL-safe random token',
+  `title`             VARCHAR(200)  NOT NULL,
+  `description`       TEXT          NULL,
+  `amount_jpy`        INT UNSIGNED  NOT NULL DEFAULT 0 COMMENT '0 = customer enters amount',
+  `currency`          VARCHAR(10)   NOT NULL DEFAULT 'XRP' COMMENT 'BTC/ETH/XRP',
+  `receiving_address` VARCHAR(300)  NOT NULL,
+  `type`              ENUM('one_time','reusable','recurring') NOT NULL DEFAULT 'reusable',
+  `max_uses`          INT UNSIGNED  NULL COMMENT 'NULL = unlimited',
+  `use_count`         INT UNSIGNED  NOT NULL DEFAULT 0,
+  `expires_at`        DATETIME      NULL,
+  `status`            ENUM('active','inactive') NOT NULL DEFAULT 'active',
+  `created_at`        DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at`        DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (`merchant_id`) REFERENCES `merchants`(`id`) ON DELETE CASCADE,
+  INDEX `idx_token`  (`token`),
+  INDEX `idx_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Email delivery log (invoices sent via payment links)
+CREATE TABLE IF NOT EXISTS `email_logs` (
+  `id`              INT UNSIGNED  AUTO_INCREMENT PRIMARY KEY,
+  `merchant_id`     INT UNSIGNED  NOT NULL,
+  `type`            VARCHAR(50)   NOT NULL COMMENT 'invoice / settlement_notice / etc',
+  `to_email`        VARCHAR(255)  NOT NULL,
+  `to_name`         VARCHAR(200)  NULL,
+  `subject`         VARCHAR(400)  NOT NULL,
+  `body_html`       MEDIUMTEXT    NULL,
+  `payment_link_id` INT UNSIGNED  NULL,
+  `status`          ENUM('sent','failed') NOT NULL DEFAULT 'sent',
+  `error_message`   TEXT          NULL,
+  `created_at`      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (`merchant_id`)     REFERENCES `merchants`(`id`) ON DELETE CASCADE,
+  FOREIGN KEY (`payment_link_id`) REFERENCES `payment_links`(`id`) ON DELETE SET NULL,
+  INDEX `idx_merchant` (`merchant_id`),
+  INDEX `idx_type`     (`type`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ─────────────────────────────────────────────
+-- Agent (distributor) table — multi-level affiliate structure
+-- ─────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS `agents` (
+  `id`              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `code`            VARCHAR(20)   NOT NULL UNIQUE COMMENT 'A001 format',
+  `parent_agent_id` INT UNSIGNED  NULL COMMENT 'NULL = direct MinaPay agent',
+  `name`            VARCHAR(200)  NOT NULL,
+  `email`           VARCHAR(255)  NOT NULL UNIQUE,
+  `phone`           VARCHAR(50)   NULL,
+  `rank`            ENUM('L1','L2','L3','L4','L5') NOT NULL DEFAULT 'L1',
+  `status`          ENUM('active','inactive','suspended') NOT NULL DEFAULT 'active',
+  `admission_fee_paid` DECIMAL(14,0) NOT NULL DEFAULT 0 COMMENT 'JPY admission fee collected',
+  `contract_start`  DATE          NULL,
+  `memo`            TEXT          NULL,
+  `created_at`      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at`      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (`parent_agent_id`) REFERENCES `agents`(`id`) ON DELETE SET NULL,
+  INDEX `idx_rank`   (`rank`),
+  INDEX `idx_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Add FK for merchants.agent_id now that agents table exists
+ALTER TABLE `merchants`
+  ADD CONSTRAINT `fk_merchants_agent` FOREIGN KEY (`agent_id`) REFERENCES `agents`(`id`) ON DELETE SET NULL;
+
+-- Junction table linking merchants to their introducing agent
+CREATE TABLE IF NOT EXISTS `agent_merchants` (
+  `id`         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `agent_id`   INT UNSIGNED NOT NULL,
+  `merchant_id` INT UNSIGNED NOT NULL,
+  `created_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (`agent_id`)   REFERENCES `agents`(`id`)   ON DELETE CASCADE,
+  FOREIGN KEY (`merchant_id`) REFERENCES `merchants`(`id`) ON DELETE CASCADE,
+  UNIQUE KEY `uq_agent_merchant` (`agent_id`, `merchant_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- One-time reward per device sold to a merchant introduced by this agent
+CREATE TABLE IF NOT EXISTS `agent_terminal_rewards` (
+  `id`          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `agent_id`    INT UNSIGNED  NOT NULL,
+  `device_id`   INT UNSIGNED  NOT NULL,
+  `merchant_id` INT UNSIGNED  NOT NULL,
+  `amount`      DECIMAL(14,0) NOT NULL COMMENT 'JPY reward amount',
+  `status`      ENUM('pending','paid','cancelled') NOT NULL DEFAULT 'pending',
+  `paid_at`     DATETIME      NULL,
+  `created_at`  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (`agent_id`)   REFERENCES `agents`(`id`)   ON DELETE CASCADE,
+  FOREIGN KEY (`device_id`)  REFERENCES `devices`(`id`)  ON DELETE CASCADE,
+  FOREIGN KEY (`merchant_id`) REFERENCES `merchants`(`id`) ON DELETE CASCADE,
+  UNIQUE KEY `uq_device_agent` (`device_id`, `agent_id`),
+  INDEX `idx_agent_status` (`agent_id`, `status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Recurring monthly commission per merchant (% of monthly JPY volume)
+CREATE TABLE IF NOT EXISTS `agent_monthly_commissions` (
+  `id`          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `agent_id`    INT UNSIGNED  NOT NULL,
+  `merchant_id` INT UNSIGNED  NOT NULL,
+  `year_month`  CHAR(7)       NOT NULL COMMENT 'YYYY-MM',
+  `base_jpy`    DECIMAL(14,0) NOT NULL COMMENT 'Merchant total confirmed JPY for the month',
+  `rate`        DECIMAL(5,4)  NOT NULL COMMENT 'Commission rate (e.g. 0.0040 = 0.40%)',
+  `amount`      DECIMAL(14,0) NOT NULL COMMENT 'Calculated JPY commission',
+  `status`      ENUM('pending','paid','cancelled') NOT NULL DEFAULT 'pending',
+  `paid_at`     DATETIME      NULL,
+  `created_at`  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (`agent_id`)   REFERENCES `agents`(`id`)   ON DELETE CASCADE,
+  FOREIGN KEY (`merchant_id`) REFERENCES `merchants`(`id`) ON DELETE CASCADE,
+  UNIQUE KEY `uq_agent_merchant_month` (`agent_id`, `merchant_id`, `year_month`),
+  INDEX `idx_agent_month` (`agent_id`, `year_month`),
+  INDEX `idx_status`      (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Reward for introducing a new agent (% of their admission fee)
+CREATE TABLE IF NOT EXISTS `agent_referral_rewards` (
+  `id`             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `agent_id`       INT UNSIGNED  NOT NULL COMMENT 'Parent agent who introduced the child',
+  `child_agent_id` INT UNSIGNED  NOT NULL,
+  `child_rank`     ENUM('L1','L2','L3','L4','L5') NOT NULL,
+  `admission_fee`  DECIMAL(14,0) NOT NULL COMMENT 'Child admission fee JPY',
+  `rate`           DECIMAL(5,2)  NOT NULL COMMENT 'Referral rate %',
+  `amount`         DECIMAL(14,0) NOT NULL COMMENT 'Calculated JPY reward',
+  `status`         ENUM('pending','paid','cancelled') NOT NULL DEFAULT 'pending',
+  `paid_at`        DATETIME      NULL,
+  `created_at`     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (`agent_id`)       REFERENCES `agents`(`id`) ON DELETE CASCADE,
+  FOREIGN KEY (`child_agent_id`) REFERENCES `agents`(`id`) ON DELETE CASCADE,
+  UNIQUE KEY `uq_parent_child` (`agent_id`, `child_agent_id`),
+  INDEX `idx_agent_status` (`agent_id`, `status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ─────────────────────────────────────────────
+-- Settlement invoices (operator fee billing)
+-- ─────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS `settlement_invoices` (
+  `id`             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `merchant_id`    INT UNSIGNED  NOT NULL,
+  `invoice_no`     VARCHAR(30)   NOT NULL UNIQUE COMMENT 'INV-20250101-M001 format',
+  `billing_period` CHAR(7)       NOT NULL COMMENT 'YYYY-MM',
+  `payment_count`  INT UNSIGNED  NOT NULL DEFAULT 0,
+  `volume_jpy`     DECIMAL(14,0) NOT NULL DEFAULT 0 COMMENT 'Total JPY transaction volume',
+  `fee_percent`    DECIMAL(5,2)  NOT NULL,
+  `fee_total_jpy`  DECIMAL(14,0) NOT NULL DEFAULT 0 COMMENT 'Total operator fee in JPY',
+  `fee_paid_jpy`   DECIMAL(14,0) NOT NULL DEFAULT 0 COMMENT 'Amount received so far',
+  `tts_rate_btc`   DECIMAL(18,2) NULL COMMENT 'TTS rate at invoice generation time',
+  `tts_rate_eth`   DECIMAL(18,2) NULL,
+  `tts_rate_xrp`   DECIMAL(18,2) NULL,
+  `status`         ENUM('pending','notified','paid','partial','cancelled') NOT NULL DEFAULT 'pending',
+  `notified_at`    DATETIME      NULL,
+  `paid_at`        DATETIME      NULL,
+  `due_date`       DATE          NULL,
+  `memo`           TEXT          NULL,
+  `created_at`     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at`     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (`merchant_id`) REFERENCES `merchants`(`id`),
+  INDEX `idx_merchant_period` (`merchant_id`, `billing_period`),
+  INDEX `idx_status`          (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ─────────────────────────────────────────────
+-- Settlement receipts (payment records against an invoice)
+-- ─────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS `settlement_receipts` (
+  `id`          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `invoice_id`  INT UNSIGNED  NOT NULL,
+  `amount_jpy`  DECIMAL(14,0) NOT NULL,
+  `method`      VARCHAR(50)   NULL COMMENT 'bank_transfer / crypto / etc',
+  `reference`   VARCHAR(200)  NULL COMMENT 'Bank reference or tx hash',
+  `memo`        TEXT          NULL,
+  `received_at` DATETIME      NOT NULL,
+  `recorded_by` INT UNSIGNED  NULL COMMENT 'admin id who recorded this',
+  `created_at`  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (`invoice_id`)  REFERENCES `settlement_invoices`(`id`) ON DELETE CASCADE,
+  FOREIGN KEY (`recorded_by`) REFERENCES `admins`(`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ─────────────────────────────────────────────

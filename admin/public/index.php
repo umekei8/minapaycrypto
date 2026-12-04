@@ -124,7 +124,26 @@ switch ($page) {
         (new AdminController())->dbMigrateRun();
         break;
 
-    // Device management (inside merchant)
+    // Device management
+    case 'devices':
+        (new DeviceController())->index();
+        break;
+    case 'device-create':
+        header('Content-Type: application/json');
+        (new DeviceController())->create();
+        break;
+    case 'device-update':
+        header('Content-Type: application/json');
+        (new DeviceController())->update();
+        break;
+    case 'device-delete':
+        header('Content-Type: application/json');
+        (new DeviceController())->delete();
+        break;
+    case 'device-regen':
+        header('Content-Type: application/json');
+        (new DeviceController())->regenerateToken();
+        break;
     case 'device-save':
         header('Content-Type: application/json');
         (new MerchantController())->saveDevice();

@@ -125,7 +125,7 @@ class AnalyticsController
         require BASE_DIR . '/src/View/layout.php';
     }
 
-    // ── CSV エクスポート ──────────────────────────────────────────────────
+    // ── CSV export ───────────────────────────────────────────────────────
     private function exportCsv(string $dateFrom, string $period): void
     {
         $rows = $this->db->prepare(

@@ -35,7 +35,7 @@ class WalletModel
 
     public function save(array $data): void
     {
-        // merchant_id + currency でUPSERT
+        // UPSERT keyed on merchant_id + currency
         $st = $this->db->prepare('
             INSERT INTO wallets (merchant_id, currency, address, label, status)
             VALUES (:mid, :cur, :addr, :label, :status)

@@ -2,16 +2,15 @@
 declare(strict_types=1);
 
 /**
- * AgentController — 代理店管理
+ * AgentController — Distributor (agent) management
  *
  * Ranks:
- *   L1 ベーシック    / L2 スタンダード / L3 プレミアム
- *   L4 エグゼクティブ / L5 マスター
+ *   L1 Basic / L2 Standard / L3 Premium / L4 Executive / L5 Master
  *
  * Reward types:
- *   ① terminal_reward   — 端末販売報酬 (one-time per device)
- *   ② monthly_commission — 継続報酬 (% of merchant monthly jpy volume)
- *   ③ referral_reward   — 代理店紹介報酬 (% of joinee's 加盟金)
+ *   1) terminal_reward    — one-time reward per device sold
+ *   2) monthly_commission — recurring reward (% of merchant monthly JPY volume)
+ *   3) referral_reward    — reward for introducing a new agent (% of their admission fee)
  */
 class AgentController
 {
@@ -66,7 +65,7 @@ class AgentController
         $this->db = Database::getInstance();
     }
 
-    // ── 一覧 ───────────────────────────────────────────────────────────────
+    // ── Index (list) ───────────────────────────────────────────────────────
     public function index(): void
     {
         $q      = trim($_GET['q'] ?? '');
@@ -127,13 +126,13 @@ class AgentController
         require BASE_DIR . '/src/View/layout.php';
     }
 
-    // ── 詳細 ───────────────────────────────────────────────────────────────
+    // ── Detail view ────────────────────────────────────────────────────────
     public function detail(): void
     {
         $id    = (int)($_GET['id'] ?? 0);
         $agent = $this->findOrAbort($id);
 
-        // 紹介加盟店
+        // Merchants introduced by this agent
         $stM = $this->db->prepare(
             "SELECT m.id, m.name, m.code, m.status, m.created_at,
                     (SELECT SUM(amount_jpy) FROM payments WHERE merchant_id=m.id AND status='confirmed') AS total_jpy
@@ -142,7 +141,7 @@ class AgentController
         $stM->execute([$id]);
         $merchants = $stM->fetchAll();
 
-        // 端末販売報酬履歴
+        // Terminal sale reward history
         $stT = $this->db->prepare(
             "SELECT atr.*, d.name AS device_name, m.name AS merchant_name
              FROM agent_terminal_rewards atr
@@ -153,7 +152,7 @@ class AgentController
         $stT->execute([$id]);
         $terminalRewards = $stT->fetchAll();
 
-        // 継続報酬履歴（直近12ヶ月）
+        // Monthly commission history (last 12 months)
         $stC = $this->db->prepare(
             "SELECT amc.*, m.name AS merchant_name
              FROM agent_monthly_commissions amc
@@ -163,7 +162,7 @@ class AgentController
         $stC->execute([$id]);
         $commissions = $stC->fetchAll();
 
-        // 代理店紹介報酬履歴
+        // Referral reward history
         $stR = $this->db->prepare(
             "SELECT arr.*, c.name AS child_name
              FROM agent_referral_rewards arr
@@ -173,7 +172,7 @@ class AgentController
         $stR->execute([$id]);
         $referralRewards = $stR->fetchAll();
 
-        // 紹介した代理店
+        // Child agents introduced by this agent
         $stCh = $this->db->prepare(
             "SELECT id, name, code, rank, status, created_at FROM agents WHERE parent_agent_id=? ORDER BY created_at DESC"
         );
@@ -195,7 +194,7 @@ class AgentController
         require BASE_DIR . '/src/View/layout.php';
     }
 
-    // ── 新規作成 / 更新 ────────────────────────────────────────────────────
+    // ── Create / Update ───────────────────────────────────────────────────
     public function save(): void
     {
         if (!Auth::verifyCsrf($_POST['_csrf'] ?? '')) {
@@ -236,7 +235,7 @@ class AgentController
             $this->db->prepare("UPDATE agents SET {$set}, updated_at=NOW() WHERE id=?")->execute($values);
             echo json_encode(['success'=>true,'message'=>'代理店情報を更新しました。','id'=>$id]);
         } else {
-            // 紹介報酬を発生させる
+            // Trigger referral reward if a parent agent exists
             $fields['code']   = $this->generateCode();
             $fields['status'] = 'active';
             $cols  = implode(',', array_map(fn($k) => "`{$k}`", array_keys($fields)));
@@ -244,7 +243,7 @@ class AgentController
             $this->db->prepare("INSERT INTO agents ({$cols}) VALUES ({$phs})")->execute(array_values($fields));
             $newId = (int)$this->db->lastInsertId();
 
-            // 紹介報酬を記録
+            // Record the referral reward
             if ($parentId) {
                 $this->recordReferralReward($parentId, $newId, $rank);
             }
@@ -253,7 +252,7 @@ class AgentController
         }
     }
 
-    // ── ステータス変更 ─────────────────────────────────────────────────────
+    // ── Toggle status ─────────────────────────────────────────────────────
     public function toggleStatus(): void
     {
         if (!Auth::verifyCsrf($_POST['_csrf'] ?? '')) {
@@ -272,13 +271,10 @@ class AgentController
         echo json_encode(['success'=>true,'message'=>'ステータスを変更しました。']);
     }
 
-    // ── 端末販売報酬を記録（MerchantControllerから呼ぶ用） ────────────────
+    // ── Record terminal sale reward (called from MerchantController) ─────
     public static function recordTerminalReward(int $agentId, int $deviceId, int $merchantId): void
     {
-        $db   = Database::getInstance();
-        $rank = $db->prepare("SELECT rank FROM agents WHERE id=?")->execute([$agentId])
-                   ? $db->prepare("SELECT rank FROM agents WHERE id=?")->execute([$agentId]) : null;
-
+        $db = Database::getInstance();
         $st = $db->prepare("SELECT rank FROM agents WHERE id=?");
         $st->execute([$agentId]);
         $row  = $st->fetch();
@@ -286,7 +282,7 @@ class AgentController
 
         $amount = self::RANKS[$row['rank']]['terminal_reward'] ?? 20000;
 
-        // 重複防止
+        // Prevent duplicate reward for the same device
         $dup = $db->prepare("SELECT id FROM agent_terminal_rewards WHERE device_id=? AND agent_id=?");
         $dup->execute([$deviceId, $agentId]);
         if ($dup->fetch()) return;
@@ -297,16 +293,16 @@ class AgentController
         )->execute([$agentId, $deviceId, $merchantId, $amount]);
     }
 
-    // ── 継続報酬を月次計算（cronまたは手動実行） ───────────────────────────
+    // ── Calculate monthly commissions (cron or manual) ────────────────────
     public function calcMonthlyCommissions(): void
     {
         Auth::requireSuperAdmin();
         header('Content-Type: application/json');
 
-        $ym    = $_POST['year_month'] ?? date('Y-m', strtotime('-1 month')); // 先月分
+        $ym    = $_POST['year_month'] ?? date('Y-m', strtotime('-1 month')); // defaults to previous month
         $ymDay = $ym . '-01';
 
-        // 全アクティブ代理店の紹介加盟店取引を集計
+        // Aggregate confirmed transactions per active agent and their referred merchants
         $rows = $this->db->prepare(
             "SELECT m.agent_id, m.id AS merchant_id,
                     SUM(p.amount_jpy) AS total_jpy
