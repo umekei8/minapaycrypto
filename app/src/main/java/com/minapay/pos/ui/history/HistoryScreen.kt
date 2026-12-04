@@ -110,7 +110,7 @@ private fun HistoryCard(payment: Payment, onPrint: () -> Unit) {
                         CryptoCurrency.JPYC -> CoinJPYC
                     })
             }
-            // ステータスバッジ
+            // Status badge
             Box(
                 modifier = Modifier
                     .background(statusBg as Color, RoundedCornerShape(10.dp))

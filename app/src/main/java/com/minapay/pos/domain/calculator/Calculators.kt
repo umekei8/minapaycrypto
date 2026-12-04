@@ -62,36 +62,36 @@ class WalletRouter(private val config: DemoConfig) {
         destinationTag: String
     ): String = when (currency) {
 
-        // BTC: BIP-21（amount=BTC単位・小数）
+        // BTC: BIP-21 (amount in BTC, decimal)
         CryptoCurrency.BTC ->
             "bitcoin:$address?amount=${amount.stripTrailingZeros().toPlainString()}&label=MinaPay"
 
-        // ETH: EIP-681（value=wei単位・整数）
-        // Bitget/Trust/MetaMask全対応
+        // ETH: EIP-681 (value in wei, integer)
+        // Compatible with Bitget/Trust/MetaMask
         CryptoCurrency.ETH -> {
             // EIP-681: @1 = Ethereum Mainnet (chainId=1)
-            // Bitget/Trust/MetaMaskでchainを正しく認識させるために必須
+            // Required for Bitget/Trust/MetaMask to correctly recognise the chain
             val wei = RateCalculator.ethToWei(amount)
             "ethereum:$address?value=${wei.toPlainString()}"
         }
 
-        // SOL: Solana Pay URI（amount=SOL単位・小数）
-        // Trust Wallet / Phantom / Backpack / Solflare 対応
+        // SOL: Solana Pay URI (amount in SOL, decimal)
+        // Compatible with Trust Wallet / Phantom / Backpack / Solflare
         CryptoCurrency.SOL -> {
             val solAmt = amount.stripTrailingZeros().toPlainString()
             "solana:$address?amount=$solAmt&label=MinaPay"
         }
 
 
-        // XRP: XRPL URI（amount=XRP単位・Destination Tag含む）
-        // Trust Wallet / XUMM / Bitget 対応
+        // XRP: XRPL URI (amount in XRP, includes Destination Tag)
+        // Compatible with Trust Wallet / XUMM / Bitget
         CryptoCurrency.XRP -> {
             val xrpAmt = amount.stripTrailingZeros().toPlainString()
             val tag    = if (destinationTag.isNotBlank()) "&dt=$destinationTag" else ""
             "ripple:$address?amount=$xrpAmt$tag"
         }
 
-        // JPYC: EIP-681 ERC-20 transfer（uint256=JPYC単位×10^18）
+        // JPYC: EIP-681 ERC-20 transfer (uint256 = JPYC amount × 10^18)
         CryptoCurrency.JPYC -> {
             // EIP-681 ERC-20: @1 = Ethereum Mainnet
             val wei = amount.multiply(BigDecimal("1000000000000000000"))

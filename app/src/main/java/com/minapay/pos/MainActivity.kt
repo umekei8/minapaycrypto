@@ -20,6 +20,7 @@ import com.minapay.pos.ui.payment.PaymentScreen
 import com.minapay.pos.ui.screens.AboutScreen
 import com.minapay.pos.ui.screens.SupportFormScreen
 import com.minapay.pos.ui.screens.TermsScreen
+import com.minapay.pos.ui.login.LoginScreen
 import com.minapay.pos.ui.settings.SettingsScreen
 import com.minapay.pos.util.QrGenerator
 import kotlinx.coroutines.*
@@ -41,7 +42,7 @@ class MainActivity : ComponentActivity() {
         secondRdr = SecondScreenRenderer(this)
         printer   = MinaPayPrinter(this)
 
-        // 起動直後にセカンドスクリーンを白・ロゴ表示（真っ黒防止）
+        // Clear the second screen on startup (prevents it staying black on boot)
         ioScope.launch {
             try { secondMgr.clear(secondRdr) } catch (_: Exception) {}
         }
@@ -53,20 +54,24 @@ class MainActivity : ComponentActivity() {
                 val payState    by viewModel.paymentState.collectAsState()
                 val payments    by viewModel.paymentsFlow.collectAsState()
                 val demoMode    by viewModel.demoMode.collectAsState()
+                val loginError   by viewModel.loginError.collectAsState()
+                val loginLoading by viewModel.loginLoading.collectAsState()
 
-                // payment のキャッシュ
-                // ルール: 同じpaymentIdのnull更新は前回値を保持（真っ黒防止）
-                //         新しいpaymentIdが来たら即座にリセット（前回完了画面防止）
+                // Cache the last non-null payment so the UI doesn't flicker to null
+                // between DETECTED and CONFIRMED states.
+                // Rule: a null update for the same paymentId keeps the previous value;
+                //       a new paymentId triggers an immediate reset.
                 val cachedPayment = remember { mutableStateOf<com.minapay.pos.data.model.Payment?>(null) }
                 LaunchedEffect(payState.payment) {
                     val newPayment = payState.payment
                     if (newPayment != null) {
-                        // 新しいpaymentIdなら必ず更新（前回のCONFIRMEDを持ち越さない）
+                        // Always update on a new paymentId so the previous CONFIRMED screen
+                        // is never carried over to a fresh payment.
                         cachedPayment.value = newPayment
                     }
-                    // null の場合は保持しない（Screen.Paymentから離れる時にリセット）
+                    // On null, keep the old value (do not reset while still on Payment screen)
                 }
-                // Screen.CurrencySelectに戻るときcachedPaymentをクリア
+                // Reset cached payment when returning to CurrencySelect or AmountInput
                 LaunchedEffect(screen) {
                     if (screen is Screen.CurrencySelect || screen is Screen.AmountInput) {
                         cachedPayment.value = null
@@ -74,9 +79,16 @@ class MainActivity : ComponentActivity() {
                 }
 
                 Column(Modifier.fillMaxSize()) {
-                    if (demoMode) DemoModeBanner()
+                    if (demoMode && screen !is Screen.Login) DemoModeBanner()
 
                     when (screen) {
+                        is Screen.Login ->
+                            LoginScreen(
+                                isLoading    = loginLoading,
+                                errorMessage = loginError,
+                                onLogin      = { email, pw -> viewModel.login(email, pw) }
+                            )
+
                         is Screen.CurrencySelect ->
                             CurrencySelectScreen(
                                 onSelectCurrency = viewModel::selectCurrency,
@@ -109,7 +121,7 @@ class MainActivity : ComponentActivity() {
                             )
 
                         is Screen.Payment -> {
-                            // cachedPayment を使うことで null による真っ黒を防ぐ
+                            // Using cachedPayment prevents the screen going black when payment state briefly becomes null
                             val payment = cachedPayment.value
                             if (payment != null) {
                                 PaymentScreen(
@@ -126,8 +138,8 @@ class MainActivity : ComponentActivity() {
                                     onBackWithMonitoring = viewModel::backWithMonitoring,
                                     onDemoConfirm        = viewModel::triggerDemoConfirm,
                                     onPrint = {
-                                        // DEMOモードでも実機なら印刷を試みる
-                                        // isSdkAvailable=false の場合はエラーダイアログを表示
+                                        // Attempt to print on a real device even in DEMO mode
+                                        // When isSdkAvailable=false, the printer wrapper surfaces an error result
                                         ioScope.launch {
                                             val result = printer.printReceipt(payment, viewModel.config)
                                             if (result is PrintResult.Error) {
@@ -158,7 +170,8 @@ class MainActivity : ComponentActivity() {
                                 demoMode     = demoMode,
                                 onToggleDemo = viewModel::setDemoMode,
                                 onBack       = viewModel::goBackFromSub,
-                                onSaved      = viewModel::reloadConfig
+                                onSaved      = viewModel::reloadConfig,
+                                onLogout     = viewModel::logout
                             )
 
                         is Screen.Support ->
@@ -174,8 +187,8 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        // セカンドスクリーン連動
-        // チカチカ防止: 前回と同じステータス+同じpaymentIdなら再描画しない
+        // Second-screen synchronization
+        // Flicker prevention: skip re-render when the status and paymentId are unchanged from last time
         var lastSecondScreenStatus: String? = null
         var lastSecondScreenPaymentId: String? = null
 
@@ -184,7 +197,7 @@ class MainActivity : ComponentActivity() {
                 val payment = state.payment ?: return@collect
                 val statusKey = "${payment.paymentId}:${payment.status.name}"
 
-                // 同じ状態の繰り返し更新は無視（チカチカ防止）
+                // Skip repeated updates with the same state to prevent flickering
                 if (statusKey == lastSecondScreenStatus) return@collect
                 lastSecondScreenStatus = statusKey
 
@@ -203,7 +216,7 @@ class MainActivity : ComponentActivity() {
                                 delay(8000)
                                 secondMgr.clear(secondRdr)
                             }
-                            else -> { /* 何もしない */ }
+                            else -> { /* no-op */ }
                         }
                     } catch (e: Exception) {
                         android.util.Log.w("SecondScreen", "render error: ${e.message}")
@@ -212,7 +225,7 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        // 画面遷移時にセカンドスクリーンをクリア
+        // Clear the second screen on screen transitions
         mainScope.launch {
             viewModel.screen.collect { s ->
                 if (s !is Screen.Payment) {

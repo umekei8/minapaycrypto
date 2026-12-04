@@ -46,7 +46,7 @@ fun AboutScreen(onBack: () -> Unit) {
 
             Spacer(Modifier.height(40.dp))
 
-            // ロゴ（中央）
+            // Logo (centered)
             Box(
                 modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center
@@ -63,7 +63,7 @@ fun AboutScreen(onBack: () -> Unit) {
 
             Spacer(Modifier.height(32.dp))
 
-            // バージョン情報
+            // Version information
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -80,7 +80,7 @@ fun AboutScreen(onBack: () -> Unit) {
                     color = TextDark
                 )
 
-                // バージョン番号（大きく）
+                // Version number (large)
                 Box(
                     modifier = Modifier
                         .background(Color(0xFFF0F1F4), RoundedCornerShape(8.dp))
@@ -112,7 +112,7 @@ fun AboutScreen(onBack: () -> Unit) {
 
             Spacer(Modifier.height(24.dp))
 
-            // コピーライト
+            // Copyright
             Text(
                 "© 2024 GANECCI / みなペイ Crypto\nAll rights reserved.",
                 fontSize = 11.sp,

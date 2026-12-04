@@ -54,7 +54,7 @@ class SecondScreenRenderer(private val context: Context) {
         } catch(_:Exception){}
     }
 
-    // ── 待機: 白背景・ロゴ中央 ──────────────────────────────────────────────
+    // ── Idle: white background, logo centered ───────────────────────────────
     fun renderBlank(): Bitmap {
         val bmp=Bitmap.createBitmap(W,H,Bitmap.Config.ARGB_8888); val c=Canvas(bmp)
         c.drawColor(WHITE)
@@ -63,46 +63,46 @@ class SecondScreenRenderer(private val context: Context) {
         return bmp
     }
 
-    // ── QR待機画面 ───────────────────────────────────────────────────────────
-    // レイアウト:
-    //   ヘッダー（細め・赤）
-    //   [コインロゴ] 0.00280263 ETH（コインロゴを左横に置いて横並び）
-    //   内手数料: 0.000017 ETH（小・グレー）
-    //   区切り線
-    //   参考価格 商品金額 ¥1,000（手数料6.5%: +¥65）  支払合計 ¥1,065
-    //   区切り線
-    //   QRコード（残り全部）
-    //   フッター
+    // ── QR waiting screen ────────────────────────────────────────────────────
+    // Layout:
+    //   Header (slim, red)
+    //   [Coin logo]  0.00280263 ETH  (coin logo to the left, horizontal layout)
+    //   Included fee: 0.000017 ETH (small, gray)
+    //   Divider line
+    //   Reference price  Item ¥1,000 (fee 6.5%: +¥65)  Total ¥1,065
+    //   Divider line
+    //   QR code (all remaining space)
+    //   Footer
     fun renderWaiting(payment: Payment, qrBitmap: Bitmap): Bitmap {
         val bmp=Bitmap.createBitmap(W,H,Bitmap.Config.ARGB_8888); val c=Canvas(bmp)
         c.drawColor(WHITE)
         val cx=W/2f
 
-        // ── ヘッダー（細め: 54px）────────────────────────────────────────────
+        // ── Header (slim: 54px) ──────────────────────────────────────────────
         c.drawRect(0f,0f,W.toFloat(),54f,Paint().apply{color=RED})
         drawMiniLogo(c,cx,27f,260f,44f)
 
         var y=66f
 
-        // ── コインロゴ + コイン数（横並び・中央寄せ）────────────────────────
+        // ── Coin logo + coin amount (horizontal, centered) ───────────────────
         val sym=payment.cryptoCurrency.symbol
         val cryptoStr=payment.cryptoAmount.stripTrailingZeros().toPlainString()
         val coinSz=48
         val numSize=when {
             cryptoStr.length>12->44f; cryptoStr.length>8->52f; else->60f
         }
-        // テキスト幅を計算して中央揃え
+        // Calculate text width for center alignment
         val numPaint=tp(BLACK,numSize,true)
         val textW=numPaint.measureText("$cryptoStr $sym")
         val totalW=coinSz+12f+textW
         val startX=cx-totalW/2f
-        // コインロゴ
+        // Coin logo
         drawCoinLogo(c,payment.cryptoCurrency,startX+coinSz/2f,y+numSize/2f-4f,coinSz)
-        // コイン数
+        // Coin amount
         c.tl("$cryptoStr $sym",startX+coinSz+12f,y+numSize,BLACK,numSize,true)
         y+=numSize+14f
 
-        // 内手数料（小・グレー・中央）
+        // Included fee (small, gray, centered)
         val feeRatio=java.math.BigDecimal("6.5").divide(java.math.BigDecimal("106.5"),8,java.math.RoundingMode.HALF_UP)
         val cryptoFee=payment.cryptoAmount.multiply(feeRatio).setScale(8,java.math.RoundingMode.HALF_UP)
         c.tc("内手数料：${cryptoFee.stripTrailingZeros().toPlainString()} $sym",cx,y+24f,LIGHT,20f)
@@ -110,7 +110,7 @@ class SecondScreenRenderer(private val context: Context) {
 
         c.hl(y); y+=16f
 
-        // ── 参考価格（1行コンパクト）──────────────────────────────────────────
+        // ── Reference price (compact single line) ────────────────────────────
         val total=payment.fiatAmount+payment.operatorFeeJpy
         val pad=36f
         c.tl("参考価格",pad,y+22f,LIGHT,19f)
@@ -129,7 +129,7 @@ class SecondScreenRenderer(private val context: Context) {
             y+=36f
         }
 
-        // ── QRコード（残りスペース全部使う）─────────────────────────────────
+        // ── QR code (use all remaining space) ───────────────────────────────
         val footerH=42f
         val available=(H-y-footerH-16f)
         val qSize=available.toInt().coerceIn(300,500)
@@ -139,14 +139,14 @@ class SecondScreenRenderer(private val context: Context) {
             Paint().apply{color=Color.parseColor("#F0F0F0")})
         c.drawBitmap(qrBitmap,null,RectF(qX,y,qX+qSize,y+qSize),null)
 
-        // ── フッター ─────────────────────────────────────────────────────────
+        // ── Footer ───────────────────────────────────────────────────────────
         c.drawRect(0f,(H-footerH),W.toFloat(),H.toFloat(),Paint().apply{color=Color.parseColor("#F5F5F7")})
         c.tc("ウォレットでQRコードを読み取って送金してください",cx,H-12f,GRAY,16f)
 
         return bmp
     }
 
-    // ── 処理中 ───────────────────────────────────────────────────────────────
+    // ── Processing ───────────────────────────────────────────────────────────
     fun renderDetected(payment: Payment): Bitmap {
         val bmp=Bitmap.createBitmap(W,H,Bitmap.Config.ARGB_8888); val c=Canvas(bmp)
         c.drawColor(WHITE)
@@ -166,7 +166,7 @@ class SecondScreenRenderer(private val context: Context) {
         return bmp
     }
 
-    // ── 決済完了 ─────────────────────────────────────────────────────────────
+    // ── Payment complete ─────────────────────────────────────────────────────
     fun renderComplete(payment: Payment): Bitmap {
         val bmp=Bitmap.createBitmap(W,H,Bitmap.Config.ARGB_8888); val c=Canvas(bmp)
         c.drawColor(WHITE)

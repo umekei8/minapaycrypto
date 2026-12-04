@@ -29,7 +29,7 @@ import com.minapay.pos.ui.*
 import com.minapay.pos.ui.components.*
 import com.minapay.pos.util.QrGenerator
 
-// ── 画面振り分け ────────────────────────────────────────────────────────────
+// ── Screen routing ───────────────────────────────────────────────────────────
 @Composable
 fun PaymentScreen(
     payment: Payment,
@@ -48,7 +48,7 @@ fun PaymentScreen(
     onNewPayment: () -> Unit,
     onHistory: () -> Unit
 ) {
-    // 印刷エラーダイアログ
+    // Print error dialog
     printError?.let { msg ->
         AlertDialog(
             onDismissRequest = onDismissPrintError,
@@ -70,7 +70,7 @@ fun PaymentScreen(
         )
     }
 
-    // アラートダイアログ
+    // Alert dialog
     if (activeAlert != PaymentAlert.NONE) {
         PaymentAlertDialog(
             alert          = activeAlert,
@@ -89,7 +89,7 @@ fun PaymentScreen(
     }
 }
 
-// ── アラートダイアログ ───────────────────────────────────────────────────────
+// ── Alert dialog ─────────────────────────────────────────────────────────────
 @Composable
 private fun PaymentAlertDialog(
     alert: PaymentAlert,
@@ -145,7 +145,7 @@ private fun PaymentAlertDialog(
     )
 }
 
-// ── QRコード表示画面 ─────────────────────────────────────────────────────────
+// ── QR code display screen ───────────────────────────────────────────────────
 @Composable
 private fun QrScreen(
     payment: Payment,
@@ -167,7 +167,7 @@ private fun QrScreen(
         ) {
             Spacer(Modifier.height(10.dp))
 
-            // ステータス + タイマー
+            // Status + timer
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -185,19 +185,19 @@ private fun QrScreen(
 
             Spacer(Modifier.height(10.dp))
 
-            // 金額ブロック（被りなし・縦積みレイアウト）
+            // Amount block (non-overlapping, vertical layout)
             PosCard(borderColor = BorderCard) {
-                // 商品金額
+                // Item amount
                 InfoRow("商品金額",
                     "¥${"%,d".format(payment.fiatAmount)}",
                     fontSize = 13)
                 Spacer(Modifier.height(4.dp))
-                // 手数料
+                // Fee
                 InfoRow("手数料 (6.5%)",
                     "+¥${"%,d".format(payment.operatorFeeJpy)}",
                     valueColor = ColorWarning, fontSize = 13)
                 HorizontalDivider(color = BorderCard, modifier = Modifier.padding(vertical = 8.dp))
-                // お支払い合計
+                // Total payment
                 InfoRow("お支払い合計",
                     "¥${"%,d".format(payment.fiatAmount + payment.operatorFeeJpy)}",
                     valueColor = TextDark, valueBold = true, fontSize = 15)
@@ -209,7 +209,7 @@ private fun QrScreen(
             )
 
 
-            // XRP: Destination Tagのみ表示（金額はQRに含まれる）
+            // XRP: Show Destination Tag only (amount is embedded in the QR)
             if (payment.cryptoCurrency == CryptoCurrency.XRP
                 && payment.xrpDestinationTag.isNotBlank()) {
                 Spacer(Modifier.height(6.dp))
@@ -233,7 +233,7 @@ private fun QrScreen(
 
             Spacer(Modifier.height(8.dp))
 
-            // アドレス（横にコピーアイコン）
+            // Address (with copy icon to the right)
             PosCard {
                 Text("${payment.cryptoCurrency.symbol} 受取アドレス",
                     fontSize = 10.sp, color = TextLight)
@@ -259,7 +259,7 @@ private fun QrScreen(
 
             Spacer(Modifier.height(6.dp))
 
-            // 手数料情報
+            // Fee information
             PosCard(borderColor = Color(0xFFBBF7D0)) {
                 InfoRow("手数料 (6.5%・外乗せ)", "+¥${"%,d".format(payment.operatorFeeJpy)}", valueColor = ColorWarning)
                 Spacer(Modifier.height(4.dp))
@@ -300,7 +300,7 @@ private fun QrScreen(
     }
 }
 
-// ── 送金検知中（QRを非表示にしてスピナー表示） ──────────────────────────────
+// ── Transfer detected (hide QR, show spinner) ────────────────────────────────
 @Composable
 private fun DetectedScreen(payment: Payment) {
     val infinite = rememberInfiniteTransition(label = "spin")
@@ -322,7 +322,7 @@ private fun DetectedScreen(payment: Payment) {
 
             Spacer(Modifier.height(16.dp))
 
-            // 金額
+            // Amount
             PosCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CryptoLogo(payment.cryptoCurrency, size = 36.dp)
@@ -338,7 +338,7 @@ private fun DetectedScreen(payment: Payment) {
 
             Spacer(Modifier.height(32.dp))
 
-            // スピナー
+            // Spinner
             Box(contentAlignment = Alignment.Center, modifier = Modifier.size(140.dp)) {
                 CircularProgressIndicator(
                     modifier    = Modifier.size(120.dp).rotate(rotation),
@@ -377,7 +377,7 @@ private fun DetectedScreen(payment: Payment) {
     }
 }
 
-// ── 期限切れ画面（3ボタン） ──────────────────────────────────────────────────
+// ── Expired screen (3 buttons) ───────────────────────────────────────────────
 @Composable
 private fun ExpiredScreen(
     payment: Payment,
@@ -397,7 +397,7 @@ private fun ExpiredScreen(
 
             Spacer(Modifier.height(16.dp))
 
-            // 金額
+            // Amount
             PosCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CryptoLogo(payment.cryptoCurrency, size = 36.dp)
@@ -412,7 +412,7 @@ private fun ExpiredScreen(
 
             Spacer(Modifier.height(24.dp))
 
-            // 継続監視の説明
+            // Explanation of continued monitoring
             Box(
                 Modifier.fillMaxWidth()
                     .background(Color(0xFFFFF7E6), RoundedCornerShape(12.dp))
@@ -429,7 +429,7 @@ private fun ExpiredScreen(
 
             Spacer(Modifier.height(24.dp))
 
-            // ① 新しいQRコードを発行
+            // ① Issue a new QR code
             PrimaryButton(
                 text = "新しいQRコードを発行",
                 onClick = onReissueQr
@@ -437,7 +437,7 @@ private fun ExpiredScreen(
 
             Spacer(Modifier.height(10.dp))
 
-            // ② 戻る（継続監視）
+            // ② Back (continue monitoring)
             SecondaryButton(
                 text = "戻る（継続監視）",
                 onClick = onBackWithMonitoring
@@ -445,7 +445,7 @@ private fun ExpiredScreen(
 
             Spacer(Modifier.height(10.dp))
 
-            // ③ キャンセル
+            // ③ Cancel
             SecondaryButton(
                 text = "キャンセル（監視停止）",
                 onClick = onCancel,
@@ -457,7 +457,7 @@ private fun ExpiredScreen(
     }
 }
 
-// ── 決済完了画面 ─────────────────────────────────────────────────────────────
+// ── Payment complete screen ───────────────────────────────────────────────────
 @Composable
 private fun CompleteScreen(
     payment: Payment,

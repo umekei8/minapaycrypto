@@ -102,6 +102,13 @@ class ApiController
             exit;
         }
 
+        // auth/login does not require a device token — handle before authenticate()
+        if ($subPath === 'auth/login') {
+            $this->requireMethod('POST');
+            $this->authLogin();
+            return;
+        }
+
         if (!$this->authenticate()) {
             return;
         }
@@ -131,6 +138,95 @@ class ApiController
                 $this->json(['success' => false, 'error' => 'not_found',
                              'message' => "Unknown API endpoint: {$subPath}"], 404);
         }
+    }
+
+    // ── POST /api/auth/login ───────────────────────────────────────────────
+
+    /**
+     * Authenticate a merchant by email + password and return (or create)
+     * a device API token for the calling terminal.
+     *
+     * Request JSON body:
+     *   { "email": "...", "password": "...", "terminal_id": "Z108-001" }
+     *
+     * Response on success (200):
+     *   {
+     *     "success": true,
+     *     "api_token": "<token>",
+     *     "merchant_id": 1,
+     *     "merchant_name": "Shop ABC",
+     *     "terminal_id": "Z108-001"
+     *   }
+     */
+    private function authLogin(): void
+    {
+        $body = json_decode(file_get_contents('php://input'), true) ?? [];
+        $email      = trim($body['email']      ?? '');
+        $password   = trim($body['password']   ?? '');
+        $terminalId = trim($body['terminal_id'] ?? 'ANDROID-TERMINAL');
+
+        if ($email === '' || $password === '') {
+            $this->json(['success' => false, 'error' => 'missing_fields',
+                         'message' => 'email and password are required.'], 400);
+            return;
+        }
+
+        // Look up the merchant user
+        $st = $this->db->prepare(
+            "SELECT u.id, u.email, u.password_hash, u.merchant_id,
+                    m.name AS merchant_name, m.code AS merchant_code, m.status AS merchant_status
+             FROM users u
+             JOIN merchants m ON m.id = u.merchant_id
+             WHERE u.email = ? AND u.status = 'active'
+             LIMIT 1"
+        );
+        $st->execute([$email]);
+        $user = $st->fetch(\PDO::FETCH_ASSOC);
+
+        if (!$user || !password_verify($password, $user['password_hash'])) {
+            $this->json(['success' => false, 'error' => 'invalid_credentials',
+                         'message' => 'Invalid email or password.'], 401);
+            return;
+        }
+
+        if ($user['merchant_status'] !== 'active') {
+            $this->json(['success' => false, 'error' => 'merchant_inactive',
+                         'message' => 'Merchant account is not active.'], 403);
+            return;
+        }
+
+        // Find or create a device record for this terminal_id under this merchant
+        $st = $this->db->prepare(
+            "SELECT id, api_token FROM devices
+             WHERE merchant_id = ? AND terminal_id = ?
+             LIMIT 1"
+        );
+        $st->execute([$user['merchant_id'], $terminalId]);
+        $device = $st->fetch(\PDO::FETCH_ASSOC);
+
+        if ($device) {
+            // Reactivate device in case it was deactivated; keep existing token
+            $this->db->prepare(
+                "UPDATE devices SET status='active', last_seen_at=NOW() WHERE id=?"
+            )->execute([$device['id']]);
+            $apiToken = $device['api_token'];
+        } else {
+            // Generate a new secure token and register the device
+            $apiToken = bin2hex(random_bytes(32));
+            $this->db->prepare(
+                "INSERT INTO devices (merchant_id, terminal_id, api_token, status, created_at, last_seen_at)
+                 VALUES (?, ?, ?, 'active', NOW(), NOW())"
+            )->execute([$user['merchant_id'], $terminalId, $apiToken]);
+        }
+
+        $this->json([
+            'success'       => true,
+            'api_token'     => $apiToken,
+            'merchant_id'   => $user['merchant_id'],
+            'merchant_name' => $user['merchant_name'],
+            'merchant_code' => $user['merchant_code'],
+            'terminal_id'   => $terminalId,
+        ]);
     }
 
     // ── POST /api/payment/create ───────────────────────────────────────────

@@ -36,7 +36,7 @@ enum class ConfirmationMode(val displayName: String, val description: String) {
     }
 }
 
-// 新通貨: USDT削除、BTC/ETH/SOL/XRP/JPYC
+// Updated currency list: USDT removed, BTC/ETH/SOL/XRP/JPYC
 enum class CryptoCurrency(
     val displayName: String,
     val symbol: String,

@@ -17,13 +17,13 @@ fun DemoModeBanner() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xFFFFCC00))  // 黄色
+            .background(Color(0xFFFFCC00))  // Yellow
             .padding(vertical = 5.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = "⚠  DEMO MODE  —  実際の決済は行われません  ⚠",
-            color = Color(0xFF1A1A1A),   // 黒文字
+            color = Color(0xFF1A1A1A),   // Black text
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center

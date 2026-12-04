@@ -23,7 +23,7 @@ import com.minapay.pos.data.model.CryptoCurrency
 import com.minapay.pos.ui.*
 import com.minapay.pos.ui.components.*
 
-// ── ハンバーガーメニュー付きヘッダー ────────────────────────────────────────
+// ── Header with hamburger menu ───────────────────────────────────────────────
 @Composable
 fun PosHeaderWithMenu(
     onHistory: () -> Unit,
@@ -41,7 +41,7 @@ fun PosHeaderWithMenu(
             .background(Primary)
             .padding(horizontal = 16.dp),
     ) {
-        // ロゴ（左）
+        // Logo (left)
         Row(
             Modifier.fillMaxHeight(),
             verticalAlignment = Alignment.CenterVertically
@@ -55,27 +55,27 @@ fun PosHeaderWithMenu(
             )
         }
 
-        // 右側ボタン群
+        // Right-side button group
         Row(
             modifier = Modifier.fillMaxHeight().align(Alignment.CenterEnd),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // 履歴ボタン（常時表示）
+            // History button (always visible)
             TextButton(
                 onClick = onHistory,
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
             ) {
                 Text("履歴", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
-            // 設定ボタン（常時表示）
+            // Settings button (always visible)
             TextButton(
                 onClick = onSettings,
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
             ) {
                 Text("設定", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
-            // ハンバーガーメニュー
+            // Hamburger menu
             Box {
                 IconButton(onClick = { showMenu = true }) {
                     Icon(Icons.Default.Menu, contentDescription = "メニュー", tint = Color.White)
@@ -124,7 +124,7 @@ private fun MenuItemRow(icon: String, label: String) {
     }
 }
 
-// ── 01 通貨選択画面 ──────────────────────────────────────────────────────────
+// ── 01 Currency selection screen ─────────────────────────────────────────────
 @Composable
 fun CurrencySelectScreen(
     onSelectCurrency: (CryptoCurrency) -> Unit,
@@ -160,7 +160,7 @@ fun CurrencySelectScreen(
 
             Spacer(Modifier.height(16.dp))
 
-            // Powered by GANECCI（右寄せ・最下部）
+            // Powered by GANECCI (right-aligned, bottom)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -180,7 +180,7 @@ fun CurrencySelectScreen(
     }
 }
 
-// ── 02 金額入力画面 ──────────────────────────────────────────────────────────
+// ── 02 Amount input screen ────────────────────────────────────────────────────
 @Composable
 fun AmountInputScreen(
     displayAmount: String,
@@ -220,7 +220,7 @@ fun AmountInputScreen(
         ) {
             Spacer(Modifier.height(12.dp))
 
-            // 選択通貨バー
+            // Selected currency bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -241,7 +241,7 @@ fun AmountInputScreen(
 
             Spacer(Modifier.height(10.dp))
 
-            // 金額カード
+            // Amount card
             PosCard {
                 Text("日本円での金額", fontSize = 11.sp, color = TextLight)
                 Spacer(Modifier.height(6.dp))

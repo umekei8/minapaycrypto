@@ -69,7 +69,7 @@ fun SupportFormScreen(onBack: () -> Unit) {
             Text("お問い合わせ内容をご入力ください。",
                 fontSize = 13.sp, color = TextMid, lineHeight = 20.sp)
 
-            // 結果メッセージ
+            // Result message
             result?.let { msg ->
                 Box(Modifier.fillMaxWidth()
                     .background(

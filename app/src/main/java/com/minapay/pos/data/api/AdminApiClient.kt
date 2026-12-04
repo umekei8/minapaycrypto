@@ -153,4 +153,54 @@ object AdminApiClient {
     fun fetchConfig(baseUrl: String, apiKey: String): JSONObject? {
         return get(baseUrl, apiKey, "?page=api/config")
     }
+
+    // ── Authentication ───────────────────────────────────────────────────────
+
+    /** Holds the result of a successful login. */
+    data class LoginResult(
+        val apiToken: String,
+        val merchantCode: String,
+        val merchantName: String,
+        val terminalId: String
+    )
+
+    /**
+     * Authenticate with the Admin server using merchant email + password.
+     * On success, returns a [LoginResult] containing the device API token to persist.
+     * Throws an [Exception] with a human-readable message on failure.
+     *
+     * This call is NOT fire-and-forget — it throws on any error so the
+     * calling coroutine can display the error to the user.
+     */
+    fun login(baseUrl: String, email: String, password: String, terminalId: String): LoginResult {
+        val url = baseUrl.trimEnd('/') + "?page=api/auth/login"
+        val body = JSONObject().apply {
+            put("email",       email)
+            put("password",    password)
+            put("terminal_id", terminalId)
+        }
+        val request = Request.Builder()
+            .url(url)
+            .addHeader("Accept", "application/json")
+            .post(body.toString().toRequestBody(JSON_MEDIA))
+            .build()
+        val resp     = buildClient().newCall(request).execute()
+        val respBody = resp.body?.string() ?: ""
+        Log.d(TAG, "POST auth/login → ${resp.code}")
+
+        val json = runCatching { JSONObject(respBody) }.getOrNull()
+            ?: throw Exception("Server returned an invalid response")
+
+        if (!resp.isSuccessful || json.optBoolean("success", false).not()) {
+            val msg = json.optString("message", "Login failed (HTTP ${resp.code})")
+            throw Exception(msg)
+        }
+
+        return LoginResult(
+            apiToken     = json.getString("api_token"),
+            merchantCode = json.optString("merchant_code", "MERCHANT"),
+            merchantName = json.optString("merchant_name", ""),
+            terminalId   = json.optString("terminal_id", terminalId)
+        )
+    }
 }

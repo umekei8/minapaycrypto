@@ -24,11 +24,11 @@ class PaymentRepository(private val db: MinaPayDatabase) {
         val rates = CoinGeckoClient.fetchJpyRates()
 
         if (rates.isEmpty()) {
-            // 両方のAPIが失敗した場合、エラーを投げる
+            // Both API sources failed — surface the error so the caller can handle it
             throw Exception("レート取得失敗: ネットワーク接続を確認してください")
         }
 
-        // 個別通貨が取得できなかった場合もエラーに
+        // Treat a missing individual currency as an error too
         fun require(key: String, currency: String): BigDecimal =
             rates[key] ?: throw Exception("${currency}のレート取得に失敗しました")
 
@@ -49,16 +49,16 @@ class PaymentRepository(private val db: MinaPayDatabase) {
         isDemoMode: Boolean = false
     ): Payment {
         val router      = WalletRouter(config)
-        // レート調整
+        // Apply the configured rate-markup percentage
         val adjusted = RateCalculator.adjustedRate(rateJpy, config.rateMarkupPercent)
-        // 通貨ごとの桁数: XRP=6桁(drops最小単位)、その他=8桁
+        // Decimal places per currency: XRP = 6 (drops), all others = 8
         val scale    = when (currency) {
             CryptoCurrency.XRP -> 6
             CryptoCurrency.BTC -> 8
             else               -> 8
         }
         val cryptoAmt = RateCalculator.cryptoAmount(fiatAmount, adjusted, config.feePercent, scale)
-        // 加盟店受取 = 表示金額全額
+        // Compute the operator fee and merchant net amount
         val fee         = FeeCalculator.calculate(fiatAmount, config.feePercent)
         val wallet      = router.getMerchantWallet(currency)
         val paymentId   = "PAY-${SimpleDateFormat("yyyyMMdd",Locale.getDefault()).format(Date())}-${(System.currentTimeMillis()%1000000).toString().padStart(6,'0')}"
@@ -158,7 +158,7 @@ class PaymentRepository(private val db: MinaPayDatabase) {
 
     suspend fun expireOldPayments() = dao.expireOld(System.currentTimeMillis())
 
-    // 過去に使用済みのTXハッシュセット（前回決済のTXを誤検知しない）
+    // Previously-seen TX hashes — used to exclude them from new payment monitoring
     suspend fun getUsedTxHashes(): Set<String> =
         dao.getUsedTxHashes().toSet()
 

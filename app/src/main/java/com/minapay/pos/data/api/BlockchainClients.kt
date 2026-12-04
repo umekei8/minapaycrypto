@@ -63,7 +63,7 @@ data class TxResult(
 )
 
 // ══════════════════════════════════════════════════════════════════════════════
-// BTC — mempool.space（confirmed=trueで1承認確定）
+// BTC — mempool.space (confirmed=true means 1 confirmation)
 // ══════════════════════════════════════════════════════════════════════════════
 suspend fun fetchBtcTx(address: String): TxResult? = try {
     val arr = JSONArray(get("https://mempool.space/api/address/$address/txs") ?: return null)
@@ -87,12 +87,12 @@ suspend fun fetchBtcTx(address: String): TxResult? = try {
 } catch (e: Exception) { Log.w(TAG,"BTC: ${e.message}"); null }
 
 // ══════════════════════════════════════════════════════════════════════════════
-// ETH — 5段フォールバック（どれか1つでも動けばOK）
-// blockTimeMsフィルターより同一ハッシュチェックで古いTXを弾く
+// ETH — 5-stage fallback (any one working is sufficient)
+// Use same-hash check rather than blockTimeMs filter to reject old TXs
 // ══════════════════════════════════════════════════════════════════════════════
 suspend fun fetchEthTx(address: String, etherscanApiKey: String = ""): TxResult? {
 
-    // 方法1: Alchemy getAssetTransfers（最高信頼性）
+    // Method 1: Alchemy getAssetTransfers (highest reliability)
     val alchemyEndpoints = listOf(
         "https://eth-mainnet.g.alchemy.com/v2/demo",
         "https://ethereum.publicnode.com",
@@ -113,9 +113,9 @@ suspend fun fetchEthTx(address: String, etherscanApiKey: String = ""): TxResult?
             val transfers = json.optJSONObject("result")?.optJSONArray("transfers") ?: continue
             if (transfers.length() == 0) {
                 Log.d(TAG,"ETH(Alchemy/$ep) empty → no incoming TX")
-                return null  // 受信なし確定
+                return null  // No incoming TX confirmed
             }
-            // 全転送をループして最新のものを返す（transfers[0]だけでなく全件確認）
+            // Loop all transfers and return the most recent (not just transfers[0])
             var bestResult: TxResult? = null
             for (i in 0 until transfers.length()) {
                 val tx   = transfers.getJSONObject(i)
@@ -128,7 +128,7 @@ suspend fun fetchEthTx(address: String, etherscanApiKey: String = ""): TxResult?
                 val tsStr       = tx.optJSONObject("metadata")?.optString("blockTimestamp","") ?: ""
                 val blockTimeMs = parseIso8601Ms(tsStr)
                 Log.i(TAG,"ETH(Alchemy/$ep) [$i] hash=${hash.take(16)} value=$value conf=$conf blockTimeMs=$blockTimeMs")
-                // 最初の有効なTXを返す（desc順なので最新が先頭）
+                // Return the first valid TX (desc order means newest first)
                 if (bestResult == null) {
                     bestResult = TxResult(hash, BigDecimal(value.toString()), conf, blockTimeMs)
                 }
@@ -137,9 +137,9 @@ suspend fun fetchEthTx(address: String, etherscanApiKey: String = ""): TxResult?
         } catch (e: Exception) { Log.w(TAG,"ETH Alchemy $ep: ${e.message}") }
     }
 
-    // 方法2: eth_getTransactionCount で残高変化を検知
-    // + eth_getBalance で残高確認 → 残高増加でTX受信を確認
-    // ただしどのTXかは分からないので、eth_getBlockByNumber でTXを探す
+    // Method 2: Detect balance change via eth_getTransactionCount
+    // + Check eth_getBalance → then find TX in eth_getBlockByNumber
+    // We don't know which TX it is, so scan eth_getBlockByNumber
     val rpcEndpoints = listOf(
         "https://rpc.ankr.com/eth",
         "https://ethereum.publicnode.com",
@@ -147,13 +147,13 @@ suspend fun fetchEthTx(address: String, etherscanApiKey: String = ""): TxResult?
     )
     for (ep in rpcEndpoints) {
         try {
-            // 最新20ブロックのTXを確認（約4分）
+            // Check the latest 20 blocks for TXs (approx. 4 minutes)
             val blockNumResp = postJson(ep,
                 """{"jsonrpc":"2.0","id":1,"method":"eth_blockNumber","params":[]}""") ?: continue
             val latestHex   = JSONObject(blockNumResp).optString("result","0x0")
             val latest      = latestHex.removePrefix("0x").toLongOrNull(16) ?: continue
 
-            // 最新5ブロックを確認（最近の送金を検知）
+            // Check the latest 5 blocks (detect recent transfers)
             for (blockOffset in 0..4) {
                 val blockHex  = "0x${(latest - blockOffset).toString(16)}"
                 val blockResp = postJson(ep,
@@ -186,7 +186,7 @@ suspend fun fetchEthTx(address: String, etherscanApiKey: String = ""): TxResult?
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
-// SOL — Solana RPC（複数エンドポイント）
+// SOL — Solana RPC (multiple endpoints)
 // ══════════════════════════════════════════════════════════════════════════════
 suspend fun fetchSolTx(address: String): TxResult? {
     val endpoints = listOf(
@@ -218,7 +218,7 @@ suspend fun fetchSolTx(address: String): TxResult? {
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
-// XRP — XRPL WebSocket + REST APIフォールバック
+// XRP — XRPL WebSocket + REST API fallback
 // ══════════════════════════════════════════════════════════════════════════════
 class XrplWebSocketMonitor(
     private val address: String,
@@ -233,7 +233,7 @@ class XrplWebSocketMonitor(
         .build()
     private var ws: WebSocket? = null
     @Volatile private var started = false
-    @Volatile var lastSeenHash = ""  // 最後に検知したTXハッシュ
+    @Volatile var lastSeenHash = ""  // Last detected TX hash
 
     fun start() { if (started) return; started = true; connect() }
 
@@ -243,9 +243,9 @@ class XrplWebSocketMonitor(
             Request.Builder().url("wss://xrplcluster.com").build(),
             object : WebSocketListener() {
                 override fun onOpen(ws: WebSocket, r: Response) {
-                    // subscribeと同時に直近TXも取得
+                    // Subscribe and also fetch recent TXs simultaneously
                     ws.send("""{"command":"subscribe","accounts":["$address"]}""")
-                    // 直近TX確認（接続時に未払いTXがある場合に対応）
+                    // Confirm recent TXs (handles case where unpaid TX exists at connection time)
                     ws.send("""{"command":"account_tx","account":"$address","limit":5}""")
                     Log.i(TAG,"XRP WS subscribed + account_tx requested")
                 }
@@ -253,11 +253,11 @@ class XrplWebSocketMonitor(
                     try {
                         val j = JSONObject(text)
                         val type = j.optString("type","")
-                        // リアルタイムTX
+                        // Real-time TX
                         if (type == "transaction") {
                             handleTx(j.optJSONObject("transaction"), j.optBoolean("validated",false))
                         }
-                        // 過去TX一覧（接続時に取得）
+                        // Historical TX list (fetched at connection time)
                         if (j.has("transactions")) {
                             val txs = j.optJSONArray("transactions")
                             if (txs != null && txs.length() > 0) {
@@ -272,10 +272,10 @@ class XrplWebSocketMonitor(
                     if (tx.optString("TransactionType") != "Payment") return
                     if (tx.optString("Destination") != address) return
                     val hash = tx.optString("hash","").ifBlank { return }
-                    if (hash == lastSeenHash) return  // 同じTXを重複処理しない
+                    if (hash == lastSeenHash) return  // Skip duplicate TX processing
                     val drops  = tx.optString("Amount","0").toLongOrNull() ?: 0L
                     val amount = BigDecimal(drops).divide(BigDecimal("1000000"))
-                    // 古いTXをフィルタ
+                    // Filter out old TXs
                     val rippleDate = tx.optLong("date",0L)
                     val txTimeMs   = if (rippleDate > 0L) (rippleDate + 946684800L) * 1000L else 0L
                     if (paymentCreatedAt > 0L && txTimeMs > 0L && txTimeMs < paymentCreatedAt) {
@@ -305,7 +305,7 @@ class XrplWebSocketMonitor(
     fun stop() { started = false; ws?.close(1000,"done"); ws = null }
 }
 
-// XRP REST APIポーリング（WebSocket失敗時のフォールバック）
+// XRP REST API polling (fallback when WebSocket fails)
 suspend fun fetchXrpTx(address: String): TxResult? = try {
     val body = get("https://data.ripple.com/v2/accounts/$address/payments?limit=5&descending=true")
         ?: return null

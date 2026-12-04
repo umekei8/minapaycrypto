@@ -21,7 +21,7 @@ import com.minapay.pos.R
 import com.minapay.pos.data.model.CryptoCurrency
 import com.minapay.pos.ui.*
 
-// ── POSカード ────────────────────────────────────────────────────────────────
+// ── POS card ─────────────────────────────────────────────────────────────────
 @Composable
 fun PosCard(
     modifier: Modifier = Modifier,
@@ -38,7 +38,7 @@ fun PosCard(
     )
 }
 
-// ── プライマリボタン ──────────────────────────────────────────────────────────
+// ── Primary button ────────────────────────────────────────────────────────────
 @Composable
 fun PrimaryButton(
     text: String,
@@ -63,7 +63,7 @@ fun PrimaryButton(
     }
 }
 
-// ── セカンダリボタン ──────────────────────────────────────────────────────────
+// ── Secondary button ──────────────────────────────────────────────────────────
 @Composable
 fun SecondaryButton(
     text: String,
@@ -83,7 +83,7 @@ fun SecondaryButton(
     }
 }
 
-// ── POSヘッダー（実際のロゴ画像を使用） ─────────────────────────────────────
+// ── POS header (uses the actual logo image) ───────────────────────────────────
 @Composable
 fun PosHeader(modifier: Modifier = Modifier) {
     Box(
@@ -103,7 +103,7 @@ fun PosHeader(modifier: Modifier = Modifier) {
     }
 }
 
-// ── 通貨ロゴ（実際の公式ロゴPNG） ────────────────────────────────────────────
+// ── Crypto logo (official PNG assets) ────────────────────────────────────────
 @Composable
 fun CryptoLogo(currency: CryptoCurrency, size: Dp = 44.dp) {
     val resId = when (currency) {
@@ -121,7 +121,7 @@ fun CryptoLogo(currency: CryptoCurrency, size: Dp = 44.dp) {
     )
 }
 
-// ── 通貨カード（選択リスト用・高さ68dp） ────────────────────────────────────
+// ── Currency card (selection list row, 68 dp tall) ───────────────────────────
 @Composable
 fun CurrencyCard(
     currency: CryptoCurrency,
@@ -155,7 +155,7 @@ fun CurrencyCard(
     }
 }
 
-// ── ステータスバッジ ──────────────────────────────────────────────────────────
+// ── Status badge ─────────────────────────────────────────────────────────────
 @Composable
 fun StatusBadge(label: String, textColor: Color, bgColor: Color, borderColor: Color) {
     Box(
@@ -168,7 +168,7 @@ fun StatusBadge(label: String, textColor: Color, bgColor: Color, borderColor: Co
     }
 }
 
-// ── 情報行 ───────────────────────────────────────────────────────────────────
+// ── Info row ─────────────────────────────────────────────────────────────────
 @Composable
 fun InfoRow(
     label: String,
@@ -189,7 +189,7 @@ fun InfoRow(
     }
 }
 
-// ── テンキー（Square Terminal風） ────────────────────────────────────────────
+// ── Numeric pad (Square Terminal style) ───────────────────────────────────────
 @Composable
 fun NumericPad(onKey: (String) -> Unit) {
     val rows = listOf(

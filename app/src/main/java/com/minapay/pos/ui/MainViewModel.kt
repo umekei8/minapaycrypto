@@ -19,6 +19,8 @@ private const val TAG = "MinaPayVM"
 private const val POST_EXPIRE_MS = 30 * 60 * 1000L
 
 sealed class Screen {
+    /** First-run login: shown when terminal_api_key is blank. */
+    object Login : Screen()
     object CurrencySelect : Screen()
     data class AmountInput(val currency: CryptoCurrency) : Screen()
     data class Payment(val paymentId: String) : Screen()
@@ -74,14 +76,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         repo.getPaymentsFlow(config.terminalId)
             .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
-    // デモモード用固定レート（実際のレートに近い概算値・ネットワーク不要）
-    // ※ 定期的に手動更新してください
+    // Fallback rates for demo mode (approximate; update periodically; no network required)
     private val demoRates = mapOf(
         CryptoCurrency.BTC  to BigDecimal("14500000"),  // ¥14,500,000/BTC
         CryptoCurrency.ETH  to BigDecimal("380000"),    // ¥380,000/ETH
         CryptoCurrency.SOL  to BigDecimal("19000"),     // ¥19,000/SOL
         CryptoCurrency.XRP  to BigDecimal("300"),       // ¥300/XRP
-        CryptoCurrency.JPYC to BigDecimal("1")          // ¥1/JPYC（固定）
+        CryptoCurrency.JPYC to BigDecimal("1")          // ¥1/JPYC (fixed)
     )
 
     private var monitor: PaymentMonitor? = null
@@ -92,19 +93,78 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var previewJob: Job? = null
     private var postExpireJob: Job? = null
 
-    init { _demoMode.value = config.demoMode }
+    // Login state exposed to UI
+    private val _loginError = MutableStateFlow<String?>(null)
+    val loginError: StateFlow<String?> = _loginError.asStateFlow()
 
-    // ── 通貨選択 ─────────────────────────────────────────────────────────────
+    private val _loginLoading = MutableStateFlow(false)
+    val loginLoading: StateFlow<Boolean> = _loginLoading.asStateFlow()
+
+    init {
+        _demoMode.value = config.demoMode
+        // Show login screen on first launch if no API token is configured
+        if (config.terminalApiKey.isBlank()) {
+            _screen.value = Screen.Login
+        }
+    }
+
+    /**
+     * Called from LoginScreen: authenticate with the Admin server using
+     * merchant email + password, receive an API token, and persist it.
+     */
+    fun login(email: String, password: String) {
+        viewModelScope.launch {
+            _loginLoading.value = true
+            _loginError.value = null
+            try {
+                val baseUrl = config.apiBaseUrl.ifBlank {
+                    "https://admin.minapay-crypto.com/public/index.php"
+                }
+                val result = com.minapay.pos.data.api.AdminApiClient.login(
+                    baseUrl    = baseUrl,
+                    email      = email,
+                    password   = password,
+                    terminalId = config.terminalId
+                )
+                // Persist the returned token and merchant info
+                val updated = config.copy(
+                    terminalApiKey = result.apiToken,
+                    merchantId     = result.merchantCode,
+                    merchantName   = result.merchantName,
+                    apiBaseUrl     = baseUrl
+                )
+                ConfigLoader.save(ctx, updated)
+                ConfigLoader.invalidate()
+                config = updated
+                _screen.value = Screen.CurrencySelect
+            } catch (e: Exception) {
+                _loginError.value = e.message ?: "Login failed"
+            } finally {
+                _loginLoading.value = false
+            }
+        }
+    }
+
+    /** Clear saved token and show the login screen again (e.g., from Settings). */
+    fun logout() {
+        val updated = config.copy(terminalApiKey = "")
+        ConfigLoader.save(ctx, updated)
+        ConfigLoader.invalidate()
+        config = updated
+        _screen.value = Screen.Login
+    }
+
+    // ── Currency selection ───────────────────────────────────────────────────
     fun selectCurrency(currency: CryptoCurrency) {
-        // viewModelScope.launch で同一フレームにまとめて更新
-        // Composeが中間状態を描画しないようにする
+        // Batch both state updates in the same frame so Compose never sees an
+        // intermediate state with mismatched screen/currency values.
         viewModelScope.launch(Dispatchers.Main.immediate) {
             _amountState.value = AmountUiState(selectedCurrency = currency)
             _screen.value = Screen.AmountInput(currency)
         }
     }
 
-    // ── 数字入力 ─────────────────────────────────────────────────────────────
+    // ── Numpad input ─────────────────────────────────────────────────────────
     fun onNumKey(key: String) {
         val cur = _amountState.value.displayAmount
         val next = when (key) {
@@ -136,7 +196,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val adj   = RateCalculator.adjustedRate(rate, config.rateMarkupPercent)
                 val scale = when (currency) { CryptoCurrency.XRP -> 6; else -> 8 }
                 val cry   = RateCalculator.cryptoAmount(jpy, adj, config.feePercent, scale)
-                // 加盟店受取 = 表示金額全額
+                // Merchant net = displayed JPY amount minus operator fee
                 val fee  = FeeCalculator.calculate(jpy, config.feePercent)
                 _amountState.update { it.copy(
                     previewCryptoAmount = "${cry.stripTrailingZeros().toPlainString()} ${currency.symbol}",
@@ -155,7 +215,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // ── 決済開始 ─────────────────────────────────────────────────────────────
+    // ── Payment start ────────────────────────────────────────────────────────
     fun startPayment() {
         val amount = _amountState.value.displayAmount.toIntOrNull() ?: 0
         if (amount <= 0) { _amountState.update { it.copy(error = "金額を入力してください") }; return }
@@ -168,7 +228,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                            else withContext(Dispatchers.IO) {
                                repo.fetchRates()[currency] ?: throw Exception("レート取得失敗")
                            }
-                // ウォレットアドレス未設定チェック
+                // Check that a wallet address has been configured for this currency
                 val router = com.minapay.pos.domain.calculator.WalletRouter(config)
                 val wallet = router.getMerchantWallet(currency)
                 if (wallet.isBlank()) {
@@ -196,7 +256,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // ── Demo監視 ─────────────────────────────────────────────────────────────
+    // ── Demo monitor ────────────────────────────────────────────────────────
     private fun startDemoMonitor(payment: Payment) {
         demoMonitorJob?.cancel()
         demoMonitorJob = viewModelScope.launch {
@@ -206,14 +266,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // ── Blockchain監視（最重要・IO dispatcherで実行） ─────────────────────────
+    // ── Blockchain monitor (critical path; runs on IO dispatcher) ────────────
     private fun startBlockchainMonitor(payment: Payment) {
         monitor?.stopMonitoring()
         monitorJob?.cancel()
         monitor = BlockchainPaymentMonitor()
 
         monitorJob = viewModelScope.launch(Dispatchers.IO) {
-            // 使用済みTXハッシュを取得（前回決済のTXを誤検知しない）
+            // Load previously-seen TX hashes to avoid false-positives from prior payments
             val usedHashes = try { repo.getUsedTxHashes() } catch (_: Exception) { emptySet() }
             Log.i(TAG, "Starting monitor with ${usedHashes.size} used TX hashes to exclude")
             try {
@@ -221,7 +281,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             monitor!!.startMonitoring(payment, usedHashes, mode).collect { event ->
                     Log.i(TAG, "📡 Monitor event: ${event.status} tx=${event.txHash} " +
                             "amount=${event.receivedAmount} alert=${event.alert}")
-                    // UIの更新はMainスレッドで
+                    // UI updates must run on the Main thread
                     withContext(Dispatchers.Main) {
                         handleMonitorEvent(payment.paymentId, event)
                     }
@@ -235,11 +295,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         Log.i(TAG, "Blockchain monitor started for ${payment.paymentId}")
     }
 
-    // ── モニターイベント処理（必ずMainスレッドで呼ばれる） ────────────────────
+    // ── Monitor event handler (always called on the Main thread) ─────────────
     private suspend fun handleMonitorEvent(paymentId: String, event: MonitorEvent) {
         val currentPayment = _paymentState.value.payment ?: return
 
-        // 既にCONFIRMEDなら何もしない
+        // If the payment is already CONFIRMED, ignore subsequent events
         if (currentPayment.status == PaymentStatus.CONFIRMED &&
             event.status != PaymentStatus.CONFIRMED) return
 
@@ -251,7 +311,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 val updated = withContext(Dispatchers.IO) { repo.getPayment(paymentId) }
                 Log.i(TAG, "▶ DB updated: status=${updated?.status}")
-                // DBがnull（DEMOモードでDB未保存）でも現在のpaymentを維持
+                // If DB returns null (e.g. DEMO mode without a saved record), keep current payment
                 val detectedPayment = updated
                     ?: _paymentState.value.payment?.copy(
                         status = PaymentStatus.DETECTED,
@@ -267,7 +327,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
             PaymentStatus.CONFIRMED -> {
                 Log.i(TAG, "▶ Handling CONFIRMED for $paymentId")
-                // DBに保存（DEMOモードでも保存 → getPaymentでnullにならない）
+                // Persist to DB (even in DEMO mode, so getPayment never returns null)
                 withContext(Dispatchers.IO) {
                     repo.confirmPaymentWithNotify(
                         paymentId, event.txHash ?: "",
@@ -278,8 +338,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val updated = withContext(Dispatchers.IO) { repo.getPayment(paymentId) }
                 Log.i(TAG, "▶ DB updated: status=${updated?.status}")
 
-                // updatedがnullの場合（DEMOでDB未保存など）は現在のpaymentを使って
-                // statusだけCONFIRMEDに更新する → 絶対にnullにしない
+                // If DB returns null (DEMO without a saved record), synthesise a CONFIRMED payment
+                // from the current state — never let the UI payment become null
                 val confirmedPayment = updated
                     ?: _paymentState.value.payment?.copy(
                         status          = PaymentStatus.CONFIRMED,
@@ -290,12 +350,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     )
 
                 _paymentState.update { it.copy(
-                    payment        = confirmedPayment,  // 絶対にnullにならない
+                    payment        = confirmedPayment,  // guaranteed non-null (see above)
                     activeAlert    = event.alert,
                     receivedAmount = event.receivedAmount
                 )}
                 Log.i(TAG, "✅ UI updated to CONFIRMED (payment=${confirmedPayment?.paymentId})")
-                // 全監視を停止
+                // Stop all monitoring — payment is complete
                 stopAllMonitoring()
             }
 
@@ -312,7 +372,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         Log.i(TAG, "All monitoring stopped")
     }
 
-    // ── カウントダウン ────────────────────────────────────────────────────────
+    // ── Countdown timer ───────────────────────────────────────────────────────
     private fun startCountdown(payment: Payment) {
         countdownJob?.cancel()
         countdownJob = viewModelScope.launch {
@@ -326,7 +386,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _paymentState.update { it.copy(remainingSeconds = remaining) }
 
                 if (remaining <= 0) {
-                    // タイムアウト直前にCONFIRMEDになっていないか再確認
+                    // Double-check: may have been CONFIRMED in the last second
                     val latest = withContext(Dispatchers.IO) { repo.getPayment(payment.paymentId) }
                     if (latest?.status == PaymentStatus.CONFIRMED ||
                         latest?.status == PaymentStatus.CANCELLED) {
@@ -354,7 +414,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
 
-                    // 30分間監視継続（monitorJobはそのまま継続）
+                    // Keep blockchain monitor alive for 30 min after expiry (monitorJob continues)
                     postExpireJob = viewModelScope.launch {
                         delay(POST_EXPIRE_MS)
                         val finalSt = withContext(Dispatchers.IO) {
@@ -374,7 +434,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // ── 期限切れ後の3アクション ──────────────────────────────────────────────
+    // ── Post-expiry actions ───────────────────────────────────────────────────
     fun reissueQr() {
         countdownJob?.cancel()
         val currency = _amountState.value.selectedCurrency
@@ -405,7 +465,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun goToCurrencySelect() {
         previewJob?.cancel()
         _amountState.value = AmountUiState()
-        // 前回の決済状態を完全クリア（前回のCONFIRMED paymentが残らないように）
+        // Clear all previous payment state so a prior CONFIRMED payment doesn't linger
         _paymentState.value = PaymentUiState()
         _screen.value = Screen.CurrencySelect
     }

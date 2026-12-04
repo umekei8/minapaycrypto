@@ -57,7 +57,7 @@ interface PaymentDao {
     @Query("UPDATE payments SET status = :status, txHash = :txHash, confirmations = :confirmations, detectedAt = :detectedAt WHERE paymentId = :id")
     suspend fun detect(id: String, status: String, txHash: String?, confirmations: Int, detectedAt: Long)
 
-    // 過去にCONFIRMEDまたはDETECTEDとして使われたTXハッシュを取得（前回TXの再利用防止）
+    // Retrieve TX hashes previously used as CONFIRMED or DETECTED (prevents reuse of prior TXs)
     @Query("SELECT txHash FROM payments WHERE txHash IS NOT NULL AND status IN ('CONFIRMED','DETECTED') ORDER BY createdAt DESC LIMIT 50")
     suspend fun getUsedTxHashes(): List<String>
 

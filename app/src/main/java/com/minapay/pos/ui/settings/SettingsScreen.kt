@@ -32,7 +32,8 @@ fun SettingsScreen(
     onToggleDemo: (Boolean) -> Unit,
     onBack: () -> Unit,
     onSaved: () -> Unit,
-    onLanguageChange: (String) -> Unit = {}
+    onLanguageChange: (String) -> Unit = {},
+    onLogout: () -> Unit = {}
 ) {
     val ctx = LocalContext.current
 
@@ -45,10 +46,10 @@ fun SettingsScreen(
     var saved    by remember { mutableStateOf(false) }
     var confirmationMode by remember { mutableStateOf(ConfirmationMode.fromString(config.confirmationMode)) }
 
-    // スキャナー制御: どのフィールドをスキャン中か
+    // Scanner control: which field is currently being scanned
     var scanningField by remember { mutableStateOf<String?>(null) }
 
-    // QRスキャン結果をフィールドに反映
+    // Apply QR scan result to the target field
     fun onAddressScanned(field: String, address: String) {
         when (field) {
             "BTC"  -> btcAddr  = address
@@ -61,7 +62,7 @@ fun SettingsScreen(
         saved = false
     }
 
-    // スキャナーダイアログ
+    // Scanner dialog
     scanningField?.let { field ->
         QrScannerDialog(
             title    = "$field ウォレットアドレスをスキャン",
@@ -101,7 +102,7 @@ fun SettingsScreen(
                 }
             }
 
-            // DEMOモード
+            // DEMO mode
             PosCard(borderColor = if (demoMode) ColorDanger else BorderCard) {
                 Row(Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -123,7 +124,7 @@ fun SettingsScreen(
                 }
             }
 
-            // 決済確認モード
+            // Payment confirmation mode
             SettingsGroup(title = "決済確認モード") {
                 Text("ブロックチェーン上の承認をどの段階で決済完了とするか設定します",
                     fontSize = 11.sp, color = TextLight,
@@ -170,7 +171,7 @@ fun SettingsScreen(
                 }
             }
 
-            // 加盟店ウォレット（QRスキャン対応）
+            // Merchant wallet (QR scan supported)
             SettingsGroup(title = "加盟店 受取ウォレット") {
                 Text("📷 カメラアイコンをタップするとQRコードでアドレスを読み取れます",
                     fontSize = 11.sp, color = TextLight,
@@ -182,7 +183,7 @@ fun SettingsScreen(
                 ScanField("XRP",  xrpAddr,  onScan = { scanningField = "XRP"  }) { xrpAddr  = it; saved = false }
                 ScanField("JPYC", jpycAddr, onScan = { scanningField = "JPYC" }) { jpycAddr = it; saved = false }
 
-                // XRP Destination Tag（テキストのみ）
+                // XRP Destination Tag (text input only)
                 Spacer(Modifier.height(4.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("XRP Destination Tag（任意）", fontSize = 11.sp, color = TextLight)
@@ -198,14 +199,14 @@ fun SettingsScreen(
                 }
             }
 
-            // 決済設定（表示のみ）
+            // Payment settings (read-only display)
             SettingsGroup(title = "決済設定") {
                 ReadRow("手数料率",  "${config.feePercent}%（外乗せ）")
                 ReadRow("QR有効時間", "${config.paymentTimeoutMinutes}分")
                 ReadRow("最大金額",  "¥${"%,d".format(config.maxPaymentJpy)}（設定変更可）")
             }
 
-            // 運営社ウォレット（読み取り専用）
+            // Operator wallet (read-only)
             SettingsGroup(title = "運営社ウォレット（admin管理）") {
                 listOf(
                     "BTC"  to config.operatorBtcAddress,
@@ -221,7 +222,7 @@ fun SettingsScreen(
                 }
             }
 
-            // 保存ボタン
+            // Save button
             PrimaryButton(
                 text = "設定を保存",
                 onClick = {
@@ -241,12 +242,27 @@ fun SettingsScreen(
                     saved = true
                 }
             )
+
+            // Logout button
+            Button(
+                onClick = onLogout,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ColorDanger,
+                    contentColor   = Color.White
+                ),
+                elevation = ButtonDefaults.buttonElevation(0.dp)
+            ) {
+                Text("ログアウト", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            }
+
             Spacer(Modifier.height(20.dp))
         }
     }
 }
 
-// ── QRスキャンボタン付き入力フィールド ────────────────────────────────────────
+// ── Input field with QR scan button ──────────────────────────────────────────
 @Composable
 private fun ScanField(
     label: String,
@@ -278,7 +294,7 @@ private fun ScanField(
                     unfocusedBorderColor = BorderCard),
                 shape = RoundedCornerShape(8.dp)
             )
-            // QRスキャンボタン
+            // QR scan button
             IconButton(
                 onClick = onScan,
                 modifier = Modifier

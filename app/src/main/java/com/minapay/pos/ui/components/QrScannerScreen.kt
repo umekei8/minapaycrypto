@@ -72,7 +72,7 @@ fun QrScannerDialog(
                 .background(Color.Black)
         ) {
             if (hasPermission && !scanned) {
-                // ── カメラプレビュー ──────────────────────────────────────
+                // ── Camera preview ───────────────────────────────────────
                 val executor = remember { Executors.newSingleThreadExecutor() }
                 val scanner  = remember { BarcodeScanning.getClient() }
 
@@ -116,7 +116,7 @@ fun QrScannerDialog(
                                                         barcode.valueType == Barcode.TYPE_URL ||
                                                         barcode.rawValue != null) {
                                                         val raw = barcode.rawValue ?: continue
-                                                        // ウォレットアドレス抽出
+                                                        // Extract wallet address from the raw barcode value
                                                         val address = extractAddress(raw)
                                                         if (address != null && !scanned) {
                                                             scanned = true
@@ -149,13 +149,13 @@ fun QrScannerDialog(
                     }
                 )
 
-                // ── スキャン枠オーバーレイ ───────────────────────────────
+                // ── Scan-frame overlay ───────────────────────────────────
                 Column(
                     modifier = Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    // ヘッダー
+                    // Header
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -178,39 +178,39 @@ fun QrScannerDialog(
                         }
                     }
 
-                    // 中央: スキャン枠
+                    // Center: scan frame
                     Box(
                         modifier = Modifier
                             .size(260.dp)
                             .border(2.dp, Primary, RoundedCornerShape(12.dp))
                     ) {
-                        // 四隅のL型マーカー
+                        // L-shaped corner markers
                         val cornerColor = Primary
                         val cornerSize  = 28.dp
                         val cornerWidth = 3.dp
-                        // 左上
+                        // Top-left
                         Box(Modifier.size(cornerSize).align(Alignment.TopStart)) {
                             Box(Modifier.fillMaxWidth().height(cornerWidth).background(cornerColor))
                             Box(Modifier.width(cornerWidth).fillMaxHeight().background(cornerColor))
                         }
-                        // 右上
+                        // Top-right
                         Box(Modifier.size(cornerSize).align(Alignment.TopEnd)) {
                             Box(Modifier.fillMaxWidth().height(cornerWidth).background(cornerColor))
                             Box(Modifier.width(cornerWidth).fillMaxHeight().background(cornerColor))
                         }
-                        // 左下
+                        // Bottom-left
                         Box(Modifier.size(cornerSize).align(Alignment.BottomStart)) {
                             Box(Modifier.fillMaxWidth().height(cornerWidth).background(cornerColor))
                             Box(Modifier.width(cornerWidth).fillMaxHeight().background(cornerColor))
                         }
-                        // 右下
+                        // Bottom-right
                         Box(Modifier.size(cornerSize).align(Alignment.BottomEnd)) {
                             Box(Modifier.fillMaxWidth().height(cornerWidth).background(cornerColor))
                             Box(Modifier.width(cornerWidth).fillMaxHeight().background(cornerColor))
                         }
                     }
 
-                    // フッター
+                    // Footer
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -235,7 +235,7 @@ fun QrScannerDialog(
                 }
 
             } else if (!hasPermission) {
-                // ── 権限未許可 ───────────────────────────────────────────
+                // ── Camera permission not yet granted ────────────────────
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -260,7 +260,7 @@ fun QrScannerDialog(
                 }
             }
 
-            // エラー表示
+            // Error display
             errorMsg?.let { msg ->
                 Box(
                     modifier = Modifier
@@ -283,46 +283,46 @@ fun QrScannerDialog(
 }
 
 /**
- * QRコードの生文字列からウォレットアドレスを抽出
+ * Extract a wallet address from a raw QR-code string.
  *
- * 対応フォーマット:
+ * Supported formats:
  *   bitcoin:bc1p...?amount=...  → bc1p...
  *   ethereum:0x...?value=...    → 0x...
  *   ripple:r...?amount=...      → r...
  *   solana:HN7c...?amount=...   → HN7c...
  *   ethereum:0xContract/transfer?address=0x...  → 0x...
- *   プレーンアドレス (0x..., bc1..., r..., T...)
+ *   Plain address (0x..., bc1..., r..., T...)
  */
 fun extractAddress(raw: String): String? {
-    // URIスキーム付き
+    // URI-scheme prefixed
     val schemes = listOf("bitcoin:", "ethereum:", "ripple:", "solana:", "tron:")
     for (scheme in schemes) {
         if (raw.startsWith(scheme, ignoreCase = true)) {
             var addr = raw.removePrefix(scheme).removePrefix("//")
-            // /transfer?address=0x... 形式（ERC-20）
+            // /transfer?address=0x... format (ERC-20)
             if (addr.contains("/transfer?address=")) {
                 val m = Regex("address=(0x[0-9a-fA-F]{40})").find(addr)
                 if (m != null) return m.groupValues[1]
             }
-            // ?以降を除去
+            // Strip query string and path suffix
             addr = addr.substringBefore("?").substringBefore("/")
             if (addr.isNotBlank()) return addr
         }
     }
 
-    // プレーンアドレス判定
+    // Plain address detection
     return when {
         // ETH / JPYC: 0x + 40 hex
         raw.matches(Regex("0x[0-9a-fA-F]{40}"))            -> raw
-        // BTC legacy / segwit
+        // BTC legacy / P2SH
         raw.matches(Regex("[13][a-km-zA-HJ-NP-Z1-9]{25,34}")) -> raw
-        // BTC bech32 / taproot
+        // BTC bech32 / taproot (SegWit)
         raw.matches(Regex("bc1[a-z0-9]{6,87}"))             -> raw
-        // XRP
+        // XRP classic address
         raw.matches(Regex("r[a-zA-Z0-9]{24,33}"))           -> raw
         // SOL (base58, 32-44 chars)
         raw.matches(Regex("[1-9A-HJ-NP-Za-km-z]{32,44}"))   -> raw
-        // TRON
+        // TRON (TRC-20)
         raw.matches(Regex("T[a-zA-Z0-9]{33}"))              -> raw
         else -> null
     }
