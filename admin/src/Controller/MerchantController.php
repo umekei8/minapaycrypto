@@ -471,7 +471,7 @@ class MerchantController
         $salesChannels    = $_POST['sales_channels']    ?? [];
         $requestedMethods = $_POST['requested_methods'] ?? [];
 
-        return [
+        $fields = [
             'name'                => trim($_POST['name']),
             'name_kana'           => trim($_POST['name_kana'] ?? ''),
             'business_type'       => in_array($_POST['business_type'] ?? '', ['individual','corporation']) ? $_POST['business_type'] : 'individual',

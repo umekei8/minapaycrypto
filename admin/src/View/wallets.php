@@ -13,9 +13,11 @@ $svgCopy    = '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" vi
 $svgLock    = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
 
 $currencyMeta = [
-    'BTC' => ['name'=>'Bitcoin',  'color'=>'#f7931a', 'bg'=>'#fff8f0'],
-    'ETH' => ['name'=>'Ethereum', 'color'=>'#627eea', 'bg'=>'#f0f2ff'],
-    'XRP' => ['name'=>'XRP',      'color'=>'#346aa9', 'bg'=>'#f0f5ff'],
+    'BTC'  => ['name'=>'Bitcoin',  'color'=>'#f7931a', 'bg'=>'#fff8f0'],
+    'ETH'  => ['name'=>'Ethereum', 'color'=>'#627eea', 'bg'=>'#f0f2ff'],
+    'XRP'  => ['name'=>'XRP',      'color'=>'#346aa9', 'bg'=>'#f0f5ff'],
+    'SOL'  => ['name'=>'Solana',   'color'=>'#9945ff', 'bg'=>'#f8f0ff'],
+    'JPYC' => ['name'=>'JPYC',     'color'=>'#e63946', 'bg'=>'#fff0f1'],
 ];
 ?>
 

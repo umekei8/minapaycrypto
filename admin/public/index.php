@@ -59,6 +59,9 @@ switch ($page) {
             (new MerchantController())->index();
         }
         break;
+    case 'merchant-detail':
+        (new MerchantController())->detail();
+        break;
     case 'merchant-save':
         header('Content-Type: application/json');
         (new MerchantController())->save();

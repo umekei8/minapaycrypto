@@ -23,7 +23,7 @@ class WalletController
         Auth::require();
 
         // Load operator wallet addresses from settings table
-        $currencies = ['BTC', 'ETH', 'XRP'];
+        $currencies = ['BTC', 'ETH', 'XRP', 'SOL', 'JPYC'];
         $operatorWallets = [];
         foreach ($currencies as $cur) {
             $operatorWallets[$cur] = [
@@ -61,7 +61,7 @@ class WalletController
             exit;
         }
 
-        $currencies = ['BTC', 'ETH', 'XRP'];
+        $currencies = ['BTC', 'ETH', 'XRP', 'SOL', 'JPYC'];
         $st = $this->db->prepare(
             "INSERT INTO settings (`key`,`value`) VALUES (?,?) ON DUPLICATE KEY UPDATE `value`=?"
         );
@@ -120,9 +120,11 @@ class WalletController
     private function defaultNetwork(string $currency): string
     {
         return match ($currency) {
-            'BTC' => 'mainnet',
-            'ETH' => 'ERC-20 (mainnet)',
-            'XRP' => 'XRPL mainnet',
+            'BTC'  => 'mainnet',
+            'ETH'  => 'ERC-20 (mainnet)',
+            'XRP'  => 'XRPL mainnet',
+            'SOL'  => 'Solana mainnet',
+            'JPYC' => 'ERC-20 (mainnet)',
             default => 'mainnet',
         };
     }
