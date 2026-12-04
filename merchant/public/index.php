@@ -33,6 +33,16 @@ if ($page === 'forgot-password') {
     exit;
 }
 
+if ($page === 'reset-password') {
+    $c = new MerchantAuthController();
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $c->resetPost();
+    } else {
+        $c->resetPage();
+    }
+    exit;
+}
+
 // Protected routes
 MerchantAuth::require();
 
