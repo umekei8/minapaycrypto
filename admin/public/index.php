@@ -232,6 +232,10 @@ switch ($page) {
         header('Content-Type: application/json');
         (new AgentController())->calcMonthlyCommissions();
         break;
+    case 'agent-record-terminal-reward':
+        header('Content-Type: application/json');
+        (new AgentController())->recordTerminalRewardHttp();
+        break;
 
     // Settlement management
     case 'settlement':

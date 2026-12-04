@@ -326,6 +326,39 @@ class AgentController
         )->execute([$agentId, $deviceId, $merchantId, $amount]);
     }
 
+    // ── HTTP handler: manually record a terminal reward from agent detail page ──
+    public function recordTerminalRewardHttp(): void
+    {
+        header('Content-Type: application/json');
+        if (!Auth::verifyCsrf($_POST['_csrf'] ?? '')) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'CSRFエラー']);
+            return;
+        }
+        $agentId    = (int)($_POST['agent_id']    ?? 0);
+        $deviceId   = (int)($_POST['device_id']   ?? 0);
+        $merchantId = (int)($_POST['merchant_id'] ?? 0);
+        $amountJpy  = (int)($_POST['amount_jpy']  ?? 0);
+        if (!$agentId || !$deviceId || !$merchantId || $amountJpy <= 0) {
+            http_response_code(422);
+            echo json_encode(['success' => false, 'message' => '入力値が不正です。']);
+            return;
+        }
+        $db  = Database::getInstance();
+        $dup = $db->prepare('SELECT id FROM agent_terminal_rewards WHERE device_id=? AND agent_id=?');
+        $dup->execute([$deviceId, $agentId]);
+        if ($dup->fetch()) {
+            echo json_encode(['success' => false, 'message' => 'この端末の報酬はすでに記録されています。']);
+            return;
+        }
+        $db->prepare(
+            "INSERT INTO agent_terminal_rewards
+                (agent_id, device_id, merchant_id, amount, status)
+             VALUES (?, ?, ?, ?, 'pending')"
+        )->execute([$agentId, $deviceId, $merchantId, $amountJpy]);
+        echo json_encode(['success' => true, 'message' => '端末販売報酬を記録しました。']);
+    }
+
     // ── CSV export ────────────────────────────────────────────────────────
     private function exportCsv(array $rows): void
     {

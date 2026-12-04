@@ -5,9 +5,9 @@
 $rank      = $ranks[$agent['rank']] ?? ['label' => $agent['rank'], 'commission_rate' => 0, 'terminal_reward' => 0, 'referral_rate' => 0, 'monthly_fee' => 0, 'admission_fee' => 0];
 $rankClass = 'rank-' . $agent['rank'];
 
-$totalTerminalReward  = array_sum(array_column($terminalRewards,  'amount_jpy'));
-$totalCommission      = array_sum(array_column($commissions,      'amount_jpy'));
-$totalReferralReward  = array_sum(array_column($referralRewards,  'amount_jpy'));
+$totalTerminalReward  = array_sum(array_column($terminalRewards,  'amount'));
+$totalCommission      = array_sum(array_column($commissions,      'amount'));
+$totalReferralReward  = array_sum(array_column($referralRewards,  'amount'));
 $totalMerchantSales   = array_sum(array_column($merchants,        'total_jpy'));
 ?>
 
@@ -431,7 +431,7 @@ $totalMerchantSales   = array_sum(array_column($merchants,        'total_jpy'));
           <td style="color:var(--text-muted);font-size:12px"><?= date('Y/m/d', strtotime($r['created_at'])) ?></td>
           <td><?= htmlspecialchars($r['device_name'] ?? '—') ?></td>
           <td><?= htmlspecialchars($r['merchant_name'] ?? '—') ?></td>
-          <td style="text-align:right;font-weight:700;color:var(--primary)">¥<?= number_format((int)$r['amount_jpy']) ?></td>
+          <td style="text-align:right;font-weight:700;color:var(--primary)">¥<?= number_format((int)$r['amount']) ?></td>
           <td>
             <?php
               $sts = $r['status'] ?? 'pending';
@@ -476,9 +476,9 @@ $totalMerchantSales   = array_sum(array_column($merchants,        'total_jpy'));
         <tr>
           <td style="font-weight:600"><?= htmlspecialchars($c['year_month']) ?></td>
           <td><?= htmlspecialchars($c['merchant_name'] ?? '—') ?></td>
-          <td style="text-align:right">¥<?= number_format((int)($c['sales_jpy'] ?? 0)) ?></td>
-          <td style="text-align:right;font-weight:700;color:var(--green)">¥<?= number_format((int)$c['amount_jpy']) ?></td>
-          <td style="color:var(--text-muted);font-size:12px"><?= number_format((float)($c['rate_percent'] ?? 0), 2) ?>%</td>
+          <td style="text-align:right">¥<?= number_format((int)($c['base_jpy'] ?? 0)) ?></td>
+          <td style="text-align:right;font-weight:700;color:var(--green)">¥<?= number_format((int)$c['amount']) ?></td>
+          <td style="color:var(--text-muted);font-size:12px"><?= number_format((float)(($c['rate'] ?? 0) * 100), 2) ?>%</td>
           <td>
             <?php
               $cs = $c['status'] ?? 'pending';
@@ -521,9 +521,9 @@ $totalMerchantSales   = array_sum(array_column($merchants,        'total_jpy'));
               <?= htmlspecialchars($r['child_name'] ?? '—') ?>
             </a>
           </td>
-          <td style="text-align:right">¥<?= number_format((int)($r['admission_fee_jpy'] ?? 0)) ?></td>
-          <td style="text-align:right;font-weight:700;color:var(--blue,#3b82f6)">¥<?= number_format((int)$r['amount_jpy']) ?></td>
-          <td style="color:var(--text-muted);font-size:12px"><?= number_format((float)($r['rate_percent'] ?? 0), 1) ?>%</td>
+          <td style="text-align:right">¥<?= number_format((int)($r['admission_fee'] ?? 0)) ?></td>
+          <td style="text-align:right;font-weight:700;color:var(--blue,#3b82f6)">¥<?= number_format((int)$r['amount']) ?></td>
+          <td style="color:var(--text-muted);font-size:12px"><?= number_format((float)($r['rate'] ?? 0), 1) ?>%</td>
           <td>
             <?php
               $rs = $r['status'] ?? 'pending';
