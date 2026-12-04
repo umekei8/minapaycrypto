@@ -134,6 +134,16 @@ class ApiController
                 $this->config();
                 break;
 
+            case 'rates':
+                $this->requireMethod('GET');
+                $this->rates();
+                break;
+
+            case 'apk/latest':
+                $this->requireMethod('GET');
+                $this->latestApk();
+                break;
+
             default:
                 $this->json(['success' => false, 'error' => 'not_found',
                              'message' => "Unknown API endpoint: {$subPath}"], 404);
@@ -451,6 +461,86 @@ class ApiController
             'device_code'   => $this->device['device_code'],
             'fee_percent'   => (float)$this->device['fee_percent'],
             'wallets'       => $wallets,
+        ]);
+    }
+
+    // ── GET /api/rates ────────────────────────────────────────────────────────
+
+    /**
+     * Returns the latest cached exchange rates (JPY per 1 unit of each currency).
+     * The Android app calls this to get current rates without hitting CoinGecko directly.
+     *
+     * Response (200):
+     *   {
+     *     "success": true,
+     *     "rates": {
+     *       "BTC": { "rate_jpy": "9500000.00", "fetched_at": "2026-01-01 12:00:00" },
+     *       "ETH": { "rate_jpy": "450000.00",  "fetched_at": "2026-01-01 12:00:00" },
+     *       "XRP": { "rate_jpy": "90.00",       "fetched_at": "2026-01-01 12:00:00" }
+     *     },
+     *     "markup_percent": 1.0
+     *   }
+     */
+    private function rates(): void
+    {
+        $rows = $this->db->query(
+            "SELECT currency, rate_jpy, fetched_at FROM rates ORDER BY currency"
+        )->fetchAll(\PDO::FETCH_ASSOC);
+
+        $rates = [];
+        foreach ($rows as $row) {
+            $rates[$row['currency']] = [
+                'rate_jpy'   => $row['rate_jpy'],
+                'fetched_at' => $row['fetched_at'],
+            ];
+        }
+
+        // Include the operator markup percent so the terminal can display the adjusted rate
+        $stMk = $this->db->prepare("SELECT `value` FROM settings WHERE `key`='rate_markup_percent'");
+        $stMk->execute();
+        $markupPercent = (float)($stMk->fetchColumn() ?: 1.0);
+
+        $this->json([
+            'success'        => true,
+            'rates'          => $rates,
+            'markup_percent' => $markupPercent,
+        ]);
+    }
+
+    // ── GET /api/apk/latest ───────────────────────────────────────────────────
+
+    /**
+     * Returns information about the latest available APK release.
+     * The Android terminal can poll this endpoint to detect when a new version
+     * is available and prompt the operator to update.
+     *
+     * Response (200):
+     *   {
+     *     "success": true,
+     *     "latest": {
+     *       "version": "1.2.0",
+     *       "download_url": "https://example.com/uploads/apk/minapay-1.2.0-20260101.apk",
+     *       "file_size": 12345678,
+     *       "note": "Bug fixes",
+     *       "uploaded_at": "2026-01-01 10:00:00"
+     *     }
+     *   }
+     * Response when no APK has been uploaded (200):
+     *   { "success": true, "latest": null }
+     */
+    private function latestApk(): void
+    {
+        $st = $this->db->query(
+            "SELECT version, download_url, file_size, note, uploaded_at
+             FROM apk_releases
+             ORDER BY uploaded_at DESC
+             LIMIT 1"
+        );
+        $row = $st->fetch(\PDO::FETCH_ASSOC);
+
+        $this->json([
+            'success' => true,
+            'latest'  => $row ?: null,
         ]);
     }
 

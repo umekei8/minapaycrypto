@@ -29,6 +29,9 @@
       <a href="/merchant/index.php?page=wallets" class="nav-item <?= ($activePage ?? '') === 'wallets' ? 'active' : '' ?>">
         <span class="nav-icon">🔑</span> ウォレット管理
       </a>
+      <a href="/merchant/index.php?page=payment-links" class="nav-item <?= ($activePage ?? '') === 'payment-links' ? 'active' : '' ?>">
+        <span class="nav-icon">🔗</span> 決済リンク
+      </a>
       <div class="nav-section-label">アカウント</div>
       <a href="/merchant/index.php?page=profile" class="nav-item <?= ($activePage ?? '') === 'profile' ? 'active' : '' ?>">
         <span class="nav-icon">👤</span> プロフィール

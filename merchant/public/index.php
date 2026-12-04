@@ -82,6 +82,25 @@ switch ($page) {
         (new MerchantProfileController())->changePassword();
         break;
 
+    case 'payment-links':
+        (new MerchantPaymentLinkController())->index();
+        break;
+
+    case 'payment-link-create':
+        header('Content-Type: application/json');
+        (new MerchantPaymentLinkController())->create();
+        break;
+
+    case 'payment-link-toggle':
+        header('Content-Type: application/json');
+        (new MerchantPaymentLinkController())->toggle();
+        break;
+
+    case 'payment-link-delete':
+        header('Content-Type: application/json');
+        (new MerchantPaymentLinkController())->delete();
+        break;
+
     default:
         http_response_code(404);
         require MERCHANT_BASE . '/src/View/404.php';
