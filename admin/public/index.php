@@ -130,6 +130,18 @@ switch ($page) {
         (new MerchantController())->saveDevice();
         break;
 
+    // Payment links (online payment)
+    case 'payment-links/list':
+    case 'payment-links/create':
+    case 'payment-links/toggle':
+    case 'payment-links/delete':
+    case 'payment-links/email-form':
+    case 'payment-links/send-email':
+        header('Content-Type: application/json');
+        $plSubPath = substr($page, strlen('payment-links/'));
+        (new PaymentLinkController())->dispatch($plSubPath);
+        break;
+
     // Analytics
     case 'analytics':
         (new AnalyticsController())->index();

@@ -5,7 +5,7 @@ declare(strict_types=1);
  * Variables from AdminController::systemManage():
  *   $history  — newline-separated migration history string
  */
-$history = $history ?? '（実行履歴なし）';
+$history = $history ?? '';
 
 // SQL presets for one-click migration
 $SQL_PRESETS = [
@@ -57,25 +57,12 @@ SQL,
     ],
     'migrate_v3' => [
         'label'   => 'migrate_v3',
-        'desc'    => 'Settings, devices テーブル作成',
+        'desc'    => 'ウォレット管理テーブル拡張',
         'danger'  => false,
         'sql'     => <<<'SQL'
-CREATE TABLE IF NOT EXISTS settings (
-  `key` VARCHAR(100) PRIMARY KEY,
-  `value` TEXT,
-  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
-CREATE TABLE IF NOT EXISTS devices (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  merchant_id INT NOT NULL,
-  device_token VARCHAR(64) UNIQUE NOT NULL,
-  label VARCHAR(100),
-  status ENUM('active','inactive') DEFAULT 'active',
-  last_seen_at DATETIME,
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  INDEX idx_merchant (merchant_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+ALTER TABLE merchant_wallets
+  ADD COLUMN IF NOT EXISTS label VARCHAR(100) AFTER address,
+  ADD COLUMN IF NOT EXISTS is_default TINYINT(1) NOT NULL DEFAULT 0 AFTER label;
 SQL,
     ],
     'migrate_v4' => [
@@ -86,47 +73,48 @@ SQL,
 CREATE TABLE IF NOT EXISTS agents (
   id INT AUTO_INCREMENT PRIMARY KEY,
   name VARCHAR(255) NOT NULL,
-  email VARCHAR(255) UNIQUE NOT NULL,
-  commission_rate DECIMAL(6,4) NOT NULL DEFAULT 10.0,
-  status ENUM('active','inactive') DEFAULT 'active',
+  email VARCHAR(255) UNIQUE,
+  phone VARCHAR(50),
+  commission_rate DECIMAL(6,4) NOT NULL DEFAULT 0.0000,
+  status ENUM('active','inactive') NOT NULL DEFAULT 'active',
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE IF NOT EXISTS agent_merchants (
-  agent_id INT NOT NULL,
-  merchant_id INT NOT NULL,
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (agent_id, merchant_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+ALTER TABLE merchants
+  ADD COLUMN IF NOT EXISTS agent_id INT AFTER id,
+  ADD INDEX IF NOT EXISTS idx_agent (agent_id);
 
 CREATE TABLE IF NOT EXISTS agent_commissions (
   id INT AUTO_INCREMENT PRIMARY KEY,
   agent_id INT NOT NULL,
-  period VARCHAR(7) NOT NULL COMMENT 'YYYY-MM',
-  total_payment_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
-  commission_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
-  status ENUM('pending','paid') DEFAULT 'pending',
-  paid_at DATETIME,
+  merchant_id INT NOT NULL,
+  period CHAR(7) NOT NULL,
+  payment_count INT NOT NULL DEFAULT 0,
+  total_fiat DECIMAL(16,2) NOT NULL DEFAULT 0,
+  commission_amount DECIMAL(16,2) NOT NULL DEFAULT 0,
+  status ENUM('pending','paid') NOT NULL DEFAULT 'pending',
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  UNIQUE KEY uq_agent_period (agent_id, period)
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_agent_merchant_period (agent_id, merchant_id, period),
+  INDEX idx_agent (agent_id),
+  INDEX idx_period (period)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 SQL,
     ],
     'migrate_v5' => [
         'label'   => 'migrate_v5',
-        'desc'    => 'Settlement invoices テーブル作成',
+        'desc'    => 'settlement_invoices テーブル作成',
         'danger'  => false,
         'sql'     => <<<'SQL'
 CREATE TABLE IF NOT EXISTS settlement_invoices (
   id INT AUTO_INCREMENT PRIMARY KEY,
   merchant_id INT NOT NULL,
-  period VARCHAR(7) NOT NULL COMMENT 'YYYY-MM',
-  total_payment_count INT NOT NULL DEFAULT 0,
-  total_fiat_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
-  merchant_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
-  operator_fee DECIMAL(14,2) NOT NULL DEFAULT 0,
-  tts_rate DECIMAL(14,6),
+  period CHAR(7) NOT NULL,
+  payment_count INT NOT NULL DEFAULT 0,
+  total_fiat DECIMAL(16,2) NOT NULL DEFAULT 0,
+  fee_amount DECIMAL(16,2) NOT NULL DEFAULT 0,
+  net_amount DECIMAL(16,2) NOT NULL DEFAULT 0,
   jpy_amount DECIMAL(14,2),
   status ENUM('draft','sent','paid','cancelled') DEFAULT 'draft',
   pdf_path VARCHAR(500),
@@ -145,55 +133,225 @@ SQL,
         'danger'  => false,
         'sql'     => "ALTER TABLE admins ADD COLUMN IF NOT EXISTS status ENUM('active','inactive') NOT NULL DEFAULT 'active' AFTER role;",
     ],
+    'migrate_v6' => [
+        'label'   => 'migrate_v6',
+        'desc'    => 'agents 拡張 + settlement_invoices カラム追加',
+        'danger'  => false,
+        'sql'     => <<<'SQL'
+-- agents: add missing columns (code, rank, parent_agent_id)
+ALTER TABLE agents
+  ADD COLUMN IF NOT EXISTS code VARCHAR(50) UNIQUE AFTER name,
+  ADD COLUMN IF NOT EXISTS rank ENUM('standard','silver','gold','platinum') NOT NULL DEFAULT 'standard' AFTER commission_rate,
+  ADD COLUMN IF NOT EXISTS parent_agent_id INT NULL AFTER rank,
+  ADD INDEX IF NOT EXISTS idx_parent (parent_agent_id);
+
+-- settlement_invoices: add missing columns
+ALTER TABLE settlement_invoices
+  ADD COLUMN IF NOT EXISTS invoice_amount_jpy DECIMAL(14,2) NOT NULL DEFAULT 0 AFTER net_amount,
+  ADD COLUMN IF NOT EXISTS tx_count INT NOT NULL DEFAULT 0 AFTER payment_count,
+  ADD COLUMN IF NOT EXISTS tts_rate_json TEXT NULL AFTER invoice_amount_jpy,
+  ADD COLUMN IF NOT EXISTS due_date DATE NULL AFTER sent_at,
+  MODIFY COLUMN IF EXISTS status ENUM('draft','sent','unpaid','paid','overdue','partial','cancelled') DEFAULT 'draft';
+SQL,
+    ],
 ];
+
+// Determine which presets have already been executed by parsing the history log
+$executedPresets = [];
+if (!empty($history)) {
+    foreach (array_keys($SQL_PRESETS) as $key) {
+        // Check if preset key appears in any history line
+        if (str_contains($history, $key)) {
+            $executedPresets[$key] = true;
+        }
+    }
+}
+
+// Collect pending (not yet executed) presets
+$pendingPresets = array_filter($SQL_PRESETS, fn($k) => !isset($executedPresets[$k]), ARRAY_FILTER_USE_KEY);
 
 $csrf = Auth::csrfToken();
 ?>
 
 <style>
-/* ── System Manage page styles ───────────────────────────── */
-.sm-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 24px;
-  margin-bottom: 28px;
-}
-@media (max-width: 900px) { .sm-grid { grid-template-columns: 1fr; } }
-
-.sm-section {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 28px;
-  box-shadow: var(--shadow-sm);
+/* ── System Manage — modern redesign ─────────────────────────── */
+.sm-wrap {
+  max-width: 900px;
 }
 
-.sm-section-title {
-  font-size: 15px;
-  font-weight: 700;
+/* Page header */
+.sm-page-header {
+  margin-bottom: 32px;
+}
+.sm-page-header h1 {
+  font-size: 26px;
+  font-weight: 800;
   color: var(--text);
-  margin-bottom: 6px;
+  letter-spacing: -.025em;
+  margin: 0 0 6px;
+}
+.sm-page-header p {
+  font-size: 14px;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+/* Alert banner when all done */
+.sm-all-done {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 14px;
+  background: #e9f7ef;
+  border: 1.5px solid #a8d5ba;
+  border-radius: 14px;
+  padding: 18px 22px;
+  margin-bottom: 28px;
+  color: #1a7a44;
+  font-size: 14px;
+  font-weight: 600;
+}
+.sm-all-done svg {
+  width: 22px; height: 22px;
+  flex-shrink: 0;
+  color: #1a7a44;
 }
 
-.sm-section-title svg {
-  width: 16px; height: 16px;
-  stroke-width: 2;
+/* Pending run top-banner */
+.sm-pending-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: #fff8f7;
+  border: 1.5px solid var(--primary);
+  border-radius: 14px;
+  padding: 18px 22px;
+  margin-bottom: 28px;
+}
+.sm-pending-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sm-pending-banner-left svg {
+  width: 22px; height: 22px;
   color: var(--primary);
+  flex-shrink: 0;
 }
-
-.sm-section-desc {
+.sm-pending-banner-text strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+.sm-pending-banner-text span {
   font-size: 12px;
   color: var(--text-muted);
+}
+
+/* Card */
+.sm-card {
+  background: var(--bg-card);
+  border: 1.5px solid var(--border);
+  border-radius: 18px;
+  padding: 28px;
+  box-shadow: 0 2px 12px rgba(0,0,0,.04);
+  transition: border-color .2s, box-shadow .2s;
   margin-bottom: 20px;
+}
+.sm-card:hover {
+  border-color: var(--primary);
+  box-shadow: 0 8px 32px rgba(192,57,43,.08);
+}
+
+.sm-card-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.sm-card-icon {
+  width: 40px; height: 40px;
+  border-radius: 10px;
+  background: rgba(192,57,43,.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--primary);
+  flex-shrink: 0;
+}
+.sm-card-icon svg { width: 20px; height: 20px; stroke-width: 2; }
+.sm-card-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: -.015em;
+}
+.sm-card-desc {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+/* Migration preset rows */
+.preset-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.preset-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-secondary);
+  transition: border-color .15s;
+}
+.preset-row.is-done {
+  background: #f8fdfb;
+  border-color: #c3e6d0;
+}
+.preset-row-info { flex: 1; min-width: 0; }
+.preset-row-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  font-family: 'Courier New', monospace;
+}
+.preset-row-desc {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 3px;
+}
+
+/* Status chips */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.chip-done {
+  background: #e2f4ea;
+  color: #1a7a44;
+}
+.chip-done svg { width: 11px; height: 11px; }
+.chip-pending {
+  background: #fff0ee;
+  color: var(--primary);
 }
 
 /* Drop zone */
 .drop-zone {
   border: 2px dashed var(--border);
-  border-radius: var(--radius);
+  border-radius: 12px;
   padding: 36px 20px;
   text-align: center;
   cursor: pointer;
@@ -202,7 +360,7 @@ $csrf = Auth::csrfToken();
 }
 .drop-zone:hover, .drop-zone.drag-over {
   border-color: var(--primary);
-  background: var(--primary-light);
+  background: rgba(192,57,43,.03);
 }
 .drop-zone input[type="file"] {
   position: absolute;
@@ -211,86 +369,67 @@ $csrf = Auth::csrfToken();
   cursor: pointer;
   width: 100%; height: 100%;
 }
-.drop-zone-icon {
-  font-size: 32px;
-  margin-bottom: 10px;
-}
+.drop-zone-icon { font-size: 32px; margin-bottom: 10px; }
 .drop-zone-label {
   font-size: 13px;
   font-weight: 600;
   color: var(--text);
   margin-bottom: 4px;
 }
-.drop-zone-hint {
-  font-size: 11px;
-  color: var(--text-muted);
-}
+.drop-zone-hint { font-size: 11px; color: var(--text-muted); }
 .drop-zone-filename {
   margin-top: 10px;
   font-size: 12px;
   color: var(--primary);
-  font-weight: 600;
+  font-weight: 700;
 }
 
-/* Preset buttons */
-.preset-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.preset-item {
-  display: flex;
+/* Buttons */
+.btn-sm-primary {
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg-secondary);
-  transition: border-color .15s, background .15s;
-}
-.preset-item:hover {
-  border-color: var(--primary);
-  background: var(--primary-light);
-}
-.preset-item-info {
-  flex: 1;
-  min-width: 0;
-}
-.preset-item-label {
-  font-size: 12px;
+  gap: 7px;
+  padding: 10px 20px;
+  font-size: 13px;
   font-weight: 700;
-  color: var(--text);
-  font-family: 'Courier New', monospace;
-}
-.preset-item-desc {
-  font-size: 11px;
-  color: var(--text-muted);
-  margin-top: 2px;
-}
-.preset-run-btn {
-  flex-shrink: 0;
-  padding: 6px 14px;
-  font-size: 12px;
-  font-weight: 600;
   background: var(--primary);
   color: #fff;
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: 999px;
   cursor: pointer;
-  transition: background .15s;
+  transition: background .15s, transform .1s;
+  white-space: nowrap;
 }
-.preset-run-btn:hover { background: var(--primary-dark); }
+.btn-sm-primary:hover { background: var(--primary-dark); }
+.btn-sm-primary:active { transform: scale(.97); }
+.btn-sm-primary svg { width: 14px; height: 14px; }
 
-/* Custom SQL textarea */
-.custom-sql-wrap {
-  margin-top: 20px;
+.btn-sm-block {
+  width: 100%;
+  justify-content: center;
+  padding: 13px 20px;
+  font-size: 14px;
+  border-radius: 12px;
+  margin-top: 14px;
+}
+
+/* Custom SQL */
+.custom-sql-wrap { margin-top: 20px; }
+.custom-sql-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  margin-bottom: 7px;
+  display: block;
 }
 .custom-sql-wrap textarea {
   width: 100%;
-  height: 110px;
+  height: 100px;
   padding: 10px 12px;
   border: 1.5px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: 10px;
   font-family: 'Courier New', monospace;
   font-size: 12px;
   color: var(--text);
@@ -298,19 +437,20 @@ $csrf = Auth::csrfToken();
   resize: vertical;
   outline: none;
   transition: border-color .15s;
+  box-sizing: border-box;
 }
 .custom-sql-wrap textarea:focus {
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(192,57,43,.10);
+  box-shadow: 0 0 0 3px rgba(192,57,43,.08);
 }
 
-/* Result log */
+/* Log output */
 .sm-log {
-  margin-top: 16px;
+  margin-top: 14px;
   display: none;
   background: #0f172a;
   color: #e2e8f0;
-  border-radius: var(--radius-sm);
+  border-radius: 10px;
   padding: 14px 16px;
   font-family: 'Courier New', monospace;
   font-size: 12px;
@@ -321,120 +461,198 @@ $csrf = Auth::csrfToken();
   word-break: break-all;
 }
 
-/* History */
-.sm-history {
+/* History card */
+.sm-history-card {
   background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 1.5px solid var(--border);
+  border-radius: 18px;
   padding: 24px 28px;
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 2px 12px rgba(0,0,0,.04);
+  margin-top: 24px;
 }
-.sm-history-title {
-  font-size: 14px;
+.sm-history-label {
+  font-size: 11px;
   font-weight: 700;
-  color: var(--text);
-  margin-bottom: 14px;
+  color: var(--text-muted);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
 }
+.sm-history-label svg { width: 14px; height: 14px; color: var(--primary); }
 .sm-history-body {
   background: var(--bg-secondary);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
   padding: 12px 14px;
   font-family: 'Courier New', monospace;
   font-size: 11px;
   color: var(--text-secondary);
-  line-height: 1.7;
-  max-height: 160px;
+  line-height: 1.8;
+  max-height: 180px;
   overflow-y: auto;
   white-space: pre-wrap;
 }
+.sm-history-empty {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-style: italic;
+  text-align: center;
+  padding: 16px 0;
+}
+
+/* Two-column layout for deploy + migration */
+.sm-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+@media (max-width: 860px) {
+  .sm-grid { grid-template-columns: 1fr; }
+}
 </style>
 
-<!-- Page heading -->
-<div class="page-header" style="margin-bottom:24px">
-  <h1 class="page-title">システム管理</h1>
-  <p style="font-size:13px;color:var(--text-muted);margin-top:4px">
-    ZIPデプロイおよびDBマイグレーションを実行できます。操作は取り消せません。
-  </p>
-</div>
+<div class="sm-wrap">
 
-<div class="sm-grid">
-
-  <!-- ZIP Deploy -->
-  <div class="sm-section">
-    <div class="sm-section-title">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg>
-      ZIPファイルデプロイ
-    </div>
-    <div class="sm-section-desc">ZIPファイルをアップロードしてサーバーに展開します</div>
-
-    <form id="deployForm">
-      <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf) ?>">
-      <div class="drop-zone" id="dropZone">
-        <input type="file" name="zipfile" id="zipInput" accept=".zip">
-        <div class="drop-zone-icon">📦</div>
-        <div class="drop-zone-label">クリックまたはドラッグ＆ドロップ</div>
-        <div class="drop-zone-hint">ZIPファイルのみ（最大50MB）</div>
-        <div class="drop-zone-filename" id="zipFilename"></div>
-      </div>
-
-      <button type="submit" class="btn btn-primary" style="width:100%;margin-top:14px;height:42px;font-size:14px">
-        デプロイ実行
-      </button>
-    </form>
-    <div class="sm-log" id="deployLog"></div>
+  <!-- Page heading -->
+  <div class="sm-page-header">
+    <h1>システム管理</h1>
+    <p>DBマイグレーションとZIPデプロイを管理します。操作は取り消せません。</p>
   </div>
 
-  <!-- DB Migration -->
-  <div class="sm-section">
-    <div class="sm-section-title">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
-      DBマイグレーション
-    </div>
-    <div class="sm-section-desc">プリセットSQLをワンクリックで実行、またはカスタムSQLを手動入力</div>
+  <?php
+  $allDone   = count($pendingPresets) === 0;
+  $hasPending = count($pendingPresets) > 0;
+  ?>
 
-    <div class="preset-list">
-      <?php foreach ($SQL_PRESETS as $key => $preset): ?>
-      <div class="preset-item">
-        <div class="preset-item-info">
-          <div class="preset-item-label"><?= htmlspecialchars($preset['label']) ?></div>
-          <div class="preset-item-desc"><?= htmlspecialchars($preset['desc']) ?></div>
+  <?php if ($allDone): ?>
+  <!-- All migrations done: no button needed -->
+  <div class="sm-all-done">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+    <span>DBマイグレーション：実行はいりません。すべてのプリセットは実行済みです。</span>
+  </div>
+  <?php elseif ($hasPending): ?>
+  <!-- Pending migrations exist: show one run button at top -->
+  <div class="sm-pending-banner">
+    <div class="sm-pending-banner-left">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <div class="sm-pending-banner-text">
+        <strong>未実行のマイグレーションがあります（<?= count($pendingPresets) ?>件）</strong>
+        <span>下記プリセットの実行が必要です</span>
+      </div>
+    </div>
+    <button class="btn-sm-primary" id="runAllPending">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      まとめて実行
+    </button>
+  </div>
+  <?php endif; ?>
+
+  <div class="sm-grid">
+
+    <!-- ZIP Deploy -->
+    <div class="sm-card">
+      <div class="sm-card-header">
+        <div class="sm-card-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg>
         </div>
-        <button class="preset-run-btn"
-                data-sql="<?= htmlspecialchars($preset['sql']) ?>"
-                data-label="<?= htmlspecialchars($preset['label']) ?>">
-          実行
+        <div>
+          <div class="sm-card-title">ZIPデプロイ</div>
+          <div class="sm-card-desc">ZIPをアップロードしてサーバーに展開</div>
+        </div>
+      </div>
+
+      <form id="deployForm">
+        <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf) ?>">
+        <div class="drop-zone" id="dropZone">
+          <input type="file" name="zipfile" id="zipInput" accept=".zip">
+          <div class="drop-zone-icon">📦</div>
+          <div class="drop-zone-label">クリックまたはドラッグ＆ドロップ</div>
+          <div class="drop-zone-hint">ZIPファイルのみ（最大50MB）</div>
+          <div class="drop-zone-filename" id="zipFilename"></div>
+        </div>
+        <button type="submit" class="btn-sm-primary btn-sm-block">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg>
+          デプロイ実行
+        </button>
+      </form>
+      <div class="sm-log" id="deployLog"></div>
+    </div>
+
+    <!-- DB Migration -->
+    <div class="sm-card">
+      <div class="sm-card-header">
+        <div class="sm-card-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+        </div>
+        <div>
+          <div class="sm-card-title">DBマイグレーション</div>
+          <div class="sm-card-desc">プリセットSQLの実行状況</div>
+        </div>
+      </div>
+
+      <div class="preset-list">
+        <?php foreach ($SQL_PRESETS as $key => $preset):
+          $done = isset($executedPresets[$key]);
+        ?>
+        <div class="preset-row <?= $done ? 'is-done' : '' ?>"
+             <?php if (!$done): ?>
+             data-sql="<?= htmlspecialchars($preset['sql']) ?>"
+             data-label="<?= htmlspecialchars($preset['label']) ?>"
+             <?php endif; ?>>
+          <div class="preset-row-info">
+            <div class="preset-row-name"><?= htmlspecialchars($preset['label']) ?></div>
+            <div class="preset-row-desc"><?= htmlspecialchars($preset['desc']) ?></div>
+          </div>
+          <?php if ($done): ?>
+            <span class="chip chip-done">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              実行済み
+            </span>
+          <?php else: ?>
+            <span class="chip chip-pending">未実行</span>
+          <?php endif; ?>
+        </div>
+        <?php endforeach; ?>
+      </div>
+
+      <!-- Custom SQL -->
+      <div class="custom-sql-wrap">
+        <label class="custom-sql-label" for="customSql">カスタムSQL</label>
+        <textarea id="customSql" placeholder="ALTER TABLE ... / CREATE TABLE ... など&#10;複数ステートメントはセミコロン区切り"></textarea>
+        <button class="btn-sm-primary btn-sm-block" id="runCustomSql">
+          カスタムSQL実行
         </button>
       </div>
-      <?php endforeach; ?>
+      <div class="sm-log" id="migrateLog"></div>
     </div>
 
-    <div class="custom-sql-wrap">
-      <label style="font-size:12px;font-weight:600;color:var(--text-secondary);display:block;margin-bottom:6px">カスタムSQL</label>
-      <textarea id="customSql" placeholder="ALTER TABLE ... / CREATE TABLE ... など複数ステートメントはセミコロン区切り"></textarea>
-      <button class="btn btn-primary" id="runCustomSql"
-              style="width:100%;height:38px;font-size:13px;margin-top:8px">
-        カスタムSQL実行
-      </button>
+  </div><!-- /.sm-grid -->
+
+  <!-- Migration history -->
+  <div class="sm-history-card">
+    <div class="sm-history-label">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="12 8 12 12 14 14"/><path d="M3.05 11a9 9 0 1 1 .5 4"/><polyline points="3 16 3 11 8 11"/></svg>
+      マイグレーション実行履歴
     </div>
-    <div class="sm-log" id="migrateLog"></div>
+    <?php if (empty(trim($history))): ?>
+      <div class="sm-history-empty">実行履歴はありません</div>
+    <?php else: ?>
+      <div class="sm-history-body"><?= htmlspecialchars($history) ?></div>
+    <?php endif; ?>
   </div>
 
-</div>
-
-<!-- History -->
-<div class="sm-history">
-  <div class="sm-history-title">マイグレーション実行履歴</div>
-  <div class="sm-history-body"><?= htmlspecialchars($history) ?></div>
-</div>
+</div><!-- /.sm-wrap -->
 
 <script>
 (function () {
   const csrf = <?= json_encode($csrf) ?>;
 
   // ── ZIP drop zone ────────────────────────────────────────────
-  const dropZone  = document.getElementById('dropZone');
-  const zipInput  = document.getElementById('zipInput');
+  const dropZone   = document.getElementById('dropZone');
+  const zipInput   = document.getElementById('zipInput');
   const zipFnLabel = document.getElementById('zipFilename');
 
   zipInput.addEventListener('change', () => {
@@ -474,8 +692,9 @@ $csrf = Auth::csrfToken();
     }
   });
 
-  // ── SQL runner (preset + custom) ────────────────────────────
-  async function runSql(sql, label) {
+  // ── SQL runner ───────────────────────────────────────────────
+  // reloadAfter=true only when this is the final call in a sequence
+  async function runSql(sql, label, reloadAfter = true) {
     const log = document.getElementById('migrateLog');
     log.textContent = `[${label}] 実行中…`;
     log.style.display = 'block';
@@ -485,23 +704,52 @@ $csrf = Auth::csrfToken();
     try {
       const r = await fetch('index.php?page=db-migrate-run', { method: 'POST', body: fd });
       const j = await r.json();
-      log.textContent = `[${label}]\n${j.message}\n${(j.log || []).join('\n')}`;
+      log.textContent += `\n[${label}] ${j.message}`;
       showToast(j.message, j.success ? 'success' : 'error');
-      if (j.success) setTimeout(() => location.reload(), 1200);
+      if (!j.success) throw new Error(j.message);
+      if (reloadAfter) setTimeout(() => location.reload(), 800);
+      return true;
     } catch (err) {
-      log.textContent = 'エラー: ' + err.message;
-      showToast('通信エラー', 'error');
+      log.textContent += '\nエラー: ' + err.message;
+      showToast('エラー: ' + err.message, 'error');
+      return false;
     }
   }
 
-  document.querySelectorAll('.preset-run-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const lbl = btn.dataset.label;
-      if (!confirm(`「${lbl}」を実行しますか？この操作は取り消せません。`)) return;
-      runSql(btn.dataset.sql, lbl);
-    });
-  });
+  // ── Run all pending presets sequentially ─────────────────────
+  const runAllBtn = document.getElementById('runAllPending');
+  if (runAllBtn) {
+    runAllBtn.addEventListener('click', async () => {
+      const pendingRows = [...document.querySelectorAll('.preset-row:not(.is-done)')];
+      if (!pendingRows.length) return;
 
+      const labels = pendingRows.map(r => r.dataset.label).join('、');
+      if (!confirm(`以下のマイグレーションを実行しますか？\n${labels}\n\nこの操作は取り消せません。`)) return;
+
+      runAllBtn.disabled = true;
+      runAllBtn.textContent = '実行中…';
+
+      const log = document.getElementById('migrateLog');
+      log.textContent = '開始します…';
+      log.style.display = 'block';
+
+      let allOk = true;
+      for (let i = 0; i < pendingRows.length; i++) {
+        const row = pendingRows[i];
+        const isLast = (i === pendingRows.length - 1);
+        // Pass reloadAfter=false for all but last; last one reloads
+        const ok = await runSql(row.dataset.sql, row.dataset.label, isLast);
+        if (!ok) { allOk = false; break; }
+      }
+
+      if (!allOk) {
+        runAllBtn.disabled = false;
+        runAllBtn.textContent = '再試行';
+      }
+    });
+  }
+
+  // ── Custom SQL ────────────────────────────────────────────────
   document.getElementById('runCustomSql').addEventListener('click', () => {
     const sql = document.getElementById('customSql').value.trim();
     if (!sql) { showToast('SQLを入力してください', 'error'); return; }

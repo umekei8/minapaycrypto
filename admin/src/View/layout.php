@@ -90,7 +90,6 @@ $nav = [
     ['page'=>'agents',     'icon'=>'agents',    'label'=>'代理店管理'],
     ['page'=>'rates',      'icon'=>'rates',     'label'=>'為替レート'],
     ['page'=>'analytics',  'icon'=>'analytics', 'label'=>'マーケティング分析'],
-    ['page'=>'wallets',    'icon'=>'wallets',   'label'=>'ウォレット管理'],
     ['page'=>'admins',     'icon'=>'admins',    'label'=>'担当者管理'],
     ['page'=>'settings',   'icon'=>'settings',  'label'=>'設定'],
 ];
@@ -104,7 +103,11 @@ $nav = [
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= htmlspecialchars($pageTitle) ?> — みなペイ Crypto Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="/assets/css/style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 <body>
 
@@ -115,7 +118,7 @@ $nav = [
     <img src="/assets/img/logo.png"
          alt="みなペイ Crypto"
          id="sb-logo-img"
-         style="max-height:48px;width:auto;object-fit:contain"
+         style="max-height:52px;max-width:160px;width:auto;object-fit:contain;display:block"
          onerror="this.style.display='none'; document.getElementById('sb-logo-fallback').style.display='flex'">
     <div id="sb-logo-fallback" class="logo-text-fallback" style="display:none">
       <div class="logo-mark">₿</div>

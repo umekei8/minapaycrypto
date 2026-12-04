@@ -221,9 +221,21 @@ class AdminController
         try {
             foreach ($statements as $stmt) {
                 if (!$stmt) continue;
-                $this->db->exec($stmt);
                 $preview = strlen($stmt) > 80 ? substr($stmt, 0, 80) . '…' : $stmt;
-                $log[] = "✓ " . $preview;
+                $firstWord = strtolower(strtok(ltrim($stmt), " \t\n\r"));
+                if ($firstWord === 'select' || $firstWord === 'show' || $firstWord === 'describe' || $firstWord === 'explain') {
+                    // Use query() and fetchAll() for SELECT-like statements to avoid unbuffered query errors
+                    $st = $this->db->query($stmt);
+                    $rows = $st->fetchAll(\PDO::FETCH_ASSOC);
+                    $log[] = "✓ [SELECT] " . $preview . " → " . count($rows) . " rows";
+                    // Append result rows (up to 50) to log for inspection
+                    foreach (array_slice($rows, 0, 50) as $row) {
+                        $log[] = "  " . json_encode($row, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                    }
+                } else {
+                    $this->db->exec($stmt);
+                    $log[] = "✓ " . $preview;
+                }
             }
         } catch (\PDOException $e) {
             echo json_encode(['success' => false, 'message' => 'エラー: ' . $e->getMessage(), 'log' => $log]);

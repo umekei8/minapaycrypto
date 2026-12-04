@@ -138,6 +138,21 @@ class PaymentRepository(private val db: MinaPayDatabase) {
         }
     }
 
+    /**
+     * Notify the Admin server that a payment expired without confirmation.
+     * Best-effort: failures are logged but not thrown.
+     */
+    suspend fun notifyExpired(paymentId: String, config: DemoConfig) {
+        withContext(Dispatchers.IO) {
+            AdminApiClient.notifyPaymentUpdate(
+                baseUrl     = config.apiBaseUrl,
+                apiKey      = config.terminalApiKey,
+                paymentCode = paymentId,
+                status      = "expired"
+            )
+        }
+    }
+
     suspend fun cancelPayment(id: String, memo: String?) =
         dao.cancel(id, System.currentTimeMillis(), memo)
 

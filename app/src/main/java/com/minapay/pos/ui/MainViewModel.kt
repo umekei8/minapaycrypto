@@ -333,11 +333,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         _paymentState.update { it.copy(payment = latest) }
                         break
                     }
-                    // EXPIRED書き込み
+                    // Write EXPIRED status to local DB
                     withContext(Dispatchers.IO) { repo.expireOldPayments() }
                     val expired = withContext(Dispatchers.IO) { repo.getPayment(payment.paymentId) }
                     _paymentState.update { it.copy(payment = expired, remainingSeconds = 0) }
                     Log.i(TAG, "Payment EXPIRED: ${payment.paymentId}")
+
+                    // Notify Admin server of expiry (best-effort)
+                    val expireConfig = config
+                    if (expireConfig != null &&
+                        expireConfig.apiBaseUrl.isNotBlank() &&
+                        expireConfig.terminalApiKey.isNotBlank()
+                    ) {
+                        withContext(Dispatchers.IO) {
+                            try {
+                                repo.notifyExpired(payment.paymentId, expireConfig)
+                            } catch (e: Exception) {
+                                Log.w(TAG, "Admin expire notify failed (non-critical): ${e.message}")
+                            }
+                        }
+                    }
 
                     // 30分間監視継続（monitorJobはそのまま継続）
                     postExpireJob = viewModelScope.launch {

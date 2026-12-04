@@ -19,7 +19,7 @@
   "max_payment_jpy": 100000000,
   "btc_confirm_threshold": 1,
   "eth_confirm_threshold": 1,
-  "api_base_url": "https://staging.minapay-crypto.com",
-  "terminal_api_key": "",
+  "api_base_url": "https://admin.minapay-crypto.com/public/index.php",
+  "terminal_api_key": "dev_test_token_z108_001_minapay",
   "demo_mode": false
 }

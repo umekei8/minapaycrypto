@@ -11,80 +11,466 @@ $rankColors = [
 ?>
 
 <style>
+/* ── Rank badges ─────────────────────────────────────────── */
 .rank-badge {
   display: inline-flex; align-items: center; gap: 4px;
-  padding: 3px 10px; border-radius: 20px;
+  padding: 4px 10px; border-radius: 20px;
   font-size: 11px; font-weight: 700; letter-spacing: .4px;
 }
 .rank-L1 { background: #f1f5f9; color: #64748b; }
-.rank-L2 { background: var(--blue-bg); color: var(--blue-text); }
-.rank-L3 { background: var(--purple-bg); color: var(--purple-text); }
-.rank-L4 { background: var(--orange-bg); color: var(--orange-text); }
-.rank-L5 { background: var(--red-bg); color: var(--red-text); }
+.rank-L2 { background: var(--blue-bg,#eff6ff); color: var(--blue-text,#1d4ed8); }
+.rank-L3 { background: var(--purple-bg,#f5f3ff); color: var(--purple-text,#7c3aed); }
+.rank-L4 { background: var(--orange-bg,#fff7ed); color: var(--orange-text,#c2410c); }
+.rank-L5 { background: var(--red-bg,#fef2f2); color: var(--red-text,#b91c1c); }
+
+/* ── Rank summary cards ──────────────────────────────────── */
+.rank-cards {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.rank-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: 18px 16px;
+  text-align: center;
+  cursor: pointer;
+  transition: transform .18s var(--ease), box-shadow .18s var(--ease), border-color .18s;
+}
+.rank-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--sh-lg);
+  border-color: var(--primary-mid);
+}
+.rank-card-count {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1;
+  margin: 10px 0 4px;
+  letter-spacing: -.5px;
+}
+.rank-card-label {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* ── Filter bar ──────────────────────────────────────────── */
+.filter-bar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 20px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: 14px 18px;
+  box-shadow: var(--sh-xs);
+}
+.filter-bar .form-control {
+  height: 44px;
+  font-size: 14px;
+  border-radius: var(--r);
+  border: 1.5px solid var(--border);
+  padding: 0 14px;
+  background: var(--bg);
+  color: var(--text);
+  transition: border-color .15s, box-shadow .15s;
+  outline: none;
+}
+.filter-bar .form-control:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-light);
+  background: #fff;
+}
+.filter-bar .form-control[type="text"] { flex: 1; min-width: 200px; max-width: 320px; }
+.filter-bar select { width: 160px; }
+
+/* ── Data table ──────────────────────────────────────────── */
+.agents-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.agents-table th {
+  padding: 11px 14px;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .5px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  white-space: nowrap;
+}
+.agents-table td {
+  padding: 14px 14px;
+  border-bottom: 1px solid var(--divider);
+  vertical-align: middle;
+}
+.agents-table tbody tr {
+  transition: background .12s;
+}
+.agents-table tbody tr:hover { background: var(--primary-light); }
+.agents-table tbody tr:last-child td { border-bottom: none; }
+
+/* ── New large modal ─────────────────────────────────────── */
+.modal-overlay {
+  display: none;
+  position: fixed; inset: 0;
+  background: rgba(10,12,18,.55);
+  backdrop-filter: blur(8px) saturate(140%);
+  z-index: 400;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 24px 16px;
+  overflow-y: auto;
+}
+.modal-overlay.is-open { display: flex !important; }
+
+.agent-modal-wrap {
+  background: var(--bg-card);
+  border-radius: 20px;
+  box-shadow: 0 32px 80px rgba(0,0,0,.22), 0 2px 8px rgba(0,0,0,.08);
+  width: 100%;
+  max-width: 700px;
+  margin: 0 auto;
+  overflow: hidden;
+  animation: modalIn .22s var(--ease);
+}
+@keyframes modalIn {
+  from { opacity: 0; transform: translateY(16px) scale(.98); }
+  to   { opacity: 1; transform: translateY(0)   scale(1);    }
+}
+
+.agent-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22px 28px 20px;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(135deg, var(--bg) 0%, #fff 100%);
+}
+.agent-modal-header h2 {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.agent-modal-header h2 .modal-icon {
+  width: 32px; height: 32px;
+  background: var(--primary-light);
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--primary);
+}
+.modal-close-btn {
+  width: 34px; height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--text-muted);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.modal-close-btn:hover { background: var(--red-bg); color: var(--red); border-color: var(--red-mid); }
+
+/* Modal tabs */
+.modal-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  padding: 0 28px;
+  gap: 0;
+}
+.modal-tab {
+  padding: 13px 18px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-bottom: 2.5px solid transparent;
+  transition: color .15s, border-color .15s;
+  white-space: nowrap;
+  user-select: none;
+}
+.modal-tab:hover { color: var(--text); }
+.modal-tab.active {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+}
+.modal-tab-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px;
+  background: var(--primary);
+  color: #fff;
+  border-radius: 50%;
+  font-size: 10px;
+  margin-left: 6px;
+}
+
+/* Modal body / tab panes */
+.modal-body-scroll {
+  padding: 24px 28px;
+  overflow-y: auto;
+  max-height: calc(100vh - 260px);
+}
+.modal-tab-pane { display: none; }
+.modal-tab-pane.active { display: block; }
+
+/* Section dividers within modal */
+.form-section-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .6px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  margin-top: 20px;
+}
+.form-section-label::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+.form-section-label:first-child { margin-top: 0; }
+
+/* Large form controls */
+.form-group-lg { margin-bottom: 16px; }
+.form-label-lg {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+.form-label-lg .req {
+  color: var(--primary);
+  margin-left: 2px;
+}
+.form-label-lg .opt {
+  color: var(--text-muted);
+  font-weight: 400;
+  font-size: 11px;
+  margin-left: 4px;
+}
+.form-control-lg {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  font-size: 14px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--r);
+  background: var(--bg);
+  color: var(--text);
+  transition: border-color .15s, box-shadow .15s, background .15s;
+  outline: none;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.form-control-lg:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-light);
+  background: #fff;
+}
+.form-control-lg::placeholder { color: var(--text-muted); font-size: 13px; }
+textarea.form-control-lg { height: auto; padding: 12px 14px; resize: vertical; }
+select.form-control-lg {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%239ba3b2' stroke-width='2.5' stroke-linecap='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  padding-right: 36px;
+}
+
+/* Radio group */
+.radio-group {
+  display: flex;
+  gap: 10px;
+}
+.radio-opt {
+  flex: 1;
+  position: relative;
+}
+.radio-opt input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+}
+.radio-opt label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 46px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--r);
+  background: var(--bg);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color .15s, background .15s, color .15s;
+}
+.radio-opt input:checked + label {
+  border-color: var(--primary);
+  background: var(--primary-light);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+/* Grid helpers */
+.form-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.form-grid-3-1 {
+  display: grid;
+  grid-template-columns: 3fr 1fr;
+  gap: 14px;
+}
+
+/* Rank info panel */
+.rank-info-panel {
+  background: linear-gradient(135deg, var(--primary-light) 0%, #fff8f7 100%);
+  border: 1px solid var(--primary-mid);
+  border-radius: var(--r);
+  padding: 14px 16px;
+  font-size: 12px;
+  color: var(--text);
+  line-height: 2;
+}
+.rank-info-panel strong { color: var(--primary); font-weight: 700; }
+
+/* Modal footer */
+.modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 28px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+.modal-footer-right { display: flex; gap: 10px; }
+
+/* ── Confirm modal ───────────────────────────────────────── */
+.confirm-modal-overlay {
+  display: none;
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,.5);
+  backdrop-filter: blur(4px);
+  z-index: 500;
+  align-items: center;
+  justify-content: center;
+}
+.confirm-modal-overlay.open { display: flex; }
+.confirm-modal {
+  background: var(--bg-card);
+  border-radius: 18px;
+  box-shadow: 0 24px 60px rgba(0,0,0,.2);
+  padding: 32px 32px 28px;
+  max-width: 400px;
+  width: 90%;
+  text-align: center;
+}
+.confirm-modal-icon {
+  width: 56px; height: 56px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  margin: 0 auto 16px;
+}
+.confirm-modal-icon.danger  { background: #fef2f2; color: #dc2626; }
+.confirm-modal-icon.warning { background: #fff7ed; color: #c2410c; }
+.confirm-modal h3 { font-size: 17px; font-weight: 700; margin-bottom: 8px; }
+.confirm-modal p  { font-size: 13px; color: var(--text-muted); margin-bottom: 24px; line-height: 1.6; }
+.confirm-modal-actions { display: flex; gap: 10px; justify-content: center; }
+
+/* ── Button size overrides ───────────────────────────────── */
+.btn-lg {
+  height: 46px;
+  padding: 0 24px;
+  font-size: 14px;
+  border-radius: var(--r);
+  font-weight: 600;
+}
 </style>
 
 <!-- Action bar -->
 <div class="action-bar">
   <div class="action-bar-title">
-    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
     代理店管理
     <span class="badge" style="background:var(--bg);color:var(--text-secondary);font-size:12px;border:1px solid var(--border)"><?= number_format($totalCount) ?> 社</span>
   </div>
   <div style="display:flex;gap:8px">
     <button class="btn btn-primary btn-sm" onclick="openAgentModal()">
-      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
       新規代理店登録
     </button>
   </div>
 </div>
 
-<!-- Filters -->
-<form method="get" action="index.php" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;align-items:center">
+<!-- Rank summary cards -->
+<div class="rank-cards">
+  <?php foreach ($ranks as $key => $r): ?>
+  <?php $rankCount = array_reduce($agents, fn($c,$a) => $c + ($a['rank']===$key?1:0), 0); ?>
+  <div class="rank-card" onclick="filterByRank('<?= $key ?>')">
+    <div class="rank-badge rank-<?= $key ?>" style="margin:0 auto"><?= htmlspecialchars($r['label']) ?></div>
+    <div class="rank-card-count"><?= $rankCount ?></div>
+    <div class="rank-card-label">継続報酬 <?= $r['commission_rate'] ?>%</div>
+  </div>
+  <?php endforeach; ?>
+</div>
+
+<!-- Filter bar -->
+<form method="get" action="index.php" class="filter-bar">
   <input type="hidden" name="page" value="agents">
-  <input type="text" name="q" value="<?= htmlspecialchars($q) ?>" placeholder="代理店名・メール・コードで検索" class="form-input" style="flex:1;min-width:200px;max-width:360px">
-  <select name="rank" class="form-input" style="width:160px">
+  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--text-muted);flex-shrink:0"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+  <input type="text" name="q" value="<?= htmlspecialchars($q) ?>" placeholder="代理店名・メール・コードで検索" class="form-control">
+  <select name="rank" class="form-control" style="width:160px">
     <option value="">全ランク</option>
     <?php foreach ($ranks as $key => $r): ?>
     <option value="<?= $key ?>" <?= $rank===$key?'selected':'' ?>><?= htmlspecialchars($r['label']) ?></option>
     <?php endforeach; ?>
   </select>
-  <select name="status" class="form-input" style="width:130px">
+  <select name="status" class="form-control" style="width:140px">
     <option value="">全ステータス</option>
     <option value="active"    <?= $status==='active'   ?'selected':'' ?>>アクティブ</option>
     <option value="suspended" <?= $status==='suspended'?'selected':'' ?>>停止中</option>
   </select>
-  <button type="submit" class="btn btn-secondary btn-sm">絞り込み</button>
+  <button type="submit" class="btn btn-primary btn-sm">絞り込み</button>
   <?php if ($q || $rank || $status): ?>
-  <a href="index.php?page=agents" class="btn btn-ghost btn-sm">クリア</a>
+  <a href="index.php?page=agents" class="btn btn-ghost btn-sm">
+    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    クリア
+  </a>
   <?php endif; ?>
 </form>
 
-<!-- Rank summary cards -->
-<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:20px">
-  <?php foreach ($ranks as $key => $r): ?>
-  <?php
-    $rankCount = array_reduce($agents, fn($c,$a) => $c + ($a['rank']===$key?1:0), 0);
-  ?>
-  <div class="card" style="padding:14px;text-align:center;cursor:pointer" onclick="filterByRank('<?= $key ?>')">
-    <div class="rank-badge rank-<?= $key ?>" style="margin:0 auto 6px"><?= htmlspecialchars($r['label']) ?></div>
-    <div style="font-size:11px;color:var(--text-muted)">継続報酬 <?= $r['commission_rate'] ?>%</div>
-  </div>
-  <?php endforeach; ?>
-</div>
-
 <!-- Table -->
-<div class="card">
+<div class="card" style="overflow:hidden">
   <?php if (empty($agents)): ?>
-  <div style="padding:40px;text-align:center;color:var(--text-muted)">
-    <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin:0 auto 12px;display:block"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-    <p>代理店が見つかりません</p>
+  <div style="padding:72px 40px;text-align:center;color:var(--text-muted)">
+    <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" style="margin:0 auto 16px;display:block;opacity:.35"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+    <p style="font-size:16px;font-weight:600;margin-bottom:6px;color:var(--text)">代理店が見つかりません</p>
+    <p style="font-size:13px">「新規代理店登録」から追加してください</p>
   </div>
   <?php else: ?>
-  <table class="data-table">
+  <table class="agents-table">
     <thead>
       <tr>
         <th>コード</th>
         <th>代理店名</th>
+        <th>事業者区分</th>
         <th>ランク</th>
         <th>紹介元</th>
         <th style="text-align:center">紹介加盟店</th>
@@ -96,17 +482,27 @@ $rankColors = [
     <tbody>
       <?php foreach ($agents as $a): ?>
       <tr>
-        <td><code style="font-size:12px;color:var(--text-muted)"><?= htmlspecialchars($a['code']) ?></code></td>
+        <td><code style="font-size:11.5px;color:var(--text-muted);background:var(--bg);padding:3px 7px;border-radius:5px;border:1px solid var(--border)"><?= htmlspecialchars($a['code']) ?></code></td>
         <td>
-          <a href="index.php?page=agents&action=detail&id=<?= $a['id'] ?>" style="font-weight:600">
+          <a href="index.php?page=agents&action=detail&id=<?= $a['id'] ?>" style="font-weight:600;color:var(--text)">
             <?= htmlspecialchars($a['name']) ?>
           </a>
-          <?php if ($a['company']): ?><div style="font-size:11px;color:var(--text-muted)"><?= htmlspecialchars($a['company']) ?></div><?php endif; ?>
+          <?php if (!empty($a['company'])): ?>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:2px"><?= htmlspecialchars($a['company']) ?></div>
+          <?php endif; ?>
+        </td>
+        <td>
+          <span style="font-size:12px;color:var(--text-muted)">
+            <?php
+              $btype = $a['business_type'] ?? '';
+              echo $btype === 'individual' ? '個人事業主' : ($btype === 'corporation' ? '法人' : '—');
+            ?>
+          </span>
         </td>
         <td><span class="rank-badge rank-<?= $a['rank'] ?>"><?= htmlspecialchars($ranks[$a['rank']]['label'] ?? $a['rank']) ?></span></td>
-        <td><?= $a['parent_name'] ? htmlspecialchars($a['parent_name']) : '<span style="color:var(--text-muted)">—</span>' ?></td>
-        <td style="text-align:center"><?= (int)$a['merchant_count'] ?></td>
-        <td style="text-align:center"><?= (int)$a['device_count'] ?></td>
+        <td><?= !empty($a['parent_name']) ? htmlspecialchars($a['parent_name']) : '<span style="color:var(--text-muted)">—</span>' ?></td>
+        <td style="text-align:center;font-weight:600"><?= (int)$a['merchant_count'] ?></td>
+        <td style="text-align:center;font-weight:600"><?= (int)$a['device_count'] ?></td>
         <td style="text-align:center">
           <?php if ($a['status'] === 'active'): ?>
           <span class="badge badge-active">アクティブ</span>
@@ -127,7 +523,7 @@ $rankColors = [
 
   <!-- Pagination -->
   <?php if ($totalPages > 1): ?>
-  <div class="pagination" style="padding:16px">
+  <div class="pagination" style="padding:16px 18px">
     <?php for ($i=1; $i<=$totalPages; $i++): ?>
     <a href="index.php?page=agents&p=<?= $i ?>&q=<?= urlencode($q) ?>&rank=<?= $rank ?>&status=<?= $status ?>"
        class="page-btn <?= $i===$page?'active':'' ?>"><?= $i ?></a>
@@ -137,131 +533,394 @@ $rankColors = [
   <?php endif; ?>
 </div>
 
-<!-- Agent Modal -->
-<div id="agentModal" class="modal-overlay" style="display:none">
-  <div class="modal" style="max-width:520px">
-    <div class="modal-header">
-      <h3 id="agentModalTitle">代理店登録</h3>
-      <button class="modal-close" onclick="closeAgentModal()">×</button>
+<!-- ===== Agent Registration / Edit Modal ===== -->
+<div id="agentModal" class="modal-overlay" onclick="if(event.target===this)closeAgentModal()">
+  <div class="agent-modal-wrap">
+
+    <!-- Header -->
+    <div class="agent-modal-header">
+      <h2>
+        <span class="modal-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        </span>
+        <span id="agentModalTitle">代理店登録</span>
+      </h2>
+      <button type="button" class="modal-close-btn" onclick="closeAgentModal()">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
     </div>
-    <div class="modal-body">
-      <form id="agentForm" onsubmit="submitAgent(event)">
-        <input type="hidden" name="_csrf" value="">
-        <input type="hidden" name="id" id="agentId" value="">
 
-        <div class="form-row" style="grid-template-columns:1fr 1fr">
-          <div class="form-group">
-            <label class="form-label">代理店名 <span style="color:var(--red)">*</span></label>
-            <input type="text" name="name" id="agentName" class="form-input" required>
-          </div>
-          <div class="form-group">
-            <label class="form-label">会社名・屋号</label>
-            <input type="text" name="company" id="agentCompany" class="form-input">
-          </div>
-        </div>
+    <!-- Tabs -->
+    <div class="modal-tabs">
+      <div class="modal-tab active" onclick="switchTab('tab-info', this)">
+        代理店情報
+        <span class="modal-tab-badge" id="tab-info-badge" style="display:none">!</span>
+      </div>
+      <div class="modal-tab" onclick="switchTab('tab-contract', this)">契約条件</div>
+      <div class="modal-tab" onclick="switchTab('tab-contact', this)">担当者</div>
+      <div class="modal-tab" onclick="switchTab('tab-memo', this)">メモ</div>
+    </div>
 
-        <div class="form-row" style="grid-template-columns:1fr 1fr">
-          <div class="form-group">
-            <label class="form-label">メールアドレス <span style="color:var(--red)">*</span></label>
-            <input type="email" name="email" id="agentEmail" class="form-input" required>
-          </div>
-          <div class="form-group">
-            <label class="form-label">電話番号</label>
-            <input type="text" name="phone" id="agentPhone" class="form-input">
-          </div>
-        </div>
+    <!-- Form -->
+    <form id="agentForm" onsubmit="submitAgent(event)">
+      <input type="hidden" name="_csrf" value="">
+      <input type="hidden" name="id" id="agentId" value="">
 
-        <div class="form-row" style="grid-template-columns:1fr 1fr">
-          <div class="form-group">
-            <label class="form-label">ランク</label>
-            <select name="rank" id="agentRank" class="form-input" onchange="updateRankInfo()">
-              <?php foreach ($ranks as $key => $r): ?>
-              <option value="<?= $key ?>"><?= htmlspecialchars($r['label']) ?></option>
-              <?php endforeach; ?>
+      <div class="modal-body-scroll">
+
+        <!-- ── Tab 1: 代理店情報 ── -->
+        <div class="modal-tab-pane active" id="tab-info">
+
+          <!-- 事業者区分 -->
+          <div class="form-group-lg">
+            <label class="form-label-lg">事業者の種類 <span class="req">必須</span></label>
+            <div class="radio-group">
+              <div class="radio-opt">
+                <input type="radio" name="business_type" id="bt-corp" value="corporation" checked>
+                <label for="bt-corp">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+                  法人
+                </label>
+              </div>
+              <div class="radio-opt">
+                <input type="radio" name="business_type" id="bt-indiv" value="individual">
+                <label for="bt-indiv">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                  個人事業主
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group-lg">
+              <label class="form-label-lg" for="agentName">代理店名（屋号・会社名） <span class="req">*</span></label>
+              <input type="text" name="name" id="agentName" class="form-control-lg" placeholder="株式会社〇〇" required>
+            </div>
+            <div class="form-group-lg">
+              <label class="form-label-lg" for="agentNameKana">フリガナ <span class="opt">(任意)</span></label>
+              <input type="text" name="name_kana" id="agentNameKana" class="form-control-lg" placeholder="カブシキガイシャ〇〇">
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group-lg">
+              <label class="form-label-lg" for="agentCompany">会社名・屋号（別表記）<span class="opt">(任意)</span></label>
+              <input type="text" name="company" id="agentCompany" class="form-control-lg" placeholder="略称・別表記など">
+            </div>
+            <div class="form-group-lg" id="corpNumGroup">
+              <label class="form-label-lg" for="agentCorpNum">法人番号 <span class="opt">法人のみ 13桁</span></label>
+              <input type="text" name="corporation_number" id="agentCorpNum" class="form-control-lg" placeholder="1234567890123" maxlength="13" pattern="[0-9]{13}">
+            </div>
+          </div>
+
+          <div class="form-section-label">代表者情報</div>
+
+          <div class="form-grid-2">
+            <div class="form-group-lg">
+              <label class="form-label-lg" for="agentRepName">代表者名 <span class="req">*</span></label>
+              <input type="text" name="representative_name" id="agentRepName" class="form-control-lg" placeholder="山田 太郎" required>
+            </div>
+            <div class="form-group-lg">
+              <label class="form-label-lg" for="agentRepKana">代表者名フリガナ <span class="opt">(任意)</span></label>
+              <input type="text" name="representative_kana" id="agentRepKana" class="form-control-lg" placeholder="ヤマダ タロウ">
+            </div>
+          </div>
+
+          <div class="form-section-label">連絡先</div>
+
+          <div class="form-grid-2">
+            <div class="form-group-lg">
+              <label class="form-label-lg" for="agentEmail">メールアドレス <span class="req">*</span></label>
+              <input type="email" name="email" id="agentEmail" class="form-control-lg" placeholder="contact@example.com" required>
+            </div>
+            <div class="form-group-lg">
+              <label class="form-label-lg" for="agentPhone">電話番号</label>
+              <input type="text" name="phone" id="agentPhone" class="form-control-lg" placeholder="03-1234-5678">
+            </div>
+          </div>
+
+          <div class="form-section-label">住所</div>
+
+          <div class="form-grid-2">
+            <div class="form-group-lg">
+              <label class="form-label-lg" for="agentZip">郵便番号</label>
+              <input type="text" name="zip_code" id="agentZip" class="form-control-lg" placeholder="000-0000" maxlength="8">
+            </div>
+            <div class="form-group-lg">
+              <label class="form-label-lg" for="agentIndustry">業種</label>
+              <input type="text" name="industry" id="agentIndustry" class="form-control-lg" placeholder="飲食業 / EC / IT など">
+            </div>
+          </div>
+
+          <div class="form-group-lg">
+            <label class="form-label-lg" for="agentAddress">所在地</label>
+            <input type="text" name="address" id="agentAddress" class="form-control-lg" placeholder="東京都渋谷区〇〇1-2-3">
+          </div>
+
+          <div class="form-group-lg">
+            <label class="form-label-lg" for="agentWebsite">WebサイトURL</label>
+            <input type="url" name="website" id="agentWebsite" class="form-control-lg" placeholder="https://example.com">
+          </div>
+
+        </div><!-- /tab-info -->
+
+        <!-- ── Tab 2: 契約条件 ── -->
+        <div class="modal-tab-pane" id="tab-contract">
+
+          <div class="form-grid-2">
+            <div class="form-group-lg">
+              <label class="form-label-lg">ランク</label>
+              <select name="rank" id="agentRank" class="form-control-lg" onchange="updateRankInfo()">
+                <?php foreach ($ranks as $key => $r): ?>
+                <option value="<?= $key ?>"><?= htmlspecialchars($r['label']) ?></option>
+                <?php endforeach; ?>
+              </select>
+            </div>
+            <div class="form-group-lg">
+              <label class="form-label-lg">紹介元代理店ID <span class="opt">(任意)</span></label>
+              <input type="number" name="parent_agent_id" id="agentParentId" class="form-control-lg" placeholder="なし" min="0">
+            </div>
+          </div>
+
+          <!-- Rank info -->
+          <div class="rank-info-panel" id="rankInfoPanel" style="margin-bottom:16px">
+            <div id="rankInfoContent" style="color:var(--text-muted)">ランクを選択すると条件が表示されます</div>
+          </div>
+
+          <div class="form-section-label">ステータス</div>
+
+          <div class="form-group-lg">
+            <label class="form-label-lg">契約ステータス</label>
+            <select name="status" id="agentStatus" class="form-control-lg">
+              <option value="active">アクティブ</option>
+              <option value="suspended">停止中</option>
             </select>
           </div>
-          <div class="form-group">
-            <label class="form-label">紹介元代理店</label>
-            <input type="number" name="parent_agent_id" id="agentParentId" class="form-input" placeholder="代理店ID（任意）" min="0">
+
+        </div><!-- /tab-contract -->
+
+        <!-- ── Tab 3: 担当者 ── -->
+        <div class="modal-tab-pane" id="tab-contact">
+
+          <div class="form-grid-2">
+            <div class="form-group-lg">
+              <label class="form-label-lg" for="agentContactName">担当者氏名</label>
+              <input type="text" name="contact_name" id="agentContactName" class="form-control-lg" placeholder="田中 花子">
+            </div>
+            <div class="form-group-lg">
+              <label class="form-label-lg" for="agentContactKana">担当者フリガナ</label>
+              <input type="text" name="contact_kana" id="agentContactKana" class="form-control-lg" placeholder="タナカ ハナコ">
+            </div>
           </div>
-        </div>
 
-        <!-- Rank info panel -->
-        <div id="rankInfoPanel" style="background:var(--bg-secondary);border-radius:var(--radius-sm);padding:12px;font-size:12px;color:var(--text-secondary);margin-bottom:14px">
-          <div id="rankInfoContent"></div>
-        </div>
+          <div class="form-grid-2">
+            <div class="form-group-lg">
+              <label class="form-label-lg" for="agentContactPhone">担当者電話番号</label>
+              <input type="text" name="contact_phone" id="agentContactPhone" class="form-control-lg" placeholder="090-0000-0000">
+            </div>
+            <div class="form-group-lg">
+              <label class="form-label-lg" for="agentContactEmail">担当者メールアドレス</label>
+              <input type="email" name="contact_email" id="agentContactEmail" class="form-control-lg" placeholder="tanaka@example.com">
+            </div>
+          </div>
 
-        <div class="form-group">
-          <label class="form-label">メモ</label>
-          <textarea name="memo" id="agentMemo" class="form-input" rows="2"></textarea>
-        </div>
+        </div><!-- /tab-contact -->
 
-        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:4px">
-          <button type="button" class="btn btn-secondary" onclick="closeAgentModal()">キャンセル</button>
-          <button type="submit" class="btn btn-primary">保存する</button>
+        <!-- ── Tab 4: メモ ── -->
+        <div class="modal-tab-pane" id="tab-memo">
+          <div class="form-group-lg">
+            <label class="form-label-lg" for="agentMemo">備考・メモ</label>
+            <textarea name="memo" id="agentMemo" class="form-control-lg" rows="8"
+              placeholder="契約の経緯、特記事項、フォローアップ内容など自由に記載できます"></textarea>
+          </div>
+        </div><!-- /tab-memo -->
+
+      </div><!-- /modal-body-scroll -->
+
+      <!-- Footer -->
+      <div class="modal-footer">
+        <span style="font-size:12px;color:var(--text-muted)">
+          <span style="color:var(--primary)">*</span> は必須項目
+        </span>
+        <div class="modal-footer-right">
+          <button type="button" class="btn btn-secondary btn-lg" onclick="closeAgentModal()">キャンセル</button>
+          <button type="submit" class="btn btn-primary btn-lg" id="agentSubmitBtn">
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            保存する
+          </button>
         </div>
-      </form>
+      </div>
+
+    </form>
+  </div><!-- /agent-modal-wrap -->
+</div><!-- /agentModal -->
+
+<!-- ===== Confirm Modal ===== -->
+<div id="confirmModal" class="confirm-modal-overlay">
+  <div class="confirm-modal">
+    <div class="confirm-modal-icon" id="confirmIcon">
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    </div>
+    <h3 id="confirmTitle">確認</h3>
+    <p id="confirmMessage">この操作を実行しますか？</p>
+    <div class="confirm-modal-actions">
+      <button class="btn btn-secondary" onclick="closeConfirmModal()">キャンセル</button>
+      <button class="btn btn-primary" id="confirmOkBtn" onclick="confirmOk()">実行する</button>
     </div>
   </div>
 </div>
 
 <script>
 const RANKS_INFO = <?= json_encode($ranks, JSON_UNESCAPED_UNICODE) ?>;
+let _confirmCallback = null;
+let _activeTab = 'tab-info';
 
+/* ── Tab switching ──────────────────────────────────────── */
+function switchTab(tabId, el) {
+  document.querySelectorAll('.modal-tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.modal-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(tabId).classList.add('active');
+  el.classList.add('active');
+  _activeTab = tabId;
+}
+
+/* ── Filter by rank ─────────────────────────────────────── */
 function filterByRank(rank) {
   location.href = 'index.php?page=agents&rank=' + rank;
 }
 
+/* ── Open modal ─────────────────────────────────────────── */
 function openAgentModal(agent = null) {
+  const modal = document.getElementById('agentModal');
   document.getElementById('agentModalTitle').textContent = agent ? '代理店編集' : '代理店登録';
-  document.getElementById('agentId').value       = agent?.id ?? '';
-  document.getElementById('agentName').value     = agent?.name ?? '';
-  document.getElementById('agentCompany').value  = agent?.company ?? '';
-  document.getElementById('agentEmail').value    = agent?.email ?? '';
-  document.getElementById('agentPhone').value    = agent?.phone ?? '';
-  document.getElementById('agentRank').value     = agent?.rank ?? 'L1';
-  document.getElementById('agentParentId').value = agent?.parent_agent_id ?? '';
-  document.getElementById('agentMemo').value     = agent?.memo ?? '';
-  document.querySelector('#agentForm [name="_csrf"]').value = CSRF;
+
+  // Reset to first tab
+  switchTab('tab-info', document.querySelectorAll('.modal-tab')[0]);
+
+  // Basic info
+  document.getElementById('agentId').value          = agent?.id ?? '';
+  document.getElementById('agentName').value        = agent?.name ?? '';
+  document.getElementById('agentNameKana').value    = agent?.name_kana ?? '';
+  document.getElementById('agentCompany').value     = agent?.company ?? '';
+  document.getElementById('agentCorpNum').value     = agent?.corporation_number ?? '';
+  document.getElementById('agentRepName').value     = agent?.representative_name ?? '';
+  document.getElementById('agentRepKana').value     = agent?.representative_kana ?? '';
+  document.getElementById('agentEmail').value       = agent?.email ?? '';
+  document.getElementById('agentPhone').value       = agent?.phone ?? '';
+  document.getElementById('agentZip').value         = agent?.zip_code ?? '';
+  document.getElementById('agentAddress').value     = agent?.address ?? '';
+  document.getElementById('agentIndustry').value    = agent?.industry ?? '';
+  document.getElementById('agentWebsite').value     = agent?.website ?? '';
+
+  // Business type
+  const bt = agent?.business_type ?? 'corporation';
+  document.querySelectorAll('[name="business_type"]').forEach(r => { r.checked = (r.value === bt); });
+  updateCorpNumVisibility();
+
+  // Contract
+  document.getElementById('agentRank').value        = agent?.rank ?? 'L1';
+  document.getElementById('agentParentId').value    = agent?.parent_agent_id ?? '';
+  document.getElementById('agentStatus').value      = agent?.status ?? 'active';
+
+  // Contact person
+  document.getElementById('agentContactName').value  = agent?.contact_name ?? '';
+  document.getElementById('agentContactKana').value  = agent?.contact_kana ?? '';
+  document.getElementById('agentContactPhone').value = agent?.contact_phone ?? '';
+  document.getElementById('agentContactEmail').value = agent?.contact_email ?? '';
+
+  // Memo
+  document.getElementById('agentMemo').value        = agent?.memo ?? '';
+
+  const csrfEl = document.querySelector('#agentForm [name="_csrf"]');
+  if (csrfEl) csrfEl.value = (typeof CSRF !== 'undefined') ? CSRF : '';
+
   updateRankInfo();
-  document.getElementById('agentModal').style.display = 'flex';
+  modal.classList.add('is-open');
+  setTimeout(() => document.getElementById('agentName').focus(), 100);
 }
 
 function closeAgentModal() {
-  document.getElementById('agentModal').style.display = 'none';
+  document.getElementById('agentModal').classList.remove('is-open');
 }
 
+/* ── Business type toggle ───────────────────────────────── */
+function updateCorpNumVisibility() {
+  const bt = document.querySelector('[name="business_type"]:checked')?.value;
+  const grp = document.getElementById('corpNumGroup');
+  if (grp) grp.style.display = (bt === 'individual') ? 'none' : '';
+}
+document.querySelectorAll('[name="business_type"]').forEach(r => {
+  r.addEventListener('change', updateCorpNumVisibility);
+});
+
+/* ── Rank info panel ────────────────────────────────────── */
 function updateRankInfo() {
   const rank = document.getElementById('agentRank').value;
   const r = RANKS_INFO[rank];
   if (!r) return;
   document.getElementById('rankInfoContent').innerHTML =
-    `加盟金: <strong>¥${r.admission_fee.toLocaleString()}</strong> ／ ` +
-    `月額費用: <strong>¥${r.monthly_fee.toLocaleString()}</strong> ／ ` +
-    `端末販売報酬: <strong>¥${r.terminal_reward.toLocaleString()}</strong> ／ ` +
-    `継続報酬: <strong>${r.commission_rate}%</strong> ／ ` +
+    `加盟金: <strong>¥${Number(r.admission_fee).toLocaleString()}</strong>　` +
+    `月額費用: <strong>¥${Number(r.monthly_fee).toLocaleString()}</strong>　` +
+    `端末販売報酬: <strong>¥${Number(r.terminal_reward).toLocaleString()}</strong><br>` +
+    `継続報酬: <strong>${r.commission_rate}%</strong>　` +
     `紹介報酬: <strong>${r.referral_rate}%</strong>`;
 }
 
+/* ── Submit ──────────────────────────────────────────────── */
 async function submitAgent(e) {
   e.preventDefault();
-  const form = e.target;
-  const data = Object.fromEntries(new FormData(form));
-  const res  = await postJson('index.php?page=agent-save', data);
-  if (res.success) {
-    showToast(res.message, 'success');
-    closeAgentModal();
-    setTimeout(() => location.reload(), 800);
-  } else {
-    showToast(res.message ?? 'エラーが発生しました。', 'error');
+  const btn = document.getElementById('agentSubmitBtn');
+  btn.disabled = true;
+  btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="animation:spin .7s linear infinite"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg> 保存中…`;
+
+  try {
+    const data = Object.fromEntries(new FormData(e.target));
+    const res  = await postJson('index.php?page=agent-save', data);
+    if (res.success) {
+      showToast(res.message ?? '保存しました', 'success');
+      closeAgentModal();
+      setTimeout(() => location.reload(), 800);
+    } else {
+      showToast(res.message ?? 'エラーが発生しました。', 'error');
+    }
+  } catch(err) {
+    showToast('通信エラーが発生しました', 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> 保存する`;
   }
 }
 
-// Close modal on overlay click
-document.getElementById('agentModal').addEventListener('click', e => {
-  if (e.target === e.currentTarget) closeAgentModal();
+/* ── Confirm modal ───────────────────────────────────────── */
+function showConfirm({ title, message, okLabel = '実行する', okClass = 'btn-danger', type = 'warning', onOk }) {
+  document.getElementById('confirmTitle').textContent   = title;
+  document.getElementById('confirmMessage').textContent = message;
+  const btn = document.getElementById('confirmOkBtn');
+  btn.textContent = okLabel;
+  btn.className = `btn ${okClass}`;
+  document.getElementById('confirmIcon').className = `confirm-modal-icon ${type}`;
+  _confirmCallback = onOk;
+  document.getElementById('confirmModal').classList.add('open');
+}
+function closeConfirmModal() {
+  document.getElementById('confirmModal').classList.remove('open');
+  _confirmCallback = null;
+}
+function confirmOk() {
+  closeConfirmModal();
+  if (typeof _confirmCallback === 'function') _confirmCallback();
+}
+document.getElementById('confirmModal').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeConfirmModal();
 });
 
-// Initialize rank info
+/* ── Init ────────────────────────────────────────────────── */
 updateRankInfo();
+updateCorpNumVisibility();
+
+/* spin keyframe (for loading button) */
+const _ss = document.createElement('style');
+_ss.textContent = '@keyframes spin{to{transform:rotate(360deg)}}';
+document.head.appendChild(_ss);
 </script>
