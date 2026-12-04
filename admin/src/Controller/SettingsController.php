@@ -17,6 +17,18 @@ class SettingsController
         $rates     = RateService::fetchRates($supported);
         $markup    = (float)($this->getSetting('rate_markup_percent') ?? 1.0);
 
+        // Cache fetched rates to the `rates` table for use by pay.php and API
+        $upsert = $this->db->prepare(
+            "INSERT INTO rates (currency, rate_jpy, source, fetched_at)
+             VALUES (?, ?, 'avg', NOW())
+             ON DUPLICATE KEY UPDATE rate_jpy=VALUES(rate_jpy), source='avg', fetched_at=NOW()"
+        );
+        foreach ($rates as $currency => $info) {
+            if ($info['avg'] > 0) {
+                $upsert->execute([$currency, (string)$info['avg']]);
+            }
+        }
+
         ob_start();
         require BASE_DIR . '/src/View/rates.php';
         $pageBody   = ob_get_clean();

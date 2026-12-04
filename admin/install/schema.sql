@@ -395,6 +395,17 @@ INSERT IGNORE INTO `settings` (`key`, `value`) VALUES
   ('notify_new_merchant',    '1');
 
 -- ─────────────────────────────────────────────
+-- Cached exchange rates (refreshed by admin rate page / cron)
+-- ─────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS `rates` (
+  `currency`   VARCHAR(20)      NOT NULL PRIMARY KEY,
+  `rate_jpy`   DECIMAL(18,4)    NOT NULL,
+  `source`     VARCHAR(50)      NULL COMMENT 'CoinGecko, Binance, Kraken, avg',
+  `fetched_at` DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX `idx_fetched_at` (`fetched_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ─────────────────────────────────────────────
 -- APK release history (POS terminal app distribution)
 -- ─────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS `apk_releases` (
@@ -408,6 +419,20 @@ CREATE TABLE IF NOT EXISTS `apk_releases` (
   `uploaded_at` DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (`uploaded_by`) REFERENCES `admins`(`id`) ON DELETE SET NULL,
   INDEX `idx_uploaded_at` (`uploaded_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ─────────────────────────────────────────────
+-- Merchant portal password reset tokens
+-- ─────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS `merchant_password_resets` (
+  `id`         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `email`      VARCHAR(255) NOT NULL,
+  `token`      VARCHAR(100) NOT NULL,
+  `created_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `used_at`    DATETIME     NULL,
+  INDEX `idx_token`      (`token`),
+  INDEX `idx_email`      (`email`),
+  INDEX `idx_created_at` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 SET FOREIGN_KEY_CHECKS = 1;
