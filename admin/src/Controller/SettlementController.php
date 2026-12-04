@@ -41,8 +41,8 @@ class SettlementController
         $ym         = $_GET['ym']         ?? '';
         $dateFrom   = $_GET['date_from']  ?? '';
         $dateTo     = $_GET['date_to']    ?? '';
-        $amountMin  = $_GET['amount_min'] !== '' ? (int)$_GET['amount_min'] : null;
-        $amountMax  = $_GET['amount_max'] !== '' ? (int)$_GET['amount_max'] : null;
+        $amountMin  = (($_GET['amount_min'] ?? '') !== '') ? (int)$_GET['amount_min'] : null;
+        $amountMax  = (($_GET['amount_max'] ?? '') !== '') ? (int)$_GET['amount_max'] : null;
         $merchantId = (int)($_GET['merchant_id'] ?? 0);
         $page       = max(1, (int)($_GET['p'] ?? 1));
         $limit      = 25;
