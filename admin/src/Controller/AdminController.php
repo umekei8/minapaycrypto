@@ -242,9 +242,11 @@ class AdminController
             exit;
         }
 
-        // Record in settings as migration history
-        $entry = date('Y-m-d H:i:s') . ' by admin#' . Auth::id() . ' (' . count($statements) . ' statements)';
-        $existing = $this->getSetting('migration_history') ?? '';
+        // Record in settings as migration history (include preset key when provided)
+        $presetKey = trim($_POST['preset_key'] ?? '');
+        $keyPart   = $presetKey ? " [{$presetKey}]" : '';
+        $entry     = date('Y-m-d H:i:s') . ' by admin#' . Auth::id() . $keyPart . ' (' . count($statements) . ' statements)';
+        $existing  = $this->getSetting('migration_history') ?? '';
         $newHistory = $entry . "\n" . $existing;
         $this->db->prepare("INSERT INTO settings (`key`,`value`) VALUES ('migration_history',?) ON DUPLICATE KEY UPDATE `value`=?")
             ->execute([$newHistory, $newHistory]);

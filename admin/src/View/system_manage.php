@@ -156,12 +156,31 @@ SQL,
     ],
 ];
 
-// Determine which presets have already been executed by parsing the history log
+// Determine which presets have already been executed.
+// Primary check: query the DB for tables/columns that each preset creates.
+// Fallback: check migration_history string for preset key (for history-based approach).
 $executedPresets = [];
-if (!empty($history)) {
-    foreach (array_keys($SQL_PRESETS) as $key) {
-        // Check if preset key appears in any history line
-        if (str_contains($history, $key)) {
+
+// Map each preset key to a SQL check that returns 1 row if already applied
+$PRESET_CHECKS = [
+    'migrate_v2'    => "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'merchants'",
+    'migrate_v3'    => "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'merchant_wallets' AND COLUMN_NAME = 'is_default'",
+    'migrate_v4'    => "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'agents'",
+    'migrate_v5'    => "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'settlement_invoices'",
+    'admins_status' => "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'admins' AND COLUMN_NAME = 'status'",
+    'migrate_v6'    => "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'agents' AND COLUMN_NAME = 'code'",
+];
+
+$db = Database::getInstance();
+foreach ($PRESET_CHECKS as $key => $checkSql) {
+    try {
+        $count = (int)$db->query($checkSql)->fetchColumn();
+        if ($count > 0) {
+            $executedPresets[$key] = true;
+        }
+    } catch (\Throwable $e) {
+        // If check fails, fall back to history string
+        if (!empty($history) && str_contains($history, $key)) {
             $executedPresets[$key] = true;
         }
     }
@@ -601,6 +620,7 @@ $csrf = Auth::csrfToken();
              <?php if (!$done): ?>
              data-sql="<?= htmlspecialchars($preset['sql']) ?>"
              data-label="<?= htmlspecialchars($preset['label']) ?>"
+             data-key="<?= htmlspecialchars($key) ?>"
              <?php endif; ?>>
           <div class="preset-row-info">
             <div class="preset-row-name"><?= htmlspecialchars($preset['label']) ?></div>
@@ -694,13 +714,14 @@ $csrf = Auth::csrfToken();
 
   // ── SQL runner ───────────────────────────────────────────────
   // reloadAfter=true only when this is the final call in a sequence
-  async function runSql(sql, label, reloadAfter = true) {
+  async function runSql(sql, label, reloadAfter = true, presetKey = '') {
     const log = document.getElementById('migrateLog');
     log.textContent = `[${label}] 実行中…`;
     log.style.display = 'block';
     const fd = new FormData();
     fd.append('_csrf', csrf);
     fd.append('sql', sql);
+    if (presetKey) fd.append('preset_key', presetKey);
     try {
       const r = await fetch('index.php?page=db-migrate-run', { method: 'POST', body: fd });
       const j = await r.json();
@@ -738,7 +759,7 @@ $csrf = Auth::csrfToken();
         const row = pendingRows[i];
         const isLast = (i === pendingRows.length - 1);
         // Pass reloadAfter=false for all but last; last one reloads
-        const ok = await runSql(row.dataset.sql, row.dataset.label, isLast);
+        const ok = await runSql(row.dataset.sql, row.dataset.label, isLast, row.dataset.key);
         if (!ok) { allOk = false; break; }
       }
 
