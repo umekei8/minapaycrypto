@@ -23,4 +23,13 @@ class Database
         }
         return self::$instance;
     }
+
+    /**
+     * Alias for getInstance() — returns the PDO connection directly.
+     * Provided for compatibility with merchant portal controllers.
+     */
+    public static function getConnection(): PDO
+    {
+        return self::getInstance();
+    }
 }

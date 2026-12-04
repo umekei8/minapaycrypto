@@ -501,6 +501,21 @@ class MerchantController
             'contract_end'        => $_POST['contract_end'] ?: null,
             'memo'                => trim($_POST['memo'] ?? ''),
         ];
+
+        // Portal password: only update when provided
+        $portalPw        = $_POST['portal_password'] ?? '';
+        $portalPwConfirm = $_POST['portal_password_confirm'] ?? '';
+        if ($portalPw !== '') {
+            if (strlen($portalPw) < 8) {
+                return ['error' => 'ポータルパスワードは8文字以上にしてください。'];
+            }
+            if ($portalPw !== $portalPwConfirm) {
+                return ['error' => 'ポータルパスワードが一致しません。'];
+            }
+            $fields['portal_password'] = password_hash($portalPw, PASSWORD_BCRYPT);
+        }
+
+        return $fields;
     }
 
     private function generateCode(): string

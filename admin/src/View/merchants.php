@@ -255,6 +255,9 @@ $currentStatus = $status ?: 'all';
           <button type="button" class="tab-btn"
                   data-tab-group="form" data-tab="memo"
                   onclick="switchTab('form','memo')">メモ</button>
+          <button type="button" class="tab-btn"
+                  data-tab-group="form" data-tab="portal"
+                  onclick="switchTab('form','portal')">ポータルPW</button>
         </div>
 
         <!-- 加盟店情報 -->
@@ -342,6 +345,27 @@ $currentStatus = $status ?: 'all';
           </div>
         </div>
 
+        <!-- Portal password -->
+        <div class="tab-pane" data-tabpane-group="form" data-pane="portal">
+          <p style="font-size:13px;color:#6c757d;margin-bottom:16px;">
+            加盟店ポータルのログインパスワードを設定します。空欄のままにすると変更されません。
+          </p>
+          <div class="form-row">
+            <div class="form-group">
+              <label>新しいパスワード</label>
+              <input type="password" name="portal_password" id="fm-portal-pw" placeholder="8文字以上">
+              <div class="form-hint">入力した場合のみ更新されます</div>
+            </div>
+            <div class="form-group">
+              <label>確認用パスワード</label>
+              <input type="password" id="fm-portal-pw-confirm" placeholder="再入力">
+            </div>
+          </div>
+          <div id="portal-pw-warning" style="display:none;padding:10px 14px;background:#fff3cd;color:#856404;border-radius:6px;font-size:13px;margin-top:4px;">
+            パスワードが一致しません。
+          </div>
+        </div>
+
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" onclick="closeMerchantModal()">キャンセル</button>
           <button type="submit" class="btn btn-primary">保存する</button>
@@ -381,6 +405,9 @@ function openEditModal(m) {
   document.getElementById('fm-contract-start').value = m.contract_start ?? '';
   document.getElementById('fm-contract-end').value   = m.contract_end ?? '';
   document.getElementById('fm-memo').value         = m.memo ?? '';
+  document.getElementById('fm-portal-pw').value        = '';
+  document.getElementById('fm-portal-pw-confirm').value = '';
+  document.getElementById('portal-pw-warning').style.display = 'none';
   document.getElementById('merchant-modal').hidden = false;
 }
 
@@ -388,11 +415,26 @@ function closeMerchantModal() {
   document.getElementById('merchant-modal').hidden = true;
 }
 
+// Portal password match check
+document.getElementById('fm-portal-pw-confirm').addEventListener('input', function() {
+  const pw  = document.getElementById('fm-portal-pw').value;
+  const warn = document.getElementById('portal-pw-warning');
+  warn.style.display = (this.value && pw !== this.value) ? 'block' : 'none';
+});
+
 document.getElementById('merchant-form').addEventListener('submit', async e => {
   e.preventDefault();
+  const pw      = document.getElementById('fm-portal-pw').value;
+  const pwConf  = document.getElementById('fm-portal-pw-confirm').value;
+  if (pw && pw !== pwConf) {
+    showToast('ポータルパスワードが一致しません', 'error');
+    return;
+  }
   const btn = e.target.querySelector('[type=submit]');
   btn.disabled = true; btn.textContent = '保存中…';
-  const data = new URLSearchParams(new FormData(e.target));
+  const formData = new FormData(e.target);
+  if (pwConf) formData.set('portal_password_confirm', pwConf);
+  const data = new URLSearchParams(formData);
   try {
     const res = await fetch('index.php?page=merchant-save', {method:'POST', body:data});
     const json = await res.json();
