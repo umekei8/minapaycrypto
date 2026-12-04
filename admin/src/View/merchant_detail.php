@@ -608,7 +608,7 @@ $si = $statusLabels[$merchant['status']] ?? ['label'=>$merchant['status'],'class
 <script>
 const CSRF_TOKEN = document.querySelector('meta[name=csrf]')?.content ?? '';
 
-// ── 審査ステータス変更
+// ── Review status change ───────────────────────────────────────────────────
 function changeStatus(status) {
   const titles = {
     reviewing: '審査中に変更',
@@ -646,7 +646,7 @@ document.getElementById('review-form').addEventListener('submit', async e => {
   }
 });
 
-// ── ウォレット
+// ── Wallet ─────────────────────────────────────────────────────────────────
 function openWalletModal() { document.getElementById('wallet-modal').hidden = false; }
 
 document.getElementById('wallet-form').addEventListener('submit', async e => {
@@ -662,7 +662,7 @@ document.getElementById('wallet-form').addEventListener('submit', async e => {
   } finally { btn.disabled = false; }
 });
 
-// ── 端末
+// ── Device ─────────────────────────────────────────────────────────────────
 function openDeviceModal(d) {
   const modal = document.getElementById('device-modal');
   document.getElementById('device-modal-title').textContent = d ? '端末編集' : '端末 追加';
@@ -696,7 +696,7 @@ document.getElementById('device-form').addEventListener('submit', async e => {
   } finally { btn.disabled = false; }
 });
 
-// ── 編集モーダル（情報タブ / 契約タブ）
+// ── Edit modal (info tab / contract tab) ───────────────────────────────────
 function openEditModal(m, tab) {
   const modal  = document.getElementById('edit-modal');
   const isInfo = !tab || tab === 'info';
@@ -705,7 +705,7 @@ function openEditModal(m, tab) {
     isInfo ? '加盟店情報を編集' : '契約条件を編集';
   document.getElementById('edit-tab-input').value = tab || 'info';
 
-  // セクション切替
+  // Toggle between info and contract sections
   document.getElementById('edit-section-info').style.display     = isInfo ? '' : 'none';
   document.getElementById('edit-section-contract').style.display = isInfo ? 'none' : '';
 
@@ -749,7 +749,7 @@ document.getElementById('edit-form').addEventListener('submit', async e => {
   } finally { btn.disabled = false; }
 });
 
-// ── 加盟店削除
+// ── Delete merchant ────────────────────────────────────────────────────────
 async function deleteMerchant(id) {
   if (!confirm('この加盟店を削除しますか？\n\n※ 関連する決済履歴も含めて削除されます。この操作は取り消せません。')) return;
   const data = new URLSearchParams({_csrf: CSRF_TOKEN, id});

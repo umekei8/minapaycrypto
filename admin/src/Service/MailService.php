@@ -8,7 +8,7 @@ declare(strict_types=1);
  * Settings are read from the `settings` table (smtp_* keys).
  *
  * Usage:
- *   MailService::send('to@example.com', '件名', '<p>本文</p>');
+ *   MailService::send('to@example.com', 'Subject', '<p>Body</p>');
  */
 class MailService
 {

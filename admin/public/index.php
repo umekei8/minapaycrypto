@@ -222,7 +222,7 @@ switch ($page) {
         (new AgentController())->calcMonthlyCommissions();
         break;
 
-    // Settlement (精算管理)
+    // Settlement management
     case 'settlement':
         $action = $_GET['action'] ?? '';
         if ($action === 'detail') {
