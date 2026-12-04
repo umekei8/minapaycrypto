@@ -79,13 +79,34 @@ class PaymentController
         header('Content-Type: application/json');
         $id = (int)($_GET['id'] ?? 0);
         $st = $this->db->prepare(
-            "SELECT p.*, m.name AS merchant_name FROM payments p
+            "SELECT p.*,
+                    m.name AS merchant_name,
+                    m.code AS merchant_code
+             FROM payments p
              LEFT JOIN merchants m ON m.id = p.merchant_id
-             WHERE p.id=?"
+             WHERE p.id = ?"
         );
         $st->execute([$id]);
-        $payment = $st->fetch();
-        echo json_encode($payment ?: ['error' => 'Not found']);
+        $payment = $st->fetch(\PDO::FETCH_ASSOC);
+        if (!$payment) {
+            http_response_code(404);
+            echo json_encode(['error' => 'Not found']);
+            return;
+        }
+
+        // Compute fee and merchant amount if not stored (legacy rows)
+        if (empty($payment['fee_jpy']) && !empty($payment['amount_jpy'])) {
+            $feePercent = 0.0;
+            try {
+                $st2 = $this->db->prepare("SELECT value FROM settings WHERE `key`='fee_percent' LIMIT 1");
+                $st2->execute();
+                $feePercent = (float)($st2->fetchColumn() ?: 0);
+            } catch (\Throwable $e) {}
+            $payment['fee_jpy']            = (int)round($payment['amount_jpy'] * $feePercent / 100);
+            $payment['merchant_amount_jpy'] = $payment['amount_jpy'] - $payment['fee_jpy'];
+        }
+
+        echo json_encode($payment);
     }
 
     private function buildWhere(

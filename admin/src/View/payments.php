@@ -91,12 +91,13 @@ $csvParams = http_build_query([
             <th>ステータス</th>
             <th>Txハッシュ</th>
             <th>日時</th>
+            <th></th>
           </tr>
         </thead>
         <tbody>
         <?php if (empty($payments)): ?>
           <tr>
-            <td colspan="8" class="text-center text-muted" style="padding:40px">
+            <td colspan="9" class="text-center text-muted" style="padding:40px">
               該当する決済がありません
             </td>
           </tr>
@@ -110,7 +111,7 @@ $csvParams = http_build_query([
             <td><code style="font-size:11px"><?= htmlspecialchars($p['payment_code']) ?></code></td>
             <td>
               <?php if ($p['merchant_name']): ?>
-              <a href="?page=merchants&action=detail&id=<?= $p['merchant_id'] ?>" style="color:inherit">
+              <a href="?page=merchant-detail&id=<?= $p['merchant_id'] ?>" style="color:inherit">
                 <?= htmlspecialchars($p['merchant_name']) ?>
               </a>
               <?php else: ?>
@@ -138,6 +139,9 @@ $csvParams = http_build_query([
               <?php endif; ?>
             </td>
             <td style="white-space:nowrap"><?= date('m/d H:i', strtotime($p['created_at'])) ?></td>
+            <td>
+              <button class="btn btn-outline btn-sm" onclick="showPaymentDetail(<?= $p['id'] ?>)">詳細</button>
+            </td>
           </tr>
           <?php endforeach; ?>
         <?php endif; ?>
@@ -146,6 +150,102 @@ $csvParams = http_build_query([
     </div>
   </div>
 </div>
+
+<!-- Payment detail modal -->
+<div id="paymentDetailModal" style="display:none;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.45);align-items:center;justify-content:center">
+  <div style="background:var(--bg-card,#fff);border-radius:12px;width:min(640px,96vw);max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:20px 24px;border-bottom:1px solid var(--border,#e5e7eb)">
+      <h3 style="margin:0;font-size:17px">決済詳細</h3>
+      <button onclick="closePaymentDetail()" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--text-muted,#6b7280)">✕</button>
+    </div>
+    <div id="paymentDetailBody" style="padding:24px">
+      <div style="text-align:center;padding:32px;color:var(--text-muted,#6b7280)">読み込み中…</div>
+    </div>
+  </div>
+</div>
+
+<script>
+function showPaymentDetail(id) {
+  const modal = document.getElementById('paymentDetailModal');
+  const body  = document.getElementById('paymentDetailBody');
+  modal.style.display = 'flex';
+  body.innerHTML = '<div style="text-align:center;padding:32px;color:#6b7280">読み込み中…</div>';
+
+  fetch('index.php?page=payment-detail&id=' + id)
+    .then(r => r.json())
+    .then(p => {
+      if (p.error) { body.innerHTML = '<p style="color:red">' + p.error + '</p>'; return; }
+
+      const statusMap = {pending:'待機中', confirmed:'確認済', expired:'期限切れ', failed:'失敗'};
+      const status = statusMap[p.status] || p.status;
+      const fmtJpy = v => '¥' + Number(v||0).toLocaleString();
+      const fmtDate = s => s ? s.replace('T',' ').substring(0,16) : '—';
+
+      const txLink = buildTxLink(p.currency, p.tx_hash);
+
+      body.innerHTML = `
+        <dl style="display:grid;grid-template-columns:140px 1fr;gap:10px 16px;font-size:14px">
+          <dt style="color:#6b7280">決済コード</dt>
+          <dd><code>${esc(p.payment_code)}</code></dd>
+          <dt style="color:#6b7280">加盟店</dt>
+          <dd>${esc(p.merchant_name||'—')}</dd>
+          <dt style="color:#6b7280">通貨</dt>
+          <dd><strong>${esc(p.currency)}</strong></dd>
+          <dt style="color:#6b7280">暗号通貨額</dt>
+          <dd>${parseFloat(p.amount_crypto||0).toFixed(6)} ${esc(p.currency)}</dd>
+          <dt style="color:#6b7280">JPY換算</dt>
+          <dd><strong>${fmtJpy(p.amount_jpy)}</strong></dd>
+          <dt style="color:#6b7280">手数料 (JPY)</dt>
+          <dd>${fmtJpy(p.fee_jpy)}</dd>
+          <dt style="color:#6b7280">加盟店受取 (JPY)</dt>
+          <dd>${fmtJpy(p.merchant_amount_jpy)}</dd>
+          <dt style="color:#6b7280">ステータス</dt>
+          <dd>${status}</dd>
+          <dt style="color:#6b7280">ウォレットアドレス</dt>
+          <dd style="word-break:break-all"><code style="font-size:11px">${esc(p.receiving_address||'—')}</code></dd>
+          <dt style="color:#6b7280">Txハッシュ</dt>
+          <dd style="word-break:break-all">${txLink}</dd>
+          <dt style="color:#6b7280">作成日時</dt>
+          <dd>${fmtDate(p.created_at)}</dd>
+          <dt style="color:#6b7280">確認日時</dt>
+          <dd>${fmtDate(p.confirmed_at)}</dd>
+          <dt style="color:#6b7280">有効期限</dt>
+          <dd>${fmtDate(p.expires_at)}</dd>
+          ${p.origin === 'online' ? `<dt style="color:#6b7280">支払元</dt><dd>オンライン決済</dd>` : ''}
+        </dl>`;
+    })
+    .catch(e => { body.innerHTML = '<p style="color:red">エラー: ' + e.message + '</p>'; });
+}
+
+function buildTxLink(currency, hash) {
+  if (!hash) return '—';
+  const safe = esc(hash);
+  const short = hash.substring(0, 16) + '…';
+  const urls = {
+    BTC: 'https://mempool.space/tx/',
+    ETH: 'https://etherscan.io/tx/',
+    XRP: 'https://xrpscan.com/tx/',
+    SOL: 'https://solscan.io/tx/',
+    JPYC:'https://etherscan.io/tx/',
+  };
+  const base = urls[currency] || '';
+  if (!base) return `<code style="font-size:11px">${safe}</code>`;
+  return `<a href="${base}${safe}" target="_blank" style="font-size:11px">${short}</a>`;
+}
+
+function esc(s) {
+  if (!s) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function closePaymentDetail() {
+  document.getElementById('paymentDetailModal').style.display = 'none';
+}
+
+document.getElementById('paymentDetailModal').addEventListener('click', function(e) {
+  if (e.target === this) closePaymentDetail();
+});
+</script>
 
 <!-- Pagination -->
 <?php if ($totalPages > 1): ?>
