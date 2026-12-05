@@ -95,6 +95,7 @@ $nav = [
     ['page'=>'payments',   'icon'=>'payments',  'label'=>'決済管理'],
     ['page'=>'merchants',      'icon'=>'merchants', 'label'=>'加盟店管理'],
     ['page'=>'change-requests','icon'=>'merchants', 'label'=>'変更申請管理', 'badge'=>true],
+    ['page'=>'invoices',      'icon'=>'payments',  'label'=>'請求書管理'],
     ['page'=>'settlement', 'icon'=>'settlement','label'=>'精算管理'],
     ['page'=>'agents',     'icon'=>'agents',    'label'=>'代理店管理'],
     ['page'=>'rates',      'icon'=>'rates',     'label'=>'為替レート'],

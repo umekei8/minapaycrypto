@@ -304,6 +304,31 @@ switch ($page) {
         (new SettingsController())->smtpTest();
         break;
 
+    // ── Invoice management ────────────────────────────────────────────
+    case 'invoices':
+        (new InvoiceController())->index();
+        break;
+
+    case 'invoices-export':
+        (new InvoiceController())->exportCsv();
+        break;
+
+    case 'invoices-detail':
+        // AJAX: return one invoice as JSON
+        header('Content-Type: application/json');
+        $invId = (int)($_GET['id'] ?? 0);
+        if (!$invId) { http_response_code(400); echo json_encode(['error'=>'id required']); break; }
+        $db  = Database::getInstance();
+        $st  = $db->prepare(
+            "SELECT i.*, m.name AS merchant_name FROM merchant_invoices i
+             JOIN merchants m ON m.id = i.merchant_id WHERE i.id = ?"
+        );
+        $st->execute([$invId]);
+        $row = $st->fetch(\PDO::FETCH_ASSOC);
+        if (!$row) { http_response_code(404); echo json_encode(['error'=>'not found']); break; }
+        echo json_encode($row);
+        break;
+
     // ── Change requests ───────────────────────────────────────────────
     case 'change-requests-by-merchant':
         header('Content-Type: application/json');
