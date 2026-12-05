@@ -320,8 +320,9 @@ class AdminController
         $status['migration_history'] = array_values(array_slice($mlines, 0, 5));
 
         // Server info
-        $status['php_version'] = PHP_VERSION;
-        $status['server_time'] = date('Y-m-d H:i:s');
+        $status['php_version']  = PHP_VERSION;
+        $status['app_version']  = defined('APP_VERSION') ? APP_VERSION : 'unknown';
+        $status['server_time']  = date('Y-m-d H:i:s');
 
         echo json_encode($status);
     }

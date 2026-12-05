@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 define('BASE_DIR', dirname(__DIR__));
+define('APP_VERSION', '1.2.0');  // Incremented for system management redesign
 
 date_default_timezone_set('Asia/Tokyo');
 

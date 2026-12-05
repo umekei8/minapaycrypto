@@ -845,7 +845,7 @@ $deployLines = array_values(array_filter(explode("\n", $deployHistoryRaw)));
 
   <!-- Page heading -->
   <div class="sm-page-header">
-    <h1>システム管理</h1>
+    <h1>システム管理 <span style="font-size:14px;font-weight:600;color:var(--text-muted);letter-spacing:0;margin-left:8px;">v<?= APP_VERSION ?></span></h1>
     <p>システム状態の確認・DBマイグレーション・ZIPデプロイ・メンテナンスモード管理</p>
   </div>
 
@@ -865,9 +865,9 @@ $deployLines = array_values(array_filter(explode("\n", $deployHistoryRaw)));
     <!-- KPI row -->
     <div class="health-kpi-row">
       <div class="health-kpi ok">
-        <div class="health-kpi-label">DB接続</div>
-        <div class="health-kpi-value ok-text">✓ OK</div>
-        <div class="health-kpi-sub">MariaDB / MySQL</div>
+        <div class="health-kpi-label">アプリ バージョン</div>
+        <div class="health-kpi-value ok-text" style="font-size:18px;">v<?= APP_VERSION ?></div>
+        <div class="health-kpi-sub">DB接続 ✓ OK</div>
       </div>
       <div class="health-kpi <?= ($tablesOk === $tablesTotal) ? 'ok' : 'warn' ?>">
         <div class="health-kpi-label">テーブル</div>
