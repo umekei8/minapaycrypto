@@ -407,6 +407,10 @@ select.form-control-lg {
     <span class="badge" style="background:var(--bg);color:var(--text-secondary);font-size:12px;border:1px solid var(--border)"><?= number_format($totalCount) ?> 社</span>
   </div>
   <div style="display:flex;gap:8px">
+    <button class="btn btn-secondary btn-sm" onclick="openCalcModal()">
+      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+      月次継続報酬を計算
+    </button>
     <button class="btn btn-primary btn-sm" onclick="openAgentModal()">
       <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
       新規代理店登録
@@ -580,6 +584,7 @@ $csvAgentsQ = http_build_query([
       </div>
       <div class="modal-tab" onclick="switchTab('tab-contract', this)">契約条件</div>
       <div class="modal-tab" onclick="switchTab('tab-contact', this)">担当者</div>
+      <div class="modal-tab" onclick="switchTab('tab-bank', this)">振込先・LINE</div>
       <div class="modal-tab" onclick="switchTab('tab-memo', this)">メモ</div>
     </div>
 
@@ -749,7 +754,43 @@ $csvAgentsQ = http_build_query([
 
         </div><!-- /tab-contact -->
 
-        <!-- ── Tab 4: メモ ── -->
+        <!-- ── Tab 4: 振込先・LINE ── -->
+        <div class="modal-tab-pane" id="tab-bank">
+
+          <div class="form-section-label">LINE連絡先</div>
+
+          <div class="form-group-lg">
+            <label class="form-label-lg" for="agentLineId">LINE ID <span class="opt">(任意)</span></label>
+            <input type="text" name="line_id" id="agentLineId" class="form-control-lg" placeholder="@example">
+          </div>
+
+          <div class="form-section-label">振込先銀行口座</div>
+
+          <div class="form-grid-2">
+            <div class="form-group-lg">
+              <label class="form-label-lg" for="agentBankName">銀行名 <span class="opt">(任意)</span></label>
+              <input type="text" name="bank_name" id="agentBankName" class="form-control-lg" placeholder="〇〇銀行">
+            </div>
+            <div class="form-group-lg">
+              <label class="form-label-lg" for="agentBankBranch">支店名 <span class="opt">(任意)</span></label>
+              <input type="text" name="bank_branch" id="agentBankBranch" class="form-control-lg" placeholder="〇〇支店">
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group-lg">
+              <label class="form-label-lg" for="agentBankAccount">口座番号 <span class="opt">(任意)</span></label>
+              <input type="text" name="bank_account" id="agentBankAccount" class="form-control-lg" placeholder="1234567">
+            </div>
+            <div class="form-group-lg">
+              <label class="form-label-lg" for="agentBankHolder">口座名義 <span class="opt">(任意)</span></label>
+              <input type="text" name="bank_holder" id="agentBankHolder" class="form-control-lg" placeholder="ヤマダ タロウ">
+            </div>
+          </div>
+
+        </div><!-- /tab-bank -->
+
+        <!-- ── Tab 5: メモ ── -->
         <div class="modal-tab-pane" id="tab-memo">
           <div class="form-group-lg">
             <label class="form-label-lg" for="agentMemo">備考・メモ</label>
@@ -777,6 +818,37 @@ $csvAgentsQ = http_build_query([
     </form>
   </div><!-- /agent-modal-wrap -->
 </div><!-- /agentModal -->
+
+<!-- ===== Calc Commissions Modal ===== -->
+<div id="calcModal" class="modal-overlay" onclick="if(event.target===this)closeCalcModal()">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-header">
+      <h3>月次継続報酬を計算</h3>
+      <button class="modal-close" onclick="closeCalcModal()">×</button>
+    </div>
+    <div class="modal-body" style="padding:20px 24px">
+      <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;line-height:1.6">
+        指定した年月の確定済み決済を集計し、各代理店の継続報酬（<code>agent_monthly_commissions</code>）を計算・保存します。<br>
+        すでに同月のレコードが存在する場合は上書きされます。
+      </p>
+      <div class="form-grid-2" style="margin-bottom:4px">
+        <div class="form-group">
+          <label class="form-label">年 <span style="color:var(--red)">*</span></label>
+          <input type="number" id="calcYear" class="form-input" value="<?= date('Y') ?>" min="2020" max="2099">
+        </div>
+        <div class="form-group">
+          <label class="form-label">月 <span style="color:var(--red)">*</span></label>
+          <input type="number" id="calcMonth" class="form-input" value="<?= date('n') ?>" min="1" max="12">
+        </div>
+      </div>
+      <div id="calcResult" style="display:none;margin-top:12px;padding:10px 14px;border-radius:6px;font-size:13px"></div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px">
+        <button class="btn btn-secondary" onclick="closeCalcModal()">閉じる</button>
+        <button class="btn btn-primary" id="calcSubmitBtn" onclick="calcCommissions()">計算を実行する</button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <!-- ===== Confirm Modal ===== -->
 <div id="confirmModal" class="confirm-modal-overlay">
@@ -851,6 +923,13 @@ function openAgentModal(agent = null) {
   document.getElementById('agentContactPhone').value = agent?.contact_phone ?? '';
   document.getElementById('agentContactEmail').value = agent?.contact_email ?? '';
 
+  // Bank / LINE
+  document.getElementById('agentLineId').value      = agent?.line_id      ?? '';
+  document.getElementById('agentBankName').value    = agent?.bank_name    ?? '';
+  document.getElementById('agentBankBranch').value  = agent?.bank_branch  ?? '';
+  document.getElementById('agentBankAccount').value = agent?.bank_account ?? '';
+  document.getElementById('agentBankHolder').value  = agent?.bank_holder  ?? '';
+
   // Memo
   document.getElementById('agentMemo').value        = agent?.memo ?? '';
 
@@ -914,6 +993,51 @@ async function submitAgent(e) {
   }
 }
 
+/* ── Calc commissions modal ─────────────────────────────── */
+function openCalcModal() {
+  document.getElementById('calcResult').style.display = 'none';
+  document.getElementById('calcModal').classList.add('is-open');
+}
+function closeCalcModal() {
+  document.getElementById('calcModal').classList.remove('is-open');
+}
+async function calcCommissions() {
+  const year  = parseInt(document.getElementById('calcYear').value);
+  const month = parseInt(document.getElementById('calcMonth').value);
+  if (!year || !month || month < 1 || month > 12) {
+    showToast('年月を正しく入力してください', 'error'); return;
+  }
+  const btn = document.getElementById('calcSubmitBtn');
+  btn.disabled = true;
+  btn.textContent = '計算中…';
+  const resultEl = document.getElementById('calcResult');
+  resultEl.style.display = 'none';
+
+  try {
+    const res = await postJson('index.php?page=agent-calc-commissions', {
+      year, month, _csrf: CSRF
+    });
+    resultEl.style.display = 'block';
+    if (res.success) {
+      resultEl.style.background = 'var(--green-bg,#f0fdf4)';
+      resultEl.style.color      = 'var(--green,#16a34a)';
+      resultEl.style.border     = '1px solid var(--green-mid,#bbf7d0)';
+      resultEl.textContent = res.message ?? '計算が完了しました';
+      showToast(res.message ?? '計算が完了しました', 'success');
+    } else {
+      resultEl.style.background = 'var(--red-bg,#fef2f2)';
+      resultEl.style.color      = 'var(--red,#dc2626)';
+      resultEl.style.border     = '1px solid var(--red-mid,#fecaca)';
+      resultEl.textContent = res.message ?? 'エラーが発生しました';
+    }
+  } catch(err) {
+    showToast('通信エラーが発生しました', 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '計算を実行する';
+  }
+}
+
 /* ── Confirm modal ───────────────────────────────────────── */
 function showConfirm({ title, message, okLabel = '実行する', okClass = 'btn-danger', type = 'warning', onOk }) {
   document.getElementById('confirmTitle').textContent   = title;
@@ -940,6 +1064,14 @@ document.getElementById('confirmModal').addEventListener('click', e => {
 /* ── Init ────────────────────────────────────────────────── */
 updateRankInfo();
 updateCorpNumVisibility();
+
+<?php if ($editAgent): ?>
+// Auto-open edit modal when redirected from detail page with ?edit=<id>
+(function() {
+  const ag = <?= json_encode($editAgent, JSON_UNESCAPED_UNICODE) ?>;
+  openAgentModal(ag);
+})();
+<?php endif; ?>
 
 /* spin keyframe (for loading button) */
 const _ss = document.createElement('style');

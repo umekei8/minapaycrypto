@@ -280,6 +280,22 @@ $totalMerchantSales   = array_sum(array_column($merchants,        'total_jpy'));
       <span class="detail-info-label">登録日</span>
       <span class="detail-info-value"><?= htmlspecialchars($agent['created_at']) ?></span>
     </div>
+    <?php if (!empty($agent['line_id'])): ?>
+    <div class="detail-info-row">
+      <span class="detail-info-label">LINE ID</span>
+      <span class="detail-info-value"><?= htmlspecialchars($agent['line_id']) ?></span>
+    </div>
+    <?php endif; ?>
+    <?php if (!empty($agent['bank_name']) || !empty($agent['bank_account'])): ?>
+    <div class="detail-info-row">
+      <span class="detail-info-label">振込先</span>
+      <span class="detail-info-value" style="font-size:12.5px;line-height:1.7">
+        <?php if (!empty($agent['bank_name'])): ?><?= htmlspecialchars($agent['bank_name']) ?><?php if (!empty($agent['bank_branch'])): ?> <?= htmlspecialchars($agent['bank_branch']) ?><?php endif; ?><br><?php endif; ?>
+        <?php if (!empty($agent['bank_account'])): ?><?= htmlspecialchars($agent['bank_account']) ?><?php endif; ?>
+        <?php if (!empty($agent['bank_holder'])): ?> (<?= htmlspecialchars($agent['bank_holder']) ?>)<?php endif; ?>
+      </span>
+    </div>
+    <?php endif; ?>
     <?php if (!empty($agent['memo'])): ?>
     <div class="detail-info-row" style="flex-direction:column;gap:4px">
       <span class="detail-info-label">メモ</span>
@@ -662,9 +678,8 @@ async function toggleStatus(newStatus) {
 
 /* ── Open edit modal ────────────────────────────────────── */
 function openEditModal() {
-  // Delegate to the global openAgentModal function used in the list view
-  // by navigating back and opening the modal there
-  window.location.href = 'index.php?page=agents';
+  // Navigate to the agents list with edit=<id> so openAgentModal is triggered there
+  window.location.href = 'index.php?page=agents&edit=<?= (int)$agent['id'] ?>';
 }
 
 /* ── Terminal reward modal ──────────────────────────────── */

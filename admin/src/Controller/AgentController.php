@@ -147,6 +147,15 @@ class AgentController
         $totalPages = max(1, (int)ceil($totalCount / $limit));
         $ranks      = self::RANKS;
 
+        // If ?edit=<id> is set (redirected from detail page), pre-load agent data for modal
+        $editAgent = null;
+        $editId = (int)($_GET['edit'] ?? 0);
+        if ($editId > 0) {
+            $stEdit = $this->db->prepare("SELECT * FROM agents WHERE id=?");
+            $stEdit->execute([$editId]);
+            $editAgent = $stEdit->fetch() ?: null;
+        }
+
         ob_start();
         require BASE_DIR . '/src/View/agents.php';
         $pageBody    = ob_get_clean();
@@ -258,6 +267,12 @@ class AgentController
             'rank'            => $rank,
             'parent_agent_id' => $parentId,
             'memo'            => trim($_POST['memo'] ?? ''),
+            // Additional fields added via migrate_v5
+            'line_id'         => trim($_POST['line_id']     ?? '') ?: null,
+            'bank_name'       => trim($_POST['bank_name']   ?? '') ?: null,
+            'bank_branch'     => trim($_POST['bank_branch'] ?? '') ?: null,
+            'bank_account'    => trim($_POST['bank_account']?? '') ?: null,
+            'bank_holder'     => trim($_POST['bank_holder'] ?? '') ?: null,
         ];
 
         if ($id) {
