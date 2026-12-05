@@ -1,0 +1,15 @@
+Options -Indexes
+DirectoryIndex index.php
+
+# Security headers
+Header always set X-Content-Type-Options "nosniff"
+Header always set X-Frame-Options "SAMEORIGIN"
+Header always set X-XSS-Protection "1; mode=block"
+
+# Block direct access to PHP files outside index.php (optional)
+<FilesMatch "\.php$">
+  Deny from all
+</FilesMatch>
+<Files "index.php">
+  Allow from all
+</Files>
