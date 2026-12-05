@@ -250,6 +250,10 @@ switch ($page) {
         header('Content-Type: application/json');
         (new AgentController())->recordTerminalRewardHttp();
         break;
+    case 'agent-mark-reward-paid':
+        header('Content-Type: application/json');
+        (new AgentController())->markRewardPaid();
+        break;
 
     // Settlement management
     case 'settlement':

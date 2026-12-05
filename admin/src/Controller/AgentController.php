@@ -444,6 +444,61 @@ class AgentController
         echo json_encode(['success'=>true,'message'=>"{$ym} の継続報酬を {$count} 件計算しました。"]);
     }
 
+    // ── Mark reward as paid ──────────────────────────────────────────────────
+    // POST: type (commission|terminal|referral), id, _csrf
+    public function markRewardPaid(): void
+    {
+        Auth::requireSuperAdmin();
+        header('Content-Type: application/json');
+
+        if (($_POST['_csrf'] ?? '') !== ($_SESSION['csrf_token'] ?? '')) {
+            http_response_code(403); exit('CSRF error');
+        }
+
+        $type = $_POST['type'] ?? '';
+        $id   = (int)($_POST['id'] ?? 0);
+
+        $tableMap = [
+            'commission' => 'agent_monthly_commissions',
+            'terminal'   => 'agent_terminal_rewards',
+            'referral'   => 'agent_referral_rewards',
+        ];
+
+        if (!isset($tableMap[$type]) || $id <= 0) {
+            echo json_encode(['success' => false, 'message' => '不正なパラメーターです。']);
+            return;
+        }
+
+        $table = $tableMap[$type];
+        $st = $this->db->prepare("SELECT status FROM `$table` WHERE id=?");
+        $st->execute([$id]);
+        $row = $st->fetch();
+
+        if (!$row) {
+            echo json_encode(['success' => false, 'message' => '対象が見つかりません。']);
+            return;
+        }
+        if ($row['status'] === 'paid') {
+            echo json_encode(['success' => false, 'message' => '既に支払済みです。']);
+            return;
+        }
+        if ($row['status'] === 'cancelled') {
+            echo json_encode(['success' => false, 'message' => 'キャンセル済みのため変更できません。']);
+            return;
+        }
+
+        $this->db->prepare(
+            "UPDATE `$table` SET status='paid', paid_at=NOW() WHERE id=?"
+        )->execute([$id]);
+
+        $labels = [
+            'commission' => '継続報酬',
+            'terminal'   => '端末報酬',
+            'referral'   => '紹介報酬',
+        ];
+        echo json_encode(['success' => true, 'message' => $labels[$type] . ' を支払済みにしました。']);
+    }
+
     // ── Helpers ─────────────────────────────────────────────────────────────
     private function findOrAbort(int $id): array
     {

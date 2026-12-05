@@ -423,6 +423,7 @@ $totalMerchantSales   = array_sum(array_column($merchants,        'total_jpy'));
           <th>加盟店</th>
           <th style="text-align:right">報酬額</th>
           <th>ステータス</th>
+          <th style="text-align:center">操作</th>
         </tr>
       </thead>
       <tbody>
@@ -439,6 +440,13 @@ $totalMerchantSales   = array_sum(array_column($merchants,        'total_jpy'));
               $stLabel = ['paid'=>'支払済','pending'=>'保留中','cancelled'=>'キャンセル'][$sts] ?? $sts;
             ?>
             <span class="badge <?= $stCls ?>"><?= $stLabel ?></span>
+          </td>
+          <td style="text-align:center">
+            <?php if ($sts === 'pending'): ?>
+            <button class="btn btn-secondary btn-sm"
+                    onclick="markPaid('terminal', <?= (int)$r['id'] ?>)"
+                    title="支払済みにする">支払済にする</button>
+            <?php else: ?>—<?php endif; ?>
           </td>
         </tr>
         <?php endforeach; ?>
@@ -469,6 +477,7 @@ $totalMerchantSales   = array_sum(array_column($merchants,        'total_jpy'));
           <th style="text-align:right">報酬額</th>
           <th>料率</th>
           <th>ステータス</th>
+          <th style="text-align:center">操作</th>
         </tr>
       </thead>
       <tbody>
@@ -486,6 +495,13 @@ $totalMerchantSales   = array_sum(array_column($merchants,        'total_jpy'));
               $csLabel = ['paid'=>'支払済','pending'=>'保留中','cancelled'=>'キャンセル'][$cs] ?? $cs;
             ?>
             <span class="badge <?= $csCls ?>"><?= $csLabel ?></span>
+          </td>
+          <td style="text-align:center">
+            <?php if ($cs === 'pending'): ?>
+            <button class="btn btn-secondary btn-sm"
+                    onclick="markPaid('commission', <?= (int)$c['id'] ?>)"
+                    title="支払済みにする">支払済にする</button>
+            <?php else: ?>—<?php endif; ?>
           </td>
         </tr>
         <?php endforeach; ?>
@@ -510,6 +526,7 @@ $totalMerchantSales   = array_sum(array_column($merchants,        'total_jpy'));
           <th style="text-align:right">報酬額</th>
           <th>料率</th>
           <th>ステータス</th>
+          <th style="text-align:center">操作</th>
         </tr>
       </thead>
       <tbody>
@@ -531,6 +548,13 @@ $totalMerchantSales   = array_sum(array_column($merchants,        'total_jpy'));
               $rsLabel = ['paid'=>'支払済','pending'=>'保留中','cancelled'=>'キャンセル'][$rs] ?? $rs;
             ?>
             <span class="badge <?= $rsCls ?>"><?= $rsLabel ?></span>
+          </td>
+          <td style="text-align:center">
+            <?php if ($rs === 'pending'): ?>
+            <button class="btn btn-secondary btn-sm"
+                    onclick="markPaid('referral', <?= (int)$r['id'] ?>)"
+                    title="支払済みにする">支払済にする</button>
+            <?php else: ?>—<?php endif; ?>
           </td>
         </tr>
         <?php endforeach; ?>
@@ -646,6 +670,21 @@ function openEditModal() {
 /* ── Terminal reward modal ──────────────────────────────── */
 function openTerminalRewardModal() {
   document.getElementById('terminalRewardModal').classList.add('is-open');
+}
+
+/* ── Mark reward as paid ────────────────────────────────── */
+async function markPaid(type, id) {
+  const labels = { commission: '継続報酬', terminal: '端末報酬', referral: '紹介報酬' };
+  if (!confirm(`この${labels[type]}を支払済みにしますか？`)) return;
+  const res = await postJson('index.php?page=agent-mark-reward-paid', {
+    type, id, _csrf: CSRF
+  });
+  if (res.success) {
+    showToast(res.message ?? '更新しました', 'success');
+    setTimeout(() => location.reload(), 800);
+  } else {
+    showToast(res.message ?? 'エラーが発生しました。', 'error');
+  }
 }
 
 async function submitTerminalReward() {
