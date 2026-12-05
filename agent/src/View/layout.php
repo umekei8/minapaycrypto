@@ -11,8 +11,13 @@
   <!-- Sidebar -->
   <aside class="sidebar">
     <div class="sidebar-logo">
-      <div class="logo-text">MinaPay</div>
-      <div class="logo-sub">代理店ポータル</div>
+      <img src="/agent/assets/img/logo.svg" alt="MinaPay"
+           style="max-height:40px;width:auto;object-fit:contain"
+           onerror="this.style.display='none'">
+      <div>
+        <div class="logo-text">MinaPay</div>
+        <div class="logo-sub">代理店ポータル</div>
+      </div>
     </div>
     <div class="sidebar-merchant">
       <div class="m-code"><?= htmlspecialchars(AgentAuth::code()) ?></div>

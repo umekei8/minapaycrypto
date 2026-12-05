@@ -353,6 +353,11 @@ switch ($page) {
         (new ChangeRequestController())->reject();
         break;
 
+    // ── Manual / help ─────────────────────────────────────────────────
+    case 'manual':
+        (new ManualController())->index();
+        break;
+
     default:
         http_response_code(404);
         echo '<p>ページが見つかりません。</p>';

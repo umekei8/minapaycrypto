@@ -77,6 +77,7 @@ $icons = [
     'settlement' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>',
     'agents'     => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/><circle cx="20" cy="8" r="2"/><path d="M22 14c1 1 2 2.5 2 4"/></svg>',
     'mail'       => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>',
+    'manual'     => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>',
 ];
 
 // Build navigation — super admin sees extra items
@@ -102,6 +103,7 @@ $nav = [
     ['page'=>'analytics',  'icon'=>'analytics', 'label'=>'マーケティング分析'],
     ['page'=>'admins',     'icon'=>'admins',    'label'=>'担当者管理'],
     ['page'=>'settings',   'icon'=>'settings',  'label'=>'設定'],
+    ['page'=>'manual',     'icon'=>'manual',    'label'=>'マニュアル'],
 ];
 
 // DB migrate link only for super admin — appended below nav list
@@ -125,7 +127,7 @@ $nav = [
 <nav class="sidebar" id="sidebar">
   <!-- Logo -->
   <div class="sidebar-logo">
-    <img src="/assets/img/logo.png"
+    <img src="/assets/img/logo.svg"
          alt="みなペイ Crypto"
          id="sb-logo-img"
          style="max-height:64px;max-width:190px;width:auto;object-fit:contain;display:block"
@@ -216,7 +218,7 @@ $nav = [
       <?= $icons['menu'] ?>
     </button>
     <div class="topbar-logo">
-      <img src="/assets/img/logo.png" alt="みなペイ Crypto" style="height:36px;width:auto;object-fit:contain"
+      <img src="/assets/img/logo.svg" alt="みなペイ Crypto" style="height:36px;width:auto;object-fit:contain"
            onerror="this.style.display='none'">
     </div>
     <h1 class="page-title"><?= htmlspecialchars($pageTitle) ?></h1>

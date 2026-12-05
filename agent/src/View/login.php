@@ -10,6 +10,8 @@
 <div class="login-wrap">
   <div class="login-box">
     <div class="login-logo">
+      <img src="/agent/assets/img/logo.svg" alt="MinaPay Crypto"
+           onerror="this.style.display='none'">
       <div class="logo">MinaPay</div>
       <div class="sub">代理店ポータル</div>
     </div>
