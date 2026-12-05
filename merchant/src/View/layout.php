@@ -32,9 +32,24 @@
       <a href="/merchant/index.php?page=payment-links" class="nav-item <?= ($activePage ?? '') === 'payment-links' ? 'active' : '' ?>">
         <span class="nav-icon">🔗</span> 決済リンク
       </a>
+      <a href="/merchant/index.php?page=invoices" class="nav-item <?= ($activePage ?? '') === 'invoices' ? 'active' : '' ?>">
+        <span class="nav-icon">📄</span> 請求書
+      </a>
+      <a href="/merchant/index.php?page=embed" class="nav-item <?= ($activePage ?? '') === 'embed' ? 'active' : '' ?>">
+        <span class="nav-icon">🔧</span> HTMLタグ決済
+      </a>
+      <a href="/merchant/index.php?page=devices" class="nav-item <?= ($activePage ?? '') === 'devices' ? 'active' : '' ?>">
+        <span class="nav-icon">📱</span> 端末管理
+      </a>
+      <a href="/merchant/index.php?page=settlement" class="nav-item <?= ($activePage ?? '') === 'settlement' ? 'active' : '' ?>">
+        <span class="nav-icon">💰</span> 精算管理
+      </a>
       <div class="nav-section-label">アカウント</div>
       <a href="/merchant/index.php?page=profile" class="nav-item <?= ($activePage ?? '') === 'profile' ? 'active' : '' ?>">
         <span class="nav-icon">👤</span> プロフィール
+      </a>
+      <a href="/merchant/index.php?page=settings" class="nav-item <?= ($activePage ?? '') === 'settings' ? 'active' : '' ?>">
+        <span class="nav-icon">⚙️</span> 設定
       </a>
     </nav>
     <div class="sidebar-footer">

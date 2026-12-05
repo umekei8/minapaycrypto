@@ -42,6 +42,7 @@ $si = $statusLabels[$merchant['status']] ?? ['label'=>$merchant['status'],'class
   <button class="tab-btn" data-tab-group="detail" data-tab="device" onclick="switchTab('detail','device')">端末設定</button>
   <button class="tab-btn" data-tab-group="detail" data-tab="payments" onclick="switchTab('detail','payments')">決済履歴</button>
   <button class="tab-btn" data-tab-group="detail" data-tab="online" onclick="switchTab('detail','online');loadPaymentLinks()">オンライン決済</button>
+  <button class="tab-btn" data-tab-group="detail" data-tab="change-requests" onclick="switchTab('detail','change-requests');loadChangeRequests()">変更申請履歴</button>
 </div>
 
 <!-- ── 加盟店情報 ─────────────────────────────────── -->
@@ -286,6 +287,13 @@ $si = $statusLabels[$merchant['status']] ?? ['label'=>$merchant['status'],'class
         読み込み中...
       </div>
     </div>
+  </div>
+</div>
+
+<!-- ── 変更申請履歴タブ ───────────────────────────── -->
+<div class="tab-pane" data-tabpane-group="detail" data-pane="change-requests">
+  <div id="cr-panel" style="padding:4px 0;">
+    <div style="text-align:center;padding:40px;color:#adb5bd;">読み込み中...</div>
   </div>
 </div>
 
@@ -947,4 +955,185 @@ function showLinkDetail(link) {
     }
   }, 50);
 }
+
+// ── Change request panel for this merchant ─────────────────
+let _crLoaded = false;
+let _crModalMode = '';
+let _crModalId   = 0;
+
+const _crFieldLabels = {
+  name:'加盟店名', email:'メールアドレス', phone:'電話番号',
+  address:'住所', postal_code:'郵便番号', business_type:'業種',
+  representative_name:'代表者名', bank_name:'銀行名',
+  bank_branch:'支店名', bank_account_type:'口座種別',
+  bank_account_number:'口座番号', bank_account_holder:'口座名義',
+};
+const _crStatusMap = {
+  pending:  { label:'未処理', cls:'badge-warning' },
+  approved: { label:'承認済', cls:'badge-success' },
+  rejected: { label:'却下',   cls:'badge-danger'  },
+};
+
+async function loadChangeRequests(force) {
+  if (_crLoaded && !force) return;
+  _crLoaded = true;
+  const panel = document.getElementById('cr-panel');
+  panel.innerHTML = '<div style="text-align:center;padding:40px;color:#adb5bd;">読み込み中...</div>';
+
+  try {
+    const res  = await fetch('index.php?page=change-requests-by-merchant&merchant_id=<?= (int)$merchant['id'] ?>');
+    const data = await res.json();
+    if (!data.ok) { panel.innerHTML = `<div class="empty-state">エラー: ${escHtml(data.error)}</div>`; return; }
+
+    const rows = data.requests;
+    if (!rows.length) {
+      panel.innerHTML = `
+        <div class="card">
+          <div class="empty-state" style="padding:60px 24px;text-align:center;color:#adb5bd;">
+            <div style="font-size:36px;margin-bottom:10px;">📋</div>
+            <div>変更申請がありません</div>
+          </div>
+        </div>`;
+      return;
+    }
+
+    const tbody = rows.map(r => {
+      const st  = _crStatusMap[r.status] || { label: r.status, cls:'badge-warning' };
+      const fl  = _crFieldLabels[r.field_name] || r.field_name;
+      const reqAt = r.requested_at ? r.requested_at.slice(0,16).replace('T',' ') : '—';
+      const revAt = r.reviewed_at  ? r.reviewed_at.slice(0,16).replace('T',' ')  : '';
+      const actionBtns = r.status === 'pending'
+        ? `<button class="action-btn btn-approve"
+               onclick="openCrModal(${r.id},'approve','${escHtml(fl)}','${escHtml(r.old_value||'')}','${escHtml(r.new_value||'')}')">✅ 承認</button>
+           <button class="action-btn btn-reject" style="margin-left:4px"
+               onclick="openCrModal(${r.id},'reject','${escHtml(fl)}','${escHtml(r.old_value||'')}','${escHtml(r.new_value||'')}')">❌ 却下</button>`
+        : `<span style="font-size:12px;color:#adb5bd;">処理済み</span>`;
+      return `
+        <tr id="cr-row-${r.id}">
+          <td style="color:#adb5bd;font-size:12px;">${r.id}</td>
+          <td><span style="background:#e9ecef;padding:3px 8px;border-radius:6px;font-size:12px;">${escHtml(fl)}</span></td>
+          <td style="max-width:220px;">
+            ${r.old_value ? `<div style="color:#adb5bd;font-size:12px;text-decoration:line-through;">${escHtml(r.old_value)}</div>` : ''}
+            <div style="font-weight:600;">${escHtml(r.new_value||'')}</div>
+          </td>
+          <td style="white-space:nowrap;font-size:12px;">${escHtml(reqAt)}</td>
+          <td id="cr-st-${r.id}">
+            <span class="${st.cls}">${st.label}</span>
+            ${r.review_note ? `<div style="font-size:11px;color:#6c757d;margin-top:3px;" title="${escHtml(r.review_note)}">💬 ${escHtml(r.review_note.substring(0,20))}</div>` : ''}
+          </td>
+          <td style="font-size:12px;color:#6c757d;">
+            ${r.reviewer_name ? `${escHtml(r.reviewer_name)}<br><span style="font-size:11px;">${escHtml(revAt)}</span>` : '—'}
+          </td>
+          <td id="cr-act-${r.id}" style="text-align:center;white-space:nowrap;">${actionBtns}</td>
+        </tr>`;
+    }).join('');
+
+    panel.innerHTML = `
+      <style>
+        .action-btn{padding:4px 12px;border-radius:6px;border:none;font-size:12px;cursor:pointer;font-weight:500}
+        .btn-approve{background:#d4edda;color:#155724}.btn-approve:hover{background:#b5dfc4}
+        .btn-reject{background:#f8d7da;color:#842029}.btn-reject:hover{background:#f1c0c5}
+        .badge-warning{background:#fff3cd;color:#856404;padding:3px 10px;border-radius:20px;font-size:11px}
+        .badge-success{background:#d4edda;color:#155724;padding:3px 10px;border-radius:20px;font-size:11px}
+        .badge-danger{background:#f8d7da;color:#842029;padding:3px 10px;border-radius:20px;font-size:11px}
+      </style>
+      <div class="card" style="overflow-x:auto;">
+        <table style="width:100%;border-collapse:collapse;font-size:13px;">
+          <thead>
+            <tr style="border-bottom:2px solid #dee2e6;background:#f8f9fa;">
+              <th style="padding:10px 14px;text-align:left;font-size:11px;font-weight:600;color:#6c757d;text-transform:uppercase;">#</th>
+              <th style="padding:10px 14px;text-align:left;font-size:11px;font-weight:600;color:#6c757d;text-transform:uppercase;">変更項目</th>
+              <th style="padding:10px 14px;text-align:left;font-size:11px;font-weight:600;color:#6c757d;text-transform:uppercase;">変更内容</th>
+              <th style="padding:10px 14px;text-align:left;font-size:11px;font-weight:600;color:#6c757d;text-transform:uppercase;">申請日時</th>
+              <th style="padding:10px 14px;text-align:left;font-size:11px;font-weight:600;color:#6c757d;text-transform:uppercase;">ステータス</th>
+              <th style="padding:10px 14px;text-align:left;font-size:11px;font-weight:600;color:#6c757d;text-transform:uppercase;">レビュー者</th>
+              <th style="padding:10px 14px;text-align:center;font-size:11px;font-weight:600;color:#6c757d;text-transform:uppercase;">操作</th>
+            </tr>
+          </thead>
+          <tbody>${tbody}</tbody>
+        </table>
+      </div>`;
+  } catch(e) {
+    panel.innerHTML = '<div style="color:red;padding:20px;">読み込みエラー</div>';
+  }
+}
+
+// Modal for inline approve/reject
+function openCrModal(id, mode, field, oldVal, newVal) {
+  _crModalId   = id;
+  _crModalMode = mode;
+  document.getElementById('crMdField').textContent  = field;
+  document.getElementById('crMdOldVal').textContent = oldVal || '（未設定）';
+  document.getElementById('crMdNewVal').textContent = newVal;
+  document.getElementById('crMdOldVal').style.display = oldVal ? '' : 'none';
+  document.getElementById('crMdArrow').style.display  = oldVal ? '' : 'none';
+  document.getElementById('crMdNote').value = '';
+  if (mode === 'approve') {
+    document.getElementById('crMdTitle').textContent   = '✅ 申請を承認しますか？';
+    document.getElementById('crMdNoteLabel').textContent = 'コメント（任意）';
+    document.getElementById('crMdNote').placeholder   = '加盟店に伝えるメモ（任意）';
+    const btn = document.getElementById('crMdSubmit');
+    btn.textContent = '承認する'; btn.style.background = '#27ae60'; btn.style.color = '#fff'; btn.style.border = 'none';
+  } else {
+    document.getElementById('crMdTitle').textContent   = '❌ 申請を却下しますか？';
+    document.getElementById('crMdNoteLabel').textContent = '却下理由（必須）';
+    document.getElementById('crMdNote').placeholder   = '却下の理由を加盟店に伝えてください（必須）';
+    const btn = document.getElementById('crMdSubmit');
+    btn.textContent = '却下する'; btn.style.background = '#e74c3c'; btn.style.color = '#fff'; btn.style.border = 'none';
+  }
+  document.getElementById('crMdOverlay').classList.add('open');
+}
+function closeCrModal(e) {
+  if (!e || e.target.id === 'crMdOverlay') {
+    document.getElementById('crMdOverlay').classList.remove('open');
+  }
+}
+async function submitCrModal() {
+  const note = document.getElementById('crMdNote').value.trim();
+  if (_crModalMode === 'reject' && !note) { showToast('却下理由を入力してください', 'error'); return; }
+  const page = _crModalMode === 'approve' ? 'change-request-approve' : 'change-request-reject';
+  const d = await postJson('index.php?page=' + page, { id: _crModalId, note });
+  if (d.ok) {
+    showToast(d.message, 'success');
+    document.getElementById('crMdOverlay').classList.remove('open');
+    // Update row in place
+    const cls   = _crModalMode === 'approve' ? 'badge-success' : 'badge-danger';
+    const label = _crModalMode === 'approve' ? '承認済' : '却下';
+    const stCell  = document.getElementById('cr-st-' + _crModalId);
+    const actCell = document.getElementById('cr-act-' + _crModalId);
+    if (stCell)  stCell.innerHTML  = `<span class="${cls}">${label}</span>${note ? `<div style="font-size:11px;color:#6c757d;margin-top:3px;">💬 ${escHtml(note.substring(0,20))}</div>` : ''}`;
+    if (actCell) actCell.innerHTML = '<span style="font-size:12px;color:#adb5bd;">処理済み</span>';
+  } else {
+    showToast(d.error || 'エラーが発生しました', 'error');
+  }
+}
 </script>
+
+<!-- Change request modal (inline in this page) -->
+<div class="cr-modal-overlay" id="crMdOverlay" onclick="closeCrModal(event)"
+     style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;align-items:center;justify-content:center;">
+  <div style="background:#fff;border-radius:16px;padding:28px 32px;width:460px;max-width:95vw;box-shadow:0 20px 60px rgba(0,0,0,.2);">
+    <h3 id="crMdTitle" style="margin:0 0 16px;font-size:16px;"></h3>
+    <div style="display:flex;gap:8px;margin-bottom:10px;font-size:13px;">
+      <span style="color:#6c757d;width:90px;flex-shrink:0;">変更項目</span>
+      <span id="crMdField" style="font-weight:600;"></span>
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:14px;font-size:13px;align-items:center;">
+      <span style="color:#6c757d;width:90px;flex-shrink:0;">変更内容</span>
+      <span id="crMdOldVal" style="color:#6c757d;font-size:12px;text-decoration:line-through;"></span>
+      <span id="crMdArrow" style="color:#adb5bd;margin:0 4px;">→</span>
+      <span id="crMdNewVal" style="font-weight:600;"></span>
+    </div>
+    <div style="margin-top:12px;">
+      <label id="crMdNoteLabel" style="font-size:13px;font-weight:500;display:block;margin-bottom:6px;"></label>
+      <textarea id="crMdNote" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #dee2e6;border-radius:8px;font-size:13px;resize:vertical;min-height:70px;font-family:inherit;"></textarea>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
+      <button onclick="closeCrModal()" class="btn btn-outline" style="font-size:13px;">キャンセル</button>
+      <button id="crMdSubmit" onclick="submitCrModal()" class="btn" style="font-size:13px;">確定</button>
+    </div>
+  </div>
+</div>
+<style>
+  #crMdOverlay.open { display:flex !important; }
+</style>

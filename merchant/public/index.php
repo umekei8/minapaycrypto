@@ -101,6 +101,79 @@ switch ($page) {
         (new MerchantPaymentLinkController())->delete();
         break;
 
+    // ── Settings ──────────────────────────────────────────────────────
+    case 'settings':
+        (new MerchantSettingsController())->index();
+        break;
+
+    case 'settings-mode':
+        (new MerchantSettingsController())->savePaymentMode();
+        break;
+
+    case 'settings-change-request':
+        (new MerchantSettingsController())->requestChange();
+        break;
+
+    // ── Invoices ──────────────────────────────────────────────────────
+    case 'invoices':
+        (new MerchantInvoiceController())->index();
+        break;
+
+    case 'invoice-create':
+        (new MerchantInvoiceController())->create();
+        break;
+
+    case 'invoice-send':
+        (new MerchantInvoiceController())->sendEmail();
+        break;
+
+    case 'invoice-cancel':
+        (new MerchantInvoiceController())->cancel();
+        break;
+
+    case 'invoice-export':
+        (new MerchantInvoiceController())->exportCsv();
+        break;
+
+    // ── Embed (HTML tag payment) ───────────────────────────────────────
+    case 'embed':
+        (new MerchantEmbedController())->index();
+        break;
+
+    case 'embed-create':
+        (new MerchantEmbedController())->create();
+        break;
+
+    case 'embed-toggle':
+        (new MerchantEmbedController())->toggle();
+        break;
+
+    case 'embed-delete':
+        (new MerchantEmbedController())->delete();
+        break;
+
+    // ── Settlement ────────────────────────────────────────────────────
+    case 'settlement':
+        (new MerchantSettlementController())->index();
+        break;
+
+    case 'settlement-export':
+        (new MerchantSettlementController())->exportCsv();
+        break;
+
+    // ── Devices ───────────────────────────────────────────────────────
+    case 'devices':
+        (new MerchantDeviceController())->index();
+        break;
+
+    case 'device-update':
+        (new MerchantDeviceController())->update();
+        break;
+
+    case 'device-regen':
+        (new MerchantDeviceController())->regenerateToken();
+        break;
+
     default:
         http_response_code(404);
         require MERCHANT_BASE . '/src/View/404.php';

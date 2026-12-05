@@ -304,6 +304,26 @@ switch ($page) {
         (new SettingsController())->smtpTest();
         break;
 
+    // ── Change requests ───────────────────────────────────────────────
+    case 'change-requests-by-merchant':
+        header('Content-Type: application/json');
+        (new ChangeRequestController())->byMerchant();
+        break;
+
+    case 'change-requests':
+        (new ChangeRequestController())->index();
+        break;
+
+    case 'change-request-approve':
+        header('Content-Type: application/json');
+        (new ChangeRequestController())->approve();
+        break;
+
+    case 'change-request-reject':
+        header('Content-Type: application/json');
+        (new ChangeRequestController())->reject();
+        break;
+
     default:
         http_response_code(404);
         echo '<p>ページが見つかりません。</p>';

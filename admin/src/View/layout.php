@@ -82,10 +82,19 @@ $icons = [
 // Build navigation — super admin sees extra items
 $isSuperAdmin = Auth::isSuperAdmin();
 
+// Pending change request count for sidebar badge
+$_pendingCrCount = 0;
+try {
+    $db = Database::getInstance();
+    $_cr = $db->query("SELECT COUNT(*) FROM merchant_change_requests WHERE status = 'pending'");
+    $_pendingCrCount = (int)$_cr->fetchColumn();
+} catch (\Throwable $_e) { /* SDK unavailable: silently skip */ }
+
 $nav = [
     ['page'=>'dashboard',  'icon'=>'dashboard', 'label'=>'ダッシュボード'],
     ['page'=>'payments',   'icon'=>'payments',  'label'=>'決済管理'],
-    ['page'=>'merchants',  'icon'=>'merchants', 'label'=>'加盟店管理'],
+    ['page'=>'merchants',      'icon'=>'merchants', 'label'=>'加盟店管理'],
+    ['page'=>'change-requests','icon'=>'merchants', 'label'=>'変更申請管理', 'badge'=>true],
     ['page'=>'settlement', 'icon'=>'settlement','label'=>'精算管理'],
     ['page'=>'agents',     'icon'=>'agents',    'label'=>'代理店管理'],
     ['page'=>'rates',      'icon'=>'rates',     'label'=>'為替レート'],
@@ -133,10 +142,19 @@ $nav = [
 
   <ul class="nav-list">
     <?php foreach ($nav as $item): ?>
+    <?php $hasBadge = !empty($item['badge']) && $item['page'] === 'change-requests' && $_pendingCrCount > 0; ?>
     <li class="nav-item <?= $activePage === $item['page'] ? 'active' : '' ?>">
-      <a href="index.php?page=<?= $item['page'] ?>">
-        <span class="nav-icon"><?= $icons[$item['icon']] ?? '' ?></span>
-        <?= $item['label'] ?>
+      <a href="index.php?page=<?= $item['page'] ?>" style="display:flex;align-items:center;justify-content:space-between;">
+        <span>
+          <span class="nav-icon"><?= $icons[$item['icon']] ?? '' ?></span>
+          <?= $item['label'] ?>
+        </span>
+        <?php if ($hasBadge): ?>
+        <span style="background:#e74c3c;color:#fff;border-radius:20px;font-size:10px;
+                     font-weight:700;padding:1px 7px;min-width:18px;text-align:center;">
+          <?= $_pendingCrCount ?>
+        </span>
+        <?php endif; ?>
       </a>
     </li>
     <?php endforeach; ?>
