@@ -12,6 +12,10 @@ declare(strict_types=1);
  */
 class MailService
 {
+    // Official sender addresses
+    public const FROM_EMAIL    = 'no-reply@minapay-crypto.com';
+    public const SUPPORT_EMAIL = 'support@minapay-crypto.com';
+
     /**
      * Send HTML email via SMTP (PHPMailer if available) or mail().
      *
@@ -48,7 +52,10 @@ class MailService
         $mailer->Port       = (int)$cfg['smtp_port'];
         $mailer->CharSet    = 'UTF-8';
 
-        $mailer->setFrom($cfg['smtp_from_email'], $cfg['smtp_from_name']);
+        $fromEmail = $cfg['smtp_from_email'] ?: self::FROM_EMAIL;
+        $fromName  = $cfg['smtp_from_name']  ?: 'MinaPay Crypto';
+        $mailer->setFrom($fromEmail, $fromName);
+        $mailer->addReplyTo(self::SUPPORT_EMAIL, 'MinaPay Crypto サポート');
         $mailer->addAddress($to, $toName);
 
         $mailer->isHTML(true);
@@ -63,12 +70,13 @@ class MailService
     private static function sendViaMail(
         string $to, string $subject, string $htmlBody, string $toName, array $cfg
     ): void {
-        $fromEmail = $cfg['smtp_from_email'] ?: 'noreply@example.com';
+        $fromEmail = $cfg['smtp_from_email'] ?: self::FROM_EMAIL;
         $fromName  = $cfg['smtp_from_name']  ?: 'MinaPay Crypto';
 
         $headers  = "MIME-Version: 1.0\r\n";
         $headers .= "Content-Type: text/html; charset=UTF-8\r\n";
         $headers .= "From: =?UTF-8?B?" . base64_encode($fromName) . "?= <{$fromEmail}>\r\n";
+        $headers .= "Reply-To: MinaPay Crypto サポート <" . self::SUPPORT_EMAIL . ">\r\n";
         $headers .= "X-Mailer: MinaPay Crypto Admin\r\n";
 
         $encSubject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
@@ -94,7 +102,7 @@ class MailService
             'smtp_user'       => $cfg['smtp_user']        ?? '',
             'smtp_pass'       => $cfg['smtp_pass']        ?? '',
             'smtp_encryption' => $cfg['smtp_encryption']  ?? 'tls',
-            'smtp_from_email' => $cfg['smtp_from_email']  ?? '',
+            'smtp_from_email' => $cfg['smtp_from_email']  ?? self::FROM_EMAIL,
             'smtp_from_name'  => $cfg['smtp_from_name']   ?? 'MinaPay Crypto',
         ];
     }

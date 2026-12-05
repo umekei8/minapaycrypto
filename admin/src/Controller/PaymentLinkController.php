@@ -266,7 +266,8 @@ class PaymentLinkController
         try {
             $headers  = "MIME-Version: 1.0\r\n";
             $headers .= "Content-Type: text/html; charset=UTF-8\r\n";
-            $headers .= "From: " . $link['merchant_name'] . " <noreply@minapay-crypto.com>\r\n";
+            $headers .= "From: " . $link['merchant_name'] . " <" . MailService::FROM_EMAIL . ">\r\n";
+            $headers .= "Reply-To: MinaPay Crypto サポート <" . MailService::SUPPORT_EMAIL . ">\r\n";
 
             $sent = mail($toEmail, $subject, $html, $headers);
             if (!$sent) {

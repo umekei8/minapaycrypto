@@ -71,7 +71,7 @@
           <label class="form-label">送信元メールアドレス <span style="color:var(--red)">*</span></label>
           <input type="email" name="smtp_from_email" class="form-input"
             value="<?= htmlspecialchars($smtp['smtp_from_email'] ?? '') ?>"
-            placeholder="例: noreply@minapay.jp">
+            placeholder="例: no-reply@minapay-crypto.com">
         </div>
         <div class="form-group">
           <label class="form-label">送信元名</label>
