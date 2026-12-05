@@ -58,7 +58,7 @@
     </form>
 
     <p style="text-align:center;margin-top:24px;font-size:11px;color:var(--text-muted)">
-      MinaPay Crypto Admin v2.0
+      MinaPay Crypto Admin v<?= APP_VERSION ?>
     </p>
   </div>
 
