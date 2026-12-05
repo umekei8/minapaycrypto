@@ -49,97 +49,110 @@ CREATE TABLE IF NOT EXISTS `email_logs` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ─────────────────────────────────────────────
--- agents: introducing agent accounts
+-- agents: introducing agent accounts (rank-based hierarchy)
 -- ─────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS `agents` (
   `id`              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  `code`            VARCHAR(20)   NOT NULL UNIQUE COMMENT 'AG001 format',
+  `code`            VARCHAR(20)   NOT NULL UNIQUE COMMENT 'A001 format',
+  `parent_agent_id` INT UNSIGNED  NULL COMMENT 'NULL = direct MinaPay agent',
   `name`            VARCHAR(200)  NOT NULL,
   `email`           VARCHAR(255)  NOT NULL UNIQUE,
   `phone`           VARCHAR(50)   NULL,
-  `line_id`         VARCHAR(100)  NULL COMMENT 'LINE ID (contact)',
-  `bank_name`       VARCHAR(100)  NULL COMMENT 'Bank name for commission transfer',
-  `bank_branch`     VARCHAR(100)  NULL COMMENT 'Branch name',
-  `bank_account`    VARCHAR(50)   NULL COMMENT 'Account number',
-  `bank_holder`     VARCHAR(100)  NULL COMMENT 'Account holder name',
-  `commission_rate` DECIMAL(5,2)  NOT NULL DEFAULT 1.00 COMMENT 'Commission rate (%) on operator fee',
-  `parent_agent_id` INT UNSIGNED  NULL COMMENT 'Parent agent for hierarchy',
-  `status`          ENUM('active','suspended') NOT NULL DEFAULT 'active',
+  `rank`            ENUM('L1','L2','L3','L4','L5') NOT NULL DEFAULT 'L1',
+  `status`          ENUM('active','inactive','suspended') NOT NULL DEFAULT 'active',
+  `admission_fee_paid` DECIMAL(14,0) NOT NULL DEFAULT 0 COMMENT 'JPY admission fee collected',
+  `contract_start`  DATE          NULL,
   `memo`            TEXT          NULL,
   `created_at`      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at`      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (`parent_agent_id`) REFERENCES `agents`(`id`) ON DELETE SET NULL,
+  INDEX `idx_rank`   (`rank`),
   INDEX `idx_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Add bank / LINE contact columns (added in migrate_v4 via ALTER; safe to re-run as IF NOT EXISTS)
+ALTER TABLE `agents`
+  ADD COLUMN IF NOT EXISTS `line_id`     VARCHAR(100) NULL COMMENT 'LINE ID (contact)'   AFTER `phone`,
+  ADD COLUMN IF NOT EXISTS `bank_name`   VARCHAR(100) NULL COMMENT 'Bank name'            AFTER `line_id`,
+  ADD COLUMN IF NOT EXISTS `bank_branch` VARCHAR(100) NULL COMMENT 'Branch name'          AFTER `bank_name`,
+  ADD COLUMN IF NOT EXISTS `bank_account` VARCHAR(50) NULL COMMENT 'Account number'       AFTER `bank_branch`,
+  ADD COLUMN IF NOT EXISTS `bank_holder` VARCHAR(100) NULL COMMENT 'Account holder name'  AFTER `bank_account`;
+
+-- FK linking merchants to their introducing agent (safe to re-run; duplicate FK is ignored)
+ALTER TABLE `merchants`
+  ADD CONSTRAINT `fk_merchants_agent` FOREIGN KEY (`agent_id`) REFERENCES `agents`(`id`) ON DELETE SET NULL;
+
 -- ─────────────────────────────────────────────
--- agent_merchants: many-to-many agent ↔ merchant assignments
+-- agent_merchants: junction table linking merchants to agents
 -- ─────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS `agent_merchants` (
   `id`          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   `agent_id`    INT UNSIGNED NOT NULL,
   `merchant_id` INT UNSIGNED NOT NULL,
-  `assigned_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `created_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (`agent_id`)    REFERENCES `agents`(`id`)    ON DELETE CASCADE,
   FOREIGN KEY (`merchant_id`) REFERENCES `merchants`(`id`) ON DELETE CASCADE,
   UNIQUE KEY `uq_agent_merchant` (`agent_id`, `merchant_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ─────────────────────────────────────────────
--- agent_terminal_rewards: one-time reward per terminal device
+-- agent_terminal_rewards: one-time reward per terminal device sold
 -- ─────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS `agent_terminal_rewards` (
   `id`          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  `agent_id`    INT UNSIGNED NOT NULL,
-  `device_id`   INT UNSIGNED NOT NULL,
-  `amount_jpy`  DECIMAL(12,0) NOT NULL DEFAULT 0,
+  `agent_id`    INT UNSIGNED  NOT NULL,
+  `device_id`   INT UNSIGNED  NOT NULL,
+  `merchant_id` INT UNSIGNED  NOT NULL,
+  `amount`      DECIMAL(14,0) NOT NULL COMMENT 'JPY reward amount',
   `status`      ENUM('pending','paid','cancelled') NOT NULL DEFAULT 'pending',
-  `paid_at`     DATETIME     NULL,
-  `note`        TEXT         NULL,
-  `created_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (`agent_id`)  REFERENCES `agents`(`id`)  ON DELETE CASCADE,
-  FOREIGN KEY (`device_id`) REFERENCES `devices`(`id`) ON DELETE CASCADE,
-  UNIQUE KEY `uq_device_agent` (`device_id`, `agent_id`)
+  `paid_at`     DATETIME      NULL,
+  `created_at`  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (`agent_id`)    REFERENCES `agents`(`id`)    ON DELETE CASCADE,
+  FOREIGN KEY (`device_id`)   REFERENCES `devices`(`id`)   ON DELETE CASCADE,
+  FOREIGN KEY (`merchant_id`) REFERENCES `merchants`(`id`) ON DELETE CASCADE,
+  UNIQUE KEY `uq_device_agent` (`device_id`, `agent_id`),
+  INDEX `idx_agent_status` (`agent_id`, `status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ─────────────────────────────────────────────
--- agent_monthly_commissions: monthly recurring commission per agent-merchant
+-- agent_monthly_commissions: recurring monthly commission per agent-merchant
 -- ─────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS `agent_monthly_commissions` (
-  `id`              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  `agent_id`        INT UNSIGNED  NOT NULL,
-  `merchant_id`     INT UNSIGNED  NOT NULL,
-  `billing_period`  CHAR(7)       NOT NULL COMMENT 'YYYY-MM',
-  `tx_count`        INT UNSIGNED  NOT NULL DEFAULT 0,
-  `total_sales_jpy` DECIMAL(14,0) NOT NULL DEFAULT 0,
-  `commission_jpy`  DECIMAL(12,0) NOT NULL DEFAULT 0,
-  `status`          ENUM('pending','paid','cancelled') NOT NULL DEFAULT 'pending',
-  `paid_at`         DATETIME      NULL,
-  `note`            TEXT          NULL,
-  `created_at`      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `id`          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `agent_id`    INT UNSIGNED  NOT NULL,
+  `merchant_id` INT UNSIGNED  NOT NULL,
+  `year_month`  CHAR(7)       NOT NULL COMMENT 'YYYY-MM',
+  `base_jpy`    DECIMAL(14,0) NOT NULL COMMENT 'Merchant total confirmed JPY for the month',
+  `rate`        DECIMAL(5,4)  NOT NULL COMMENT 'Commission rate (e.g. 0.0040 = 0.40%)',
+  `amount`      DECIMAL(14,0) NOT NULL COMMENT 'Calculated JPY commission',
+  `status`      ENUM('pending','paid','cancelled') NOT NULL DEFAULT 'pending',
+  `paid_at`     DATETIME      NULL,
+  `created_at`  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (`agent_id`)    REFERENCES `agents`(`id`)    ON DELETE CASCADE,
   FOREIGN KEY (`merchant_id`) REFERENCES `merchants`(`id`) ON DELETE CASCADE,
-  UNIQUE KEY `uq_agent_merchant_month` (`agent_id`, `merchant_id`, `billing_period`),
-  INDEX `idx_period_status` (`billing_period`, `status`)
+  UNIQUE KEY `uq_agent_merchant_month` (`agent_id`, `merchant_id`, `year_month`),
+  INDEX `idx_agent_month` (`agent_id`, `year_month`),
+  INDEX `idx_status`      (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ─────────────────────────────────────────────
--- agent_referral_rewards: reward when a child agent introduces a new merchant
+-- agent_referral_rewards: reward for introducing a new agent
 -- ─────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS `agent_referral_rewards` (
   `id`             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  `parent_agent_id` INT UNSIGNED NOT NULL,
-  `child_agent_id`  INT UNSIGNED NOT NULL,
-  `merchant_id`     INT UNSIGNED NOT NULL,
-  `amount_jpy`      DECIMAL(12,0) NOT NULL DEFAULT 0,
-  `status`          ENUM('pending','paid','cancelled') NOT NULL DEFAULT 'pending',
-  `paid_at`         DATETIME     NULL,
-  `note`            TEXT         NULL,
-  `created_at`      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (`parent_agent_id`) REFERENCES `agents`(`id`)    ON DELETE CASCADE,
-  FOREIGN KEY (`child_agent_id`)  REFERENCES `agents`(`id`)    ON DELETE CASCADE,
-  FOREIGN KEY (`merchant_id`)     REFERENCES `merchants`(`id`) ON DELETE CASCADE,
-  UNIQUE KEY `uq_parent_child` (`parent_agent_id`, `child_agent_id`, `merchant_id`)
+  `agent_id`       INT UNSIGNED  NOT NULL COMMENT 'Parent agent who introduced the child',
+  `child_agent_id` INT UNSIGNED  NOT NULL,
+  `child_rank`     ENUM('L1','L2','L3','L4','L5') NOT NULL,
+  `admission_fee`  DECIMAL(14,0) NOT NULL COMMENT 'Child admission fee JPY',
+  `rate`           DECIMAL(5,2)  NOT NULL COMMENT 'Referral rate %',
+  `amount`         DECIMAL(14,0) NOT NULL COMMENT 'Calculated JPY reward',
+  `status`         ENUM('pending','paid','cancelled') NOT NULL DEFAULT 'pending',
+  `paid_at`        DATETIME      NULL,
+  `created_at`     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (`agent_id`)       REFERENCES `agents`(`id`) ON DELETE CASCADE,
+  FOREIGN KEY (`child_agent_id`) REFERENCES `agents`(`id`) ON DELETE CASCADE,
+  UNIQUE KEY `uq_parent_child` (`agent_id`, `child_agent_id`),
+  INDEX `idx_agent_status` (`agent_id`, `status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ─────────────────────────────────────────────
