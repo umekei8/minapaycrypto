@@ -55,6 +55,8 @@ CREATE TABLE IF NOT EXISTS `merchants` (
   `terminal_count`     TINYINT       NOT NULL DEFAULT 1 COMMENT 'Number of terminals requested',
   -- 契約条件
   `fee_percent`     DECIMAL(5,2)  NOT NULL DEFAULT 6.50 COMMENT '加盟店手数料率',
+  `payment_mode`    ENUM('speed','normal','security') NOT NULL DEFAULT 'normal'
+                    COMMENT 'speed=unconfirmed, normal=1 confirmation, security=finality',
   `contract_start`  DATE          NULL,
   `contract_end`    DATE          NULL COMMENT 'NULLは無期限',
   -- 審査ステータス
@@ -433,6 +435,77 @@ CREATE TABLE IF NOT EXISTS `merchant_password_resets` (
   INDEX `idx_token`      (`token`),
   INDEX `idx_email`      (`email`),
   INDEX `idx_created_at` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ─────────────────────────────────────────────
+-- Merchant change requests (v8)
+-- Profile field changes submitted by merchants; admin approves before applying
+-- ─────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS `merchant_change_requests` (
+  `id`           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `merchant_id`  INT UNSIGNED NOT NULL,
+  `field_name`   VARCHAR(100) NOT NULL COMMENT 'Column name being changed',
+  `old_value`    TEXT         NULL,
+  `new_value`    TEXT         NULL,
+  `status`       ENUM('pending','approved','rejected') NOT NULL DEFAULT 'pending',
+  `requested_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `reviewed_by`  INT UNSIGNED NULL,
+  `reviewed_at`  DATETIME     NULL,
+  `review_note`  TEXT         NULL,
+  FOREIGN KEY (`merchant_id`) REFERENCES `merchants`(`id`) ON DELETE CASCADE,
+  FOREIGN KEY (`reviewed_by`) REFERENCES `admins`(`id`) ON DELETE SET NULL,
+  INDEX `idx_merchant_status` (`merchant_id`, `status`),
+  INDEX `idx_requested_at`    (`requested_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ─────────────────────────────────────────────
+-- Merchant invoices (v8)
+-- Merchants create invoices and send payment links to customers
+-- ─────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS `merchant_invoices` (
+  `id`              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `merchant_id`     INT UNSIGNED NOT NULL,
+  `invoice_no`      VARCHAR(30)  NOT NULL UNIQUE COMMENT 'INV-M001-20261205-001 format',
+  `customer_name`   VARCHAR(200) NULL,
+  `customer_email`  VARCHAR(255) NULL,
+  `description`     TEXT         NULL,
+  `amount_jpy`      DECIMAL(12,0) NOT NULL,
+  `currency`        VARCHAR(10)  NULL COMMENT 'Pre-selected crypto; NULL = customer chooses',
+  `payment_link_id` INT UNSIGNED NULL,
+  `status`          ENUM('draft','sent','paid','expired','cancelled') NOT NULL DEFAULT 'draft',
+  `due_date`        DATE         NULL,
+  `paid_at`         DATETIME     NULL,
+  `payment_id`      INT UNSIGNED NULL,
+  `email_sent_at`   DATETIME     NULL,
+  `note`            TEXT         NULL,
+  `created_at`      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at`      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (`merchant_id`)     REFERENCES `merchants`(`id`)      ON DELETE CASCADE,
+  FOREIGN KEY (`payment_link_id`) REFERENCES `payment_links`(`id`)  ON DELETE SET NULL,
+  INDEX `idx_merchant_status` (`merchant_id`, `status`),
+  INDEX `idx_created_at`      (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ─────────────────────────────────────────────
+-- Merchant embed configs (v8)
+-- HTML embed button/widget settings per merchant
+-- ─────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS `merchant_embed_configs` (
+  `id`           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `merchant_id`  INT UNSIGNED NOT NULL,
+  `name`         VARCHAR(100) NOT NULL,
+  `amount_jpy`   DECIMAL(12,0) NULL,
+  `currency`     VARCHAR(10)  NULL,
+  `button_label` VARCHAR(100) NOT NULL DEFAULT '暗号資産で支払う',
+  `button_color` VARCHAR(7)   NOT NULL DEFAULT '#c0392b',
+  `mode`         ENUM('redirect','modal') NOT NULL DEFAULT 'modal',
+  `success_url`  VARCHAR(500) NULL,
+  `cancel_url`   VARCHAR(500) NULL,
+  `embed_key`    VARCHAR(64)  NOT NULL UNIQUE,
+  `active`       TINYINT(1)   NOT NULL DEFAULT 1,
+  `created_at`   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (`merchant_id`) REFERENCES `merchants`(`id`) ON DELETE CASCADE,
+  INDEX `idx_merchant_active` (`merchant_id`, `active`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 SET FOREIGN_KEY_CHECKS = 1;
