@@ -45,7 +45,9 @@ class DashboardController
                 (SELECT COUNT(*) FROM merchants WHERE status='applied' OR status='reviewing') AS merchants_pending,
                 (SELECT COUNT(*) FROM merchants) AS merchants_total,
                 (SELECT COUNT(*) FROM devices WHERE status='active') AS devices_active,
-                (SELECT COUNT(*) FROM payments WHERE status='pending' AND expires_at < NOW()) AS payments_expired
+                (SELECT COUNT(*) FROM payments WHERE status='pending' AND expires_at < NOW()) AS payments_expired,
+                (SELECT COUNT(*) FROM merchant_change_requests WHERE status='pending') AS change_requests_pending,
+                (SELECT COUNT(*) FROM merchant_invoices WHERE status='sent') AS invoices_sent
             "
         )->fetch();
 
