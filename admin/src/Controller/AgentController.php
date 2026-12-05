@@ -402,26 +402,45 @@ class AgentController
         $out = fopen('php://output', 'w');
         fputs($out, "\xEF\xBB\xBF"); // BOM for Excel
         fputcsv($out, [
-            '代理店コード','代理店名','会社名','ランク','ステータス',
+            '代理店コード','代理店名','フリガナ','法人区分',
+            '会社名・屋号','法人番号',
+            '代表者名','代表者フリガナ',
+            'ランク','ステータス',
             'メール','電話',
+            '郵便番号','住所','業種','ウェブサイト',
+            '担当者名','担当者フリガナ','担当者電話','担当者メール',
             '上位代理店','上位代理店コード',
             '紹介加盟店数','稼働端末数','累計決済(JPY)',
             '登録日',
         ]);
         foreach ($rows as $r) {
+            $bizType = ($r['business_type'] ?? 'corporation') === 'individual' ? '個人' : '法人';
             fputcsv($out, [
                 $r['code'],
                 $r['name'],
-                $r['company'] ?? '',
+                $r['name_kana']           ?? '',
+                $bizType,
+                $r['company']             ?? '',
+                $r['corporation_number']  ?? '',
+                $r['representative_name'] ?? '',
+                $r['representative_kana'] ?? '',
                 self::RANKS[$r['rank']]['label'] ?? $r['rank'],
                 $r['status'],
                 $r['email'],
-                $r['phone'] ?? '',
-                $r['parent_name'] ?? '',
-                $r['parent_code'] ?? '',
-                $r['merchant_count'] ?? 0,
-                $r['device_count'] ?? 0,
-                $r['total_jpy'] ?? 0,
+                $r['phone']               ?? '',
+                $r['zip_code']            ?? '',
+                $r['address']             ?? '',
+                $r['industry']            ?? '',
+                $r['website']             ?? '',
+                $r['contact_name']        ?? '',
+                $r['contact_kana']        ?? '',
+                $r['contact_phone']       ?? '',
+                $r['contact_email']       ?? '',
+                $r['parent_name']         ?? '',
+                $r['parent_code']         ?? '',
+                $r['merchant_count']      ?? 0,
+                $r['device_count']        ?? 0,
+                $r['total_jpy']           ?? 0,
                 date('Y/m/d', strtotime($r['created_at'])),
             ]);
         }
