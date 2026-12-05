@@ -260,23 +260,43 @@ class AgentController
         }
 
         $fields = [
-            'name'            => $name,
-            'email'           => $email,
-            'phone'           => trim($_POST['phone'] ?? ''),
-            'company'         => trim($_POST['company'] ?? ''),
-            'rank'            => $rank,
-            'parent_agent_id' => $parentId,
-            'memo'            => trim($_POST['memo'] ?? ''),
-            // Additional fields added via migrate_v5
-            'line_id'         => trim($_POST['line_id']     ?? '') ?: null,
-            'bank_name'       => trim($_POST['bank_name']   ?? '') ?: null,
-            'bank_branch'     => trim($_POST['bank_branch'] ?? '') ?: null,
-            'bank_account'    => trim($_POST['bank_account']?? '') ?: null,
-            'bank_holder'     => trim($_POST['bank_holder'] ?? '') ?: null,
+            'name'                => $name,
+            'email'               => $email,
+            'phone'               => trim($_POST['phone']               ?? ''),
+            'rank'                => $rank,
+            'parent_agent_id'     => $parentId,
+            'memo'                => trim($_POST['memo']                ?? ''),
+            // Extended profile fields added via migrate_v5 / migrate_v9
+            'name_kana'           => trim($_POST['name_kana']           ?? '') ?: null,
+            'business_type'       => in_array($_POST['business_type'] ?? '', ['individual','corporation'], true)
+                                     ? $_POST['business_type'] : 'corporation',
+            'company'             => trim($_POST['company']             ?? '') ?: null,
+            'corporation_number'  => trim($_POST['corporation_number']  ?? '') ?: null,
+            'representative_name' => trim($_POST['representative_name'] ?? '') ?: null,
+            'representative_kana' => trim($_POST['representative_kana'] ?? '') ?: null,
+            'zip_code'            => trim($_POST['zip_code']            ?? '') ?: null,
+            'industry'            => trim($_POST['industry']            ?? '') ?: null,
+            'address'             => trim($_POST['address']             ?? '') ?: null,
+            'website'             => trim($_POST['website']             ?? '') ?: null,
+            'contact_name'        => trim($_POST['contact_name']        ?? '') ?: null,
+            'contact_kana'        => trim($_POST['contact_kana']        ?? '') ?: null,
+            'contact_phone'       => trim($_POST['contact_phone']       ?? '') ?: null,
+            'contact_email'       => trim($_POST['contact_email']       ?? '') ?: null,
+            'line_id'             => trim($_POST['line_id']             ?? '') ?: null,
+            'bank_name'           => trim($_POST['bank_name']           ?? '') ?: null,
+            'bank_branch'         => trim($_POST['bank_branch']         ?? '') ?: null,
+            'bank_account'        => trim($_POST['bank_account']        ?? '') ?: null,
+            'bank_holder'         => trim($_POST['bank_holder']         ?? '') ?: null,
         ];
 
         if ($id) {
             $this->findOrAbort($id);
+            // Allow status update when editing an existing agent
+            $allowed_statuses = ['active', 'inactive', 'suspended'];
+            $newStatus = $_POST['status'] ?? '';
+            if ($newStatus && in_array($newStatus, $allowed_statuses, true)) {
+                $fields['status'] = $newStatus;
+            }
             $set    = implode(', ', array_map(fn($k) => "`{$k}`=?", array_keys($fields)));
             $values = array_values($fields);
             $values[] = $id;

@@ -241,8 +241,23 @@ $totalMerchantSales   = array_sum(array_column($merchants,        'total_jpy'));
       <span class="detail-info-value"><code style="font-size:12px;background:var(--bg);padding:2px 6px;border-radius:4px;border:1px solid var(--border)"><?= htmlspecialchars($agent['code']) ?></code></span>
     </div>
     <div class="detail-info-row">
+      <span class="detail-info-label">法人区分</span>
+      <span class="detail-info-value">
+        <?php if (($agent['business_type'] ?? 'corporation') === 'individual'): ?>
+          <span style="display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;background:#f0f4ff;color:#3b5bdb">個人</span>
+        <?php else: ?>
+          <span style="display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;background:#f8f4ff;color:#7048e8">法人</span>
+        <?php endif; ?>
+      </span>
+    </div>
+    <div class="detail-info-row">
       <span class="detail-info-label">代理店名</span>
-      <span class="detail-info-value"><?= htmlspecialchars($agent['name']) ?></span>
+      <span class="detail-info-value">
+        <?= htmlspecialchars($agent['name']) ?>
+        <?php if (!empty($agent['name_kana'])): ?>
+          <span style="display:block;font-size:11px;color:var(--text-muted);margin-top:1px"><?= htmlspecialchars($agent['name_kana']) ?></span>
+        <?php endif; ?>
+      </span>
     </div>
     <?php if (!empty($agent['company'])): ?>
     <div class="detail-info-row">
@@ -250,16 +265,23 @@ $totalMerchantSales   = array_sum(array_column($merchants,        'total_jpy'));
       <span class="detail-info-value"><?= htmlspecialchars($agent['company']) ?></span>
     </div>
     <?php endif; ?>
+    <?php if (!empty($agent['corporation_number'])): ?>
+    <div class="detail-info-row">
+      <span class="detail-info-label">法人番号</span>
+      <span class="detail-info-value"><code style="font-size:12px"><?= htmlspecialchars($agent['corporation_number']) ?></code></span>
+    </div>
+    <?php endif; ?>
     <?php if (!empty($agent['representative_name'])): ?>
     <div class="detail-info-row">
       <span class="detail-info-label">代表者</span>
-      <span class="detail-info-value"><?= htmlspecialchars($agent['representative_name']) ?></span>
+      <span class="detail-info-value">
+        <?= htmlspecialchars($agent['representative_name']) ?>
+        <?php if (!empty($agent['representative_kana'])): ?>
+          <span style="display:block;font-size:11px;color:var(--text-muted);margin-top:1px"><?= htmlspecialchars($agent['representative_kana']) ?></span>
+        <?php endif; ?>
+      </span>
     </div>
     <?php endif; ?>
-    <div class="detail-info-row">
-      <span class="detail-info-label">事業者区分</span>
-      <span class="detail-info-value"><?= $agent['business_type'] === 'individual' ? '個人事業主' : '法人' ?></span>
-    </div>
     <div class="detail-info-row">
       <span class="detail-info-label">メール</span>
       <span class="detail-info-value"><?= htmlspecialchars($agent['email']) ?></span>
@@ -270,10 +292,40 @@ $totalMerchantSales   = array_sum(array_column($merchants,        'total_jpy'));
       <span class="detail-info-value"><?= htmlspecialchars($agent['phone']) ?></span>
     </div>
     <?php endif; ?>
-    <?php if (!empty($agent['address'])): ?>
+    <?php if (!empty($agent['zip_code']) || !empty($agent['address'])): ?>
     <div class="detail-info-row">
       <span class="detail-info-label">所在地</span>
-      <span class="detail-info-value"><?= htmlspecialchars($agent['address']) ?></span>
+      <span class="detail-info-value" style="line-height:1.6">
+        <?php if (!empty($agent['zip_code'])): ?><span style="font-size:12px;color:var(--text-muted)"><?= htmlspecialchars($agent['zip_code']) ?></span><br><?php endif; ?>
+        <?php if (!empty($agent['address'])): ?><?= htmlspecialchars($agent['address']) ?><?php endif; ?>
+      </span>
+    </div>
+    <?php endif; ?>
+    <?php if (!empty($agent['industry'])): ?>
+    <div class="detail-info-row">
+      <span class="detail-info-label">業種</span>
+      <span class="detail-info-value"><?= htmlspecialchars($agent['industry']) ?></span>
+    </div>
+    <?php endif; ?>
+    <?php if (!empty($agent['website'])): ?>
+    <div class="detail-info-row">
+      <span class="detail-info-label">ウェブサイト</span>
+      <span class="detail-info-value"><a href="<?= htmlspecialchars($agent['website']) ?>" target="_blank" rel="noopener" style="color:var(--primary)"><?= htmlspecialchars($agent['website']) ?></a></span>
+    </div>
+    <?php endif; ?>
+    <?php if (!empty($agent['contact_name']) || !empty($agent['contact_phone']) || !empty($agent['contact_email'])): ?>
+    <div class="detail-info-row">
+      <span class="detail-info-label">担当者</span>
+      <span class="detail-info-value" style="line-height:1.7">
+        <?php if (!empty($agent['contact_name'])): ?>
+          <?= htmlspecialchars($agent['contact_name']) ?>
+          <?php if (!empty($agent['contact_kana'])): ?>
+            <span style="font-size:11px;color:var(--text-muted)">（<?= htmlspecialchars($agent['contact_kana']) ?>）</span>
+          <?php endif; ?>
+        <?php endif; ?>
+        <?php if (!empty($agent['contact_phone'])): ?><span style="display:block;font-size:12px;color:var(--text-muted)"><?= htmlspecialchars($agent['contact_phone']) ?></span><?php endif; ?>
+        <?php if (!empty($agent['contact_email'])): ?><span style="display:block;font-size:12px;color:var(--text-muted)"><?= htmlspecialchars($agent['contact_email']) ?></span><?php endif; ?>
+      </span>
     </div>
     <?php endif; ?>
     <div class="detail-info-row">
@@ -350,10 +402,19 @@ $totalMerchantSales   = array_sum(array_column($merchants,        'total_jpy'));
       </span>
     </div>
     <?php endif; ?>
-    <?php if (!empty($agent['contact_name'])): ?>
+    <?php if (!empty($agent['contact_name']) || !empty($agent['contact_phone']) || !empty($agent['contact_email'])): ?>
     <div class="detail-info-row">
       <span class="detail-info-label">担当者</span>
-      <span class="detail-info-value"><?= htmlspecialchars($agent['contact_name']) ?></span>
+      <span class="detail-info-value" style="line-height:1.7">
+        <?php if (!empty($agent['contact_name'])): ?>
+          <?= htmlspecialchars($agent['contact_name']) ?>
+          <?php if (!empty($agent['contact_kana'])): ?>
+            <span style="font-size:11px;color:var(--text-muted)">（<?= htmlspecialchars($agent['contact_kana']) ?>）</span>
+          <?php endif; ?>
+        <?php endif; ?>
+        <?php if (!empty($agent['contact_phone'])): ?><span style="display:block;font-size:12px;color:var(--text-muted)"><?= htmlspecialchars($agent['contact_phone']) ?></span><?php endif; ?>
+        <?php if (!empty($agent['contact_email'])): ?><span style="display:block;font-size:12px;color:var(--text-muted)"><?= htmlspecialchars($agent['contact_email']) ?></span><?php endif; ?>
+      </span>
     </div>
     <?php endif; ?>
   </div>
