@@ -17,6 +17,54 @@ if (str_starts_with($page, 'api/')) {
     exit;
 }
 
+// Public CORS API: embed config lookup (called by embed.js from merchant sites)
+$action = $_GET['action'] ?? '';
+if ($action === 'embed-config') {
+    header('Content-Type: application/json');
+    header('Access-Control-Allow-Origin: *');
+    header('Access-Control-Allow-Methods: GET, OPTIONS');
+    header('Access-Control-Allow-Headers: Content-Type');
+    if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(204); exit; }
+
+    $embedKey = preg_replace('/[^a-zA-Z0-9]/', '', $_GET['key'] ?? '');
+    if (!$embedKey) {
+        echo json_encode(['ok' => false, 'error' => 'Missing key']); exit;
+    }
+
+    $db = Database::getInstance();
+    $st = $db->prepare(
+        "SELECT mec.*, pl.token AS payment_token
+         FROM merchant_embed_configs mec
+         LEFT JOIN payment_links pl ON (
+             pl.merchant_id = mec.merchant_id
+             AND pl.status = 'active'
+             AND (mec.amount_jpy IS NULL OR pl.amount_jpy = mec.amount_jpy)
+             AND (mec.currency IS NULL OR pl.currency = mec.currency)
+             ORDER BY pl.created_at DESC LIMIT 1
+         )
+         WHERE mec.embed_key = ? AND mec.active = 1 LIMIT 1"
+    );
+    $st->execute([$embedKey]);
+    $cfg = $st->fetch(\PDO::FETCH_ASSOC);
+
+    if (!$cfg) {
+        http_response_code(404);
+        echo json_encode(['ok' => false, 'error' => 'Embed config not found or inactive']); exit;
+    }
+
+    echo json_encode([
+        'ok'            => true,
+        'mode'          => $cfg['mode'],
+        'amount_jpy'    => $cfg['amount_jpy'],
+        'currency'      => $cfg['currency'],
+        'button_label'  => $cfg['button_label'],
+        'success_url'   => $cfg['success_url'],
+        'cancel_url'    => $cfg['cancel_url'],
+        'payment_token' => $cfg['payment_token'],
+    ]);
+    exit;
+}
+
 // Public routes (no auth required)
 if ($page === 'login') {
     $c = new AuthController();

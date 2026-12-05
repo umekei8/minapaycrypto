@@ -118,6 +118,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'creat
 
 $currency    = $link['currency'];
 $fixedAmount = (int)$link['amount_jpy'] > 0;
+$isEmbed     = isset($_GET['embed']) && $_GET['embed'] === '1';
+$successUrl  = preg_replace('/[^\x20-\x7E]/', '', $_GET['success_url'] ?? '');
+$cancelUrl   = preg_replace('/[^\x20-\x7E]/', '', $_GET['cancel_url']  ?? '');
 
 // Currency display helpers
 $currencyIcons = ['BTC' => '₿', 'ETH' => 'Ξ', 'XRP' => '✕', 'SOL' => '◎', 'JPYC' => '¥'];
@@ -952,6 +955,9 @@ window.copyAddress = copyAddress;
 // Poll for confirmation
 const paymentCode = <?= json_encode($createdPayment['payment_code']) ?>;
 const token       = <?= json_encode($token) ?>;
+const isEmbed     = <?= json_encode($isEmbed) ?>;
+const successUrl  = <?= json_encode($successUrl) ?>;
+const cancelUrl   = <?= json_encode($cancelUrl) ?>;
 let pollCount = 0;
 
 const poll = setInterval(async () => {
@@ -980,10 +986,32 @@ const poll = setInterval(async () => {
         txInfo.style.display = 'block';
         txInfo.innerHTML = `<strong>TXハッシュ:</strong><br>${d.tx_hash}`;
       }
+
+      // Notify parent when running inside an embed iframe
+      if (isEmbed && window.parent !== window) {
+        window.parent.postMessage({
+          source:       'minapay',
+          event:        'payment_confirmed',
+          payment_code: paymentCode,
+          success_url:  successUrl,
+        }, '*');
+      }
     }
   } catch(e) {}
-  // Poll less frequently after 5 minutes
-  if (pollCount > 60) clearInterval(poll);
+  // Stop polling after 5 minutes (60 × 5 s)
+  if (pollCount > 60) {
+    clearInterval(poll);
+    clearInterval(timerTick);
+    // Notify parent of timeout/cancellation when in embed mode
+    if (isEmbed && window.parent !== window) {
+      window.parent.postMessage({
+        source:     'minapay',
+        event:      'payment_cancelled',
+        reason:     'timeout',
+        cancel_url: cancelUrl,
+      }, '*');
+    }
+  }
 }, 5000);
 </script>
 
