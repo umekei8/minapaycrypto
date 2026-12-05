@@ -446,6 +446,112 @@ class AdminController
         ]);
     }
 
+    // ── Pending migrations list ─────────────────────────────────────────────
+    /**
+     * Returns JSON list of migration files that have not yet been applied.
+     * Checks the migration_history setting for applied keys (e.g. "v6_online_payments").
+     */
+    public function migrationStatus(): void
+    {
+        Auth::requireSuperAdmin();
+        header('Content-Type: application/json');
+
+        $migDir = BASE_DIR . '/../migrations';
+        $files  = glob($migDir . '/*.sql') ?: [];
+        sort($files);
+
+        // Build set of applied migration keys from history
+        $history   = $this->getSetting('migration_history') ?? '';
+        $appliedSet = [];
+        foreach (explode("\n", $history) as $line) {
+            if (preg_match('/\[([^\]]+)\]/', $line, $m)) {
+                $appliedSet[$m[1]] = true;
+            }
+        }
+
+        $pending = [];
+        $applied = [];
+        foreach ($files as $f) {
+            $key  = pathinfo($f, PATHINFO_FILENAME); // e.g. "v6_online_payments"
+            $item = ['key' => $key, 'filename' => basename($f)];
+            if (isset($appliedSet[$key])) {
+                $applied[] = $item;
+            } else {
+                $pending[] = $item;
+            }
+        }
+
+        echo json_encode([
+            'pending' => $pending,
+            'applied' => $applied,
+        ]);
+    }
+
+    /**
+     * Run a named migration file (by key) in one click.
+     */
+    public function migrationRunFile(): void
+    {
+        Auth::requireSuperAdmin();
+        header('Content-Type: application/json');
+
+        if (!Auth::verifyCsrf($_POST['_csrf'] ?? '')) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'CSRF error']);
+            exit;
+        }
+
+        $key    = preg_replace('/[^a-zA-Z0-9_\-]/', '', $_POST['key'] ?? '');
+        $migDir = BASE_DIR . '/../migrations';
+        $file   = $migDir . '/' . $key . '.sql';
+
+        if (!$key || !file_exists($file)) {
+            echo json_encode(['success' => false, 'message' => 'マイグレーションファイルが見つかりません: ' . $key]);
+            exit;
+        }
+
+        $sqlRaw = file_get_contents($file);
+        // Strip SQL comments before splitting
+        $sqlRaw = preg_replace('/--[^\n]*/', '', $sqlRaw);
+        $sqlRaw = preg_replace('/\/\*.*?\*\//s', '', $sqlRaw);
+        $statements = array_filter(array_map('trim', explode(';', $sqlRaw)));
+
+        $log = [];
+        set_time_limit(60);
+
+        try {
+            foreach ($statements as $stmt) {
+                if (!$stmt) continue;
+                $preview = strlen($stmt) > 100 ? substr($stmt, 0, 100) . '…' : $stmt;
+                $firstWord = strtolower(strtok(ltrim($stmt), " \t\n\r"));
+                if (in_array($firstWord, ['select', 'show', 'describe', 'explain'], true)) {
+                    $st   = $this->db->query($stmt);
+                    $rows = $st->fetchAll(\PDO::FETCH_ASSOC);
+                    $log[] = '✓ [SELECT] ' . $preview . ' → ' . count($rows) . ' rows';
+                } else {
+                    $this->db->exec($stmt);
+                    $log[] = '✓ ' . $preview;
+                }
+            }
+        } catch (\PDOException $e) {
+            echo json_encode(['success' => false, 'message' => 'エラー: ' . $e->getMessage(), 'log' => $log]);
+            exit;
+        }
+
+        // Record in migration_history with the key tag so it won't appear as pending again
+        $entry      = date('Y-m-d H:i:s') . ' by admin#' . Auth::id() . ' [' . $key . '] (' . count($statements) . ' statements)';
+        $existing   = $this->getSetting('migration_history') ?? '';
+        $newHistory = $entry . "\n" . $existing;
+        $this->db->prepare("INSERT INTO settings (`key`,`value`) VALUES ('migration_history',?) ON DUPLICATE KEY UPDATE `value`=?")
+            ->execute([$newHistory, $newHistory]);
+
+        echo json_encode([
+            'success' => true,
+            'message' => $key . ' を適用しました。(' . count($statements) . ' statements)',
+            'log'     => $log,
+        ]);
+    }
+
     // ── Helpers ──────────────────────────────────────────────────────────────
     private function getMigrationHistory(): string
     {

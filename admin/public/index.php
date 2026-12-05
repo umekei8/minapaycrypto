@@ -142,6 +142,12 @@ switch ($page) {
         header('Content-Type: application/json');
         (new AdminController())->maintenanceToggle();
         break;
+    case 'migration-status':
+        (new AdminController())->migrationStatus();
+        break;
+    case 'migration-run-file':
+        (new AdminController())->migrationRunFile();
+        break;
 
     // Device management
     case 'devices':
