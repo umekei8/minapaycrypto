@@ -190,12 +190,27 @@ foreach ($PRESET_CHECKS as $key => $checkSql) {
 $pendingPresets = array_filter($SQL_PRESETS, fn($k) => !isset($executedPresets[$k]), ARRAY_FILTER_USE_KEY);
 
 $csrf = Auth::csrfToken();
+
+// System health check data
+$requiredTables = ['admins','settings','merchants','payments','merchant_wallets','agents','agent_commissions','settlement_invoices','devices'];
+$existingTablesRaw = $db->query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()")->fetchAll(\PDO::FETCH_COLUMN);
+$existingTablesSet = array_flip($existingTablesRaw);
+$tableHealth = [];
+foreach ($requiredTables as $t) {
+    $tableHealth[$t] = isset($existingTablesSet[$t]);
+}
+$tablesOk    = count(array_filter($tableHealth));
+$tablesTotal = count($requiredTables);
+
+$maintenanceMode = ($db->query("SELECT `value` FROM settings WHERE `key`='maintenance_mode'")->fetchColumn() === '1');
+$deployHistoryRaw = $db->query("SELECT `value` FROM settings WHERE `key`='deploy_history'")->fetchColumn() ?: '';
+$deployLines = array_values(array_filter(explode("\n", $deployHistoryRaw)));
 ?>
 
 <style>
 /* ── System Manage — modern redesign ─────────────────────────── */
 .sm-wrap {
-  max-width: 900px;
+  max-width: 960px;
 }
 
 /* Page header */
@@ -531,6 +546,299 @@ $csrf = Auth::csrfToken();
 @media (max-width: 860px) {
   .sm-grid { grid-template-columns: 1fr; }
 }
+
+/* ── Health Dashboard ───────────────────────────────────────── */
+.health-dashboard {
+  background: var(--bg-card);
+  border: 1.5px solid var(--border);
+  border-radius: 18px;
+  padding: 24px 28px;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 12px rgba(0,0,0,.04);
+}
+.health-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.health-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: -.015em;
+}
+.health-title svg { width: 18px; height: 18px; color: var(--primary); }
+.health-refresh-btn {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--primary);
+  background: none;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  transition: background .15s;
+}
+.health-refresh-btn:hover { background: rgba(192,57,43,.08); }
+.health-refresh-btn svg { width: 13px; height: 13px; }
+
+.health-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-bottom: 20px;
+}
+@media (max-width: 700px) {
+  .health-kpi-row { grid-template-columns: repeat(2, 1fr); }
+}
+.health-kpi {
+  background: var(--bg-secondary);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  transition: border-color .15s;
+}
+.health-kpi.ok   { border-color: #c3e6d0; background: #f4fbf7; }
+.health-kpi.warn { border-color: #f5c6cb; background: #fff5f5; }
+.health-kpi-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: .04em;
+  margin-bottom: 6px;
+  text-transform: uppercase;
+}
+.health-kpi-value {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1;
+}
+.health-kpi-value.ok-text   { color: #1a7a44; }
+.health-kpi-value.warn-text { color: #c0392b; }
+.health-kpi-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+/* Table health grid */
+.health-tables-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+.health-tables-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.health-table-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-family: 'Courier New', monospace;
+  letter-spacing: 0;
+}
+.health-table-chip.exists {
+  background: #e2f4ea;
+  color: #1a7a44;
+}
+.health-table-chip.missing {
+  background: #fff0ee;
+  color: #c0392b;
+}
+.health-table-chip svg { width: 11px; height: 11px; }
+
+/* ── Maintenance Mode Card ──────────────────────────────────── */
+.maintenance-card {
+  background: var(--bg-card);
+  border: 1.5px solid var(--border);
+  border-radius: 18px;
+  padding: 24px 28px;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 12px rgba(0,0,0,.04);
+  transition: border-color .2s;
+}
+.maintenance-card.is-on {
+  border-color: #e74c3c;
+  background: #fff8f7;
+}
+.maintenance-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.maintenance-info { flex: 1; }
+.maintenance-label {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: -.015em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.maintenance-label svg { width: 18px; height: 18px; color: var(--primary); }
+.maintenance-desc {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+.maintenance-status-badge {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 999px;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.maintenance-status-badge.on  { background: #fce4e4; color: #c0392b; }
+.maintenance-status-badge.off { background: #e2f4ea; color: #1a7a44; }
+
+/* Toggle switch */
+.toggle-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+.toggle-switch {
+  position: relative;
+  width: 52px;
+  height: 28px;
+  flex-shrink: 0;
+}
+.toggle-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+.toggle-track {
+  position: absolute;
+  inset: 0;
+  background: #d1d5db;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background .25s;
+}
+.toggle-track::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 2px 6px rgba(0,0,0,.2);
+  transition: transform .25s;
+}
+.toggle-switch input:checked + .toggle-track {
+  background: #e74c3c;
+}
+.toggle-switch input:checked + .toggle-track::after {
+  transform: translateX(24px);
+}
+.toggle-label-text {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  min-width: 24px;
+}
+
+/* Deploy result detail */
+.deploy-detail-box {
+  margin-top: 14px;
+  display: none;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.deploy-detail-header {
+  background: #f8fafb;
+  border-bottom: 1.5px solid var(--border);
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.deploy-detail-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.deploy-detail-status {
+  font-size: 12px;
+  font-weight: 800;
+  color: #1a7a44;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.deploy-detail-status svg { width: 13px; height: 13px; }
+.deploy-detail-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.deploy-detail-files {
+  padding: 12px 16px;
+  font-family: 'Courier New', monospace;
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.8;
+  max-height: 160px;
+  overflow-y: auto;
+  background: var(--bg-secondary);
+}
+.deploy-detail-more {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-style: italic;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  margin-top: 6px;
+}
+
+/* Deploy history list */
+.deploy-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 16px;
+}
+.deploy-history-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--bg-secondary);
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-family: 'Courier New', monospace;
+}
+.deploy-history-item::before {
+  content: '📦';
+  font-size: 13px;
+  flex-shrink: 0;
+}
 </style>
 
 <div class="sm-wrap">
@@ -538,7 +846,83 @@ $csrf = Auth::csrfToken();
   <!-- Page heading -->
   <div class="sm-page-header">
     <h1>システム管理</h1>
-    <p>DBマイグレーションとZIPデプロイを管理します。操作は取り消せません。</p>
+    <p>システム状態の確認・DBマイグレーション・ZIPデプロイ・メンテナンスモード管理</p>
+  </div>
+
+  <!-- ── Health Dashboard ──────────────────────────────── -->
+  <div class="health-dashboard">
+    <div class="health-header">
+      <div class="health-title">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        システム健全性チェック
+      </div>
+      <button class="health-refresh-btn" onclick="location.reload()">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        更新
+      </button>
+    </div>
+
+    <!-- KPI row -->
+    <div class="health-kpi-row">
+      <div class="health-kpi ok">
+        <div class="health-kpi-label">DB接続</div>
+        <div class="health-kpi-value ok-text">✓ OK</div>
+        <div class="health-kpi-sub">MariaDB / MySQL</div>
+      </div>
+      <div class="health-kpi <?= ($tablesOk === $tablesTotal) ? 'ok' : 'warn' ?>">
+        <div class="health-kpi-label">テーブル</div>
+        <div class="health-kpi-value <?= ($tablesOk === $tablesTotal) ? 'ok-text' : 'warn-text' ?>"><?= $tablesOk ?> / <?= $tablesTotal ?></div>
+        <div class="health-kpi-sub"><?= ($tablesOk === $tablesTotal) ? '全テーブル存在' : ($tablesTotal - $tablesOk) . '件 未作成' ?></div>
+      </div>
+      <div class="health-kpi <?= (count($pendingPresets) === 0) ? 'ok' : 'warn' ?>">
+        <div class="health-kpi-label">マイグレーション</div>
+        <div class="health-kpi-value <?= (count($pendingPresets) === 0) ? 'ok-text' : 'warn-text' ?>"><?= count($pendingPresets) === 0 ? '完了' : count($pendingPresets) . '件 残' ?></div>
+        <div class="health-kpi-sub"><?= count($SQL_PRESETS) ?>件中 <?= count($executedPresets) ?>件実行済み</div>
+      </div>
+      <div class="health-kpi <?= $maintenanceMode ? 'warn' : 'ok' ?>">
+        <div class="health-kpi-label">メンテナンス</div>
+        <div class="health-kpi-value <?= $maintenanceMode ? 'warn-text' : 'ok-text' ?>"><?= $maintenanceMode ? '稼働中' : '通常' ?></div>
+        <div class="health-kpi-sub"><?= $maintenanceMode ? 'メンテモードON' : '公開中' ?></div>
+      </div>
+    </div>
+
+    <!-- Table health chips -->
+    <div class="health-tables-label">テーブル一覧</div>
+    <div class="health-tables-grid">
+      <?php foreach ($tableHealth as $tname => $exists): ?>
+      <span class="health-table-chip <?= $exists ? 'exists' : 'missing' ?>">
+        <?php if ($exists): ?>
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        <?php else: ?>
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        <?php endif; ?>
+        <?= htmlspecialchars($tname) ?>
+      </span>
+      <?php endforeach; ?>
+    </div>
+  </div>
+
+  <!-- ── Maintenance Mode Card ────────────────────────── -->
+  <div class="maintenance-card <?= $maintenanceMode ? 'is-on' : '' ?>" id="maintenanceCard">
+    <div class="maintenance-row">
+      <div class="maintenance-info">
+        <div class="maintenance-label">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+          メンテナンスモード
+          <span class="maintenance-status-badge <?= $maintenanceMode ? 'on' : 'off' ?>" id="maintenanceBadge"><?= $maintenanceMode ? 'ON' : 'OFF' ?></span>
+        </div>
+        <div class="maintenance-desc" id="maintenanceDesc">
+          <?= $maintenanceMode ? '現在メンテナンスモードがONです。フロントエンドへのアクセスがブロックされています。' : 'OFFにしています。フロントエンドは通常通り公開中です。' ?>
+        </div>
+      </div>
+      <div class="toggle-wrap">
+        <span class="toggle-label-text" id="toggleLabel"><?= $maintenanceMode ? 'ON' : 'OFF' ?></span>
+        <label class="toggle-switch">
+          <input type="checkbox" id="maintenanceToggle" <?= $maintenanceMode ? 'checked' : '' ?>>
+          <span class="toggle-track"></span>
+        </label>
+      </div>
+    </div>
   </div>
 
   <?php
@@ -592,12 +976,40 @@ $csrf = Auth::csrfToken();
           <div class="drop-zone-hint">ZIPファイルのみ（最大50MB）</div>
           <div class="drop-zone-filename" id="zipFilename"></div>
         </div>
-        <button type="submit" class="btn-sm-primary btn-sm-block">
+        <button type="submit" class="btn-sm-primary btn-sm-block" id="deployBtn">
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg>
           デプロイ実行
         </button>
       </form>
-      <div class="sm-log" id="deployLog"></div>
+
+      <!-- Deploy result detail box -->
+      <div class="deploy-detail-box" id="deployDetailBox">
+        <div class="deploy-detail-header">
+          <div class="deploy-detail-header-left">
+            <div class="deploy-detail-status" id="deployDetailStatus">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              インストール完了
+            </div>
+          </div>
+          <div class="deploy-detail-meta" id="deployDetailMeta"></div>
+        </div>
+        <div class="deploy-detail-files" id="deployDetailFiles"></div>
+      </div>
+
+      <!-- Deploy history -->
+      <?php if (!empty($deployLines)): ?>
+      <div style="margin-top:20px">
+        <div class="sm-history-label">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="12 8 12 12 14 14"/><path d="M3.05 11a9 9 0 1 1 .5 4"/><polyline points="3 16 3 11 8 11"/></svg>
+          デプロイ履歴
+        </div>
+        <div class="deploy-history-list">
+          <?php foreach (array_slice($deployLines, 0, 5) as $dline): ?>
+          <div class="deploy-history-item"><?= htmlspecialchars($dline) ?></div>
+          <?php endforeach; ?>
+        </div>
+      </div>
+      <?php endif; ?>
     </div>
 
     <!-- DB Migration -->
@@ -698,19 +1110,83 @@ $csrf = Auth::csrfToken();
     const fd = new FormData(e.target);
     fd.set('_csrf', csrf);
     fd.set('zipfile', zipInput.files[0]);
-    const log = document.getElementById('deployLog');
-    log.textContent = '展開中…';
-    log.style.display = 'block';
+    const btn        = document.getElementById('deployBtn');
+    const detailBox  = document.getElementById('deployDetailBox');
+    const detailFiles = document.getElementById('deployDetailFiles');
+    const detailMeta  = document.getElementById('deployDetailMeta');
+    const detailStatus = document.getElementById('deployDetailStatus');
+    btn.disabled = true;
+    btn.textContent = '展開中…';
+    detailBox.style.display = 'none';
     try {
       const r = await fetch('index.php?page=deploy-zip', { method: 'POST', body: fd });
       const j = await r.json();
-      log.textContent = j.message + (j.log ? '\n' + j.log.join('\n') : '');
-      showToast(j.message, j.success ? 'success' : 'error');
+      if (j.success) {
+        // Show detail box
+        detailBox.style.display = 'block';
+        detailStatus.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px"><polyline points="20 6 9 17 4 12"/></svg> インストール完了`;
+        detailStatus.style.color = '#1a7a44';
+        detailMeta.textContent   = `${j.timestamp}  ${j.zip_name}  ${j.count}ファイル`;
+        // File list
+        const lines = (j.files || []).map(f => '  ' + f);
+        const extra = (j.files_total || 0) - lines.length;
+        let html = lines.map(l => `<div>${l}</div>`).join('');
+        if (extra > 0) html += `<div class="deploy-detail-more">... 他 ${extra} ファイル</div>`;
+        detailFiles.innerHTML = html;
+        showToast(j.message, 'success');
+        setTimeout(() => location.reload(), 1200);
+      } else {
+        showToast(j.message, 'error');
+      }
     } catch (err) {
-      log.textContent = 'エラー: ' + err.message;
-      showToast('通信エラー', 'error');
+      showToast('通信エラー: ' + err.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg> デプロイ実行`;
     }
   });
+
+  // ── Maintenance mode toggle ──────────────────────────────────
+  const maintenanceToggle = document.getElementById('maintenanceToggle');
+  if (maintenanceToggle) {
+    maintenanceToggle.addEventListener('change', async () => {
+      const enable = maintenanceToggle.checked;
+      const fd = new FormData();
+      fd.append('_csrf', csrf);
+      fd.append('enable', enable ? '1' : '0');
+      try {
+        const r = await fetch('index.php?page=maintenance-toggle', { method: 'POST', body: fd });
+        const j = await r.json();
+        if (j.success) {
+          // Update UI
+          const card   = document.getElementById('maintenanceCard');
+          const badge  = document.getElementById('maintenanceBadge');
+          const desc   = document.getElementById('maintenanceDesc');
+          const label  = document.getElementById('toggleLabel');
+          if (enable) {
+            card.classList.add('is-on');
+            badge.className = 'maintenance-status-badge on';
+            badge.textContent = 'ON';
+            desc.textContent = '現在メンテナンスモードがONです。フロントエンドへのアクセスがブロックされています。';
+            label.textContent = 'ON';
+          } else {
+            card.classList.remove('is-on');
+            badge.className = 'maintenance-status-badge off';
+            badge.textContent = 'OFF';
+            desc.textContent = 'OFFにしています。フロントエンドは通常通り公開中です。';
+            label.textContent = 'OFF';
+          }
+          showToast(j.message, 'success');
+        } else {
+          maintenanceToggle.checked = !enable; // revert
+          showToast(j.message, 'error');
+        }
+      } catch (err) {
+        maintenanceToggle.checked = !enable;
+        showToast('通信エラー: ' + err.message, 'error');
+      }
+    });
+  }
 
   // ── SQL runner ───────────────────────────────────────────────
   // reloadAfter=true only when this is the final call in a sequence

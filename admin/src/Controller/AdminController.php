@@ -272,6 +272,85 @@ class AdminController
         require BASE_DIR . '/src/View/layout.php';
     }
 
+    // ── System status JSON (health check for the manage page) ──────────────
+    public function systemStatus(): void
+    {
+        Auth::requireSuperAdmin();
+        header('Content-Type: application/json');
+
+        $status = [];
+
+        // DB connectivity
+        try {
+            $this->db->query('SELECT 1');
+            $status['db'] = ['ok' => true, 'message' => 'DB接続OK'];
+        } catch (\Throwable $e) {
+            $status['db'] = ['ok' => false, 'message' => 'DB接続エラー: ' . $e->getMessage()];
+        }
+
+        // Required tables
+        $required = [
+            'admins', 'settings', 'merchants', 'payments', 'merchant_wallets',
+            'agents', 'agent_commissions', 'settlement_invoices', 'devices',
+        ];
+        $existing = $this->db->query(
+            "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()"
+        )->fetchAll(\PDO::FETCH_COLUMN);
+        $existingSet = array_flip($existing);
+
+        $tableStatus = [];
+        foreach ($required as $t) {
+            $tableStatus[$t] = isset($existingSet[$t]);
+        }
+        $status['tables'] = $tableStatus;
+        $status['tables_ok']    = count(array_filter($tableStatus));
+        $status['tables_total'] = count($required);
+
+        // Maintenance mode
+        $status['maintenance'] = ($this->getSetting('maintenance_mode') === '1');
+
+        // Deploy history (last 5 entries)
+        $deployHistory = $this->getSetting('deploy_history') ?? '';
+        $lines = array_filter(explode("\n", $deployHistory));
+        $status['deploy_history'] = array_values(array_slice($lines, 0, 5));
+
+        // Migration history (last 5 entries)
+        $migHistory = $this->getSetting('migration_history') ?? '';
+        $mlines = array_filter(explode("\n", $migHistory));
+        $status['migration_history'] = array_values(array_slice($mlines, 0, 5));
+
+        // Server info
+        $status['php_version'] = PHP_VERSION;
+        $status['server_time'] = date('Y-m-d H:i:s');
+
+        echo json_encode($status);
+    }
+
+    // ── Maintenance mode toggle ─────────────────────────────────────────────
+    public function maintenanceToggle(): void
+    {
+        Auth::requireSuperAdmin();
+        header('Content-Type: application/json');
+
+        if (!Auth::verifyCsrf($_POST['_csrf'] ?? '')) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'CSRF error']);
+            exit;
+        }
+
+        $enable  = ($_POST['enable'] ?? '0') === '1';
+        $message = trim($_POST['message'] ?? 'システムメンテナンス中です。しばらくお待ちください。');
+        $value   = $enable ? '1' : '0';
+
+        $this->db->prepare("INSERT INTO settings (`key`,`value`) VALUES ('maintenance_mode',?) ON DUPLICATE KEY UPDATE `value`=?")
+            ->execute([$value, $value]);
+        $this->db->prepare("INSERT INTO settings (`key`,`value`) VALUES ('maintenance_message',?) ON DUPLICATE KEY UPDATE `value`=?")
+            ->execute([$message, $message]);
+
+        $label = $enable ? 'ON' : 'OFF';
+        echo json_encode(['success' => true, 'maintenance' => $enable, 'message' => "メンテナンスモードを {$label} にしました。"]);
+    }
+
     // ── ZIP file deploy ─────────────────────────────────────────────────────
     public function deployZip(): void
     {
@@ -319,8 +398,9 @@ class AdminController
             exit;
         }
 
-        // Security: check for path traversal in zip entries
-        $count = $zip->numFiles;
+        // Security: check for path traversal in zip entries; collect file list
+        $count     = $zip->numFiles;
+        $fileNames = [];
         for ($i = 0; $i < $count; $i++) {
             $name = $zip->getNameIndex($i);
             // Reject entries with absolute paths or traversal sequences
@@ -329,6 +409,7 @@ class AdminController
                 echo json_encode(['success' => false, 'message' => "危険なパスが含まれています: {$name}"]);
                 exit;
             }
+            $fileNames[] = $name;
         }
 
         // Extract to target directory
@@ -341,17 +422,26 @@ class AdminController
             exit;
         }
 
+        // Build a summary of deployed files (top 20 for the log entry)
+        $previewFiles = array_slice($fileNames, 0, 20);
+
         // Record deploy log
-        $entry    = date('Y-m-d H:i:s') . ' deploy:' . basename($file['name']) . ' by admin#' . Auth::id() . ' (' . $count . ' files)';
-        $existing = $this->getSetting('deploy_history') ?? '';
+        $timestamp  = date('Y-m-d H:i:s');
+        $entry      = $timestamp . ' deploy:' . basename($file['name']) . ' by admin#' . Auth::id() . ' (' . $count . ' files)';
+        $existing   = $this->getSetting('deploy_history') ?? '';
         $newHistory = $entry . "\n" . $existing;
         $this->db->prepare("INSERT INTO settings (`key`,`value`) VALUES ('deploy_history',?) ON DUPLICATE KEY UPDATE `value`=?")
             ->execute([$newHistory, $newHistory]);
 
         echo json_encode([
-            'success' => true,
-            'message' => basename($file['name']) . ' を展開しました。(' . $count . ' ファイル)',
-            'count'   => $count,
+            'success'      => true,
+            'message'      => basename($file['name']) . ' を展開しました。(' . $count . ' ファイル)',
+            'count'        => $count,
+            'timestamp'    => $timestamp,
+            'target_dir'   => $targetBase,
+            'zip_name'     => basename($file['name']),
+            'files'        => $previewFiles,
+            'files_total'  => count($fileNames),
         ]);
     }
 

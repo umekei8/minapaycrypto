@@ -134,6 +134,14 @@ switch ($page) {
         header('Content-Type: application/json');
         (new AdminController())->dbMigrateRun();
         break;
+    case 'system-status':
+        header('Content-Type: application/json');
+        (new AdminController())->systemStatus();
+        break;
+    case 'maintenance-toggle':
+        header('Content-Type: application/json');
+        (new AdminController())->maintenanceToggle();
+        break;
 
     // Device management
     case 'devices':
