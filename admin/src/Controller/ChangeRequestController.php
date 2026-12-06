@@ -30,8 +30,8 @@ class ChangeRequestController
         $stmt = $this->db->prepare(
             "SELECT cr.*,
                     m.name        AS merchant_name,
-                    m.merchant_code,
-                    a.username    AS reviewer_name
+                    m.code        AS merchant_code,
+                    a.name        AS reviewer_name
              FROM merchant_change_requests cr
              JOIN merchants m ON m.id = cr.merchant_id
              LEFT JOIN admins a ON a.id = cr.reviewed_by
@@ -80,7 +80,7 @@ class ChangeRequestController
 
         $stmt = $this->db->prepare(
             "SELECT cr.*,
-                    a.username AS reviewer_name
+                    a.name AS reviewer_name
              FROM merchant_change_requests cr
              LEFT JOIN admins a ON a.id = cr.reviewed_by
              WHERE cr.merchant_id = ?
@@ -124,12 +124,10 @@ class ChangeRequestController
         $col  = $req['field_name'];
         $val  = $req['new_value'];
 
-        // Safety: only allow known merchant columns
+        // Safety: only allow known merchant columns (must match actual DB schema)
         $allowedCols = [
             'name', 'email', 'phone', 'address', 'postal_code',
-            'business_type', 'representative_name', 'bank_name',
-            'bank_branch', 'bank_account_type', 'bank_account_number',
-            'bank_account_holder',
+            'business_type', 'representative_name',
         ];
         if (!in_array($col, $allowedCols, true)) {
             echo json_encode(['ok' => false, 'error' => '許可されていない項目です: ' . htmlspecialchars($col)]);
