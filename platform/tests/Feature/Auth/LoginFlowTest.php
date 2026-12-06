@@ -1,0 +1,224 @@
+<?php
+
+namespace Tests\Feature\Auth;
+
+use App\Mail\LoginCodeMail;
+use App\Mail\SecurityNoticeMail;
+use App\Models\AdminUser;
+use App\Models\Agent;
+use App\Models\AgentRank;
+use App\Models\AgentUser;
+use App\Models\AuditLog;
+use App\Models\LoginHistory;
+use App\Models\Merchant;
+use App\Models\MerchantUser;
+use App\Models\TrustedBrowser;
+use Database\Seeders\MasterSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
+use PragmaRX\Google2FA\Google2FA;
+use Tests\TestCase;
+
+class LoginFlowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const PW = 'correct-horse-42';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(MasterSeeder::class);
+        Mail::fake();
+    }
+
+    private function merchantUser(): MerchantUser
+    {
+        $m = Merchant::create([
+            'code' => 'M-0001', 'business_type' => 'sole', 'company' => 'Sample', 'store_name' => '喫茶みなと',
+            'industry' => 'food', 'usage' => 'terminal', 'representative' => 'Rep', 'email' => 'shop@example.com',
+            'phone' => '000', 'enabled_currencies' => ['BTC'],
+        ]);
+
+        return MerchantUser::create(['merchant_id' => $m->id, 'name' => 'Owner', 'email' => 'Owner@Example.com', 'password' => self::PW]);
+    }
+
+    private function admin(): AdminUser
+    {
+        return AdminUser::create(['name' => 'Sato', 'email' => 'sato@example.com', 'password' => self::PW, 'role' => 'super']);
+    }
+
+    /** Captures the e-mailed code. */
+    private function lastCode(): string
+    {
+        $code = null;
+        Mail::assertSent(LoginCodeMail::class, function (LoginCodeMail $m) use (&$code) {
+            $code = $m->code;
+
+            return true;
+        });
+
+        return $code;
+    }
+
+    public function test_password_alone_does_not_log_in_and_email_code_does(): void
+    {
+        $user = $this->merchantUser();
+        $this->post('/merchant/login', ['login' => 'owner@example.com', 'password' => self::PW])->assertRedirect('/merchant/two-factor');
+        $this->assertGuest('merchant');
+        $this->get('/merchant')->assertRedirect('/merchant/login');
+
+        $this->post('/merchant/two-factor', ['code' => $this->lastCode()])->assertRedirect('/merchant');
+        $this->assertAuthenticatedAs($user, 'merchant');
+        $this->assertGuest('admin');
+        $this->get('/merchant')->assertOk()->assertSee('喫茶みなと');
+        $this->assertDatabaseHas('login_histories', ['user_type' => 'merchant', 'user_id' => $user->id, 'method' => 'email', 'result' => 'success']);
+    }
+
+    public function test_merchant_can_log_in_with_merchant_code(): void
+    {
+        $this->merchantUser();
+        $this->post('/merchant/login', ['login' => 'm-0001', 'password' => self::PW])->assertRedirect('/merchant/two-factor');
+    }
+
+    public function test_wrong_password_is_rejected_and_locks_after_five_attempts(): void
+    {
+        $this->merchantUser();
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/merchant/login', ['login' => 'owner@example.com', 'password' => 'wrong'])->assertSessionHasErrors('login');
+        }
+        $this->post('/merchant/login', ['login' => 'owner@example.com', 'password' => self::PW])->assertSessionHasErrors('login');
+        $this->assertGuest('merchant');
+        Mail::assertNothingSent();
+        $this->assertSame(1, LoginHistory::where('result', 'locked')->count());
+    }
+
+    public function test_a_merchant_account_cannot_log_in_to_admin(): void
+    {
+        $this->merchantUser();
+        $this->post('/admin/login', ['login' => 'owner@example.com', 'password' => self::PW])->assertSessionHasErrors('login');
+    }
+
+    public function test_wrong_codes_lock_the_second_step(): void
+    {
+        $this->merchantUser();
+        $this->post('/merchant/login', ['login' => 'owner@example.com', 'password' => self::PW]);
+        $good = $this->lastCode();
+        $bad = $good === '000000' ? '111111' : '000000';
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/merchant/two-factor', ['code' => $bad])->assertSessionHasErrors('code');
+        }
+        $this->post('/merchant/two-factor', ['code' => $good])->assertSessionHasErrors('code');
+        $this->assertGuest('merchant');
+    }
+
+    public function test_expired_email_code_is_rejected(): void
+    {
+        $this->merchantUser();
+        $this->post('/merchant/login', ['login' => 'owner@example.com', 'password' => self::PW]);
+        $code = $this->lastCode();
+        $this->travel(11)->minutes();
+        $this->post('/merchant/two-factor', ['code' => $code])->assertSessionHasErrors('code');
+        $this->assertGuest('merchant');
+    }
+
+    public function test_trusted_browser_skips_code_for_merchants(): void
+    {
+        $user = $this->merchantUser();
+        $this->post('/merchant/login', ['login' => 'owner@example.com', 'password' => self::PW]);
+        $res = $this->post('/merchant/two-factor', ['code' => $this->lastCode(), 'trust_browser' => '1']);
+        $cookie = $res->getCookie('mp_tb_merchant', false);
+        $this->assertNotNull($cookie);
+        $this->assertSame(1, TrustedBrowser::count());
+        $this->assertTrue(TrustedBrowser::first()->expires_at->between(now()->addDays(29), now()->addDays(31)));
+
+        $this->post('/merchant/logout');
+        $this->assertGuest('merchant');
+        Mail::fake();
+        $this->withUnencryptedCookie('mp_tb_merchant', $cookie->getValue())
+            ->post('/merchant/login', ['login' => 'owner@example.com', 'password' => self::PW])->assertRedirect('/merchant');
+        $this->assertAuthenticatedAs($user, 'merchant');
+        Mail::assertNotSent(LoginCodeMail::class);
+    }
+
+    public function test_admins_can_never_skip_the_code(): void
+    {
+        $this->admin();
+        $this->post('/admin/login', ['login' => 'sato@example.com', 'password' => self::PW]);
+        $this->get('/admin/two-factor')->assertOk()->assertDontSee('trust_browser');
+        $res = $this->post('/admin/two-factor', ['code' => $this->lastCode(), 'trust_browser' => '1']);
+        $this->assertNull($res->getCookie('mp_tb_admin', false));
+        $this->assertSame(0, TrustedBrowser::count());
+    }
+
+    public function test_totp_setup_login_and_backup_code(): void
+    {
+        $user = $this->merchantUser();
+        $this->post('/merchant/login', ['login' => 'owner@example.com', 'password' => self::PW]);
+        $this->post('/merchant/two-factor', ['code' => $this->lastCode()]);
+
+        $this->post('/merchant/security/totp', ['current_password' => 'nope'])->assertSessionHasErrors('current_password');
+        $this->post('/merchant/security/totp', ['current_password' => self::PW]);
+        $secret = session('totp.pending');
+        $this->assertNotEmpty($secret);
+        $this->get('/merchant/security')->assertOk()->assertSee('<svg', false);
+
+        $g = new Google2FA;
+        $this->post('/merchant/security/totp/confirm', ['code' => $g->getCurrentOtp($secret)])->assertSessionHas('backup.codes');
+        $codes = session('backup.codes');
+        $this->assertCount(10, $codes);
+        $this->assertTrue($user->fresh()->usesTotp());
+        $this->assertDatabaseHas('audit_logs', ['action' => '2fa.totp_enabled', 'actor_type' => 'merchant', 'actor_id' => $user->id]);
+        Mail::assertSent(SecurityNoticeMail::class);
+
+        // Next login: no e-mail is sent, the app code works, the same code cannot be replayed.
+        $this->post('/merchant/logout');
+        Mail::fake();
+        $this->post('/merchant/login', ['login' => 'owner@example.com', 'password' => self::PW]);
+        Mail::assertNotSent(LoginCodeMail::class);
+        $this->post('/merchant/two-factor', ['code' => $codes[0]])->assertRedirect('/merchant');
+        $this->assertSame(9, count($user->twoFactor()->backup_codes));
+
+        $this->post('/merchant/logout');
+        $this->post('/merchant/login', ['login' => 'owner@example.com', 'password' => self::PW]);
+        $this->post('/merchant/two-factor', ['code' => $codes[0]])->assertSessionHasErrors('code'); // backup codes are single-use
+    }
+
+    public function test_password_change_requires_current_password_and_revokes_trusted_browsers(): void
+    {
+        $user = $this->merchantUser();
+        $this->post('/merchant/login', ['login' => 'owner@example.com', 'password' => self::PW]);
+        $this->post('/merchant/two-factor', ['code' => $this->lastCode(), 'trust_browser' => '1']);
+        $this->assertSame(1, TrustedBrowser::count());
+
+        $this->put('/merchant/security/password', ['current_password' => 'wrong', 'password' => 'new-password-123', 'password_confirmation' => 'new-password-123'])
+            ->assertSessionHasErrors('current_password');
+        $this->put('/merchant/security/password', ['current_password' => self::PW, 'password' => 'short1', 'password_confirmation' => 'short1'])
+            ->assertSessionHasErrors('password');
+        $this->put('/merchant/security/password', ['current_password' => self::PW, 'password' => 'new-password-123', 'password_confirmation' => 'new-password-123'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(0, TrustedBrowser::count());
+        $this->assertSame(1, AuditLog::where('action', 'password.changed')->count());
+    }
+
+    public function test_password_reset_tokens_are_separate_per_portal(): void
+    {
+        $this->merchantUser();
+        $this->admin();
+        AdminUser::first()->update(['email' => 'owner@example.com']);
+        $this->post('/merchant/forgot-password', ['email' => 'owner@example.com'])->assertSessionHas('status');
+        $this->post('/admin/forgot-password', ['email' => 'owner@example.com'])->assertSessionHas('status');
+        $this->assertDatabaseCount('merchant_password_reset_tokens', 1);
+        $this->assertDatabaseCount('admin_password_reset_tokens', 1);
+        // Unknown addresses get the same answer.
+        $this->post('/agent/forgot-password', ['email' => 'nobody@example.com'])->assertSessionHas('status');
+    }
+
+    public function test_menu_shows_unbuilt_screens_as_coming_soon(): void
+    {
+        $rank = AgentRank::first();
+        $agent = Agent::create(['code' => 'A-001', 'agent_rank_id' => $rank->id, 'business_type' => 'corp', 'company' => 'サンプルリンク', 'representative' => 'R', 'email' => 'a@example.com', 'phone' => '0']);
+        $user = AgentUser::create(['agent_id' => $agent->id, 'name' => 'Partner', 'email' => 'partner@example.com', 'password' => self::PW]);
+        $this->actingAs($user, 'agent')->get('/agent')->assertOk()->assertSee('セキュリティ')->assertSee('準備中');
+    }
+}

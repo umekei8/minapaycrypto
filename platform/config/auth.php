@@ -28,9 +28,9 @@ return [
     ],
 
     'passwords' => [
-        'admin_users' => ['provider' => 'admin_users', 'table' => 'password_reset_tokens', 'expire' => 60, 'throttle' => 60],
-        'merchant_users' => ['provider' => 'merchant_users', 'table' => 'password_reset_tokens', 'expire' => 60, 'throttle' => 60],
-        'agent_users' => ['provider' => 'agent_users', 'table' => 'password_reset_tokens', 'expire' => 60, 'throttle' => 60],
+        'admin_users' => ['provider' => 'admin_users', 'table' => 'admin_password_reset_tokens', 'expire' => 60, 'throttle' => 60],
+        'merchant_users' => ['provider' => 'merchant_users', 'table' => 'merchant_password_reset_tokens', 'expire' => 60, 'throttle' => 60],
+        'agent_users' => ['provider' => 'agent_users', 'table' => 'agent_password_reset_tokens', 'expire' => 60, 'throttle' => 60],
     ],
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),

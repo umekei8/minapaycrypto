@@ -7,7 +7,7 @@ use Illuminate\Notifications\Notifiable;
 
 class AdminUser extends Authenticatable
 {
-    use Notifiable;
+    use Concerns\PortalUser, Notifiable;
 
     /** Value stored in polymorphic user_type columns (2FA, login history, audit log). */
     public const USER_TYPE = 'admin';

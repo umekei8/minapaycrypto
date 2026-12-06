@@ -1,0 +1,40 @@
+@props(['portal', 'title', 'crumbs' => []])
+@php
+    $user = auth($portal->guard())->user();
+    [$who, $whoSub] = $user->menuIdentity();
+    $icons = config('icons');
+    $icon = fn ($k) => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="'.e($icons[$k] ?? $icons['info']).'"/></svg>';
+@endphp
+<x-layouts.base :portal="$portal" :title="$title">
+<div class="shell app">
+  <nav class="side" aria-label="メニュー">
+    <div class="sidehead"><span class="hint">{{ $portal->label() }}</span><b>{{ $who }}</b><br><span class="hint">{{ $whoSub }}</span></div>
+    @foreach (config('menus.'.$portal->value) as [$section, $items])
+      <div class="grp">
+        @if ($section)<h4>{{ $section }}</h4>@endif
+        @foreach ($items as [$label, $route, $ic])
+          @if (Route::has($route))
+            <a href="{{ route($route) }}" title="{{ $label }}" @class(['on' => request()->routeIs($route.'*')])>{!! $icon($ic) !!}<span>{{ $label }}</span></a>
+          @else
+            <a class="soon" aria-disabled="true" title="{{ $label }}（準備中）">{!! $icon($ic) !!}<span>{{ $label }}</span><small>準備中</small></a>
+          @endif
+        @endforeach
+      </div>
+    @endforeach
+    <div class="sidefoot">
+      <form method="post" action="{{ $portal->route('logout') }}">@csrf<button class="btn w" type="submit">{!! $icon('logout') !!}ログアウト</button></form>
+    </div>
+  </nav>
+  <main>
+    <div class="crumb">
+      <a href="{{ $portal->route('dashboard') }}">{{ $portal->label() }}</a>
+      @foreach ($crumbs as [$cl, $cu]) › <a href="{{ $cu }}">{{ $cl }}</a> @endforeach
+      › <span aria-current="page">{{ $title }}</span>
+    </div>
+    <h1>{{ $title }}</h1>
+    @if (session('status'))<div class="alert ok" role="status">{{ session('status') }}</div>@endif
+    @if ($errors->any())<div class="alert err" role="alert">入力内容を確認してください。</div>@endif
+    {{ $slot }}
+  </main>
+</div>
+</x-layouts.base>

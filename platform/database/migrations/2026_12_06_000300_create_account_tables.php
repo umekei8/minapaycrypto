@@ -46,6 +46,7 @@ return new class extends Migration
             $table->string('method', 8)->default('email');     // email (default), totp
             $table->text('totp_secret')->nullable();           // encrypted
             $table->timestamp('totp_confirmed_at')->nullable();
+            $table->unsignedBigInteger('totp_last_timestep')->nullable(); // blocks replay of a used code
             $table->json('backup_codes')->nullable();          // hashed
             $table->timestamps();
             $table->unique(['user_type', 'user_id']);

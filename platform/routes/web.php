@@ -1,7 +1,37 @@
 <?php
 
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\PasswordResetController;
+use App\Http\Controllers\Auth\TwoFactorController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\SecurityController;
+use App\Support\Portal;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+Route::redirect('/', '/merchant/login');
+
+// The same screens for each portal: /admin, /merchant, /agent with route names admin.*, merchant.*, agent.*
+foreach (Portal::cases() as $portal) {
+    Route::prefix($portal->value)->name($portal->value.'.')->group(function () use ($portal) {
+        Route::get('login', [LoginController::class, 'show'])->name('login');
+        Route::post('login', [LoginController::class, 'login'])->name('login.attempt');
+        Route::get('two-factor', [TwoFactorController::class, 'show'])->name('two-factor');
+        Route::post('two-factor', [TwoFactorController::class, 'verify'])->name('two-factor.verify');
+        Route::post('two-factor/resend', [TwoFactorController::class, 'resend'])->middleware('throttle:10,1')->name('two-factor.resend');
+        Route::get('forgot-password', [PasswordResetController::class, 'request'])->name('password.request');
+        Route::post('forgot-password', [PasswordResetController::class, 'email'])->middleware('throttle:5,1')->name('password.email');
+        Route::get('reset-password/{token}', [PasswordResetController::class, 'edit'])->name('password.reset');
+        Route::post('reset-password', [PasswordResetController::class, 'update'])->name('password.update');
+
+        Route::middleware('auth:'.$portal->guard())->group(function () {
+            Route::get('/', DashboardController::class)->name('dashboard');
+            Route::post('logout', [LoginController::class, 'logout'])->name('logout');
+            Route::get('security', [SecurityController::class, 'show'])->name('security');
+            Route::post('security/totp', [SecurityController::class, 'startTotp'])->name('security.totp.start');
+            Route::post('security/totp/confirm', [SecurityController::class, 'confirmTotp'])->name('security.totp.confirm');
+            Route::delete('security/totp', [SecurityController::class, 'disableTotp'])->name('security.totp.disable');
+            Route::post('security/backup-codes', [SecurityController::class, 'regenerateBackupCodes'])->name('security.backup');
+            Route::put('security/password', [SecurityController::class, 'updatePassword'])->name('security.password');
+        });
+    });
+}
