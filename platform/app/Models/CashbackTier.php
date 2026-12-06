@@ -7,6 +7,8 @@ use Illuminate\Support\Carbon;
 
 class CashbackTier extends Model
 {
+    use Concerns\EffectiveDated;
+
     protected $guarded = [];
 
     protected $casts = ['effective_from' => 'date', 'rate' => 'decimal:6'];

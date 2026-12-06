@@ -10,6 +10,9 @@ class Agent extends Model
 {
     protected $guarded = [];
 
+    /** Same defaults as the migration. */
+    protected $attributes = ['status' => 'active'];
+
     protected $casts = ['bank_account' => 'encrypted:array'];
 
     public function rank(): BelongsTo

@@ -8,11 +8,14 @@ use App\Http\Controllers\SecurityController;
 use App\Support\Portal;
 use Illuminate\Support\Facades\Route;
 
-Route::redirect('/', '/merchant/login');
-
-// The same screens for each portal: /admin, /merchant, /agent with route names admin.*, merchant.*, agent.*
+// The same screens for each portal, with route names admin.*, merchant.*, agent.*.
+// Served on the portal's own host in production, under /admin, /merchant, /agent otherwise.
 foreach (Portal::cases() as $portal) {
-    Route::prefix($portal->value)->name($portal->value.'.')->group(function () use ($portal) {
+    $group = Route::name($portal->value.'.')->prefix($portal->pathPrefix());
+    if ($portal->domain()) {
+        $group->domain($portal->domain());
+    }
+    $group->group(function () use ($portal) {
         Route::get('login', [LoginController::class, 'show'])->name('login');
         Route::post('login', [LoginController::class, 'login'])->name('login.attempt');
         Route::get('two-factor', [TwoFactorController::class, 'show'])->name('two-factor');
@@ -23,7 +26,7 @@ foreach (Portal::cases() as $portal) {
         Route::get('reset-password/{token}', [PasswordResetController::class, 'edit'])->name('password.reset');
         Route::post('reset-password', [PasswordResetController::class, 'update'])->name('password.update');
 
-        Route::middleware('auth:'.$portal->guard())->group(function () {
+        Route::middleware(['auth:'.$portal->guard(), 'account.active'])->group(function () {
             Route::get('/', DashboardController::class)->name('dashboard');
             Route::post('logout', [LoginController::class, 'logout'])->name('logout');
             Route::get('security', [SecurityController::class, 'show'])->name('security');
@@ -34,4 +37,9 @@ foreach (Portal::cases() as $portal) {
             Route::put('security/password', [SecurityController::class, 'updatePassword'])->name('security.password');
         });
     });
+}
+
+// Shared host (staging / local): the bare root goes to the merchant login.
+if (! Portal::Merchant->domain()) {
+    Route::redirect('/', '/merchant/login');
 }

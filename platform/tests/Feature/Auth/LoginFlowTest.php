@@ -221,4 +221,19 @@ class LoginFlowTest extends TestCase
         $user = AgentUser::create(['agent_id' => $agent->id, 'name' => 'Partner', 'email' => 'partner@example.com', 'password' => self::PW]);
         $this->actingAs($user, 'agent')->get('/agent')->assertOk()->assertSee('セキュリティ')->assertSee('準備中');
     }
+
+    public function test_suspended_merchant_cannot_log_in_and_is_logged_out(): void
+    {
+        $user = $this->merchantUser();
+        $user->merchant->update(['status' => 'suspended']);
+        $this->post('/merchant/login', ['login' => 'owner@example.com', 'password' => self::PW])
+            ->assertSessionHasErrors(['login' => 'このアカウントは現在停止中のため、ログインできません。運営にお問い合わせください。']);
+        Mail::assertNothingSent();
+
+        $user->merchant->update(['status' => 'active']);
+        $this->actingAs($user->fresh(), 'merchant')->get('/merchant')->assertOk();
+        $user->merchant->update(['status' => 'suspended']);
+        $this->get('/merchant')->assertRedirect('/merchant/login');
+        $this->assertGuest('merchant');
+    }
 }

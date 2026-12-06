@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureAccountActive;
 use App\Support\Portal;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -14,12 +15,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // Send a guest to the login page of the portal they tried to open.
-        $middleware->redirectGuestsTo(function (Request $request) {
-            $portal = Portal::tryFrom((string) $request->segment(1)) ?? Portal::Merchant;
-
-            return route($portal->value.'.login');
-        });
-        $middleware->redirectUsersTo(fn () => '/');
+        $middleware->redirectGuestsTo(fn (Request $request) => (Portal::tryFromRequest($request) ?? Portal::Merchant)->route('login'));
+        $middleware->alias(['account.active' => EnsureAccountActive::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

@@ -44,7 +44,6 @@ class MasterDataTest extends TestCase
         $price = ProductPrice::for('merchant_price', '2026-12-06');
         $this->assertSame(132000, $price->amountInclTax());
         $this->assertSame(33000, ProductPrice::for('unit_cost', '2026-12-06')->amountInclTax());
-        $this->assertNull(ProductPrice::for('agent_wholesale', '2026-12-06')); // not decided yet
     }
 
     public function test_admin_can_change_unit_cost_from_a_date(): void
@@ -74,5 +73,13 @@ class MasterDataTest extends TestCase
         $this->assertTrue(Setting::get('refunds_count_for_fee_and_cashback'));
         $this->assertSame(0, Setting::get('trusted_browser_days')['admin']);
         $this->assertSame(10000, Setting::get('cashback_min_payout'));
+    }
+
+    public function test_agent_wholesale_price_is_66000_including_tax(): void
+    {
+        $this->seed(MasterSeeder::class); // second run: the seeder must be re-runnable
+        $p = ProductPrice::for('agent_wholesale', '2026-12-06');
+        $this->assertSame(60000, (int) $p->amount_excl_tax);
+        $this->assertSame(66000, $p->amountInclTax());
     }
 }

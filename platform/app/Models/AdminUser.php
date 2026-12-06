@@ -14,6 +14,9 @@ class AdminUser extends Authenticatable
 
     protected $guarded = [];
 
+    /** Same defaults as the migration. */
+    protected $attributes = ['status' => 'active'];
+
     protected $hidden = ['password', 'remember_token'];
 
     protected $casts = ['password' => 'hashed', 'last_login_at' => 'datetime'];

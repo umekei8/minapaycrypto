@@ -1,0 +1,16 @@
+<?php
+
+/*
+ * Where each portal is served.
+ * Production: one sub-domain per portal, served at the root of that host
+ *   (ADMIN_DOMAIN=admin.minapay-crypto.com, MERCHANT_DOMAIN=merchant.minapay-crypto.com, ...).
+ * Staging / local: domain left empty, so every portal lives under a path
+ *   on one host (staging.minapay-crypto.com/admin, /merchant, /agent).
+ */
+return [
+    'domains' => [
+        'admin' => env('ADMIN_DOMAIN'),
+        'merchant' => env('MERCHANT_DOMAIN'),
+        'agent' => env('AGENT_DOMAIN'),
+    ],
+];

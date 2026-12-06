@@ -10,6 +10,9 @@ class Merchant extends Model
 {
     protected $guarded = [];
 
+    /** Same defaults as the migration. */
+    protected $attributes = ['status' => 'active', 'payment_mode' => 'normal', 'fee_payer' => 'merchant'];
+
     protected $casts = ['enabled_currencies' => 'array', 'bank_account' => 'encrypted:array'];
 
     public function agent(): BelongsTo

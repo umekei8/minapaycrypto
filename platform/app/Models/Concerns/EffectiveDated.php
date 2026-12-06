@@ -12,6 +12,12 @@ use Illuminate\Support\Carbon;
  */
 trait EffectiveDated
 {
+    /** Always store a plain Y-m-d, so lookups and unique keys behave the same on MariaDB and SQLite. */
+    public function setEffectiveFromAttribute(CarbonInterface|string $value): void
+    {
+        $this->attributes['effective_from'] = Carbon::parse($value)->toDateString();
+    }
+
     public function scopeInForceOn(Builder $query, CarbonInterface|string|null $date = null): Builder
     {
         $day = Carbon::parse($date ?? now())->toDateString();

@@ -1,0 +1,157 @@
+name: platform-deploy-staging
+
+# Deploys platform/ to staging.minapay-crypto.com on Xserver after the tests pass.
+# Required GitHub Secrets (Settings > Secrets and variables > Actions):
+#   XSERVER_SSH_KEY        private key whose public key is registered on Xserver
+#   STG_DB_DATABASE, STG_DB_USERNAME, STG_DB_PASSWORD
+#   STG_MAIL_USERNAME, STG_MAIL_PASSWORD   (Xserver mail account that sends login codes)
+# Until the SSH key and DB secrets exist, the deploy job is skipped with a notice.
+
+on:
+  push:
+    branches: [claude/platform]
+    paths: ['platform/**', '.github/workflows/platform-deploy-staging.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+env:
+  SSH_HOST: mpcrypto.xsrv.jp
+  SSH_PORT: '10022'
+  SSH_USER: mpcrypto
+  APP_BASE: /home/mpcrypto/apps/minapay-staging
+  DOCROOT: /home/mpcrypto/minapay-crypto.com/public_html/staging
+  APP_URL: https://staging.minapay-crypto.com
+  MAIL_HOST: sv17308.xserver.jp
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: platform } }
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env: { MARIADB_DATABASE: t, MARIADB_USER: t, MARIADB_PASSWORD: t, MARIADB_ROOT_PASSWORD: r }
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.4', extensions: 'mbstring, pdo_mysql, intl', coverage: none }
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: cp .env.example .env && php artisan key:generate
+      - run: php artisan test
+        env: { DB_CONNECTION: mariadb, DB_HOST: 127.0.0.1, DB_PORT: 3306, DB_DATABASE: t, DB_USERNAME: t, DB_PASSWORD: t }
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      # Accept the name used when the key was registered.
+      SSH_KEY: ${{ secrets.XSERVER_SSH_KEY || secrets.SSH_PRIVATE_KEY || secrets.DEPLOY_SSH_KEY || secrets.SSH_KEY }}
+      DB_DATABASE: ${{ secrets.STG_DB_DATABASE }}
+      DB_USERNAME: ${{ secrets.STG_DB_USERNAME }}
+      DB_PASSWORD: ${{ secrets.STG_DB_PASSWORD }}
+      MAIL_USERNAME: ${{ secrets.STG_MAIL_USERNAME }}
+      MAIL_PASSWORD: ${{ secrets.STG_MAIL_PASSWORD }}
+    steps:
+      - name: Check secrets
+        id: ready
+        run: |
+          missing=""
+          [ -n "$SSH_KEY" ] || missing="$missing XSERVER_SSH_KEY"
+          [ -n "$DB_DATABASE" ] || missing="$missing STG_DB_DATABASE"
+          [ -n "$DB_USERNAME" ] || missing="$missing STG_DB_USERNAME"
+          [ -n "$DB_PASSWORD" ] || missing="$missing STG_DB_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::notice::Staging deploy skipped. Missing secrets:$missing"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            [ -n "$MAIL_USERNAME" ] || echo "::warning::STG_MAIL_USERNAME/PASSWORD not set: login codes are only written to the log file."
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.ready.outputs.ok == 'true'
+        uses: actions/checkout@v4
+
+      - if: steps.ready.outputs.ok == 'true'
+        uses: shivammathur/setup-php@v2
+        with: { php-version: '8.4', extensions: 'mbstring, intl', coverage: none }
+
+      - name: Build (production dependencies only)
+        if: steps.ready.outputs.ok == 'true'
+        working-directory: platform
+        run: composer install --no-dev --no-interaction --prefer-dist --no-progress --optimize-autoloader
+
+      - name: SSH setup
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "$SSH_PORT" "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          echo "SSH=ssh -p $SSH_PORT -i $HOME/.ssh/id_deploy -o BatchMode=yes" >> "$GITHUB_ENV"
+
+      - name: Upload release
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          REL="$APP_BASE/releases/$(date -u +%Y%m%d%H%M%S)-${GITHUB_SHA::7}"
+          echo "REL=$REL" >> "$GITHUB_ENV"
+          $SSH "$SSH_USER@$SSH_HOST" "mkdir -p '$REL' '$APP_BASE/shared'"
+          rsync -az --delete -e "$SSH" \
+            --exclude '.env' --exclude 'storage/' --exclude 'tests/' --exclude 'node_modules/' \
+            platform/ "$SSH_USER@$SSH_HOST:$REL/"
+
+      - name: Send settings (from secrets, never printed)
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          umask 077
+          # Double-quoted .env value: escape \ and " (round-trip checked with phpdotenv).
+          q() { local v=${1//\\/\\\\}; v=${v//\"/\\\"}; printf '"%s"' "$v"; }
+          if [ -n "$MAIL_USERNAME" ]; then
+            MAIL="MAIL_MAILER=smtp
+          MAIL_SCHEME=smtps
+          MAIL_HOST=$MAIL_HOST
+          MAIL_PORT=465
+          MAIL_USERNAME=$MAIL_USERNAME
+          MAIL_PASSWORD=$(q "$MAIL_PASSWORD")
+          MAIL_FROM_ADDRESS=$MAIL_USERNAME"
+          else
+            MAIL="MAIL_MAILER=log"
+          fi
+          cat > env.incoming <<ENV
+          APP_NAME="MinaPay Crypto"
+          APP_ENV=staging
+          APP_DEBUG=false
+          APP_URL=$APP_URL
+          APP_LOCALE=ja
+          APP_FALLBACK_LOCALE=ja
+          LOG_CHANNEL=daily
+          DB_CONNECTION=mariadb
+          DB_HOST=localhost
+          DB_PORT=3306
+          DB_DATABASE=$DB_DATABASE
+          DB_USERNAME=$DB_USERNAME
+          DB_PASSWORD=$(q "$DB_PASSWORD")
+          SESSION_DRIVER=database
+          SESSION_SECURE_COOKIE=true
+          CACHE_STORE=database
+          QUEUE_CONNECTION=sync
+          $MAIL
+          MAIL_FROM_NAME="みなペイ Crypto"
+          ENV
+          scp -P "$SSH_PORT" -i ~/.ssh/id_deploy -o BatchMode=yes env.incoming "$SSH_USER@$SSH_HOST:$APP_BASE/shared/.env.incoming"
+          rm -f env.incoming
+
+      - name: Migrate and switch
+        if: steps.ready.outputs.ok == 'true'
+        run: $SSH "$SSH_USER@$SSH_HOST" "bash '$REL/deploy/remote-deploy.sh' '$APP_BASE' '$REL' '$DOCROOT' '$APP_URL'"
+
+      - name: Smoke test
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$APP_URL/up" || true)
+          echo "GET $APP_URL/up -> $code"
+          [ "$code" = 200 ] || echo "::warning::Health check returned $code (DNS/SSL for the sub-domain may not be set up yet)."

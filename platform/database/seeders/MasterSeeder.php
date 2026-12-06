@@ -58,8 +58,9 @@ class MasterSeeder extends Seeder
             CashbackTier::updateOrCreate(['nth' => $nth, 'effective_from' => self::FROM], ['rate' => $rate]);
         }
 
-        // Terminal prices (tax-exclusive). The agent wholesale price is not decided yet.
+        // Terminal prices, stored tax-exclusive. Owner's figures (tax-inclusive): merchant ¥132,000, agent wholesale ¥66,000.
         ProductPrice::updateOrCreate(['item' => 'merchant_price', 'effective_from' => self::FROM], ['amount_excl_tax' => 120000, 'tax_rate' => '0.1000']);
+        ProductPrice::updateOrCreate(['item' => 'agent_wholesale', 'effective_from' => self::FROM], ['amount_excl_tax' => 60000, 'tax_rate' => '0.1000']);
         ProductPrice::updateOrCreate(['item' => 'unit_cost', 'effective_from' => self::FROM], ['amount_excl_tax' => 30000, 'tax_rate' => '0.1000']);
 
         Setting::updateOrCreate(['key' => 'cashback_min_payout'], ['value' => 10000]);

@@ -61,11 +61,11 @@ class LoginController extends Controller
         $user = $portal->findUser($data['login']);
         // Always run one hash check so response time does not reveal whether the account exists.
         $ok = Hash::check($data['password'], $user?->password ?? self::DUMMY_HASH);
-        if (! $user || ! $ok || $user->status !== 'active') {
+        if (! $user || ! $ok || ! $user->canLogIn()) {
             RateLimiter::hit($key, self::LOCK_SECONDS);
             RateLimiter::hit($ipKey, self::LOCK_SECONDS);
             $this->history($portal, $user, $data['login'], null, 'failed', $request);
-            throw ValidationException::withMessages(['login' => $user && $ok ? 'このアカウントは現在ご利用いただけません。運営にお問い合わせください。' : 'ログインID またはパスワードが違います。']);
+            throw ValidationException::withMessages(['login' => $user && $ok ? 'このアカウントは現在停止中のため、ログインできません。運営にお問い合わせください。' : 'ログインID またはパスワードが違います。']);
         }
         RateLimiter::clear($key);
 

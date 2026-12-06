@@ -55,6 +55,17 @@ enum Portal: string
         };
     }
 
+    /** Dedicated host (production) or null when served under a path prefix (staging, local). */
+    public function domain(): ?string
+    {
+        return config('portals.domains.'.$this->value) ?: null;
+    }
+
+    public function pathPrefix(): string
+    {
+        return $this->domain() ? '' : $this->value;
+    }
+
     public function passwordBroker(): string
     {
         return $this->value.'_users';
@@ -76,9 +87,15 @@ enum Portal: string
         return (int) ($days[$this->value] ?? 30);
     }
 
+    /** The portal of the matched route ("merchant.login" -> Merchant), whatever host or path it was served on. */
     public static function fromRequest(Request $request): self
     {
-        return self::from($request->route('portal') ?? explode('.', (string) $request->route()?->getName())[0]);
+        return self::tryFromRequest($request) ?? self::Merchant;
+    }
+
+    public static function tryFromRequest(Request $request): ?self
+    {
+        return self::tryFrom(explode('.', (string) $request->route()?->getName())[0]);
     }
 
     /** Finds a user by e-mail, or by merchant/agent code (resolves to that account's owner user). */

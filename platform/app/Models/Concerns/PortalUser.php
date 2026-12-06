@@ -2,6 +2,8 @@
 
 namespace App\Models\Concerns;
 
+use App\Models\Agent;
+use App\Models\Merchant;
 use App\Models\TwoFactorSetting;
 use App\Notifications\ResetPasswordNotification;
 use App\Support\Portal;
@@ -18,6 +20,24 @@ trait PortalUser
     public function sendPasswordResetNotification($token): void
     {
         $this->notify(new ResetPasswordNotification($this->portal(), $token));
+    }
+
+    /**
+     * The user and the business they belong to must both be active. A suspended
+     * merchant or agent cannot log in at all (decided 2026-12).
+     */
+    public function canLogIn(): bool
+    {
+        if ($this->status !== 'active') {
+            return false;
+        }
+
+        // Read fresh from the database: a suspension must apply from the very next request.
+        return match (static::USER_TYPE) {
+            'merchant' => Merchant::whereKey($this->merchant_id)->value('status') === 'active',
+            'agent' => Agent::whereKey($this->agent_id)->value('status') === 'active',
+            default => true,
+        };
     }
 
     public function portal(): Portal
