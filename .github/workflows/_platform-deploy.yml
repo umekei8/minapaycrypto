@@ -15,6 +15,7 @@ on:
     secrets:
       ssh_key: { required: false }
       ssh_passphrase: { required: false }   # only when the key was generated with a passphrase
+      first_admin_email: { required: false } # first super admin; used only while no admin exists
       db_database: { required: false }
       db_username: { required: false }
       db_password: { required: false }
@@ -34,6 +35,7 @@ jobs:
     env:
       SSH_KEY: ${{ secrets.ssh_key }}
       SSH_PASSPHRASE: ${{ secrets.ssh_passphrase }}
+      FIRST_ADMIN_EMAIL: ${{ secrets.first_admin_email }}
       DB_DATABASE: ${{ secrets.db_database }}
       DB_USERNAME: ${{ secrets.db_username }}
       DB_PASSWORD: ${{ secrets.db_password }}
@@ -139,7 +141,7 @@ jobs:
 
       - name: Migrate and switch
         if: steps.ready.outputs.ok == 'true'
-        run: $SSH "$SSH_USER@$SSH_HOST" "bash '$REL/deploy/remote-deploy.sh' '$APP_BASE' '$REL' '${{ inputs.docroots }}' '$APP_URL'"
+        run: $SSH "$SSH_USER@$SSH_HOST" "bash '$REL/deploy/remote-deploy.sh' '$APP_BASE' '$REL' '${{ inputs.docroots }}' '$APP_URL' '$FIRST_ADMIN_EMAIL'"
 
       - name: Health check
         if: steps.ready.outputs.ok == 'true'

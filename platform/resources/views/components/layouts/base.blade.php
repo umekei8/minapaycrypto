@@ -16,5 +16,6 @@
   <span class="hint">{{ $portal->label() }}</span>
 </header>
 {{ $slot }}
+<script src="{{ asset('js/mp.js') }}?v={{ filemtime(public_path('js/mp.js')) }}" defer></script>
 </body>
 </html>

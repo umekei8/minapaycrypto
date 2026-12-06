@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Runs ON THE SERVER (Xserver) after the release files were uploaded.
-# Usage: remote-deploy.sh <app-base-dir> <release-dir> "<docroot> [<docroot> ...]" <app-url>
+# Usage: remote-deploy.sh <app-base-dir> <release-dir> "<docroot> [<docroot> ...]" <app-url> [first-admin-email]
 # Every docroot (one per sub-domain) is linked to the same current/public; Laravel routes by host.
 # Expects <app-base-dir>/shared/.env.incoming (mode 600) with the values from GitHub Secrets.
 set -euo pipefail
 
-BASE="$1"; RELEASE="$2"; DOCROOTS="$3"; APP_URL="$4"
+BASE="$1"; RELEASE="$2"; DOCROOTS="$3"; APP_URL="$4"; FIRST_ADMIN="${5:-}"
 SHARED="$BASE/shared"
 umask 077
 
@@ -47,6 +47,9 @@ cd "$RELEASE"
 say "Migrate"
 "$PHP" artisan migrate --force
 "$PHP" artisan db:seed --class=MasterSeeder --force   # re-runnable; never overwrites admin edits made with a new effective date
+if [ -n "$FIRST_ADMIN" ]; then
+  "$PHP" artisan mp:bootstrap-admin "$FIRST_ADMIN"   # no-op once any admin exists
+fi
 "$PHP" artisan config:cache
 "$PHP" artisan route:cache
 "$PHP" artisan view:cache

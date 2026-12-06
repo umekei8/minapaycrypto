@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\TwoFactorController;
@@ -26,7 +27,7 @@ foreach (Portal::cases() as $portal) {
         Route::get('reset-password/{token}', [PasswordResetController::class, 'edit'])->name('password.reset');
         Route::post('reset-password', [PasswordResetController::class, 'update'])->name('password.update');
 
-        Route::middleware(['auth:'.$portal->guard(), 'account.active'])->group(function () {
+        Route::middleware(['auth:'.$portal->guard(), 'account.active'])->group(function () use ($portal) {
             Route::get('/', DashboardController::class)->name('dashboard');
             Route::post('logout', [LoginController::class, 'logout'])->name('logout');
             Route::get('security', [SecurityController::class, 'show'])->name('security');
@@ -35,6 +36,18 @@ foreach (Portal::cases() as $portal) {
             Route::delete('security/totp', [SecurityController::class, 'disableTotp'])->name('security.totp.disable');
             Route::post('security/backup-codes', [SecurityController::class, 'regenerateBackupCodes'])->name('security.backup');
             Route::put('security/password', [SecurityController::class, 'updatePassword'])->name('security.password');
+
+            if ($portal === Portal::Admin) {
+                Route::middleware('admin.role:super')->prefix('staff')->name('staff.')->controller(StaffController::class)->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::get('create', 'create')->name('create');
+                    Route::post('/', 'store')->name('store');
+                    Route::get('{staff}/edit', 'edit')->name('edit');
+                    Route::put('{staff}', 'update')->name('update');
+                    Route::post('{staff}/two-factor-reset', 'resetTwoFactor')->name('two-factor-reset');
+                    Route::post('{staff}/invitation', 'resendInvitation')->name('invitation');
+                });
+            }
         });
     });
 }

@@ -11,6 +11,7 @@ name: platform-deploy
 # GitHub Secrets:
 #   XSERVER_SSH_KEY (or SSH_PRIVATE_KEY / DEPLOY_SSH_KEY / SSH_KEY)
 #   XSERVER_SSH_PASSPHRASE                  only if the key has a passphrase
+#   FIRST_ADMIN_EMAIL                       first super admin (gets a password-setup e-mail once)
 #   MAIL_USERNAME, MAIL_PASSWORD            Xserver mail account sending login codes (shared)
 #   PROD_DB_DATABASE, PROD_DB_USERNAME, PROD_DB_PASSWORD
 #   STG_DB_DATABASE,  STG_DB_USERNAME,  STG_DB_PASSWORD   (later)
@@ -58,6 +59,7 @@ jobs:
     secrets:
       ssh_key: ${{ secrets.XSERVER_SSH_KEY || secrets.SSH_PRIVATE_KEY || secrets.DEPLOY_SSH_KEY || secrets.SSH_KEY }}
       ssh_passphrase: ${{ secrets.XSERVER_SSH_PASSPHRASE }}
+      first_admin_email: ${{ secrets.FIRST_ADMIN_EMAIL }}
       db_database: ${{ secrets.PROD_DB_DATABASE }}
       db_username: ${{ secrets.PROD_DB_USERNAME }}
       db_password: ${{ secrets.PROD_DB_PASSWORD }}
@@ -76,6 +78,7 @@ jobs:
     secrets:
       ssh_key: ${{ secrets.XSERVER_SSH_KEY || secrets.SSH_PRIVATE_KEY || secrets.DEPLOY_SSH_KEY || secrets.SSH_KEY }}
       ssh_passphrase: ${{ secrets.XSERVER_SSH_PASSPHRASE }}
+      first_admin_email: ${{ secrets.FIRST_ADMIN_EMAIL }}
       db_database: ${{ secrets.STG_DB_DATABASE }}
       db_username: ${{ secrets.STG_DB_USERNAME }}
       db_password: ${{ secrets.STG_DB_PASSWORD }}

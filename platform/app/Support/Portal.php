@@ -66,9 +66,9 @@ enum Portal: string
         return $this->domain() ? '' : $this->value;
     }
 
-    public function passwordBroker(): string
+    public function passwordBroker(bool $invite = false): string
     {
-        return $this->value.'_users';
+        return $this->value.($invite ? '_invites' : '_users');
     }
 
     public function route(string $name, mixed $params = []): string

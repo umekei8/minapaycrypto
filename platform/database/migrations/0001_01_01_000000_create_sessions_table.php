@@ -12,12 +12,15 @@ return new class extends Migration
     public function up(): void
     {
         // One token table per portal: the same e-mail may exist in more than one user table.
+        // Invitations (first password) use their own tables, so a reset token can never pass as one.
         foreach (['admin', 'merchant', 'agent'] as $portal) {
-            Schema::create("{$portal}_password_reset_tokens", function (Blueprint $table) {
-                $table->string('email')->primary();
-                $table->string('token');
-                $table->timestamp('created_at')->nullable();
-            });
+            foreach (['password_reset_tokens', 'invitation_tokens'] as $kind) {
+                Schema::create("{$portal}_{$kind}", function (Blueprint $table) {
+                    $table->string('email')->primary();
+                    $table->string('token');
+                    $table->timestamp('created_at')->nullable();
+                });
+            }
         }
 
         Schema::create('sessions', function (Blueprint $table) {
@@ -37,6 +40,7 @@ return new class extends Migration
     {
         foreach (['admin', 'merchant', 'agent'] as $portal) {
             Schema::dropIfExists("{$portal}_password_reset_tokens");
+            Schema::dropIfExists("{$portal}_invitation_tokens");
         }
         Schema::dropIfExists('sessions');
     }

@@ -2,7 +2,7 @@
 
 /*
  * Side menus, same groups and labels as the screen mockup.
- * [label, route name, icon]. Items whose route does not exist yet are shown as "準備中".
+ * [label, route name, icon, (admin roles allowed)]. Items whose route does not exist yet are shown as "準備中".
  */
 return [
     'admin' => [
@@ -12,7 +12,7 @@ return [
         ['精算', [['収益管理', 'admin.revenue', 'chart'], ['利用料の月次請求', 'admin.fee-invoices.index', 'yen'], ['入金消込', 'admin.bank-imports.index', 'bank'], ['キャッシュバック', 'admin.cashback.index', 'gift']]],
         ['代理店', [['代理店管理', 'admin.agents.index', 'users'], ['代理店審査', 'admin.agent-reviews.index', 'badge'], ['代理店の代理登録', 'admin.agents.create', 'userplus'], ['代理店精算', 'admin.agent-rewards.index', 'receipt']]],
         ['端末', [['端末の受注管理', 'admin.terminal-orders.index', 'cart'], ['出荷指示', 'admin.shipping.index', 'truck'], ['端末管理', 'admin.terminals.index', 'device']]],
-        ['システム', [['為替レート管理', 'admin.rates.index', 'rate'], ['料率・ランクマスタ', 'admin.masters.index', 'sliders'], ['担当者管理', 'admin.staff.index', 'shield'], ['セキュリティ', 'admin.security', 'shield'], ['システム管理', 'admin.system', 'gear'], ['アップデート', 'admin.updates.index', 'upload']]],
+        ['システム', [['為替レート管理', 'admin.rates.index', 'rate'], ['料率・ランクマスタ', 'admin.masters.index', 'sliders'], ['担当者管理', 'admin.staff.index', 'users', ['super']], ['セキュリティ', 'admin.security', 'shield'], ['システム管理', 'admin.system', 'gear'], ['アップデート', 'admin.updates.index', 'upload']]],
         ['サポート', [['マニュアル', 'admin.manual', 'help'], ['規約（公開ページ）', 'terms.merchant', 'file']]],
     ],
     'merchant' => [

@@ -68,7 +68,7 @@ trait PortalUser
         return match (static::USER_TYPE) {
             'merchant' => [$this->merchant->store_name, $this->merchant->code.' ／ '.$this->name],
             'agent' => [$this->agent->company, $this->agent->code.' ／ '.$this->name],
-            default => [$this->name, 'Admin ／ '.$this->role],
+            default => [$this->name, 'Admin ／ '.$this->roleLabel()],
         };
     }
 }

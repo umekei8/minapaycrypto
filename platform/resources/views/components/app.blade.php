@@ -12,7 +12,9 @@
     @foreach (config('menus.'.$portal->value) as [$section, $items])
       <div class="grp">
         @if ($section)<h4>{{ $section }}</h4>@endif
-        @foreach ($items as [$label, $route, $ic])
+        @foreach ($items as $item)
+          @php [$label, $route, $ic] = $item; $roles = $item[3] ?? null; @endphp
+          @continue($roles && ! $user->hasRole(...$roles))
           @if (Route::has($route))
             <a href="{{ route($route) }}" title="{{ $label }}" @class(['on' => request()->routeIs($route.'*')])>{!! $icon($ic) !!}<span>{{ $label }}</span></a>
           @else

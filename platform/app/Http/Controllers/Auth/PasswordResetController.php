@@ -33,7 +33,7 @@ class PasswordResetController extends Controller
 
     public function edit(Request $request, string $token): View
     {
-        return view('auth.reset', ['portal' => Portal::fromRequest($request), 'token' => $token, 'email' => (string) $request->query('email')]);
+        return view('auth.reset', ['portal' => Portal::fromRequest($request), 'token' => $token, 'email' => (string) $request->query('email'), 'invite' => $request->boolean('invite')]);
     }
 
     public function update(Request $request, TrustedBrowsers $browsers, TwoFactorService $twoFactor): RedirectResponse
@@ -43,19 +43,20 @@ class PasswordResetController extends Controller
             'token' => ['required'], 'email' => ['required', 'email'],
             'password' => ['required', 'confirmed', PasswordRule::min(12)->letters()->numbers()],
         ]);
-        $status = Password::broker($portal->passwordBroker())->reset(
+        $invite = $request->boolean('invite');
+        $status = Password::broker($portal->passwordBroker($invite))->reset(
             ['email' => mb_strtolower($data['email']), 'token' => $data['token'], 'password' => $data['password'], 'password_confirmation' => $request->input('password_confirmation')],
-            function ($user, string $password) use ($browsers, $twoFactor) {
+            function ($user, string $password) use ($browsers, $twoFactor, $invite) {
                 $user->forceFill(['password' => $password, 'remember_token' => null])->save();
                 $browsers->forgetAll($user);
-                AuditLog::record('password.reset', $user, $user);
-                $twoFactor->notify($user, 'パスワードの再設定');
+                AuditLog::record($invite ? 'password.initial_set' : 'password.reset', $user, $user);
+                $twoFactor->notify($user, $invite ? 'パスワードの初回設定' : 'パスワードの再設定');
             }
         );
         if ($status !== Password::PASSWORD_RESET) {
             throw ValidationException::withMessages(['email' => 'リンクの有効期限が切れているか、正しくありません。もう一度お手続きください。']);
         }
 
-        return redirect($portal->route('login'))->with('status', 'パスワードを再設定しました。新しいパスワードでログインしてください。');
+        return redirect($portal->route('login'))->with('status', $invite ? 'パスワードを設定しました。ログインしてください。' : 'パスワードを再設定しました。新しいパスワードでログインしてください。');
     }
 }

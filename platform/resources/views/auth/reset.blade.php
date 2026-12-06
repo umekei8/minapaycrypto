@@ -1,10 +1,11 @@
-<x-guest :portal="$portal" title="新しいパスワード">
+<x-guest :portal="$portal" :title="$invite ? 'パスワードの設定' : '新しいパスワード'">
   <form class="form" method="post" action="{{ $portal->route('password.update') }}">
     @csrf
     <input type="hidden" name="token" value="{{ $token }}">
+    @if ($invite)<input type="hidden" name="invite" value="1">@endif
     <x-field name="email" label="メールアドレス" type="email" :required="true" :value="$email" autocomplete="email" />
     <x-field name="password" label="新しいパスワード" type="password" :required="true" hint="12文字以上、英字と数字を含む" autocomplete="new-password" />
     <x-field name="password_confirmation" label="新しいパスワード（確認）" type="password" :required="true" autocomplete="new-password" />
-    <button class="btn p w" type="submit">パスワードを再設定する</button>
+    <button class="btn p w" type="submit">{{ $invite ? 'パスワードを設定する' : 'パスワードを再設定する' }}</button>
   </form>
 </x-guest>
