@@ -10,6 +10,7 @@ name: platform-deploy
 #
 # GitHub Secrets:
 #   XSERVER_SSH_KEY (or SSH_PRIVATE_KEY / DEPLOY_SSH_KEY / SSH_KEY)
+#   XSERVER_SSH_PASSPHRASE                  only if the key has a passphrase
 #   MAIL_USERNAME, MAIL_PASSWORD            Xserver mail account sending login codes (shared)
 #   PROD_DB_DATABASE, PROD_DB_USERNAME, PROD_DB_PASSWORD
 #   STG_DB_DATABASE,  STG_DB_USERNAME,  STG_DB_PASSWORD   (later)
@@ -56,6 +57,7 @@ jobs:
         AGENT_DOMAIN=agent.minapay-crypto.com
     secrets:
       ssh_key: ${{ secrets.XSERVER_SSH_KEY || secrets.SSH_PRIVATE_KEY || secrets.DEPLOY_SSH_KEY || secrets.SSH_KEY }}
+      ssh_passphrase: ${{ secrets.XSERVER_SSH_PASSPHRASE }}
       db_database: ${{ secrets.PROD_DB_DATABASE }}
       db_username: ${{ secrets.PROD_DB_USERNAME }}
       db_password: ${{ secrets.PROD_DB_PASSWORD }}
@@ -73,6 +75,7 @@ jobs:
       health_url: https://staging.minapay-crypto.com/up
     secrets:
       ssh_key: ${{ secrets.XSERVER_SSH_KEY || secrets.SSH_PRIVATE_KEY || secrets.DEPLOY_SSH_KEY || secrets.SSH_KEY }}
+      ssh_passphrase: ${{ secrets.XSERVER_SSH_PASSPHRASE }}
       db_database: ${{ secrets.STG_DB_DATABASE }}
       db_username: ${{ secrets.STG_DB_USERNAME }}
       db_password: ${{ secrets.STG_DB_PASSWORD }}

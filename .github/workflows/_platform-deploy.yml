@@ -14,6 +14,7 @@ on:
       extra_env: { type: string, default: '' }        # non-secret .env lines (portal domains)
     secrets:
       ssh_key: { required: false }
+      ssh_passphrase: { required: false }   # only when the key was generated with a passphrase
       db_database: { required: false }
       db_username: { required: false }
       db_password: { required: false }
@@ -32,6 +33,7 @@ jobs:
     concurrency: { group: 'deploy-${{ inputs.target }}', cancel-in-progress: false }
     env:
       SSH_KEY: ${{ secrets.ssh_key }}
+      SSH_PASSPHRASE: ${{ secrets.ssh_passphrase }}
       DB_DATABASE: ${{ secrets.db_database }}
       DB_USERNAME: ${{ secrets.db_username }}
       DB_PASSWORD: ${{ secrets.db_password }}
@@ -74,7 +76,12 @@ jobs:
         if: steps.ready.outputs.ok == 'true'
         run: |
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          # Keys made in the Xserver panel carry a passphrase: remove it from this temporary copy only.
+          if [ -n "$SSH_PASSPHRASE" ]; then
+            ssh-keygen -p -q -P "$SSH_PASSPHRASE" -N '' -f ~/.ssh/id_deploy >/dev/null
+          fi
+          ssh-keygen -y -f ~/.ssh/id_deploy >/dev/null || { echo "::error::The SSH private key could not be read. If it has a passphrase, register it as XSERVER_SSH_PASSPHRASE."; exit 1; }
           ssh-keyscan -p "$SSH_PORT" "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
           echo "SSH=ssh -p $SSH_PORT -i $HOME/.ssh/id_deploy -o BatchMode=yes" >> "$GITHUB_ENV"
 
