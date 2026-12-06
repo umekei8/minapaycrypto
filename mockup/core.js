@@ -86,7 +86,7 @@ window.MP = (() => {
   const progress = (c, n) => n === 0 ? '<span class="hint">検知で完了</span>' : `<div style="min-width:110px"><div class="bar"><i style="width:${Math.min(100, c / n * 100)}%"></i></div><span class="hint">${c} / ${n} 承認</span></div>`;
   const coinCards = (vol, cnt, title = '今月の受取数量（通貨別）') => {
     const total = COINS.reduce((s, c) => s + vol[c] * RATE[c], 0);
-    return `<h2>${h(title)}</h2><div class="grid g5">${COINS.map(c => `<div class="ccard"><div class="hd">${ico(c, '')}<span>${COIN_NAME[c]}</span></div><div class="q">${fq(vol[c], c)}<small> ${c}</small></div><div class="c">${cnt[c].toLocaleString()} 件</div><div class="y">${ap(vol[c] * RATE[c])}<br><span class="hint">現在レート 1 ${c} ${ap(RATE[c])}</span></div></div>`).join('')}</div>
+    return `<h2>${h(title)}</h2><div class="grid g5">${COINS.map(c => `<div class="ccard"><div class="hd">${ico(c, '')}<span><b>${c}</b>${COIN_NAME[c] !== c ? ` <small>${COIN_NAME[c]}</small>` : ''}</span></div><div class="q">${fq(vol[c], c)}</div><div class="c">${cnt[c].toLocaleString()} 件</div><div class="y">${ap(vol[c] * RATE[c])}<span class="hint rt">現在レート<br>1 ${c} ${ap(RATE[c])}</span></div></div>`).join('')}</div>
     <div class="total"><span>合計（現在レートでの円換算）</span><b>${ap(total)}</b><span class="hint">2026-12-06 12:00 時点の3ソース平均レート。暗号資産の価格変動により変わります。</span></div>`;
   };
   const txRow = (t, withM = true) => [t.d, h(t.id), ...(withM ? [h(t.m)] : []), h(t.ch), cq(t.coin, t.q, t.amt), t.mode, progress(t.conf, t.need), badge(t.st)];
@@ -107,25 +107,25 @@ window.MP = (() => {
   const S = {};
   const def = (id, p, t, crumbs, r, n = [], after) => S[id] = {p, t, crumbs, r, n, after};
   const MENU = {
-    spec: [['はじめに', [['画面一覧','home'],['決済判定と待ち時間','s-confirm'],['プラットフォーム利用料と請求','s-fee'],['報酬・キャッシュバックの計算','s-reward'],['決済端末アプリの現状分析','s-app'],['未決事項・確認したいこと','s-open']]]],
-    admin: [['', [['ログイン','a-login'],['ダッシュボード','a-dash'],['マーケティング（Live MAP）','a-map']]],
-      ['加盟店', [['加盟店審査・変更申請','a-review'],['加盟店管理','a-merchants'],['加盟店の代理登録','a-merchant-new']]],
-      ['取引', [['取引管理','a-tx'],['ブロックチェーンアラート','a-alerts']]],
-      ['精算', [['プラットフォーム利用料（月次請求）','a-settle'],['入金消込（全銀CSV）','a-zengin'],['キャッシュバック支払','a-cashback']]],
+    spec: [['はじめに', [['画面一覧','home'],['決済判定と待ち時間','s-confirm'],['利用料と月次請求','s-fee'],['報酬・CBの計算','s-reward'],['端末アプリ現状分析','s-app'],['要確認事項','s-open']]]],
+    admin: [['', [['ログイン','a-login'],['ダッシュボード','a-dash'],['Live MAP','a-map']]],
+      ['加盟店', [['審査・変更申請','a-review'],['加盟店管理','a-merchants'],['加盟店の代理登録','a-merchant-new']]],
+      ['取引', [['取引管理','a-tx'],['承認アラート','a-alerts']]],
+      ['精算', [['利用料の月次請求','a-settle'],['入金消込','a-zengin'],['キャッシュバック','a-cashback']]],
       ['代理店', [['代理店管理','a-agents'],['代理店審査','a-agent-review'],['代理店の代理登録','a-agent-new'],['代理店精算','a-agent-settle']]],
-      ['端末', [['受注管理（端末販売）','a-orders'],['出荷指示（加盟店向け）','a-ship'],['端末管理','a-devices']]],
-      ['システム', [['為替レート管理','a-rates'],['料率・ランクマスタ','a-master'],['担当者管理','a-staff'],['システム管理','a-system'],['システムアップデート','a-update']]]],
+      ['端末', [['端末の受注管理','a-orders'],['出荷指示','a-ship'],['端末管理','a-devices']]],
+      ['システム', [['為替レート管理','a-rates'],['料率・ランクマスタ','a-master'],['担当者管理','a-staff'],['システム管理','a-system'],['アップデート','a-update']]]],
     merchant: [['', [['ログイン','m-login'],['ダッシュボード','m-dash']]],
       ['決済', [['取引管理','m-tx'],['メールリンク決済','m-link'],['請求書決済','m-invoice'],['HTMLタグ決済','m-tag'],['API・開発者','m-api']]],
-      ['管理', [['端末管理','m-devices'],['プラットフォーム利用料・請求書','m-settle'],['キャッシュバック','m-cashback'],['ウォレット管理','m-wallets'],['加盟店情報','m-profile'],['設定','m-settings']]]],
+      ['管理', [['端末管理','m-devices'],['利用料・請求書','m-settle'],['キャッシュバック','m-cashback'],['ウォレット管理','m-wallets'],['加盟店情報','m-profile'],['設定','m-settings']]]],
     agent: [['', [['ログイン','g-login'],['ダッシュボード','g-dash']]],
-      ['営業', [['紹介URL（セールスパートナー）','g-urls'],['紹介加盟店','g-merchants'],['取引・継続報酬','g-tx'],['代理店紹介','g-refer']]],
+      ['営業', [['紹介URL','g-urls'],['紹介加盟店','g-merchants'],['取引・継続報酬','g-tx'],['代理店紹介','g-refer']]],
       ['端末', [['端末購入（仕入れ）','g-shop'],['注文・請求管理','g-orders'],['保有・出荷管理','g-stock']]],
       ['精算', [['報酬管理','g-rewards'],['代理店情報','g-profile']]]],
     consumer: [['公開ページ（申込）', [['加盟店申込フォーム','c-apply'],['代理店申込フォーム','c-apply-agent']]],
-      ['消費者決済', [['決済ページ','c-checkout'],['モーダル決済（EC埋め込み）','c-modal'],['請求書ページ','c-invoice'],['領収書','c-receipt']]]],
-    terminal: [['決済端末アプリ', [['画面の流れ（一覧）','t-flow'],['ログイン・アクティベート','t-setup'],['決済（金額・通貨→QR）','t-pay'],['お客様側ディスプレイ','t-cust'],['受付・完了・印刷','t-done'],['取引履歴','t-history'],['設定・サポート','t-settings']]]],
-    mail: [['システムメール', [['メール一覧（Webメール表示）','e-mail']]]],
+      ['消費者決済', [['決済ページ','c-checkout'],['モーダル決済','c-modal'],['請求書ページ','c-invoice'],['領収書','c-receipt']]]],
+    terminal: [['決済端末アプリ', [['画面の流れ（一覧）','t-flow'],['ログイン・初期設定','t-setup'],['決済（金額→QR）','t-pay'],['お客様側画面','t-cust'],['受付・完了・印刷','t-done'],['取引履歴','t-history'],['設定・サポート','t-settings']]]],
+    mail: [['システムメール', [['メール一覧','e-mail']]]],
     api: [['REST API', [['概要・認証','x-overview'],['決済API','x-payments'],['Webhook','x-webhooks'],['テストモード','x-sandbox'],['端末API（内部）','x-terminal']]]],
   };
   const PORTALS = [['spec','仕様メモ','home'],['admin','Admin管理画面','a-dash'],['merchant','加盟店管理画面','m-dash'],['agent','代理店管理画面','g-dash'],['consumer','消費者決済・申込','c-checkout'],['terminal','決済端末アプリ','t-flow'],['mail','システムメール','e-mail'],['api','API','x-overview']];
@@ -156,14 +156,23 @@ window.MP = (() => {
     const inMenu = r => r === id || crumbs.some(c => c[1] === r && c[1] !== crumbs[0][1]);
     const pl = PORTALS.find(p => p[0] === s.p)[1];
     const who = WHO[s.p] ? `<div class="who"><span class="av">${h(WHO[s.p][0].slice(0, 1))}</span><div><b>${h(WHO[s.p][0])}</b><span>${h(WHO[s.p][1])}</span></div></div>` : '';
-    const menu = `<div class="sidehead"><span class="hint">${h(pl)}</span>${who}</div>` + MENU[s.p].map(([sec, items]) => `<div class="grp">${sec ? `<h4>${h(sec)}</h4>` : ''}${items.map(([l, r]) => `<a href="#${r}" class="${inMenu(r) ? 'on' : ''}">${svg(RI[r])}<span>${h(l)}</span>${CNTS[r] ? `<em>${CNTS[r]}</em>` : ''}</a>`).join('')}</div>`).join('') + (WHO[s.p] ? `<div class="sidefoot"><button class="btn w" data-toast="ログアウト（モック）">${svg('logout')}ログアウト</button></div>` : '');
+    const menu = `<div class="sidehead"><span class="hint">${h(pl)}</span>${who}</div>` + MENU[s.p].map(([sec, items]) => `<div class="grp">${sec ? `<h4>${h(sec)}</h4>` : ''}${items.map(([l, r]) => `<a href="#${r}" title="${h(l)}" class="${inMenu(r) ? 'on' : ''}">${svg(RI[r])}<span>${h(l)}</span>${CNTS[r] ? `<em>${CNTS[r]}</em>` : ''}</a>`).join('')}</div>`).join('') + (WHO[s.p] ? `<div class="sidefoot"><button class="btn w" data-toast="ログアウト（モック）">${svg('logout')}ログアウト</button></div>` : '');
     const parent = crumbs.length > 1 ? crumbs[crumbs.length - 2][1] : 'home';
     const crumbHtml = crumbs.map(([l, r], i) => i === crumbs.length - 1 ? `<span aria-current="page">${h(l)}</span>` : `<a href="#${r}">${h(l)}</a>`).join(' › ');
     const notes = s.n.length ? `<ol>${s.n.map(([k, t]) => `<li><span class="tag ${k === '決定' ? 'd' : ''}">${k}</span>${h(t)}</li>`).join('')}</ol>` : '<p class="hint">この画面の論点はありません。</p>';
     app.innerHTML = `<nav class="side" aria-label="メニュー">${menu}</nav><main><div class="crumb"><button class="back" data-go="${parent}" aria-label="一つ上の画面に戻る">‹ 戻る</button>${crumbHtml}</div><h1>${h(s.t)}</h1>${s.r()}</main><aside class="notes" aria-label="この画面の論点"><h3>この画面の論点</h3>${notes}<p class="hint" style="margin-top:16px"><a href="#s-open">要確認の一覧へ</a></p></aside>`;
     bindFilters(app);
+    fitNums(app);
     if (s.after) s.after();
     window.scrollTo(0, 0);
+  }
+  // Shrink big numbers just enough to fit their card (keeps one line, never clips).
+  function fitNums(root = document) {
+    root.querySelectorAll('.kpi .v,.ccard .q,.total b').forEach(el => {
+      el.style.fontSize = '';
+      let fs = parseFloat(getComputedStyle(el).fontSize);
+      while (el.scrollWidth > el.clientWidth + 1 && fs > 12) { fs -= 1; el.style.fontSize = fs + 'px'; }
+    });
   }
   function bindFilters(root) {
     root.querySelectorAll('.filters[data-t]').forEach(f => {
@@ -192,6 +201,7 @@ window.MP = (() => {
     document.addEventListener('submit', e => e.preventDefault());
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('cfm').innerHTML) document.getElementById('cfm').innerHTML = ''; });
     window.addEventListener('hashchange', render);
+    let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => fitNums(), 120); });
     render();
   }
   return {svg, confirmBox, h, yen, ap, COINS, COIN_NAME, CHAIN, RATE, DEC, NEED, MODES, FEE, fq, ico, cq, rnd, pick, MERCHANTS, AGENTS, TX, VOL, CNT, badge, tbl, stat, kpis, card, fld, tabsP, steps, bars, hbars, tl, sample, progress, coinCards, txRow, TXCOLS, TXSEL, qrSvg, paper, loginBox, S, def, on, toast, render, start, bindFilters};

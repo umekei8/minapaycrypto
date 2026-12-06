@@ -254,3 +254,29 @@ main{padding:24px 32px 64px}
 .dev .disp{font-size:26px;padding:2px 4px}
 .dev .keys{gap:5px}.dev .keys button,.dev .keys span{height:36px!important}
 .dev .bd .btn.p.w{flex:none}
+
+/* one-line menu: shorten labels, ellipsis as a safety net */
+.side a span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.side a em{flex:none}
+/* equal-height cards: reserve 2 lines for labels so values line up across a row */
+.grid>.kpi{display:flex;flex-direction:column}
+.kpi .l{min-height:calc(2 * 1.5em);line-height:1.5;display:flex;align-items:flex-end}
+.kpi .v{margin-top:4px}
+.kpi .d{margin-top:auto}
+.grid>.card{height:auto}
+.grid{align-items:stretch}
+
+/* scale big numbers to the card width instead of clipping */
+.kpi,.ccard{container-type:inline-size}
+.kpi .v{font-size:clamp(17px,13.5cqi,26px)}
+.ccard .q{font-size:clamp(14px,13cqi,20px);overflow:visible;text-overflow:clip}
+.ccard .q small{font-size:clamp(10px,7cqi,12px)}
+.ccard .y{display:flex;flex-direction:column}
+.ccard .y .rt{display:block;white-space:nowrap;font-size:clamp(10px,7.5cqi,12px);margin-top:2px}
+.kpi .v{font-size:clamp(19px,16cqi,26px)}
+.ccard .q{font-size:clamp(13px,11cqi,20px)}
+.ccard .hd span{font-size:clamp(12px,9.5cqi,15px);white-space:nowrap}
+.ccard .hd img{width:clamp(20px,17cqi,28px);height:auto}
+.kpi .v,.ccard .q{overflow:hidden;min-width:0}
+.ccard .hd small{font-weight:400;color:var(--mute);font-size:.85em}
+.ccard .hd span{overflow:hidden;text-overflow:ellipsis;min-width:0}
