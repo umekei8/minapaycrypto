@@ -5,18 +5,13 @@
 
 // Human-readable field name map
 $fieldLabels = [
-    'name'                => '加盟店名',
-    'email'               => 'メールアドレス',
-    'phone'               => '電話番号',
-    'address'             => '住所',
-    'postal_code'         => '郵便番号',
-    'business_type'       => '業種',
-    'representative_name' => '代表者名',
-    'bank_name'           => '銀行名',
-    'bank_branch'         => '支店名',
-    'bank_account_type'   => '口座種別',
-    'bank_account_number' => '口座番号',
-    'bank_account_holder' => '口座名義',
+    'store_name'    => '店舗名',
+    'phone'         => '電話番号',
+    'postal_code'   => '郵便番号',
+    'address'       => '住所',
+    'website'       => 'ウェブサイト',
+    'contact_name'  => '担当者名',
+    'contact_phone' => '担当者電話番号',
 ];
 
 $statusLabels = [
