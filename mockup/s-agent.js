@@ -3,7 +3,7 @@ const {h, yen, ap, COINS, RATE, fq, ico, cq, MERCHANTS, TX, VOL, badge, tbl, sta
 const G = [['代理店管理画面','g-dash']], D = '決定', Q = '要確認';
 const GV = {BTC:0.1913, ETH:2.8412, SOL:38.1, XRP:3620.5, JPYC:402100}, GC = {BTC:96, ETH:71, SOL:44, XRP:88, JPYC:41};
 
-def('g-login', 'agent', '代理店ログイン', G, () => MP.loginBox('代理店管理画面', `${fld('代理店コード または メールアドレス','text',{req:1})}${fld('パスワード','password',{req:1})}`, 'g-dash'), []);
+def('g-login', 'agent', '代理店ログイン', G, () => MP.loginBox('代理店管理画面', `${fld('代理店コード または メールアドレス','text',{req:1})}${fld('パスワード','password',{req:1})}`, 'g-2fa'), [[D,'ID・パスワードの次に2段階認証（標準はメール、選択で認証アプリ）。']]);
 def('g-dash', 'agent', 'ダッシュボード', G, () => `<div class="alert w">出荷指示があります：カフェ朝凪 へ 端末 T-00230 を 2026-12-12 までに出荷してください。<a href="#g-ship">出荷登録へ</a></div>
   ${kpis([['今月の報酬（見込）',yen(151400),'リアルタイム更新'],['紹介加盟店','14店','稼働 12'],['保有端末（未出荷）','3台','<a href="#g-stock">保有・出荷管理</a>'],['注文','入金待ち 1件','<a href="#g-orders">注文・請求管理</a>']])}
   ${coinCards(GV, GC, '紹介加盟店の今月の受取数量（通貨別）')}

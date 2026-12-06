@@ -32,10 +32,11 @@ MP.orderInvoice = () => paper('請求書', `<div class="two"><div><div class="to
   <h3>お振込先</h3><p>（運営指定口座：システム管理で設定）<br>※ お振込名義の前に注文番号「O0081」を入れてください。</p>`, 'OI-0081.pdf');
 
 /* ---- screens ---- */
-def('a-login', 'admin', 'Admin ログイン', A, () => loginBox('Admin 管理画面', `${fld('メールアドレス','email',{req:1})}${fld('パスワード','password',{req:1})}${fld('2段階認証コード（6桁）','text',{hint:'認証アプリのコード。全担当者に必須'})}`, 'a-dash'), [[D,'Admin は2段階認証を必須にします。'],[D,'ログイン試行は5回失敗で15分ロックします。']]);
+def('a-login', 'admin', 'Admin ログイン', A, () => loginBox('Admin 管理画面', `${fld('メールアドレス','email',{req:1})}${fld('パスワード','password',{req:1})}`, 'a-2fa'), [[D,'ID・パスワードの次に2段階認証（標準はメール、選択で認証アプリ）。'],[D,'ログイン試行は5回失敗で15分ロックします。']]);
 
 def('a-dash', 'admin', 'ダッシュボード', A, () => `${kpis([['今月の決済件数','1,284件','前月比 +8.1%'],['今月の受取総額（現在レート）', ap(COINS.reduce((s, c) => s + VOL[c] * RATE[c], 0)), '下の通貨別の合計'],['稼働加盟店','212店','審査中 9店'],['未対応アラート','<span style="color:var(--red)">3件</span>','承認遅延2・不足入金1']])}
   ${coinCards(VOL, CNT, '今月の受取数量（全加盟店・通貨別）')}
+  <h2>収益サマリー（運営）</h2>${kpis([['今月の利用料（発生中）', ap(MP.REV.feeNow), '暗号資産建て・月末にレート確定'],['11月の売上（確定）', yen(MP.REV.SALES), '利用料・端末・代理店'],['11月の差引（粗利）', yen(MP.REV.SALES - MP.REV.COSTS), '報酬・CB '+yen(MP.REV.COSTS)+' を差引'],['未回収', '<span style="color:var(--red)">' + yen(MP.REV.unpaid) + '</span>', '<a href="#a-revenue">収益管理へ</a>']])}
   <div class="sec">${card('日別の決済件数（直近14日）', bars([8,11,9,14,12,7,6,15,17,13,16,18,11,19], ['11/23','','','','','','11/29','','','','','','','12/6'], 13))}${card('通貨別の構成（今月・件数）', hbars(COINS.map(c => [ico(c) + c, CNT[c], CNT[c] + '件'])))}</div>
   <div class="sec">${card('チャネル別（件数）', hbars([['端末',64,'64%'],['メールリンク',14,'14%'],['HTMLタグ',11,'11%'],['API',8,'8%'],['請求書',3,'3%']]))}${card('対応が必要なもの', `<ul style="margin:0;padding-left:18px;line-height:2"><li><a href="#a-alerts">ブロックチェーンアラート 3件</a></li><li><a href="#a-review">加盟店審査待ち 9件／変更申請 4件</a></li><li><a href="#a-orders">端末の受注（入金確認済・出荷準備中）5件</a></li><li><a href="#a-settle">プラットフォーム利用料の未入金 7件</a></li><li><a href="#a-settle">11月分の月末レート確定：未実行</a></li></ul>`)}</div>
   <h2>最新の取引</h2>${tbl(TXCOLS(), TX.slice(0, 6).map(t => txRow(t)), {nofilter:true, link:'a-tx-detail', act:[['詳細','a-tx-detail']]})}${sample}`,
@@ -118,7 +119,7 @@ MP.txDetail = (admin) => `<div class="card"><div class="hero">${ico('BTC', '')}<
   <div class="sec">${card('決済内容', `<dl class="kv"><dt>決済ID</dt><dd>P240102</dd>${admin ? '<dt>加盟店</dt><dd><a href="#a-merchant">M-0004 民泊しらかわ</a></dd>' : ''}<dt>チャネル</dt><dd>端末（T-00231）</dd><dt>請求額（円）</dt><dd>${yen(24800)}</dd><dt>請求数量</dt><dd>0.00170417 BTC<br><span class="hint">末尾 17 が識別用の端数</span></dd><dt>プラットフォーム利用料</dt><dd>0.00001704 BTC（加盟店負担・月末に円で請求）</dd><dt>作成</dt><dd>2026-12-06 11:42:10</dd><dt>支払期限</dt><dd>2026-12-06 11:52:10</dd></dl>`)}
   ${card('ブロックチェーン', `<dl class="kv"><dt>ネットワーク</dt><dd>Bitcoin</dd><dt>受取アドレス</dt><dd><code>bc1q…7k2m</code> <button class="btn s" data-copy>コピー</button></dd><dt>TxID</dt><dd><code>9f3c…a81e</code> <button class="btn s" data-toast="ブロックエクスプローラを開く（モック）">エクスプローラ</button></dd><dt>受取数量</dt><dd>0.00170417 BTC（請求と一致）</dd><dt>送金元</dt><dd><code>bc1p…3hq0</code></dd><dt>承認数</dt><dd>3 / 6</dd>${admin ? '<dt>アラート期限</dt><dd>2026-12-06 13:44（受付から120分）</dd>' : ''}</dl>`)}</div>
   <div class="sec">${card('経過', tl([['11:42:10','決済作成（端末 T-00231）'],['11:44:51','送金を検知 → <b>受付済み</b>'],['11:58:03','1承認'],['12:09:40','2承認'],['12:21:15','3承認'],['','6承認で確定 → 加盟店にメール通知', 1]]))}
-  ${card('操作', `<div class="row"><button class="btn" data-go="c-receipt">レシート・領収書を表示</button><button class="btn" data-toast="メモを追加（モック）">メモを追加</button><button class="btn" data-toast="返金TxIDを登録（モック）">返金した送金を記録</button>${admin ? '<button class="btn o" data-toast="手動で完了（理由必須・操作ログ）（モック）">手動で完了にする</button>' : ''}</div><p class="hint">返金はノンカストディのため、加盟店が自分のウォレットから送金し、その TxID を記録します。</p>`)}</div>`;
+  ${card('操作', `<div class="row"><button class="btn" data-go="c-receipt">レシート・領収書を表示</button><button class="btn" data-toast="メモを追加（モック）">メモを追加</button>${admin ? '<button class="btn o" data-toast="手動で完了（理由必須・操作ログ）（モック）">手動で完了にする</button>' : ''}</div>`)}</div>${MP.refundBlock(admin)}`;
 def('a-tx-detail', 'admin', '取引詳細：P240102', [...A, ['取引管理','a-tx'], ['P240102','a-tx-detail']], () => MP.txDetail(true), [[D,'手動での状態変更は理由の入力を必須にし、操作ログに残します。']]);
 
 def('a-alerts', 'admin', 'ブロックチェーンアラート', [...A, ['取引管理','a-tx'], ['アラート','a-alerts']], () => `${stat([['すべて',4],['未処理',3],['完了',1]], 1)}${tbl(['発生日時','種類','決済ID','加盟店','通貨','内容','状態'], [
@@ -141,7 +142,7 @@ def('a-zengin', 'admin', '入金消込（全銀CSV）', [...A, ['プラットフ
   <h2>照合結果（例）</h2>${stat([['すべて',4],['完了',2],['要確認',1],['不足入金',1]])}${tbl(['入金日','振込名義','金額#','照合結果','紐付け先'], [['2026-12-03','M0001 ｷﾂｻﾐﾅﾄ',yen(4210),badge('完了'),'INV-2611-0001（利用料）'],['2026-12-04','O0078 ｺﾞｳﾄﾞｳｶﾞｲｼﾔﾃｽﾄ','（卸価格×3）',badge('完了'),'O-0078（端末注文）'],['2026-12-04','ﾔﾏﾀﾞ ﾀﾛｳ',yen(3880),badge('要確認'),'候補：INV-2611-0002'],['2026-12-04','ｶ)ﾃﾞﾓ',yen(10000),badge('不足入金'),'—']], {act:[['紐付け'],['取消']]})}`,
   [[Q,'取引銀行と、その銀行がダウンロードできる明細ファイルの実物（サンプル）を共有してください。全銀協フォーマットは銀行ごとに細部が異なるため、実物で検証します。'],[D,'利用料請求・端末注文・代理店加盟金の入金を、1つの画面でまとめて消し込みます。']]);
 
-def('a-cashback', 'admin', 'キャッシュバック支払', [...A, ['プラットフォーム利用料','a-settle'], ['キャッシュバック','a-cashback']], () => `${kpis([['対象月','2026年11月',''],['支払対象','63店','1万円以上'],['支払総額',yen(1032400),''],['繰越','149店','1万円未満']])}
+def('a-cashback', 'admin', 'キャッシュバック支払', [...A, ['プラットフォーム利用料','a-settle'], ['キャッシュバック','a-cashback']], () => `${kpis([['対象月','2026年11月',''],['支払対象','63店','1万円以上'],['支払総額',yen(384200),''],['繰越','149店','1万円未満']])}
   <div class="row" style="margin-bottom:10px"><button class="btn" data-toast="11月分を計算（モック）">11月分を計算</button><button class="btn" data-toast="振込データを作成（モック）">振込データ（全銀形式）を作成</button></div>
   ${tbl(['加盟店','決済回数#','対象決済額（円換算）#','キャッシュバック#','繰越分#','支払額#','状態'], [['喫茶みなと','48',ap(842100),yen(4130),yen(7020),yen(11150),badge('未処理')],['セレクトショップ灯','122',ap(2400000),yen(11980),yen(0),yen(11980),badge('未処理')],['ラーメン北斗','31',ap(310000),yen(1460),yen(2100),'—',badge('繰越')]], {act:[['詳細','m-cashback-detail']]})}${sample}`,
   [[Q,'キャッシュバックの原資と、利用料の請求と相殺するかどうか。']]);

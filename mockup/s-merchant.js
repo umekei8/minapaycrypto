@@ -13,7 +13,7 @@ MP.custInvoice = () => paper('請求書', `<div class="two"><div><div class="to"
   <h3>お支払い方法：暗号資産（みなペイ Crypto）</h3><div style="display:flex;gap:16px;align-items:center"><div style="width:110px;flex:none">${qrSvg()}</div><p style="margin:0">右のQRコード、または下記URLからお支払いください。BTC・ETH・SOL・XRP・JPYC がご利用いただけます。お支払い時点のレートで数量が決まります。<br><code>https://pay.minapay-crypto.com/i/MP-INV-0012</code></p></div>
   <h3>備考</h3><p>当日の人数変更は前日までにご連絡ください。</p>`, 'MP-INV-0012.pdf');
 
-def('m-login', 'merchant', '加盟店ログイン', M, () => loginBox('加盟店管理画面', `${fld('加盟店コード または メールアドレス','text',{req:1})}${fld('パスワード','password',{req:1})}`, 'm-dash'), [[Q,'加盟店にも2段階認証を必須にするか（案は任意設定、ウォレット変更時のみ必須）。']]);
+def('m-login', 'merchant', '加盟店ログイン', M, () => loginBox('加盟店管理画面', `${fld('加盟店コード または メールアドレス','text',{req:1})}${fld('パスワード','password',{req:1})}`, 'm-2fa'), [[D,'ID・パスワードの次に2段階認証（標準はメール、選択で認証アプリ）。ウォレット変更時は別途確認コードを求めます。']]);
 
 def('m-dash', 'merchant', 'ダッシュボード', M, () => `<div class="alert w">承認待ちの決済が1件あります（BTC 3/6 承認）。<a href="#m-tx-detail">確認する</a></div>
   ${kpis([['今月の決済件数','48件','前月比 +9.8%'],['今月の受取総額（現在レート）', ap(COINS.reduce((s, c) => s + MV[c] * RATE[c], 0)), '下の通貨別の合計'],['今月のキャッシュバック（見込）',yen(4130),'5回目以降 0.5%'],['今月のプラットフォーム利用料（見込）', ap(COINS.reduce((s, c) => s + MV[c] * RATE[c], 0) * MP.FEE), '月末レートで確定']])}
@@ -23,7 +23,7 @@ def('m-dash', 'merchant', 'ダッシュボード', M, () => `<div class="alert w
   <h2>最新の取引</h2>${tbl(TXCOLS(false), TX.slice(0, 5).map(t => txRow(t, false)), {nofilter:true, link:'m-tx-detail', act:[['詳細','m-tx-detail']]})}${sample}`, [[D,'Admin と同じ構成（通貨別の受取数量＋現在レートでの円換算と合計）を、自店舗の分だけ表示します。']]);
 
 def('m-tx', 'merchant', '取引管理', [...M, ['取引管理','m-tx']], () => `${stat([['すべて',18],['完了',15],['承認待ち',1],['要確認',1],['不足入金',1]])}${tbl(TXCOLS(false), TX.filter((t, i) => i % 2 === 0).map(t => txRow(t, false)), {link:'m-tx-detail', act:[['詳細','m-tx-detail']], date:1, sel:TXSEL})}${sample}`, [[D,'端末とオンラインの決済を1つの一覧で管理します。受取数量がメイン、円は決済時レートの換算額。']]);
-def('m-tx-detail', 'merchant', '取引詳細：P240102', [...M, ['取引管理','m-tx'], ['P240102','m-tx-detail']], () => MP.txDetail(false), [[D,'返金はノンカストディのため、加盟店が自分のウォレットから送金し、その TxID を記録する形です。']]);
+def('m-tx-detail', 'merchant', '取引詳細：P240102', [...M, ['取引管理','m-tx'], ['P240102','m-tx-detail']], () => MP.txDetail(false), [[D,'返金は取り消しではなく「返金の記録」です。下の「返金」欄から記録します（返金管理）。']]);
 
 const LINKS = [['2026-12-05','L-0231','コーヒー豆 定期便（12月分）',3240,'k***@example.com','12-12','0/1','送信済'],['2026-12-03','L-0229','貸切予約 デポジット',20000,'s***@example.com','12-10','1/1','完了'],['2026-11-20','L-0218','ギフトセット',5400,'—','11-27','0/1','期限切れ']];
 def('m-link', 'merchant', 'メールリンク決済', [...M, ['メールリンク決済','m-link']], () => `<div class="sec">${card('新しい決済リンクを作成', `<div class="form">${fld('金額（円）','number',{req:1})}${fld('件名・商品名','text',{req:1})}${fld('お客様のメールアドレス','email',{hint:'空欄ならリンクだけ発行してコピーできます'})}${fld('有効期限','select',{opts:['24時間','3日','7日','30日']})}${fld('利用回数','select',{opts:['1回のみ','何度でも（定額商品向け）']})}${fld('お客様へのメッセージ（任意）','textarea')}<div class="row"><button class="btn p" data-toast="作成してメール送信しました（モック）">作成してメール送信</button><button class="btn" data-toast="リンクを作成しました（モック）">リンクだけ作成</button></div></div>`)}
