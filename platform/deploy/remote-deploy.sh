@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Runs ON THE SERVER (Xserver) after the release files were uploaded.
-# Usage: remote-deploy.sh <app-base-dir> <release-dir> <docroot> <app-url>
+# Usage: remote-deploy.sh <app-base-dir> <release-dir> "<docroot> [<docroot> ...]" <app-url>
+# Every docroot (one per sub-domain) is linked to the same current/public; Laravel routes by host.
 # Expects <app-base-dir>/shared/.env.incoming (mode 600) with the values from GitHub Secrets.
 set -euo pipefail
 
-BASE="$1"; RELEASE="$2"; DOCROOT="$3"; APP_URL="$4"
+BASE="$1"; RELEASE="$2"; DOCROOTS="$3"; APP_URL="$4"
 SHARED="$BASE/shared"
 umask 077
 
@@ -55,25 +56,27 @@ ln -sfn "$RELEASE" "$BASE/current.tmp"
 mv -Tf "$BASE/current.tmp" "$BASE/current"
 say "current -> $RELEASE"
 
-# ---- document root of the sub-domain -> current/public ----
-# Xserver creates the sub-domain folder with a default page. Replace it with a
-# symlink only when it holds nothing but those default files; otherwise stop.
-if [ -L "$DOCROOT" ]; then
-  ln -sfn "$BASE/current/public" "$DOCROOT"
-elif [ -d "$DOCROOT" ]; then
-  others="$(find "$DOCROOT" -mindepth 1 -maxdepth 1 ! -name index.html ! -name .htaccess ! -name default_page.png | head -5)"
-  if [ -n "$others" ]; then
-    echo "STOP: $DOCROOT contains files other than the default page:"; echo "$others"
-    echo "Nothing was removed. Move them away or tell the developer, then deploy again."
-    exit 1
+# ---- document roots of the sub-domains -> current/public ----
+# Only sub-domains already created in the Xserver panel (their folder exists) are linked.
+# A folder holding anything but Xserver's default page is left alone and the deploy stops.
+for DOCROOT in $DOCROOTS; do
+  if [ -L "$DOCROOT" ]; then
+    ln -sfn "$BASE/current/public" "$DOCROOT"
+    say "linked: $DOCROOT"
+  elif [ -d "$DOCROOT" ]; then
+    others="$(find "$DOCROOT" -mindepth 1 -maxdepth 1 ! -name index.html ! -name .htaccess ! -name default_page.png | head -5)"
+    if [ -n "$others" ]; then
+      echo "STOP: $DOCROOT contains files other than the default page:"; echo "$others"
+      echo "Nothing was removed. Move them away or tell the developer, then deploy again."
+      exit 1
+    fi
+    mv "$DOCROOT" "$DOCROOT.default-$(date +%Y%m%d%H%M%S)"
+    ln -s "$BASE/current/public" "$DOCROOT"
+    say "linked: $DOCROOT (default page kept as backup)"
+  else
+    say "SKIPPED: $DOCROOT does not exist. Add the sub-domain in the Xserver panel, then deploy again."
   fi
-  mv "$DOCROOT" "$DOCROOT.default-$(date +%Y%m%d%H%M%S)"
-  ln -s "$BASE/current/public" "$DOCROOT"
-  say "Document root now points to the app (default page kept as backup)"
-else
-  mkdir -p "$(dirname "$DOCROOT")"
-  ln -s "$BASE/current/public" "$DOCROOT"
-fi
+done
 
 # ---- keep the 5 latest releases ----
 ls -1dt "$BASE"/releases/*/ | tail -n +6 | xargs -r rm -rf

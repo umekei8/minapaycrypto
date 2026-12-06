@@ -1,0 +1,80 @@
+name: platform-deploy
+
+# Tests, then deploys platform/ to Xserver.
+#  - production: admin / merchant / agent .minapay-crypto.com (one app, routed by host)
+#  - staging:    staging.minapay-crypto.com (/admin, /merchant, /agent) — added later
+# A target whose secrets are not registered yet is skipped.
+#
+# NOTE: while there are no users, production follows every push to claude/platform.
+# Before real users start, switch production to a release tag and deploy staging first.
+#
+# GitHub Secrets:
+#   XSERVER_SSH_KEY (or SSH_PRIVATE_KEY / DEPLOY_SSH_KEY / SSH_KEY)
+#   MAIL_USERNAME, MAIL_PASSWORD            Xserver mail account sending login codes (shared)
+#   PROD_DB_DATABASE, PROD_DB_USERNAME, PROD_DB_PASSWORD
+#   STG_DB_DATABASE,  STG_DB_USERNAME,  STG_DB_PASSWORD   (later)
+
+on:
+  push:
+    branches: [claude/platform]
+    paths: ['platform/**', '.github/workflows/platform-deploy.yml', '.github/workflows/_platform-deploy.yml']
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: platform } }
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env: { MARIADB_DATABASE: t, MARIADB_USER: t, MARIADB_PASSWORD: t, MARIADB_ROOT_PASSWORD: r }
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.4', extensions: 'mbstring, pdo_mysql, intl', coverage: none }
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: cp .env.example .env && php artisan key:generate
+      - run: php artisan test
+        env: { DB_CONNECTION: mariadb, DB_HOST: 127.0.0.1, DB_PORT: 3306, DB_DATABASE: t, DB_USERNAME: t, DB_PASSWORD: t }
+
+  production:
+    needs: test
+    uses: ./.github/workflows/_platform-deploy.yml
+    with:
+      target: production
+      app_base: /home/mpcrypto/apps/minapay-production
+      docroots: >-
+        /home/mpcrypto/minapay-crypto.com/public_html/admin
+        /home/mpcrypto/minapay-crypto.com/public_html/merchant
+        /home/mpcrypto/minapay-crypto.com/public_html/agent
+      app_url: https://merchant.minapay-crypto.com
+      health_url: https://merchant.minapay-crypto.com/up
+      extra_env: |
+        ADMIN_DOMAIN=admin.minapay-crypto.com
+        MERCHANT_DOMAIN=merchant.minapay-crypto.com
+        AGENT_DOMAIN=agent.minapay-crypto.com
+    secrets:
+      ssh_key: ${{ secrets.XSERVER_SSH_KEY || secrets.SSH_PRIVATE_KEY || secrets.DEPLOY_SSH_KEY || secrets.SSH_KEY }}
+      db_database: ${{ secrets.PROD_DB_DATABASE }}
+      db_username: ${{ secrets.PROD_DB_USERNAME }}
+      db_password: ${{ secrets.PROD_DB_PASSWORD }}
+      mail_username: ${{ secrets.MAIL_USERNAME }}
+      mail_password: ${{ secrets.MAIL_PASSWORD }}
+
+  staging:
+    needs: test
+    uses: ./.github/workflows/_platform-deploy.yml
+    with:
+      target: staging
+      app_base: /home/mpcrypto/apps/minapay-staging
+      docroots: /home/mpcrypto/minapay-crypto.com/public_html/staging
+      app_url: https://staging.minapay-crypto.com
+      health_url: https://staging.minapay-crypto.com/up
+    secrets:
+      ssh_key: ${{ secrets.XSERVER_SSH_KEY || secrets.SSH_PRIVATE_KEY || secrets.DEPLOY_SSH_KEY || secrets.SSH_KEY }}
+      db_database: ${{ secrets.STG_DB_DATABASE }}
+      db_username: ${{ secrets.STG_DB_USERNAME }}
+      db_password: ${{ secrets.STG_DB_PASSWORD }}
+      mail_username: ${{ secrets.MAIL_USERNAME }}
+      mail_password: ${{ secrets.MAIL_PASSWORD }}
