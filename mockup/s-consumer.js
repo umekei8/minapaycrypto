@@ -3,13 +3,13 @@ const {h, yen, ap, COINS, COIN_NAME, CHAIN, RATE, DEC, fq, ico, card, fld, qrSvg
 const C = [['消費者決済・申込','c-checkout']], D = '決定', Q = '要確認';
 const st = {yen:3240, coin:'BTC', step:0, feeBy:'merchant'};
 const qty = (y, c) => { const base = y / RATE[c]; const tail = c === 'JPYC' ? 0.17 : c === 'XRP' ? 0 : 17 * 10 ** -DEC[c]; return +(base + tail).toFixed(DEC[c]); };
-const total = () => st.feeBy === 'consumer' ? st.yen * (1 + MP.FEE) : st.yen;
+const total = () => st.feeBy === 'consumer' ? Math.round(st.yen * (1 + MP.FEEI)) : st.yen;
 const ADDR = {BTC:'bc1qxyz…7k2m', ETH:'0x9a3f…41c', SOL:'9xQe…Kd2', XRP:'rN7x…Qe1', JPYC:'0x9a3f…41c'};
 
 function checkout(modal) {
   const c = st.coin, y = total(), q = qty(y, c);
   const head = `<div class="shop"><b>喫茶みなと</b><span class="sp"></span>${modal ? '<button class="btn s" data-h="close" aria-label="閉じる">閉じる</button>' : ''}</div><p class="hint" style="margin:2px 0 10px">コーヒー豆 定期便（12月分）</p>`;
-  const feeLine = st.feeBy === 'consumer' ? `<dl class="kv" style="grid-template-columns:1fr auto;font-size:13px;margin:8px 0"><dt>商品代金</dt><dd style="text-align:right">${yen(st.yen)}</dd><dt>プラットフォーム利用料（${MP.FEE * 100}%）</dt><dd style="text-align:right">${yen(st.yen * MP.FEE)}</dd><dt><b>お支払い合計</b></dt><dd style="text-align:right"><b>${yen(y)}</b></dd></dl>` : '';
+  const feeLine = st.feeBy === 'consumer' ? `<dl class="kv" style="grid-template-columns:1fr auto;font-size:13px;margin:8px 0"><dt>商品代金</dt><dd style="text-align:right">${yen(st.yen)}</dd><dt>プラットフォーム利用料（税込）</dt><dd style="text-align:right">${yen(Math.round(st.yen * MP.FEEI))}</dd><dt><b>お支払い合計</b></dt><dd style="text-align:right"><b>${yen(y)}</b></dd></dl>` : '';
   const big = `<div class="big">${ico(c, '')}<div><b>${fq(q, c)}</b> <small>${c}</small></div></div><p class="yen" style="text-align:center;margin:0">${ap(y)}　<span class="hint">1 ${c} ${ap(RATE[c])}（15分間固定）</span></p>`;
   const body = [
     `<div class="f"><label>お支払い金額（円）</label><input type="number" inputmode="numeric" value="${st.yen}" data-h="yen" aria-label="お支払い金額（円）" style="font-size:22px;height:48px;font-weight:700"></div>${feeLine}

@@ -204,5 +204,6 @@ window.MP = (() => {
     let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => fitNums(), 120); });
     render();
   }
-  return {svg, confirmBox, h, yen, ap, COINS, COIN_NAME, CHAIN, RATE, DEC, NEED, MODES, FEE, fq, ico, cq, rnd, pick, MERCHANTS, AGENTS, TX, VOL, CNT, badge, tbl, stat, kpis, card, fld, tabsP, steps, bars, hbars, tl, sample, progress, coinCards, txRow, TXCOLS, TXSEL, qrSvg, paper, loginBox, S, def, on, toast, render, start, bindFilters};
+  const TAX = 0.1, FEEI = FEE * (1 + TAX); // fee rate is tax-exclusive; screens show tax-inclusive amounts
+  return {TAX, FEEI, svg, confirmBox, h, yen, ap, COINS, COIN_NAME, CHAIN, RATE, DEC, NEED, MODES, FEE, fq, ico, cq, rnd, pick, MERCHANTS, AGENTS, TX, VOL, CNT, badge, tbl, stat, kpis, card, fld, tabsP, steps, bars, hbars, tl, sample, progress, coinCards, txRow, TXCOLS, TXSEL, qrSvg, paper, loginBox, S, def, on, toast, render, start, bindFilters};
 })();

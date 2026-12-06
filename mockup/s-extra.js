@@ -10,13 +10,13 @@ const mask = e => e.replace(/^(.).*@/, '$1***@');
 const codeBox = (p, kind) => `<div class="login"><img class="lg" src="img/logo.png" alt="みなペイ Crypto"><p class="sub">${h(PORT[p][0])}：2段階認証</p><div class="form">
   ${kind === 'mail' ? `<p style="margin:0">登録メールアドレス <b>${mask(PORT[p][4])}</b> に6桁の確認コードを送りました（有効期限10分）。</p>` : `<p style="margin:0">認証アプリ（Google Authenticator など）に表示されている6桁のコードを入力してください。</p>`}
   <div class="otp" aria-label="確認コード6桁">${[1,2,3,4,5,6].map(i => `<input inputmode="numeric" maxlength="1" aria-label="${i}桁目" value="${i < 4 ? i * 2 : ''}">`).join('')}</div>
-  <label class="chk"><input type="checkbox"> このブラウザでは30日間コードを省略する</label>
+  ${p === 'a' ? '' : '<label class="chk"><input type="checkbox"> このブラウザでは30日間コードを省略する</label>'}
   <button class="btn p w" data-go="${PORT[p][1]}">確認してログイン</button>
   ${kind === 'mail' ? '<button class="btn w" data-toast="確認コードを再送しました（モック）">コードを再送（60秒後に可能）</button>' : '<a class="hint" href="#" data-toast="メールでコードを受け取る（モック）" style="text-align:center">認証アプリが使えない場合：メールでコードを受け取る</a>'}
   <a class="hint" href="#" data-toast="バックアップコード入力（モック）" style="text-align:center">バックアップコードを使う</a></div></div>`;
 for (const p of ['a','m','g']) {
   def(p + '-2fa', PORT[p][3], '2段階認証（ログイン2段目）', [...PORT[p][2], ['2段階認証', p + '-2fa']], () => `<p>ID・パスワードの次に表示する画面です。標準はメール、認証アプリを設定した人は認証アプリのコードを入力します。</p>${tabsP([['メール（標準）', codeBox(p, 'mail')], ['認証アプリ（設定した場合）', codeBox(p, 'app')]])}`,
-    [[D,'2段階認証は Admin・加盟店・代理店の全員に必須。方法はメールが標準で、各自の「セキュリティ」画面で認証アプリ（Google Authenticator など）に切り替えられます。'],[D,'コードは6桁・有効期限10分・5回間違えると15分ロック。'],[Q,'「このブラウザでは30日間コードを省略する」を付けてよいか（Admin では付けない案）。']]);
+    [[D,'2段階認証は Admin・加盟店・代理店の全員に必須。方法はメールが標準で、各自の「セキュリティ」画面で認証アプリ（Google Authenticator など）に切り替えられます。'],[D,'コードは6桁・有効期限10分・5回間違えると15分ロック。'],[D,'加盟店・代理店は「このブラウザでは30日間コードを省略する」を選べます。Admin は毎回入力します。']]);
   def(p + '-security', PORT[p][3], 'セキュリティ（ログイン・2段階認証）', [...PORT[p][2], ['セキュリティ', p + '-security']], () => `
     ${card('2段階認証の方法', `<div class="opts">
       <label class="opt on"><input type="radio" name="mf${p}" checked><b>メール（標準）</b><span class="hint">ログインのたびに ${mask(PORT[p][4])} へ確認コードを送ります。</span></label>
@@ -37,7 +37,7 @@ const RF = [
   ['2026-12-01 11:03','RF-0008','P240020','SOL',0.21,4510,'暗号資産（同じ通貨）','—','取消済','店長 A']];
 const rfRows = (adm) => RF.map(r => [r[0], h(r[1]), `<a href="#${adm ? 'a' : 'm'}-tx-detail">${r[2]}</a>`, ...(adm ? ['喫茶みなと'] : []), cq(r[3], r[4], r[5]), r[6], yen(r[5]), r[7] === '—' ? '—' : `<code>${r[7]}</code>`, badge(r[8]), r[9]]);
 const RFCOLS = adm => ['記録日時','返金ID','決済ID', ...(adm ? ['加盟店'] : []), '元の決済（数量・円換算）','返金方法','返金額（円）#','返金のTxHash','状態','担当'];
-const rfNotes = [[D,'暗号資産の決済はブロックチェーン上で取り消せません。またノンカストディのため、代金はすでに加盟店のウォレットに入っています。返金は加盟店が自分で行い、このシステムには「返金の記録」を残します（システムは送金しません）。'],[D,'決済そのものの状態（完了）は変えず、別に「返金状況」（なし／返金対応中／一部返金済／全額返金済）を持たせます。'],[D,'記録は削除できません。誤りは「取消」（理由必須）で無効にし、編集・取消の履歴をすべて残します。']];
+const rfNotes = [[D,'返金した決済も、プラットフォーム利用料・キャッシュバックの対象のまま月次精算に含めます。'],[D,'暗号資産の決済はブロックチェーン上で取り消せません。またノンカストディのため、代金はすでに加盟店のウォレットに入っています。返金は加盟店が自分で行い、このシステムには「返金の記録」を残します（システムは送金しません）。'],[D,'決済そのものの状態（完了）は変えず、別に「返金状況」（なし／返金対応中／一部返金済／全額返金済）を持たせます。'],[D,'記録は削除できません。誤りは「取消」（理由必須）で無効にし、編集・取消の履歴をすべて残します。']];
 
 def('m-refunds', 'merchant', '返金管理', [...M, ['返金管理','m-refunds']], () => `<div class="alert i">暗号資産の決済は取り消せないため、返金はお店からお客様へ<b>個別に</b>行い、その内容をここに記録します。記録すると取引の「返金状況」に反映されます。</div>
   <div class="row" style="margin-bottom:12px"><span class="sp"></span><a class="btn p" href="#m-tx">＋ 取引を選んで返金を記録</a></div>
@@ -65,7 +65,7 @@ const rfForm = () => `<div class="form" style="max-width:820px">
     <div class="row"><button class="btn p" data-toast="返金を記録しました（モック）">返金を記録する</button><a class="btn" href="#m-tx-detail">戻る</a></div>`)}</div>`;
 on('rfm', b => { rfm = b.dataset.v; b.parentElement.querySelectorAll('.opt').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }); document.getElementById('rfpane').innerHTML = methodPane[rfm]; });
 def('m-refund-new', 'merchant', '返金を記録：P240088', [...M, ['取引管理','m-tx'], ['P240088','m-tx-detail'], ['返金を記録','m-refund-new']], rfForm,
-  [[D,'返金方法は「暗号資産・現金・銀行振込・その他」から選び、方法ごとに必要な項目だけを出します。'],[D,'暗号資産で返金した場合は TxHash を記録します。入力されたハッシュはチェーン上で存在・送金先・数量を自動で照合し、結果を表示します（記録の裏付け用。照合できなくても保存は可能）。'],[D,'返金額は「円（記録用）」で必ず残し、暗号資産で返した場合は数量も残します。'],[Q,'返金した決済のプラットフォーム利用料・キャッシュバックの扱い（そのまま／全額返金なら対象外 など）。']]);
+  [[D,'返金方法は「暗号資産・現金・銀行振込・その他」から選び、方法ごとに必要な項目だけを出します。'],[D,'暗号資産で返金した場合は TxHash を記録します。入力されたハッシュはチェーン上で存在・送金先・数量を自動で照合し、結果を表示します（記録の裏付け用。照合できなくても保存は可能）。'],[D,'返金額は「円（記録用）」で必ず残し、暗号資産で返した場合は数量も残します。'],[D,'返金した決済も、プラットフォーム利用料・キャッシュバックの対象のまま月次精算に含めます（返金記録は精算に影響しません）。']]);
 
 const rfDetail = (adm) => `<div class="card"><div class="hero">${ico('ETH', '')}<div><div class="q">0.0213 ETH を返金</div><div class="y">返金額 ${yen(10900)}（記録用）／ 暗号資産（同じ通貨）</div></div><span class="sp"></span>${badge('返金済')}</div></div>
   <div class="sec">${card('返金の内容', `<dl class="kv"><dt>返金ID</dt><dd>RF-0012</dd><dt>元の決済</dt><dd><a href="#${adm ? 'a' : 'm'}-tx-detail">P240088</a>（全額返金 → 返金状況：全額返金済）</dd>${adm ? '<dt>加盟店</dt><dd><a href="#a-merchant">M-0001 喫茶みなと</a></dd>' : ''}<dt>理由</dt><dd>お客様都合のキャンセル</dd><dt>送金元</dt><dd><code>0x3b…91fe</code>（登録済みウォレット）</dd><dt>返金先</dt><dd><code>0x7c2e…a913</code></dd><dt>TxHash</dt><dd><code>0x8a1f…c42d</code> <button class="btn s" data-toast="ブロックエクスプローラを開く（モック）">エクスプローラ</button></dd><dt>チェーン照合</dt><dd>${badge('完了')} 送金先・数量が一致</dd><dt>メモ</dt><dd>12/2 お客様より電話。注文取り消しのため全額返金。</dd><dt>お客様への通知</dt><dd>返金完了メール送信済（12/05 16:20）</dd></dl>`)}
@@ -82,31 +82,31 @@ MP.refundBlock = (admin) => card('返金', `<dl class="kv"><dt>返金状況</dt>
   <p class="hint">暗号資産の決済は取り消せません。返金はお店のウォレットからの送金・現金などで個別に行い、ここに記録します。</p>`);
 
 /* ---------- Operator revenue ---------- */
-const NOV = {fee:[1284000,1012000], term:[1680000,1440000], join:[398000,398000], mon:[186000,176000]};
+const NOV = {fee:[1284000,1012000], term:[14 * 132000,1584000], join:[398000,398000], mon:[186000,176000]};
 const SALES = NOV.fee[0] + NOV.term[0] + NOV.join[0] + NOV.mon[0];
-const COST = {term:420000, cont:384500, ref:19900, cb:384200};
-const COSTS = COST.term + COST.cont + COST.ref + COST.cb;
+const COST = {term:420000, cont:384500, ref:19900, cb:384200, cogs:14 * 33000}; // cogs: 14 units x cost 30,000 + tax
+const COSTS = COST.term + COST.cont + COST.ref + COST.cb + COST.cogs;
 const unpaid = Object.values(NOV).reduce((s, [a, b]) => s + a - b, 0);
-const feeNow = COINS.reduce((s, c) => s + VOL[c] * FEE * RATE[c], 0);
+const feeNow = COINS.reduce((s, c) => s + VOL[c] * MP.FEEI * RATE[c], 0);
 MP.REV = {SALES, COSTS, unpaid, feeNow};
-const feeVol = Object.fromEntries(COINS.map(c => [c, VOL[c] * FEE]));
+const feeVol = Object.fromEntries(COINS.map(c => [c, VOL[c] * MP.FEEI]));
 def('a-revenue', 'admin', '収益管理', [...A, ['収益管理','a-revenue']], () => `<div class="filters" style="margin-bottom:14px"><select aria-label="対象月"><option>2026年11月（確定）</option><option>2026年12月（今月・発生中）</option><option>2026年10月</option></select><select aria-label="集計基準"><option>請求ベース（発生した月）</option><option>入金ベース（入金された月）</option></select><span class="sp"></span><button class="btn" data-csv>CSV</button><button class="btn" data-toast="会計ソフト用の仕訳CSV（モック）">仕訳CSV</button></div>
-  ${kpis([['11月の売上（税込）', yen(SALES), '利用料・端末・代理店'],['11月の支払（報酬・CB）', yen(COSTS), '代理店報酬＋キャッシュバック'],['差引（粗利）', yen(SALES - COSTS), '端末の仕入原価は含まない'],['未回収', `<span style="color:var(--red)">${yen(unpaid)}</span>`, '請求済・未入金']])}
-  <div>${card('売上の内訳（2026年11月）', tbl(['収益の種類','件数#','請求額#','入金済#','未入金#'], [
+  ${kpis([['11月の売上（税込）', yen(SALES), '利用料・端末・代理店'],['11月の支払・原価（税込）', yen(COSTS), '報酬・CB・端末仕入原価'],['差引（粗利・税込）', yen(SALES - COSTS), '売上 − 支払・原価'],['未回収', `<span style="color:var(--red)">${yen(unpaid)}</span>`, '請求済・未入金']])}
+  <div>${card('売上の内訳（2026年11月・税込）', tbl(['収益の種類','件数#','請求額#','入金済#','未入金#'], [
     ['プラットフォーム利用料','212店',yen(NOV.fee[0]),yen(NOV.fee[1]),yen(NOV.fee[0] - NOV.fee[1])],
-    ['端末販売（代理店へ）','14台',yen(NOV.term[0]),yen(NOV.term[1]),yen(NOV.term[0] - NOV.term[1])],
+    ['端末販売（税込 ¥132,000 × 14台・仮）','14台',yen(NOV.term[0]),yen(NOV.term[1]),yen(NOV.term[0] - NOV.term[1])],
     ['代理店加盟金','1件（L2）',yen(NOV.join[0]),yen(NOV.join[1]),'¥0'],
     ['代理店月会費','38社',yen(NOV.mon[0]),yen(NOV.mon[1]),yen(NOV.mon[0] - NOV.mon[1])],
     ['<b>合計</b>','',`<b>${yen(SALES)}</b>`,`<b>${yen(SALES - unpaid)}</b>`,`<b>${yen(unpaid)}</b>`]], {nofilter:true, act:[['明細']]}))}
-  ${card('支払の内訳（2026年11月）', tbl(['支払の種類','対象#','金額#','状態'], [
-    ['代理店：端末報酬','14台',yen(COST.term),badge('未処理')],['代理店：継続報酬','38社',yen(COST.cont),badge('未処理')],['代理店：紹介報酬','1件',yen(COST.ref),badge('未処理')],['加盟店：キャッシュバック','63店',yen(COST.cb),badge('未処理')],['<b>合計</b>','',`<b>${yen(COSTS)}</b>`,'']], {nofilter:true}))}</div>
+  ${card('支払・原価の内訳（2026年11月・税込）', tbl(['種類','対象#','金額#','状態'], [
+    ['代理店：端末報酬','14台',yen(COST.term),badge('未処理')],['代理店：継続報酬','38社',yen(COST.cont),badge('未処理')],['代理店：紹介報酬','1件',yen(COST.ref),badge('未処理')],['加盟店：キャッシュバック','63店',yen(COST.cb),badge('未処理')],['端末の仕入原価（税込 ¥33,000 × 14台）','14台',yen(COST.cogs),'—'],['<b>合計</b>','',`<b>${yen(COSTS)}</b>`,'']], {nofilter:true}))}</div>
   <div class="sec">${card('月別の売上と粗利（直近12か月）', bars([1.1,1.3,1.4,1.6,1.9,2.0,2.2,2.5,2.4,2.9,3.1,3.5], ['1月','','','4月','','','7月','','','10月','','11月'], 11) + '<p class="hint" style="margin:6px 0 0">単位：百万円（サンプル）</p>')}
   ${card('売上の構成（11月）', hbars([['プラットフォーム利用料', 36, '36%'],['端末販売', 47, '47%'],['代理店加盟金', 11, '11%'],['代理店月会費', 5, '5%']]))}</div>
-  ${coinCards(feeVol, CNT, '今月発生中のプラットフォーム利用料（暗号資産建て・12/1〜12/6）')}
+  ${coinCards(feeVol, CNT, '今月発生中のプラットフォーム利用料（税込・暗号資産建て・12/1〜12/6）')}
   <div class="alert i">今月の利用料は暗号資産建てで発生し、月末日に運営がレートを確定して円の請求額が決まります（上の円換算は現在レートでの目安）。</div>
   <div>${card('利用料の多い加盟店（11月）', tbl(['加盟店','決済額（円換算）#','利用料#','入金'], [['セレクトショップ灯',ap(2400000),yen(24000),badge('入金済')],['焼肉くろべえ',ap(1920000),yen(19200),badge('未入金')],['民泊しらかわ',ap(1650000),yen(16500),badge('入金済')],['喫茶みなと',ap(842100),yen(8421),badge('入金済')]], {nofilter:true, link:'a-merchant'}))}
   ${card('代理店別（11月）', tbl(['代理店','売上（端末・会費）#','支払（報酬）#'], [['A-001 株式会社サンプル販売',yen(690000),yen(214000)],['A-002 合同会社テストパートナーズ',yen(408000),yen(156200)],['A-004 デモ商事',yen(250000),yen(88000)]], {nofilter:true, link:'a-agent'}))}</div>${sample}`,
-  [[D,'収益は「プラットフォーム利用料・端末販売・代理店加盟金・代理店月会費」、支払は「代理店報酬（端末・継続・紹介）・キャッシュバック」で集計し、差引を出します。'],[D,'請求ベース（発生月）と入金ベース（入金月）を切り替えられます。'],[Q,'端末の販売価格（代理店への卸価格）と仕入原価。サンプルは1台 ¥120,000 で計算しています。'],[Q,'金額は税込・税抜のどちらで見たいか。会計ソフト（freee・マネーフォワード等）に取り込むなら、どのソフトか。']]);
+  [[D,'収益は「プラットフォーム利用料・端末販売・代理店加盟金・代理店月会費」、支払は「代理店報酬（端末・継続・紹介）・キャッシュバック」で集計し、差引を出します。'],[D,'請求ベース（発生月）と入金ベース（入金月）を切り替えられます。'],[D,'金額はすべて税込で表示します。'],[D,'端末の仕入原価は「料率・ランクマスタ」で運営が編集でき、その値で原価を計算します（初期値 ¥30,000 税抜）。返金した決済の利用料・キャッシュバックも集計に含めます。'],[Q,'代理店への端末卸価格（サンプルは ¥120,000 税抜で計算。マスタで後から設定できます）。'],[Q,'会計ソフトは未定。決まったら仕訳CSVの形式を合わせます。']]);
 }
 // Keep radio-card highlight in sync (2-step method selector etc.)
 document.addEventListener('change', e => { const r = e.target; if (r.type === 'radio' && r.closest('.opt')) r.closest('.opts').querySelectorAll('.opt').forEach(o => o.classList.toggle('on', o.contains(r))); });

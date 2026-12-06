@@ -16,7 +16,7 @@ MP.custInvoice = () => paper('請求書', `<div class="two"><div><div class="to"
 def('m-login', 'merchant', '加盟店ログイン', M, () => loginBox('加盟店管理画面', `${fld('加盟店コード または メールアドレス','text',{req:1})}${fld('パスワード','password',{req:1})}`, 'm-2fa'), [[D,'ID・パスワードの次に2段階認証（標準はメール、選択で認証アプリ）。ウォレット変更時は別途確認コードを求めます。']]);
 
 def('m-dash', 'merchant', 'ダッシュボード', M, () => `<div class="alert w">承認待ちの決済が1件あります（BTC 3/6 承認）。<a href="#m-tx-detail">確認する</a></div>
-  ${kpis([['今月の決済件数','48件','前月比 +9.8%'],['今月の受取総額（現在レート）', ap(COINS.reduce((s, c) => s + MV[c] * RATE[c], 0)), '下の通貨別の合計'],['今月のキャッシュバック（見込）',yen(4130),'5回目以降 0.5%'],['今月のプラットフォーム利用料（見込）', ap(COINS.reduce((s, c) => s + MV[c] * RATE[c], 0) * MP.FEE), '月末レートで確定']])}
+  ${kpis([['今月の決済件数','48件','前月比 +9.8%'],['今月の受取総額（現在レート）', ap(COINS.reduce((s, c) => s + MV[c] * RATE[c], 0)), '下の通貨別の合計'],['今月のキャッシュバック（見込）',yen(4130),'5回目以降 0.5%'],['今月の利用料（見込・税込）', ap(COINS.reduce((s, c) => s + MV[c] * RATE[c], 0) * MP.FEEI), '月末レートで確定']])}
   ${coinCards(MV, MC)}
   <div class="sec">${card('日別の決済件数（今月）', bars([3,5,4,7,6,8,2], ['12/1','12/2','12/3','12/4','12/5','12/6','今日'], 6))}${card('通貨別（件数）', hbars(COINS.map(c => [ico(c) + c, MC[c], MC[c] + '件'])))}</div>
   <div class="sec">${card('チャネル別（件数）', hbars([['端末',71,'71%'],['メールリンク',17,'17%'],['HTMLタグ',12,'12%']]))}${card('時間帯別（件数）', bars([1,2,5,8,4,3,6,9,7,3], ['9','','11','','13','','15','','17','']))}</div>
@@ -70,7 +70,7 @@ def('m-device', 'merchant', '端末詳細：T-00228', [...M, ['端末管理','m-
   <div>${card('この端末の今月の受取', hbars(COINS.map(c => [ico(c) + c, MC[c], `${fq(MV[c] / 2, c)} ${c}`])))}${card('最近の取引', tbl(['日時','受取数量（円換算）','状態'], TX.slice(0, 4).map(t => [t.d.slice(5), cq(t.coin, t.q, t.amt), badge(t.st)]), {nofilter:true, act:[['詳細','m-tx-detail']]}))}</div></div>`, []);
 
 def('m-settle', 'merchant', 'プラットフォーム利用料・請求書', [...M, ['プラットフォーム利用料','m-settle']], () => `${kpis([['今月の利用料（見込・暗号資産建て）','5通貨','下の表を参照'],['次回の締め・レート確定','2026-12-31',''],['未払いの請求','0件',''],['利用料の負担','加盟店','設定で変更できます']])}
-  ${card('今月の利用料（確定前）', tbl(['通貨','受取数量（確定分）','利用料（暗号資産建て）','現在レートでの目安'], COINS.map(c => [ico(c) + c, `${fq(MV[c], c)} ${c}`, `${fq(MV[c] * MP.FEE, c)} ${c}`, ap(MV[c] * MP.FEE * RATE[c])]), {nofilter:true}) + '<p class="hint" style="margin:8px 0 0">月末に運営がレートを確定し、その時点の円額で請求額が決まります。</p>')}
+  ${card('今月の利用料（確定前）', tbl(['通貨','受取数量（確定分）','利用料（税込・暗号資産建て）','現在レートでの目安（税込）'], COINS.map(c => [ico(c) + c, `${fq(MV[c], c)} ${c}`, `${fq(MV[c] * MP.FEEI, c)} ${c}`, ap(MV[c] * MP.FEEI * RATE[c])]), {nofilter:true}) + '<p class="hint" style="margin:8px 0 0">利用料は税込（料率 ' + (MP.FEE * 100) + '%＋消費税10%）で表示しています。返金した決済も対象です。月末に運営がレートを確定し、その時点の円額で請求額が決まります。</p>')}
   <h2>請求書</h2>${tbl(['請求番号','対象月','確定レート日','請求額（税込）#','支払期限','状態'], [['INV-2611-0001','2026-11','11/30',yen(4210),'2026-12-31',badge('未入金')],['INV-2610-0001','2026-10','10/31',yen(3980),'2026-11-30',badge('入金済')]], {link:'m-settle-detail', act:[['PDFを見る','m-settle-detail']], date:1})}`,
   [[D,'請求書は確定し次第この画面で見られ、同時にメールでも届きます。']]);
 def('m-settle-detail', 'merchant', '請求書：INV-2611-0001', [...M, ['プラットフォーム利用料','m-settle'], ['INV-2611-0001','m-settle-detail']], () => `<div class="row" style="margin-bottom:12px">${badge('未入金')}<span class="hint">支払期限 2026-12-31</span><span class="sp"></span><button class="btn" data-toast="対象取引のCSVをダウンロード（モック）">対象取引の明細（CSV）</button></div>${MP.feeInvoice()}`, []);
