@@ -1,0 +1,78 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AgentRank;
+use App\Models\CashbackTier;
+use App\Models\Currency;
+use App\Models\FeeRate;
+use App\Models\ProductPrice;
+use App\Models\Setting;
+use Database\Seeders\MasterSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class MasterDataTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(MasterSeeder::class);
+    }
+
+    public function test_confirmations_per_mode_match_the_spec(): void
+    {
+        $btc = Currency::where('code', 'BTC')->first();
+        $this->assertSame([0, 1, 6], [$btc->requiredConfirmations('speed'), $btc->requiredConfirmations('normal'), $btc->requiredConfirmations('security')]);
+        $this->assertSame(1, Currency::where('code', 'XRP')->first()->requiredConfirmations('speed'));
+        $this->assertSame(120, $btc->delay_alert_minutes);
+    }
+
+    public function test_effective_dated_fee_rate_keeps_past_values(): void
+    {
+        FeeRate::create(['rate' => '0.012000', 'effective_from' => '2027-04-01']);
+
+        $this->assertNull(FeeRate::inForce('2026-11-30'));
+        $this->assertSame('0.010000', (string) FeeRate::inForce('2027-03-31')->rate);
+        $this->assertSame('0.012000', (string) FeeRate::inForce('2027-04-01')->rate);
+    }
+
+    public function test_terminal_prices_are_tax_inclusive_on_screen(): void
+    {
+        $price = ProductPrice::for('merchant_price', '2026-12-06');
+        $this->assertSame(132000, $price->amountInclTax());
+        $this->assertSame(33000, ProductPrice::for('unit_cost', '2026-12-06')->amountInclTax());
+        $this->assertNull(ProductPrice::for('agent_wholesale', '2026-12-06')); // not decided yet
+    }
+
+    public function test_admin_can_change_unit_cost_from_a_date(): void
+    {
+        ProductPrice::create(['item' => 'unit_cost', 'amount_excl_tax' => 28000, 'tax_rate' => '0.1000', 'effective_from' => '2027-01-01']);
+
+        $this->assertSame(30000, ProductPrice::for('unit_cost', '2026-12-31')->amount_excl_tax);
+        $this->assertSame(28000, ProductPrice::for('unit_cost', '2027-01-01')->amount_excl_tax);
+    }
+
+    public function test_cashback_tier_by_nth_payment(): void
+    {
+        $this->assertSame('0.001000', CashbackTier::rateFor(1, '2026-12-06'));
+        $this->assertSame('0.004000', CashbackTier::rateFor(4, '2026-12-06'));
+        $this->assertSame('0.005000', CashbackTier::rateFor(37, '2026-12-06')); // 5th and later
+    }
+
+    public function test_agent_rank_terms(): void
+    {
+        $l2 = AgentRank::where('code', 'L2')->first()->termsOn('2026-12-06');
+        $this->assertSame(398000, (int) $l2->join_fee);
+        $this->assertSame(30000, (int) $l2->terminal_reward);
+    }
+
+    public function test_decided_business_rules_are_recorded(): void
+    {
+        $this->assertTrue(Setting::get('refunds_count_for_fee_and_cashback'));
+        $this->assertSame(0, Setting::get('trusted_browser_days')['admin']);
+        $this->assertSame(10000, Setting::get('cashback_min_payout'));
+    }
+}
