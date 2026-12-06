@@ -87,8 +87,9 @@ const regForm = (agent) => `<div class="form">
   ${fld('紹介者コード','text',{ph:'例：A-001（代理店コード）', hint:'紹介した代理店がいれば入力。紹介URL経由の申込では自動入力されます'})}
   ${fld('法人／個人','select',{opts:['法人','個人事業主'],req:1})}${fld('会社名・屋号','text',{req:1})}${agent ? '' : fld('店舗名','text',{req:1}) + fld('業種','select',{opts:['飲食','小売','宿泊','美容','EC','サービス','その他'],req:1})}${fld('代表者名','text',{req:1})}${fld('メールアドレス','email',{req:1})}${fld('電話番号','tel',{req:1})}${fld('住所','text',{req:1})}${fld('本人確認書類','file')}
   ${fld('審査の開始位置','select',{opts:['ステップ1：書類確認から','ステップ2：審査から（書類受領済み）']})}
-  <label><input type="checkbox" checked> 登録後、申込者に「申込受付」メールを送る</label>
-  <div class="row"><button class="btn p" data-toast="代理登録しました（モック）">代理登録する</button><button class="btn" data-go="${agent ? 'a-agent-review' : 'a-review'}">キャンセル</button></div></div>`;
+  <label class="chk"><input type="checkbox" checked> 登録後、申込者に「申込受付」メールを送る</label>
+  <div class="agree"><label class="chk"><input type="checkbox" data-agree> 申込者から<a href="#${agent ? 'c-terms-agent' : 'c-terms-merchant'}" target="_blank">${agent ? '代理店規約' : '加盟店規約'}</a>（第1.0版）への同意を取得済み <span class="req">*</span></label>${fld('同意の記録（同意書・メール等の写し）','file')}</div>
+  <div class="row"><button class="btn p" data-needs-agree disabled data-toast="代理登録しました（モック）">代理登録する</button><button class="btn" data-go="${agent ? 'a-agent-review' : 'a-review'}">キャンセル</button></div></div>`;
 def('a-merchant-new', 'admin', '加盟店の代理登録', [...A, ['加盟店審査・変更申請','a-review'], ['代理登録','a-merchant-new']], () => regForm(false), [[D,'代理登録の項目は Web の加盟店申込フォームと同じです。']]);
 
 def('a-merchants', 'admin', '加盟店管理', [...A, ['加盟店管理','a-merchants']], () => `${stat([['すべて',MERCHANTS.length],['稼働中',6],['審査中',2],['書類不備',1],['停止中',1]])}
