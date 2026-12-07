@@ -25,4 +25,5 @@
 
 --
 このメールは送信専用です。返信いただいてもお答えできません。
-みなペイ Crypto
+お問い合わせ：{{ config('operator.support_email') }}
+みなペイ Crypto ／ 運営：{{ config('operator.name') }}

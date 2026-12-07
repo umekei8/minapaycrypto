@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Payments;
 
+use App\Models\FeeRate;
 use App\Models\Merchant;
 use App\Models\MerchantWallet;
 use App\Models\Payment;
@@ -16,6 +17,8 @@ trait PaymentFixtures
     private function setUpMerchant(): void
     {
         $this->seed(MasterSeeder::class);
+        // Fixtures compute fees at a round 1% to keep the expected figures readable.
+        FeeRate::query()->update(['rate' => '0.010000']);
         $this->merchant = Merchant::create([
             'code' => 'M-0001', 'business_type' => 'corp', 'company' => '株式会社テスト', 'store_name' => 'テスト店',
             'industry' => 'retail', 'usage' => 'terminal', 'representative' => '山田', 'email' => 'shop@example.com',

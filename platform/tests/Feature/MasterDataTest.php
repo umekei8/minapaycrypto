@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Mail\MerchantStatusMail;
 use App\Models\AgentRank;
 use App\Models\CashbackTier;
 use App\Models\Currency;
 use App\Models\FeeRate;
+use App\Models\Merchant;
 use App\Models\ProductPrice;
 use App\Models\Setting;
 use Database\Seeders\MasterSeeder;
@@ -35,7 +37,7 @@ class MasterDataTest extends TestCase
         FeeRate::create(['rate' => '0.012000', 'effective_from' => '2027-04-01']);
 
         $this->assertNull(FeeRate::inForce('2026-11-30'));
-        $this->assertSame('0.010000', (string) FeeRate::inForce('2027-03-31')->rate);
+        $this->assertSame('0.065000', (string) FeeRate::inForce('2027-03-31')->rate);
         $this->assertSame('0.012000', (string) FeeRate::inForce('2027-04-01')->rate);
     }
 
@@ -81,5 +83,22 @@ class MasterDataTest extends TestCase
         $p = ProductPrice::for('agent_wholesale', '2026-12-06');
         $this->assertSame(60000, (int) $p->amount_excl_tax);
         $this->assertSame(66000, $p->amountInclTax());
+    }
+
+    public function test_seeding_fills_only_empty_issuer_fields_with_the_operator(): void
+    {
+        $issuer = Setting::get('invoice_issuer');
+        $this->assertSame(['GANECCI株式会社', '135-0091'], [$issuer['company'], $issuer['postal']]);
+        Setting::updateOrCreate(['key' => 'invoice_issuer'], ['value' => ['company' => '変更後', 'postal' => '', 'bank' => '銀行']]);
+        $this->seed(MasterSeeder::class);
+        $issuer = Setting::get('invoice_issuer');
+        $this->assertSame(['変更後', '135-0091', '銀行'], [$issuer['company'], $issuer['postal'], $issuer['bank']]);
+    }
+
+    public function test_system_mails_carry_the_support_address_and_operator(): void
+    {
+        $html = (new MerchantStatusMail(Merchant::make(['store_name' => 'x', 'representative' => 'y', 'code' => 'M-0001']), true, 'r'))->render();
+        $this->assertStringContainsString('support@minapay-crypto.com', $html);
+        $this->assertStringContainsString('運営：GANECCI株式会社', $html);
     }
 }

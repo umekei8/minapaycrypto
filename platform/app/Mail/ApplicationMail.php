@@ -50,7 +50,7 @@ class ApplicationMail extends SystemMail
     protected function outro(): array
     {
         return match ($this->kind) {
-            'documents' => ['このページは14日間有効です。期限が切れた場合は、このメールにお心当たりのある旨をお問い合わせください。'],
+            'documents' => ['このページは14日間有効です。期限が切れた場合は、申込IDを添えて '.config('operator.support_email').' までお問い合わせください。'],
             'received' => ['お心当たりのない場合は、このメールを破棄してください。'],
             default => ['審査の内容についてのお問い合わせにはお答えできかねます。ご了承ください。'],
         };

@@ -38,7 +38,7 @@ class MasterSeeder extends Seeder
             ]);
         }
 
-        FeeRate::updateOrCreate(['effective_from' => self::FROM], ['rate' => '0.010000']);   // sample 1%, tax-exclusive
+        FeeRate::updateOrCreate(['effective_from' => self::FROM], ['rate' => '0.065000']);   // 6.5%, tax-exclusive (owner, 2026-12)
         TaxRate::updateOrCreate(['effective_from' => self::FROM], ['rate' => '0.1000']);
 
         $ranks = [
@@ -67,6 +67,15 @@ class MasterSeeder extends Seeder
 
         Setting::updateOrCreate(['key' => 'cashback_min_payout'], ['value' => 10000]);
         Setting::updateOrCreate(['key' => 'refunds_count_for_fee_and_cashback'], ['value' => true]);
+        // Invoice issuer: fill only the fields still empty with the operator's published details
+        // (the registration number and bank account are entered by the owner on the admin screen).
+        $issuer = (array) Setting::get('invoice_issuer', []);
+        foreach (['company' => config('operator.name'), 'postal' => config('operator.postal'), 'address' => config('operator.address')] as $k => $v) {
+            if (trim((string) ($issuer[$k] ?? '')) === '') {
+                $issuer[$k] = $v;
+            }
+        }
+        Setting::updateOrCreate(['key' => 'invoice_issuer'], ['value' => $issuer]);
         Setting::updateOrCreate(['key' => 'trusted_browser_days'], ['value' => ['merchant' => 30, 'agent' => 30, 'admin' => 0]]);
     }
 }

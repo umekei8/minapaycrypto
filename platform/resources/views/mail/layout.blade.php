@@ -30,7 +30,7 @@
       @foreach ($outro as $p)<p style="margin:0 0 12px;font-size:13px;color:#4a505a;">{{ $p }}</p>@endforeach
     </td></tr>
     <tr><td style="padding:14px 24px;background:#f1f2f4;font-size:11px;line-height:1.7;color:#6a707b;border-radius:0 0 10px 10px;">
-      このメールは送信専用です。返信いただいてもお答えできません。<br>みなペイ Crypto
+      このメールは送信専用です。返信いただいてもお答えできません。<br>お問い合わせ：<a href="mailto:{{ config('operator.support_email') }}" style="color:#6a707b;">{{ config('operator.support_email') }}</a><br>みなペイ Crypto ／ 運営：{{ config('operator.name') }}
     </td></tr>
   </table>
 </td></tr>
