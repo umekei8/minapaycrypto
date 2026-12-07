@@ -32,7 +32,7 @@
    |---|---|
    | XSERVER_SSH_KEY | 登録済みの秘密鍵（別名なら名前を開発者へ） |
    | PROD_DB_DATABASE | 本番DB名 |
-   | PROD_DB_USERNAME | DBユーザー名 |
+   | PROD_DB_USERNAME | 新システム専用のDBユーザー名（旧システムの `mpcrypto_admin` とは分ける） |
    | PROD_DB_PASSWORD | DBパスワード |
    | MAIL_USERNAME | no-reply@minapay-crypto.com |
    | MAIL_PASSWORD | そのメールのパスワード |

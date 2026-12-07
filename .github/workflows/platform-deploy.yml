@@ -13,7 +13,7 @@ name: platform-deploy
 #   XSERVER_SSH_PASSPHRASE                  only if the key has a passphrase
 #   FIRST_ADMIN_EMAIL                       first super admin (gets a password-setup e-mail once)
 #   MAIL_USERNAME, MAIL_PASSWORD            Xserver mail account sending login codes (shared)
-#   PROD_DB_DATABASE, PROD_DB_USERNAME, PROD_DB_PASSWORD
+#   PROD_DB_DATABASE, PROD_DB_USERNAME, PROD_DB_PASSWORD   (a DB user of its own, not the old system's)
 #   STG_DB_DATABASE,  STG_DB_USERNAME,  STG_DB_PASSWORD   (later)
 
 on:
