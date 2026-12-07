@@ -5,8 +5,10 @@ use App\Http\Controllers\Admin\FeeInvoiceController as AdminFeeInvoices;
 use App\Http\Controllers\Admin\MerchantController;
 use App\Http\Controllers\Admin\PaymentController as AdminPayments;
 use App\Http\Controllers\Admin\RefundController as AdminRefunds;
+use App\Http\Controllers\Admin\ReviewController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Admin\TerminalController as AdminTerminals;
+use App\Http\Controllers\Admin\TermsController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\TwoFactorController;
@@ -16,6 +18,8 @@ use App\Http\Controllers\Merchant\PaymentController as MerchantPayments;
 use App\Http\Controllers\Merchant\RefundController as MerchantRefunds;
 use App\Http\Controllers\Merchant\TerminalController as MerchantTerminals;
 use App\Http\Controllers\Merchant\WalletController;
+use App\Http\Controllers\Public\MerchantApplicationController;
+use App\Http\Controllers\Public\TermsPageController;
 use App\Http\Controllers\SecurityController;
 use App\Support\Portal;
 use Illuminate\Support\Facades\Route;
@@ -37,6 +41,19 @@ foreach (Portal::cases() as $portal) {
         Route::post('forgot-password', [PasswordResetController::class, 'email'])->middleware('throttle:5,1')->name('password.email');
         Route::get('reset-password/{token}', [PasswordResetController::class, 'edit'])->name('password.reset');
         Route::post('reset-password', [PasswordResetController::class, 'update'])->name('password.update');
+
+        if ($portal === Portal::Merchant) {
+            // Public application form (no login).
+            Route::prefix('apply')->name('apply.')->controller(MerchantApplicationController::class)->group(function () {
+                Route::get('/', 'create')->name('create');
+                Route::post('/', 'store')->middleware('throttle:10,10')->name('store');
+                Route::get('done', 'done')->name('done');
+                Route::middleware(['signed', 'throttle:10,1'])->group(function () {
+                    Route::get('{application}/documents', 'documents')->name('documents');
+                    Route::post('{application}/documents', 'resubmit')->name('resubmit');
+                });
+            });
+        }
 
         Route::middleware(['auth:'.$portal->guard(), 'account.active'])->group(function () use ($portal) {
             Route::get('/', DashboardController::class)->name('dashboard');
@@ -63,6 +80,28 @@ foreach (Portal::cases() as $portal) {
                         Route::post('{merchant}/resume', 'resume')->name('resume');
                     });
                     Route::get('{merchant}', 'show')->name('show');
+                });
+                Route::prefix('reviews')->name('reviews.')->controller(ReviewController::class)->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::get('{application}', 'show')->name('show');
+                    Route::get('{application}/documents/{document}', 'document')->name('document');
+                    Route::middleware('admin.role:super,admin,reviewer')->group(function () {
+                        Route::post('{application}/assign', 'assign')->name('assign');
+                        Route::post('{application}/documents', 'checkDocuments')->name('documents');
+                        Route::post('{application}/screen', 'screen')->name('screen');
+                        Route::post('{application}/approve', 'approve')->name('approve');
+                        Route::post('{application}/reject', 'reject')->name('reject');
+                    });
+                });
+                Route::prefix('terms')->name('terms.')->controller(TermsController::class)->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::middleware('admin.role:super')->group(function () {
+                        Route::get('create', 'create')->name('create');
+                        Route::post('/', 'store')->name('store');
+                        Route::get('{terms}/edit', 'edit')->name('edit');
+                        Route::put('{terms}', 'update')->name('update');
+                    });
+                    Route::get('{terms}', 'show')->whereNumber('terms')->name('show');
                 });
                 Route::get('payments', [AdminPayments::class, 'index'])->name('payments.index');
                 Route::get('payments/{payment}', [AdminPayments::class, 'show'])->name('payments.show');
@@ -131,6 +170,10 @@ foreach (Portal::cases() as $portal) {
         });
     });
 }
+
+// Public terms pages, on every host.
+Route::get('terms/merchant', [TermsPageController::class, 'show'])->defaults('kind', 'merchant')->name('terms.merchant');
+Route::get('terms/agent', [TermsPageController::class, 'show'])->defaults('kind', 'agent')->name('terms.agent');
 
 // Shared host (staging / local): the bare root goes to the merchant login.
 if (! Portal::Merchant->domain()) {

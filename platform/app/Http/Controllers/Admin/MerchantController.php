@@ -13,9 +13,9 @@ use App\Models\MerchantUser;
 use App\Models\MerchantWallet;
 use App\Models\Payment;
 use App\Services\Auth\Invitations;
+use App\Services\Merchants\Onboarding;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -35,7 +35,7 @@ class MerchantController extends Controller
         'payment_mode' => '決済モード', 'fee_payer' => '利用料の負担', 'enabled_currencies' => '利用する通貨', 'consent' => '規約への同意',
     ];
 
-    public function __construct(private Invitations $invitations) {}
+    public function __construct(private Invitations $invitations, private Onboarding $onboarding) {}
 
     public function index(Request $request): View
     {
@@ -66,25 +66,10 @@ class MerchantController extends Controller
         $data = $request->validate($this->rules(true), [], self::LABELS);
         $admin = $request->user('admin');
 
-        [$merchant, $owner] = DB::transaction(function () use ($data, $admin) {
-            $merchant = Merchant::create($this->attributes($data) + ['code' => Merchant::nextCode()]);
-            $owner = MerchantUser::create([
-                'merchant_id' => $merchant->id, 'name' => $data['representative'], 'email' => $data['email'],
-                'password' => Invitations::randomPassword(), 'role' => 'owner',
-            ]);
-            AuditLog::record('merchant.created', $admin, $merchant, null,
-                ['code' => $merchant->code, 'store_name' => $merchant->store_name, 'owner_email' => $owner->email, 'terms_consent' => 'proxy']);
-
-            return [$merchant, $owner];
-        });
-
-        try {
-            $this->invitations->send($owner);
-            $msg = "{$merchant->code} {$merchant->store_name} を登録し、{$owner->email} にパスワード設定の案内メールを送りました。";
-        } catch (Throwable $e) {
-            report($e);
-            $msg = "{$merchant->code} {$merchant->store_name} を登録しましたが、案内メールを送れませんでした。詳細画面から再送してください。";
-        }
+        [$merchant, $owner, $sent] = $this->onboarding->create($this->attributes($data), $data['representative'], $data['email'], $admin,
+            ['terms_consent' => 'proxy']);
+        $msg = $sent ? "{$merchant->code} {$merchant->store_name} を登録し、{$owner->email} にパスワード設定の案内メールを送りました。"
+            : "{$merchant->code} {$merchant->store_name} を登録しましたが、案内メールを送れませんでした。詳細画面から再送してください。";
 
         return redirect()->route('admin.merchants.show', $merchant)->with('status', $msg);
     }

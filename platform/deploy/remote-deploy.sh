@@ -23,7 +23,7 @@ fi
 say "PHP: $PHP ($("$PHP" -r 'echo PHP_VERSION;'))"
 
 # ---- shared files kept across releases ----
-mkdir -p "$SHARED"/storage/{app/public,framework/{cache/data,sessions,views},logs}
+mkdir -p "$SHARED"/storage/{app/public,app/private,framework/{cache/data,sessions,views},logs}
 
 # .env = incoming secrets + APP_KEY kept from the previous .env (generated once).
 # APP_KEY must never change: encrypted columns (bank accounts, 2FA secrets) depend on it.
