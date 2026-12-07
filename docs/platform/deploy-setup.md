@@ -34,7 +34,7 @@
    | PROD_DB_DATABASE | 本番DB名 |
    | PROD_DB_USERNAME | 新システム専用のDBユーザー名（旧システムの `mpcrypto_admin` とは分ける） |
    | PROD_DB_PASSWORD | DBパスワード |
-   | MAIL_USERNAME | no-reply@minapay-crypto.com |
+   | MAIL_USERNAME | no-reply@minapay-crypto.com（@以降まで含む完全なアドレス） |
    | MAIL_PASSWORD | そのメールのパスワード |
    | XSERVER_SSH_PASSPHRASE | 鍵にパスフレーズを付けた場合だけ |
    | FIRST_ADMIN_EMAIL | 最初のスーパー管理者のメールアドレス |
