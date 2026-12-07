@@ -7,6 +7,7 @@ use App\Models\Payment;
 use App\Models\RateSnapshot;
 use App\Models\TerminalActivationKey;
 use App\Models\TrustedBrowser;
+use App\Services\Payments\Alerts;
 use App\Services\Payments\PaymentMonitor;
 use App\Services\Rates\RateService;
 use Illuminate\Foundation\Inspiring;
@@ -54,6 +55,18 @@ Schedule::call(function (PaymentMonitor $monitor) {
     Payment::whereIn('status', PaymentMonitor::MONITORED)->orderBy('last_checked_at')->limit(200)->get()
         ->each(fn (Payment $p) => $monitor->check($p, 'cron', config('chains.cron_interval')));
 })->everyMinute()->name('payments-monitor')->withoutOverlapping();
+
+// Expired payments: a late transfer is recorded and alerted (the payment stays expired).
+Schedule::call(function (PaymentMonitor $monitor) {
+    Payment::where('status', 'expired')->where('late_check_until', '>', now())->orderBy('last_checked_at')->limit(200)->get()
+        ->each(function (Payment $p) use ($monitor) {
+            $p->forceFill(['last_checked_at' => now()])->save();
+            $monitor->checkLate($p);
+        });
+})->everyFiveMinutes()->name('payments-late-watch')->withoutOverlapping();
+
+// Approval delay: detected for longer than the currency's alert time.
+Schedule::call(fn (Alerts $alerts) => $alerts->scanDelays())->everyFiveMinutes()->name('payments-delay-alerts')->withoutOverlapping();
 
 // Deploy check: can this server reach each chain data source? (no addresses or keys printed)
 Artisan::command('mp:chains-check', function () {

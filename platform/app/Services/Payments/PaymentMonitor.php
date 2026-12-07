@@ -11,6 +11,7 @@ use App\Services\Chain\EthereumWatcher;
 use App\Services\Chain\Observed;
 use App\Services\Chain\SolanaWatcher;
 use App\Services\Chain\XrplWatcher;
+use App\Support\PaymentView;
 use Brick\Math\BigDecimal;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -31,6 +32,11 @@ class PaymentMonitor
 {
     public const MONITORED = ['awaiting_payment', 'detected', 'underpaid'];
 
+    /** How long an expired payment's address is still watched for a late transfer. */
+    public const LATE_WATCH_HOURS = 24;
+
+    public function __construct(private Alerts $alerts) {}
+
     /** Checks the chain unless it was checked less than $interval seconds ago. */
     public function check(Payment $payment, string $source, int $interval = 0): Payment
     {
@@ -43,9 +49,11 @@ class PaymentMonitor
             $observed = $this->watcher($payment->currency)->incoming($payment);
         } catch (ChainUnavailable $e) {
             Log::warning("Chain check skipped for {$payment->public_id}: ".$e->getMessage());
+            $this->alerts->chainFailed($payment->currency);
 
             return $this->expireIfDue($payment, $source, nothingSeen: false);
         }
+        $this->alerts->chainOk($payment->currency);
 
         return DB::transaction(function () use ($payment, $observed, $source) {
             $payment = Payment::whereKey($payment->id)->lockForUpdate()->first();
@@ -104,9 +112,77 @@ class PaymentMonitor
 
     private function move(Payment $payment, string $status, string $source, array $attrs = []): Payment
     {
+        $from = $payment->status;
+        if ($status === 'expired') {
+            $attrs['late_check_until'] = now()->addHours(self::LATE_WATCH_HOURS);
+        }
         $payment->moveTo($status, $source, $attrs);
+        if ($from === $status) {
+            return $payment;
+        }
+        $asked = $this->fmt($payment->crypto_amount, $payment);
+        $got = $this->fmt($payment->received_amount, $payment);
+        match (true) {
+            $status === 'underpaid' => $this->alerts->raise('underpaid', $payment, "請求 {$asked} に対し {$got} を受け取りました（不足）"),
+            $status === 'overpaid' => $this->alerts->raise('overpaid', $payment, "請求 {$asked} に対し {$got} を受け取りました（超過）"),
+            $status === 'expired' && BigDecimal::of($payment->received_amount)->isPositive() => $this->alerts->raise('underpaid', $payment,
+                "期限までに不足分が届きませんでした（請求 {$asked}、受取 {$got}）"),
+            default => null,
+        };
+        if (in_array($status, ['confirmed', 'overpaid'], true)) {
+            $this->alerts->resolve($payment, ['delay', 'underpaid'], '決済が完了したため自動で解消');
+        }
 
         return $payment;
+    }
+
+    /**
+     * An expired payment keeps being watched for LATE_WATCH_HOURS. Only a transfer that can
+     * belong to nothing else counts: its own key (SOL reference / unique XRP tag), or exactly
+     * the asked amount while no open payment on the address asks the same amount.
+     * The payment stays expired; the transfer is recorded and an alert is raised.
+     */
+    public function checkLate(Payment $payment): Payment
+    {
+        if ($payment->status !== 'expired' || ! $payment->late_check_until || $payment->late_check_until->isPast() || ! $payment->pay_to_address) {
+            return $payment;
+        }
+        try {
+            $observed = $this->watcher($payment->currency)->incoming($payment);
+        } catch (ChainUnavailable) {
+            return $payment;
+        }
+        $known = $payment->transactions()->pluck('tx_hash')->flip();
+        $taken = PaymentTransaction::whereIn('tx_hash', array_map(fn ($o) => $o->txHash, $observed))
+            ->where('payment_id', '!=', $payment->id)->pluck('tx_hash')->flip();
+        $fresh = array_values(array_filter($observed, fn ($o) => ! isset($known[$o->txHash]) && ! isset($taken[$o->txHash]) && $this->after($o, $payment)));
+        if (! $this->identifiedByKey($payment)) {
+            $asked = BigDecimal::of($payment->crypto_amount);
+            $clash = Payment::where('pay_to_address', $payment->pay_to_address)->where('currency', $payment->currency)
+                ->whereIn('status', Payment::OPEN)->where('crypto_amount', (string) $asked)->exists();
+            $fresh = $clash ? [] : array_values(array_filter($fresh, fn ($o) => BigDecimal::of($o->amount)->isEqualTo($asked)));
+        }
+        if (! $fresh) {
+            return $payment;
+        }
+
+        return DB::transaction(function () use ($payment, $fresh) {
+            $received = BigDecimal::of($payment->received_amount);
+            foreach ($fresh as $o) {
+                $payment->transactions()->create(['tx_hash' => $o->txHash, 'amount' => $o->amount, 'from_address' => $o->from,
+                    'block_height' => $o->blockHeight, 'confirmations' => $o->confirmations, 'detected_at' => $o->occurredAt ?? now(), 'status' => 'late']);
+                $received = $received->plus($o->amount);
+            }
+            $payment->forceFill(['received_amount' => (string) $received])->save();
+            $this->alerts->raise('late_payment', $payment, '期限切れ後に入金を検知しました（受取 '.$this->fmt((string) $received, $payment).'）');
+
+            return $payment;
+        });
+    }
+
+    private function fmt(mixed $amount, Payment $payment): string
+    {
+        return PaymentView::amount($amount, $payment->currency).' '.$payment->currency;
     }
 
     /** @param list<Observed> $observed @return list<Observed> */

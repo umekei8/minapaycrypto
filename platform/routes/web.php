@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Controllers\Admin\AlertController;
 use App\Http\Controllers\Admin\MerchantController;
 use App\Http\Controllers\Admin\PaymentController as AdminPayments;
+use App\Http\Controllers\Admin\RefundController as AdminRefunds;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Admin\TerminalController as AdminTerminals;
 use App\Http\Controllers\Auth\LoginController;
@@ -9,6 +11,7 @@ use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Merchant\PaymentController as MerchantPayments;
+use App\Http\Controllers\Merchant\RefundController as MerchantRefunds;
 use App\Http\Controllers\Merchant\TerminalController as MerchantTerminals;
 use App\Http\Controllers\Merchant\WalletController;
 use App\Http\Controllers\SecurityController;
@@ -61,6 +64,10 @@ foreach (Portal::cases() as $portal) {
                 });
                 Route::get('payments', [AdminPayments::class, 'index'])->name('payments.index');
                 Route::get('payments/{payment}', [AdminPayments::class, 'show'])->name('payments.show');
+                Route::get('refunds', [AdminRefunds::class, 'index'])->name('refunds.index');
+                Route::get('refunds/{refund}', [AdminRefunds::class, 'show'])->name('refunds.show');
+                Route::get('alerts', [AlertController::class, 'index'])->name('alerts.index');
+                Route::post('alerts/{alert}/resolve', [AlertController::class, 'resolve'])->middleware('admin.role:super,admin')->whereNumber('alert')->name('alerts.resolve');
                 Route::get('terminals', [AdminTerminals::class, 'index'])->name('terminals.index');
                 Route::get('terminals/{terminal}', [AdminTerminals::class, 'show'])->name('terminals.show');
                 Route::post('terminals/{terminal}/stop', [AdminTerminals::class, 'stop'])->name('terminals.stop');
@@ -79,6 +86,15 @@ foreach (Portal::cases() as $portal) {
                 Route::get('payments', [MerchantPayments::class, 'index'])->name('payments.index');
                 Route::get('payments/{payment}', [MerchantPayments::class, 'show'])->name('payments.show');
                 Route::post('payments/{payment}/cancel', [MerchantPayments::class, 'cancel'])->name('payments.cancel');
+                Route::get('payments/{payment}/refunds/create', [MerchantRefunds::class, 'create'])->name('refunds.create');
+                Route::post('payments/{payment}/refunds', [MerchantRefunds::class, 'store'])->name('refunds.store');
+                Route::prefix('refunds')->name('refunds.')->controller(MerchantRefunds::class)->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::get('{refund}', 'show')->name('show');
+                    Route::get('{refund}/edit', 'edit')->name('edit');
+                    Route::put('{refund}', 'update')->name('update');
+                    Route::post('{refund}/cancel', 'cancel')->name('cancel');
+                });
                 Route::get('terminals', [MerchantTerminals::class, 'index'])->name('terminals.index');
                 Route::post('terminals/key', [MerchantTerminals::class, 'issueKey'])->middleware('throttle:10,1')->name('terminals.key');
                 Route::get('terminals/{terminal}', [MerchantTerminals::class, 'show'])->whereNumber('terminal')->name('terminals.show');

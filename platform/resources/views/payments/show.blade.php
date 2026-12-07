@@ -4,8 +4,15 @@
     $cur = $p->currency;
     $txs = $p->transactions()->orderBy('id')->get();
     $logs = $p->statusLogs()->orderBy('id')->get();
+    $alerts = \App\Models\PaymentAlert::where('payment_id', $p->id)->when(! $admin, fn ($q) => $q->forMerchants())->latest('id')->get();
+    $refunds = \App\Models\Refund::where('payment_id', $p->id)->orderBy('id')->get();
+    $owner = ! $admin && auth('merchant')->user()?->role === 'owner';
+    $refundable = in_array($p->status, \App\Http\Controllers\Merchant\RefundController::REFUNDABLE, true) && \Brick\Math\BigDecimal::of($p->received_amount ?? 0)->isPositive();
 @endphp
 <x-app :portal="$portal" :title="'取引詳細：'.$p->public_id" :crumbs="[['取引管理', $portal->route('payments.index')]]">
+  @foreach ($alerts->where('status', 'open') as $a)
+    <div class="alert {{ $a->type === 'monitor_error' ? 'i' : 'w' }}" style="margin-bottom:12px">{!! $a->badge() !!} {{ $a->message }}<span class="hint">（{{ $a->raised_at->format('Y-m-d H:i') }}）</span></div>
+  @endforeach
   <div class="card">
     <div class="hero">
       @if ($cur)<img src="{{ asset('img/coins/'.strtolower($cur).'.png') }}" alt="{{ $cur }}">@endif
@@ -83,9 +90,30 @@
           <button class="btn o" type="submit">この決済を取り消す</button>
         </form>
         <p class="hint">送金の検知前だけ取り消せます。取り消した後に届いた送金は自動では反映されません。</p>
+      @elseif ($owner && $refundable)
+        <a class="btn" href="{{ route('merchant.refunds.create', $p) }}">返金を記録</a>
+        <p class="hint">暗号資産の決済は取り消せません。お客様へ返金したら、その内容をここから記録します。</p>
       @else
-        <p class="hint" style="margin:0">@if ($admin)運営による状態変更・返金記録は、返金管理・アラートの画面と合わせて追加します。@else送金の検知後は取り消せません。返金が必要な場合は、返金管理の画面（準備中）で記録します。@endif</p>
+        <p class="hint" style="margin:0">@if ($admin)返金は加盟店とお客様の間で行うため、Admin は閲覧のみです。@elseif ($refundable)返金の記録は、オーナー権限のユーザーが行います。@else送金の検知後は取り消せません。@endif</p>
       @endif
     </div>
   </div>
+  @if ($refunds->isNotEmpty() || $alerts->isNotEmpty())
+    <div class="sec">
+      <div class="card"><h3>返金の記録</h3>
+        @forelse ($refunds as $r)
+          <p style="margin:0 0 6px"><a href="{{ $portal->route('refunds.show', $r) }}">{{ $r->public_id }}</a> {{ PV::yen($r->amount_jpy) }}（{{ \App\Models\Refund::METHODS[$r->method] ?? $r->method }}） {!! $r->badge() !!}</p>
+        @empty
+          <p class="hint" style="margin:0">なし</p>
+        @endforelse
+      </div>
+      <div class="card"><h3>アラート</h3>
+        @forelse ($alerts as $a)
+          <p style="margin:0 0 6px">{!! $a->badge() !!} {{ $a->raised_at->format('Y-m-d H:i') }} @if ($a->status === 'open')<span class="b r">未処理</span>@else<span class="b ok">対応済</span><br><span class="hint">{{ $a->resolution }}</span>@endif</p>
+        @empty
+          <p class="hint" style="margin:0">なし</p>
+        @endforelse
+      </div>
+    </div>
+  @endif
 </x-app>

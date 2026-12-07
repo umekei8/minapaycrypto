@@ -48,3 +48,18 @@
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && host.innerHTML) close(); });
   });
 })();
+
+/*
+ * Show a block only for some values of a select:
+ *   <div data-show-when="method:crypto_same,crypto_other"> … </div>
+ * Hidden blocks keep their inputs (the server ignores them for other values).
+ */
+(() => {
+  const sync = () => document.querySelectorAll('[data-show-when]').forEach(el => {
+    const [name, values] = el.dataset.showWhen.split(':');
+    const field = document.querySelector(`[name="${name}"]`);
+    if (field) el.hidden = !values.split(',').includes(field.value);
+  });
+  document.addEventListener('DOMContentLoaded', sync);
+  document.addEventListener('change', e => { if (e.target.matches('select')) sync(); });
+})();

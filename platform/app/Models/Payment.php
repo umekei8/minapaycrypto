@@ -26,7 +26,7 @@ class Payment extends Model
         'market_rate_jpy' => 'decimal:10', 'rate_jpy' => 'decimal:10',
         'crypto_amount' => 'decimal:18', 'received_amount' => 'decimal:18',
         'rate_locked_until' => 'datetime', 'detected_at' => 'datetime', 'confirmed_at' => 'datetime',
-        'expires_at' => 'datetime', 'last_checked_at' => 'datetime',
+        'expires_at' => 'datetime', 'last_checked_at' => 'datetime', 'late_check_until' => 'datetime',
         'metadata' => 'array', 'livemode' => 'boolean',
     ];
 
