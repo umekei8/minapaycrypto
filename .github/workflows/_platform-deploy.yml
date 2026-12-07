@@ -104,6 +104,16 @@ jobs:
           umask 077
           # Double-quoted .env value: escape \ and " (round-trip checked with phpdotenv).
           q() { local v=${1//\\/\\\\}; v=${v//\"/\\\"}; printf '"%s"' "$v"; }
+          # Secrets pasted from a web page often carry a trailing newline or spaces,
+          # which then become part of the password. Strip them and say so (lengths only).
+          trim() { local v="$1"; v="${v#"${v%%[![:space:]]*}"}"; printf '%s' "${v%"${v##*[![:space:]]}"}"; }
+          for n in DB_DATABASE DB_USERNAME DB_PASSWORD MAIL_USERNAME MAIL_PASSWORD; do
+            raw="${!n}"; t="$(trim "$raw")"
+            [ "$raw" != "$t" ] && echo "::warning::$n had spaces/newlines around it; they were removed."
+            printf -v "$n" '%s' "$t"
+          done
+          echo "DB name length ${#DB_DATABASE}, user length ${#DB_USERNAME}, password length ${#DB_PASSWORD}"
+          case "$DB_USERNAME" in mpcrypto_*) ;; *) echo "::warning::DB user name does not start with the server account prefix (mpcrypto_)." ;; esac
           if [ -n "$MAIL_USERNAME" ]; then
             MAIL="MAIL_MAILER=smtp
           MAIL_SCHEME=smtps
