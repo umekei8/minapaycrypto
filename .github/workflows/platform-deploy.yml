@@ -54,8 +54,6 @@ jobs:
       # The old admin system (routed by the .htaccess in admin.minapay-crypto.com/) is being
       # replaced (owner's decision, 2026-12-07). Moved to ~/old-system-backup, never deleted.
       replace_existing: /home/mpcrypto/minapay-crypto.com/public_html/admin.minapay-crypto.com
-      # public_html/admin was linked by mistake (not a docroot): put its old files back.
-      undo_links: /home/mpcrypto/minapay-crypto.com/public_html/admin
       app_url: https://merchant.minapay-crypto.com
       health_url: https://merchant.minapay-crypto.com/up
       extra_env: |
