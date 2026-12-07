@@ -33,3 +33,12 @@ Schedule::call(function () {
     Payment::where('status', 'requires_currency')->where('expires_at', '<', now())->get()
         ->each(fn (Payment $p) => $p->moveTo('expired', 'cron'));
 })->everyMinute()->name('payments-expire-unselected')->withoutOverlapping();
+
+// Deploy check: which sources answered (no amounts printed).
+Artisan::command('mp:rates-check', function (RateService $rates) {
+    $rates->refresh();
+    foreach (['BTC', 'ETH', 'SOL', 'XRP', 'JPYC'] as $c) {
+        $r = $rates->current($c);
+        $this->line(sprintf('  %-5s %s', $c, $r ? implode(', ', $r['sources']) : 'NO RATE'));
+    }
+})->purpose('Fetch rates once and list the sources that answered');
