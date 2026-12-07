@@ -14,6 +14,7 @@ name: platform-deploy
 #   FIRST_ADMIN_EMAIL                       first super admin (gets a password-setup e-mail once)
 #   MAIL_USERNAME, MAIL_PASSWORD            Xserver mail account sending login codes (shared); full address
 #   PROD_DB_DATABASE, PROD_DB_USERNAME, PROD_DB_PASSWORD   (a DB user of its own, not the old system's)
+#   ALCHEMY_API_KEY, SOLANA_RPC_URL, COINGECKO_API_KEY, COINMARKETCAP_API_KEY   (optional)
 #   STG_DB_DATABASE,  STG_DB_USERNAME,  STG_DB_PASSWORD   (later)
 
 on:
@@ -72,6 +73,10 @@ jobs:
       db_password: ${{ secrets.PROD_DB_PASSWORD }}
       mail_username: ${{ secrets.MAIL_USERNAME }}
       mail_password: ${{ secrets.MAIL_PASSWORD }}
+      alchemy_api_key: ${{ secrets.ALCHEMY_API_KEY }}
+      solana_rpc_url: ${{ secrets.SOLANA_RPC_URL }}
+      coingecko_api_key: ${{ secrets.COINGECKO_API_KEY }}
+      coinmarketcap_api_key: ${{ secrets.COINMARKETCAP_API_KEY }}
 
   staging:
     needs: test

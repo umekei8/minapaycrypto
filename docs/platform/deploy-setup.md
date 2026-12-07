@@ -39,6 +39,15 @@
    | XSERVER_SSH_PASSPHRASE | 鍵にパスフレーズを付けた場合だけ |
    | FIRST_ADMIN_EMAIL | 最初のスーパー管理者のメールアドレス |
 
+   **任意（入金監視・レート）**: 登録すると次のデプロイから使われます。
+
+   | 名前 | 値 | 無いとき |
+   |---|---|---|
+   | ALCHEMY_API_KEY | Alchemy の API キー | ETH・JPYC の入金を監視しない |
+   | SOLANA_RPC_URL | Helius などの URL（キー入り） | Solana 公開 RPC を使う（制限あり） |
+   | COINGECKO_API_KEY | CoinGecko Demo キー | キーなしで取得（制限あり） |
+   | COINMARKETCAP_API_KEY | CoinMarketCap キー | CoinMarketCap は使わない |
+
    パスワード類は Git に入れず、Secrets だけに保存します。チャットにも貼らないでください。
    Xserver の「SSH設定」は「ON[すべてのアクセスを許可]」にしてください。GitHub は海外から接続するため、「国内からのみ」だと接続が切られます（鍵認証のみなので安全です）。
 5. **Cron（毎分）**

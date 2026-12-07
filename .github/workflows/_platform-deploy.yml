@@ -23,6 +23,10 @@ on:
       db_password: { required: false }
       mail_username: { required: false }
       mail_password: { required: false }
+      alchemy_api_key: { required: false }       # ETH / JPYC monitoring
+      solana_rpc_url: { required: false }        # e.g. a Helius URL with its key; public RPC when empty
+      coingecko_api_key: { required: false }
+      coinmarketcap_api_key: { required: false }
 
 env:
   SSH_HOST: mpcrypto.xsrv.jp
@@ -43,6 +47,10 @@ jobs:
       DB_PASSWORD: ${{ secrets.db_password }}
       MAIL_USERNAME: ${{ secrets.mail_username }}
       MAIL_PASSWORD: ${{ secrets.mail_password }}
+      ALCHEMY_API_KEY: ${{ secrets.alchemy_api_key }}
+      SOLANA_RPC_URL: ${{ secrets.solana_rpc_url }}
+      COINGECKO_API_KEY: ${{ secrets.coingecko_api_key }}
+      COINMARKETCAP_API_KEY: ${{ secrets.coinmarketcap_api_key }}
       APP_BASE: ${{ inputs.app_base }}
       APP_URL: ${{ inputs.app_url }}
       TARGET: ${{ inputs.target }}
@@ -108,7 +116,7 @@ jobs:
           # Secrets pasted from a web page often carry a trailing newline or spaces,
           # which then become part of the password. Strip them and say so (lengths only).
           trim() { local v="$1"; v="${v#"${v%%[![:space:]]*}"}"; printf '%s' "${v%"${v##*[![:space:]]}"}"; }
-          for n in DB_DATABASE DB_USERNAME DB_PASSWORD MAIL_USERNAME MAIL_PASSWORD; do
+          for n in DB_DATABASE DB_USERNAME DB_PASSWORD MAIL_USERNAME MAIL_PASSWORD ALCHEMY_API_KEY SOLANA_RPC_URL COINGECKO_API_KEY COINMARKETCAP_API_KEY; do
             raw="${!n}"; t="$(trim "$raw")"
             [ "$raw" != "$t" ] && echo "::warning::$n had spaces/newlines around it; they were removed."
             printf -v "$n" '%s' "$t"
@@ -133,6 +141,12 @@ jobs:
           else
             MAIL="MAIL_MAILER=log"
           fi
+          # Optional provider keys: written only when registered (empty = default / skipped).
+          KEYS=""
+          for n in ALCHEMY_API_KEY SOLANA_RPC_URL COINGECKO_API_KEY COINMARKETCAP_API_KEY; do
+            [ -n "${!n}" ] && KEYS="$KEYS$n=$(q "${!n}")"$'\n'
+          done
+          echo "Provider keys set: $(for n in ALCHEMY_API_KEY SOLANA_RPC_URL COINGECKO_API_KEY COINMARKETCAP_API_KEY; do [ -n "${!n}" ] && printf '%s ' "$n"; done)"
           cat > env.incoming <<ENV
           APP_NAME="MinaPay Crypto"
           APP_ENV=$TARGET
@@ -154,6 +168,7 @@ jobs:
           $MAIL
           MAIL_FROM_NAME="みなペイ Crypto"
           $EXTRA_ENV
+          $KEYS
           ENV
           scp -P "$SSH_PORT" -i ~/.ssh/id_deploy -o BatchMode=yes env.incoming "$SSH_USER@$SSH_HOST:$APP_BASE/shared/.env.incoming"
           rm -f env.incoming
