@@ -46,13 +46,16 @@ jobs:
     with:
       target: production
       app_base: /home/mpcrypto/apps/minapay-production
+      # Xserver serves each sub-domain from public_html/<sub-domain>/ (confirmed in the deploy log).
       docroots: >-
-        /home/mpcrypto/minapay-crypto.com/public_html/admin
-        /home/mpcrypto/minapay-crypto.com/public_html/merchant
-        /home/mpcrypto/minapay-crypto.com/public_html/agent
-      # The old admin system served from public_html/admin is being replaced (owner's decision,
-      # 2026-12-07). Its files are moved to ~/old-system-backup, never deleted.
-      replace_existing: /home/mpcrypto/minapay-crypto.com/public_html/admin
+        /home/mpcrypto/minapay-crypto.com/public_html/admin.minapay-crypto.com
+        /home/mpcrypto/minapay-crypto.com/public_html/merchant.minapay-crypto.com
+        /home/mpcrypto/minapay-crypto.com/public_html/agent.minapay-crypto.com
+      # The old admin system (routed by the .htaccess in admin.minapay-crypto.com/) is being
+      # replaced (owner's decision, 2026-12-07). Moved to ~/old-system-backup, never deleted.
+      replace_existing: /home/mpcrypto/minapay-crypto.com/public_html/admin.minapay-crypto.com
+      # public_html/admin was linked by mistake (not a docroot): put its old files back.
+      undo_links: /home/mpcrypto/minapay-crypto.com/public_html/admin
       app_url: https://merchant.minapay-crypto.com
       health_url: https://merchant.minapay-crypto.com/up
       extra_env: |
@@ -75,7 +78,7 @@ jobs:
     with:
       target: staging
       app_base: /home/mpcrypto/apps/minapay-staging
-      docroots: /home/mpcrypto/minapay-crypto.com/public_html/staging
+      docroots: /home/mpcrypto/minapay-crypto.com/public_html/staging.minapay-crypto.com
       app_url: https://staging.minapay-crypto.com
       health_url: https://staging.minapay-crypto.com/up
     secrets:

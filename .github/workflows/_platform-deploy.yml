@@ -13,6 +13,7 @@ on:
       health_url: { type: string, required: true }
       extra_env: { type: string, default: '' }        # non-secret .env lines (portal domains)
       replace_existing: { type: string, default: '' } # docroots whose old files may be moved out (never deleted)
+      undo_links: { type: string, default: '' } # links made by mistake: removed, newest backup put back
     secrets:
       ssh_key: { required: false }
       ssh_passphrase: { required: false }   # only when the key was generated with a passphrase
@@ -155,7 +156,7 @@ jobs:
 
       - name: Migrate and switch
         if: steps.ready.outputs.ok == 'true'
-        run: $SSH "$SSH_USER@$SSH_HOST" "REPLACE_EXISTING='${{ inputs.replace_existing }}' bash '$REL/deploy/remote-deploy.sh' '$APP_BASE' '$REL' '${{ inputs.docroots }}' '$APP_URL' '$FIRST_ADMIN_EMAIL'"
+        run: $SSH "$SSH_USER@$SSH_HOST" "REPLACE_EXISTING='${{ inputs.replace_existing }}' UNDO_LINKS='${{ inputs.undo_links }}' bash '$REL/deploy/remote-deploy.sh' '$APP_BASE' '$REL' '${{ inputs.docroots }}' '$APP_URL' '$FIRST_ADMIN_EMAIL'"
 
       - name: Health check
         if: steps.ready.outputs.ok == 'true'

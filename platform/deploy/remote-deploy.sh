@@ -84,12 +84,21 @@ say "current -> $RELEASE"
 # ---- document roots of the sub-domains -> current/public ----
 # - folder already a link: re-pointed;
 # - folder with only Xserver's default page: replaced (default page kept next to it);
-# - folder with other files (an old system): moved OUT of public_html to $BACKUP_DIR,
-#   only when listed in REPLACE_EXISTING; otherwise left alone and reported;
+# - folder listed in REPLACE_EXISTING (an old system, even one that is only an .htaccess):
+#   moved OUT of public_html to $BACKUP_DIR, never deleted;
+# - any other folder with more than the default page: left alone and reported;
 # - folder missing (sub-domain not created in the panel): skipped.
 # Every folder is handled before the script reports a problem, so one blocked
 # sub-domain does not hold back the others.
 BACKUP_DIR="${BACKUP_DIR:-$HOME/old-system-backup}"
+# Links this script made in a folder that turned out not to be a docroot: remove the
+# link (only if it points at this app) and move the newest backup of that folder back.
+for L in ${UNDO_LINKS:-}; do
+  [ -L "$L" ] && [ "$(readlink "$L")" = "$BASE/current/public" ] || continue
+  bak=$(ls -1d "$BACKUP_DIR/$(basename "$L")"-* 2>/dev/null | sort | tail -1 || true)
+  rm "$L"
+  if [ -n "$bak" ]; then mv "$bak" "$L"; say "restored: $L (from $bak)"; else say "unlinked: $L"; fi
+done
 blocked=""
 for DOCROOT in $DOCROOTS; do
   if [ -L "$DOCROOT" ]; then
@@ -98,17 +107,17 @@ for DOCROOT in $DOCROOTS; do
   elif [ -d "$DOCROOT" ]; then
     others="$(find "$DOCROOT" -mindepth 1 -maxdepth 1 ! -name index.html ! -name .htaccess ! -name default_page.png | head -5)"
     stamp="$(date +%Y%m%d%H%M%S)"
-    if [ -z "$others" ]; then
-      mv "$DOCROOT" "$DOCROOT.default-$stamp"
-      ln -s "$BASE/current/public" "$DOCROOT"
-      say "linked: $DOCROOT (default page kept as backup)"
-    elif [[ " ${REPLACE_EXISTING:-} " == *" $DOCROOT "* ]]; then
+    if [[ " ${REPLACE_EXISTING:-} " == *" $DOCROOT "* ]]; then
       mkdir -p "$BACKUP_DIR"
       dest="$BACKUP_DIR/$(basename "$DOCROOT")-$stamp"
       mv "$DOCROOT" "$dest"
       ln -s "$BASE/current/public" "$DOCROOT"
       say "linked: $DOCROOT (old files moved, not deleted, to $dest)"
       echo "To restore the old system: rm '$DOCROOT' && mv '$dest' '$DOCROOT'"
+    elif [ -z "$others" ]; then
+      mv "$DOCROOT" "$DOCROOT.default-$stamp"
+      ln -s "$BASE/current/public" "$DOCROOT"
+      say "linked: $DOCROOT (default page kept as backup)"
     else
       echo "BLOCKED: $DOCROOT contains files other than the default page:"; echo "$others"
       blocked="$blocked $DOCROOT"
