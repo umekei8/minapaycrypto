@@ -63,6 +63,19 @@ fi
 "$PHP" artisan route:cache
 "$PHP" artisan view:cache
 
+# ---- where the sites are served from (read-only; helps match docroots to domains) ----
+say "Web folders on this account"
+for top in "$HOME"/*/public_html; do
+  [ -d "$top" ] || continue
+  echo "$top  $(cd "$top" && ls -d index.* .htaccess 2>/dev/null | tr '\n' ' ')"
+  for d in "$top"/*/; do
+    [ -e "$d" ] || continue
+    entry="${d%/}"; kind=dir; [ -L "$entry" ] && kind="link -> $(readlink "$entry")"
+    idx=$(cd "$entry" 2>/dev/null && ls -d index.* .htaccess 2>/dev/null | tr '\n' ' ')
+    echo "  $(basename "$entry")/  [$kind] ${idx}"
+  done
+done
+
 # ---- switch "current" atomically ----
 ln -sfn "$RELEASE" "$BASE/current.tmp"
 mv -Tf "$BASE/current.tmp" "$BASE/current"
