@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\MerchantController;
 use App\Http\Controllers\Admin\PaymentController as AdminPayments;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Admin\TerminalController as AdminTerminals;
@@ -43,6 +44,21 @@ foreach (Portal::cases() as $portal) {
             Route::put('security/password', [SecurityController::class, 'updatePassword'])->name('security.password');
 
             if ($portal === Portal::Admin) {
+                Route::prefix('merchants')->name('merchants.')->controller(MerchantController::class)->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::middleware('admin.role:super,admin,reviewer')->group(function () {
+                        Route::get('create', 'create')->name('create');
+                        Route::post('/', 'store')->name('store');
+                        Route::get('{merchant}/edit', 'edit')->name('edit');
+                        Route::put('{merchant}', 'update')->name('update');
+                        Route::post('{merchant}/users/{user}/invitation', 'resendInvitation')->name('invitation');
+                    });
+                    Route::middleware('admin.role:super,admin')->group(function () {
+                        Route::post('{merchant}/suspend', 'suspend')->name('suspend');
+                        Route::post('{merchant}/resume', 'resume')->name('resume');
+                    });
+                    Route::get('{merchant}', 'show')->name('show');
+                });
                 Route::get('payments', [AdminPayments::class, 'index'])->name('payments.index');
                 Route::get('payments/{payment}', [AdminPayments::class, 'show'])->name('payments.show');
                 Route::get('terminals', [AdminTerminals::class, 'index'])->name('terminals.index');

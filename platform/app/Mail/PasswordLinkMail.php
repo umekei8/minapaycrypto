@@ -7,7 +7,7 @@ use App\Support\Portal;
 /** Password setup (new account) or reset link. */
 class PasswordLinkMail extends SystemMail
 {
-    public function __construct(public Portal $portal, public string $name, public string $url, public bool $invite, public int $validFor) {}
+    public function __construct(public Portal $portal, public string $name, public string $url, public bool $invite, public int $validFor, public array $details = []) {}
 
     protected function subjectLine(): string
     {
@@ -26,6 +26,11 @@ class PasswordLinkMail extends SystemMail
         return $this->invite
             ? [$this->portal->label().'のアカウントを作成しました。下のボタンからパスワードを設定してください。']
             : [$this->portal->label().'のパスワード再設定の申請を受け付けました。下のボタンから再設定してください。'];
+    }
+
+    protected function rows(): array
+    {
+        return $this->details;
     }
 
     protected function button(): ?array

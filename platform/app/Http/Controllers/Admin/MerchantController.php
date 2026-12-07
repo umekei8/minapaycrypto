@@ -1,0 +1,220 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Mail\MerchantStatusMail;
+use App\Models\AdminUser;
+use App\Models\Agent;
+use App\Models\AuditLog;
+use App\Models\Currency;
+use App\Models\Merchant;
+use App\Models\MerchantUser;
+use App\Models\MerchantWallet;
+use App\Models\Payment;
+use App\Services\Auth\Invitations;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+use Throwable;
+
+/**
+ * 加盟店管理 and 加盟店の代理登録. Until the application / review flow exists, the
+ * operator registers a merchant here after checking it off-line; the merchant is
+ * active at once and its owner gets the password-setup e-mail.
+ */
+class MerchantController extends Controller
+{
+    private const LABELS = [
+        'business_type' => '法人／個人', 'company' => '会社名・屋号', 'store_name' => '店舗名', 'industry' => '業種',
+        'usage' => 'ご利用方法', 'representative' => '代表者名', 'email' => 'メールアドレス', 'phone' => '電話番号',
+        'postal_code' => '郵便番号', 'address' => '住所', 'website' => 'WebサイトURL', 'agent_code' => '紹介代理店コード',
+        'payment_mode' => '決済モード', 'fee_payer' => '利用料の負担', 'enabled_currencies' => '利用する通貨', 'consent' => '規約への同意',
+    ];
+
+    public function __construct(private Invitations $invitations) {}
+
+    public function index(Request $request): View
+    {
+        $status = in_array($request->query('status'), ['active', 'suspended'], true) ? $request->query('status') : null;
+        $q = trim((string) $request->query('q'));
+        $merchants = Merchant::with('agent')
+            ->when($status, fn ($w) => $w->where('status', $status))
+            ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x->where('code', strtoupper($q))
+                ->orWhere('store_name', 'like', '%'.addcslashes($q, '%_\\').'%')->orWhere('company', 'like', '%'.addcslashes($q, '%_\\').'%')))
+            ->orderBy('code')->simplePaginate(50)->withQueryString();
+        $monthCounts = Payment::whereIn('merchant_id', $merchants->pluck('id'))->where('created_at', '>=', now()->startOfMonth())
+            ->whereIn('status', ['confirmed', 'overpaid'])->toBase()->selectRaw('merchant_id, count(*) as n')->groupBy('merchant_id')->pluck('n', 'merchant_id');
+
+        return view('admin.merchants.index', [
+            'merchants' => $merchants, 'status' => $status, 'q' => $q, 'monthCounts' => $monthCounts,
+            'counts' => Merchant::toBase()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status'),
+            'canEdit' => $request->user('admin')->hasRole('super', 'admin', 'reviewer'),
+        ]);
+    }
+
+    public function create(): View
+    {
+        return view('admin.merchants.form', ['m' => new Merchant(['enabled_currencies' => $this->allCurrencies()]), 'currencies' => $this->currencies()]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $request->validate($this->rules(true), [], self::LABELS);
+        $admin = $request->user('admin');
+
+        [$merchant, $owner] = DB::transaction(function () use ($data, $admin) {
+            $merchant = Merchant::create($this->attributes($data) + ['code' => Merchant::nextCode()]);
+            $owner = MerchantUser::create([
+                'merchant_id' => $merchant->id, 'name' => $data['representative'], 'email' => $data['email'],
+                'password' => Invitations::randomPassword(), 'role' => 'owner',
+            ]);
+            AuditLog::record('merchant.created', $admin, $merchant, null,
+                ['code' => $merchant->code, 'store_name' => $merchant->store_name, 'owner_email' => $owner->email, 'terms_consent' => 'proxy']);
+
+            return [$merchant, $owner];
+        });
+
+        try {
+            $this->invitations->send($owner);
+            $msg = "{$merchant->code} {$merchant->store_name} を登録し、{$owner->email} にパスワード設定の案内メールを送りました。";
+        } catch (Throwable $e) {
+            report($e);
+            $msg = "{$merchant->code} {$merchant->store_name} を登録しましたが、案内メールを送れませんでした。詳細画面から再送してください。";
+        }
+
+        return redirect()->route('admin.merchants.show', $merchant)->with('status', $msg);
+    }
+
+    public function show(Request $request, Merchant $merchant): View
+    {
+        $month = Payment::where('merchant_id', $merchant->id)->where('created_at', '>=', now()->startOfMonth())
+            ->whereIn('status', ['confirmed', 'overpaid'])->get()->groupBy('currency');
+
+        return view('admin.merchants.show', [
+            'm' => $merchant, 'month' => $month,
+            'users' => $merchant->users()->orderBy('id')->get(),
+            'wallets' => MerchantWallet::where('merchant_id', $merchant->id)->where('status', 'active')->get()->keyBy('currency'),
+            'terminals' => $merchant->terminals()->orderBy('device_no')->get(),
+            'payments' => Payment::where('merchant_id', $merchant->id)->latest('id')->limit(10)->get(),
+            'logs' => AuditLog::where('subject_type', 'Merchant')->where('subject_id', $merchant->id)->latest('id')->limit(30)->get(),
+            'admins' => AdminUser::pluck('name', 'id'),
+            'canEdit' => $request->user('admin')->hasRole('super', 'admin', 'reviewer'),
+            'canSuspend' => $request->user('admin')->hasRole('super', 'admin'),
+        ]);
+    }
+
+    public function edit(Merchant $merchant): View
+    {
+        return view('admin.merchants.form', ['m' => $merchant, 'currencies' => $this->currencies()]);
+    }
+
+    public function update(Request $request, Merchant $merchant): RedirectResponse
+    {
+        $data = $request->validate($this->rules(false), [], self::LABELS);
+        $new = $this->attributes($data);
+        $before = $merchant->only(array_keys($new));
+        $merchant->update($new);
+        $after = $merchant->fresh()->only(array_keys($new));
+        $changed = array_keys(array_filter($after, fn ($v, $k) => $v != $before[$k], ARRAY_FILTER_USE_BOTH));
+        if ($changed) {
+            AuditLog::record('merchant.updated', $request->user('admin'), $merchant,
+                array_intersect_key($before, array_flip($changed)), array_intersect_key($after, array_flip($changed)));
+        }
+
+        return redirect()->route('admin.merchants.show', $merchant)->with('status', $changed ? '加盟店情報を更新しました。' : '変更はありませんでした。');
+    }
+
+    public function suspend(Request $request, Merchant $merchant): RedirectResponse
+    {
+        return $this->setStatus($request, $merchant, 'suspended');
+    }
+
+    public function resume(Request $request, Merchant $merchant): RedirectResponse
+    {
+        return $this->setStatus($request, $merchant, 'active');
+    }
+
+    public function resendInvitation(Request $request, Merchant $merchant, MerchantUser $user): RedirectResponse
+    {
+        abort_unless((int) $user->merchant_id === (int) $merchant->id, 404);
+        $this->invitations->send($user);
+        AuditLog::record('merchant.invitation_resent', $request->user('admin'), $merchant, null, ['email' => $user->email]);
+
+        return back()->with('status', $user->email.' にパスワード設定の案内メールを再送しました。');
+    }
+
+    private function setStatus(Request $request, Merchant $merchant, string $status): RedirectResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'max:255']], [], ['reason' => '理由']);
+        if ($merchant->status === $status) {
+            return back();
+        }
+        $before = $merchant->status;
+        $merchant->update(['status' => $status, 'suspend_reason' => $status === 'suspended' ? $data['reason'] : null]);
+        AuditLog::record($status === 'suspended' ? 'merchant.suspended' : 'merchant.resumed', $request->user('admin'), $merchant,
+            ['status' => $before], ['status' => $status], $data['reason']);
+        try {
+            Mail::to($merchant->email)->send(new MerchantStatusMail($merchant, $status === 'suspended', $data['reason']));
+        } catch (Throwable $e) {
+            report($e);
+        }
+
+        return back()->with('status', $status === 'suspended'
+            ? '利用を停止しました。ログイン・決済・端末はすぐに使えなくなります。'
+            : '利用を再開しました。');
+    }
+
+    private function rules(bool $creating): array
+    {
+        return [
+            'business_type' => ['required', Rule::in(array_keys(Merchant::BUSINESS_TYPES))],
+            'company' => ['required', 'string', 'max:255'],
+            'store_name' => ['required', 'string', 'max:255'],
+            'industry' => ['required', Rule::in(array_keys(Merchant::INDUSTRIES))],
+            'usage' => ['required', Rule::in(array_keys(Merchant::USAGES))],
+            'representative' => ['required', 'string', 'max:100'],
+            'email' => $creating
+                ? ['required', 'email', 'max:255', function ($a, $v, $fail) {
+                    if (MerchantUser::where('email', mb_strtolower(trim($v)))->exists()) {
+                        $fail('このメールアドレスは、すでに加盟店のログインに使われています。');
+                    }
+                }]
+                : ['required', 'email', 'max:255'],
+            'phone' => ['required', 'string', 'max:32', 'regex:/^[0-9+\-() ]{8,}$/'],
+            'postal_code' => ['nullable', 'string', 'regex:/^\d{3}-?\d{4}$/'],
+            'address' => ['required', 'string', 'max:255'],
+            'website' => ['nullable', 'url', 'max:255'],
+            'agent_code' => ['nullable', 'string', Rule::exists('agents', 'code')],
+            'payment_mode' => ['required', Rule::in(array_keys(Merchant::PAYMENT_MODES))],
+            'fee_payer' => ['required', Rule::in(array_keys(Merchant::FEE_PAYERS))],
+            'enabled_currencies' => ['required', 'array', 'min:1'],
+            'enabled_currencies.*' => [Rule::in($this->allCurrencies())],
+            ...($creating ? ['consent' => ['accepted']] : []),
+        ];
+    }
+
+    private function attributes(array $data): array
+    {
+        $out = collect($data)->only(['business_type', 'company', 'store_name', 'industry', 'usage', 'representative', 'phone', 'address', 'website', 'payment_mode', 'fee_payer'])->all();
+        $out['email'] = mb_strtolower(trim($data['email']));
+        $out['postal_code'] = isset($data['postal_code']) ? preg_replace('/^(\d{3})-?(\d{4})$/', '$1-$2', $data['postal_code']) : null;
+        $out['agent_id'] = ! empty($data['agent_code']) ? Agent::where('code', strtoupper($data['agent_code']))->value('id') : null;
+        $out['enabled_currencies'] = array_values(array_intersect($this->allCurrencies(), $data['enabled_currencies']));
+
+        return $out;
+    }
+
+    private function currencies()
+    {
+        return Currency::where('enabled', true)->orderBy('sort')->get();
+    }
+
+    private function allCurrencies(): array
+    {
+        return $this->currencies()->pluck('code')->all();
+    }
+}

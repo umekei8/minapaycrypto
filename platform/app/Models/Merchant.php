@@ -10,6 +10,16 @@ class Merchant extends Model
 {
     protected $guarded = [];
 
+    public const BUSINESS_TYPES = ['corp' => '法人', 'sole' => '個人事業主'];
+
+    public const INDUSTRIES = ['food' => '飲食', 'retail' => '小売', 'lodging' => '宿泊', 'beauty' => '美容', 'ec' => 'EC', 'service' => 'サービス', 'other' => 'その他'];
+
+    public const USAGES = ['both' => '端末＋オンライン', 'terminal' => '端末のみ', 'online' => 'オンラインのみ'];
+
+    public const PAYMENT_MODES = ['speed' => 'スピード', 'normal' => 'ノーマル', 'security' => 'セキュリティ'];
+
+    public const FEE_PAYERS = ['merchant' => '加盟店', 'customer' => 'お客様'];
+
     /** Same defaults as the migration. */
     protected $attributes = ['status' => 'active', 'payment_mode' => 'normal', 'fee_payer' => 'merchant'];
 
@@ -23,6 +33,25 @@ class Merchant extends Model
     public function users(): HasMany
     {
         return $this->hasMany(MerchantUser::class);
+    }
+
+    public function terminals(): HasMany
+    {
+        return $this->hasMany(Terminal::class);
+    }
+
+    public function wallets(): HasMany
+    {
+        return $this->hasMany(MerchantWallet::class);
+    }
+
+    /** Next free code: M-0001, M-0002, … (call inside a transaction). */
+    public static function nextCode(): string
+    {
+        $max = static::where('code', 'like', 'M-%')->lockForUpdate()->pluck('code')
+            ->map(fn ($c) => (int) substr($c, 2))->max() ?? 0;
+
+        return sprintf('M-%04d', $max + 1);
     }
 
     public function isActive(): bool

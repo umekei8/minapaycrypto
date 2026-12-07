@@ -1,0 +1,135 @@
+<?php
+
+namespace Tests\Feature\Portal;
+
+use App\Mail\MerchantStatusMail;
+use App\Models\AdminUser;
+use App\Models\Agent;
+use App\Models\AgentRank;
+use App\Models\AuditLog;
+use App\Models\Merchant;
+use App\Models\MerchantUser;
+use App\Models\Terminal;
+use App\Models\TerminalToken;
+use App\Notifications\InvitationNotification;
+use Database\Seeders\MasterSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification;
+use Tests\TestCase;
+
+class MerchantManagementTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(MasterSeeder::class);
+    }
+
+    private function admin(string $role = 'admin'): AdminUser
+    {
+        return AdminUser::create(['name' => $role, 'email' => "{$role}@example.com", 'password' => 'correct-horse-42', 'role' => $role]);
+    }
+
+    private function form(array $over = []): array
+    {
+        return $over + [
+            'business_type' => 'corp', 'company' => '株式会社みなと', 'store_name' => '喫茶みなと', 'industry' => 'food', 'usage' => 'both',
+            'representative' => '山田 太郎', 'email' => 'Owner@Example.com', 'phone' => '03-1234-5678', 'postal_code' => '1000001',
+            'address' => '東京都千代田区1-1', 'payment_mode' => 'normal', 'fee_payer' => 'merchant',
+            'enabled_currencies' => ['BTC', 'ETH', 'XRP'], 'consent' => '1',
+        ];
+    }
+
+    public function test_proxy_registration_creates_the_merchant_and_its_owner_and_sends_the_invitation(): void
+    {
+        Notification::fake();
+        $admin = $this->admin();
+        $this->actingAs($admin, 'admin')->post('/admin/merchants', $this->form(['consent' => null]))->assertSessionHasErrors('consent');
+        $this->actingAs($admin, 'admin')->post('/admin/merchants', $this->form(['agent_code' => 'A-999']))->assertSessionHasErrors('agent_code');
+
+        $res = $this->actingAs($admin, 'admin')->post('/admin/merchants', $this->form());
+        $m = Merchant::firstOrFail();
+        $res->assertRedirect('/admin/merchants/'.$m->id);
+        $this->assertSame('M-0001', $m->code);
+        $this->assertSame('100-0001', $m->postal_code);
+        $this->assertSame(['BTC', 'ETH', 'XRP'], $m->enabled_currencies);
+        $owner = MerchantUser::firstOrFail();
+        $this->assertSame(['owner@example.com', 'owner', '山田 太郎'], [$owner->email, $owner->role, $owner->name]);
+        Notification::assertSentTo($owner, InvitationNotification::class, function ($n) use ($owner) {
+            $mail = $n->toMail($owner);
+            $html = $mail->render();
+
+            return str_contains($html, 'M-0001') && str_contains($html, 'パスワードを設定する');
+        });
+        $this->assertSame('proxy', AuditLog::where('action', 'merchant.created')->first()->after['terms_consent']);
+
+        // codes count up; the login e-mail must be unique
+        $this->actingAs($admin, 'admin')->post('/admin/merchants', $this->form(['email' => 'owner@example.com']))->assertSessionHasErrors('email');
+        $this->actingAs($admin, 'admin')->post('/admin/merchants', $this->form(['email' => 'second@example.com', 'store_name' => '二号店']));
+        $this->assertSame('M-0002', Merchant::where('store_name', '二号店')->value('code'));
+
+        $this->actingAs($admin, 'admin')->get('/admin/merchants')->assertOk()->assertSee('M-0001')->assertSee('二号店');
+        $this->actingAs($admin, 'admin')->get("/admin/merchants/{$m->id}")->assertOk()->assertSee('owner@example.com')->assertSee('代理登録');
+    }
+
+    public function test_agent_code_links_the_referrer(): void
+    {
+        Notification::fake();
+        $rank = AgentRank::firstOrFail();
+        $agent = Agent::create(['code' => 'A-001', 'agent_rank_id' => $rank->id, 'business_type' => 'corp', 'company' => '代理店', 'representative' => 'x', 'email' => 'a@example.com', 'phone' => '03-0000-0000']);
+        $this->actingAs($this->admin(), 'admin')->post('/admin/merchants', $this->form(['agent_code' => 'A-001']));
+        $this->assertSame($agent->id, Merchant::firstOrFail()->agent_id);
+    }
+
+    public function test_edit_logs_only_changed_fields(): void
+    {
+        Notification::fake();
+        $admin = $this->admin();
+        $this->actingAs($admin, 'admin')->post('/admin/merchants', $this->form());
+        $m = Merchant::firstOrFail();
+        $this->actingAs($admin, 'admin')->put("/admin/merchants/{$m->id}", $this->form(['store_name' => '喫茶みなと 本店', 'payment_mode' => 'security', 'consent' => null]))
+            ->assertRedirect("/admin/merchants/{$m->id}");
+        $log = AuditLog::where('action', 'merchant.updated')->firstOrFail();
+        $this->assertSame(['store_name' => '喫茶みなと 本店', 'payment_mode' => 'security'], $log->after);
+        $this->assertSame('security', $m->fresh()->payment_mode);
+    }
+
+    public function test_suspension_blocks_login_and_terminals_and_notifies(): void
+    {
+        Notification::fake();
+        Mail::fake();
+        $admin = $this->admin();
+        $this->actingAs($admin, 'admin')->post('/admin/merchants', $this->form());
+        $m = Merchant::firstOrFail();
+        $t = Terminal::create(['serial' => 'Z1', 'device_no' => 'T-00001', 'merchant_id' => $m->id, 'status' => 'active']);
+        $token = TerminalToken::issue($t);
+
+        $this->actingAs($admin, 'admin')->post("/admin/merchants/{$m->id}/suspend")->assertSessionHasErrors('reason');
+        $this->actingAs($admin, 'admin')->post("/admin/merchants/{$m->id}/suspend", ['reason' => '利用料の未払い'])->assertRedirect();
+        $this->assertSame('suspended', $m->fresh()->status);
+        Mail::assertSent(MerchantStatusMail::class, fn ($mail) => $mail->suspended && $mail->hasTo('owner@example.com'));
+        $this->getJson('/api/terminal/v1/config', ['Authorization' => 'Bearer '.$token])->assertStatus(403)->assertJsonPath('error.code', 'merchant_suspended');
+        $this->assertFalse(MerchantUser::firstOrFail()->canLogIn());
+
+        $this->actingAs($admin, 'admin')->post("/admin/merchants/{$m->id}/resume", ['reason' => '入金を確認'])->assertRedirect();
+        $this->assertSame('active', $m->fresh()->status);
+        $this->getJson('/api/terminal/v1/config', ['Authorization' => 'Bearer '.$token])->assertOk();
+    }
+
+    public function test_roles(): void
+    {
+        Notification::fake();
+        $this->actingAs($this->admin('reviewer'), 'admin')->post('/admin/merchants', $this->form())->assertRedirect();
+        $m = Merchant::firstOrFail();
+        $viewer = $this->admin('viewer');
+        $this->actingAs($viewer, 'admin')->get('/admin/merchants')->assertOk()->assertDontSee('加盟店を代理登録')->assertDontSee('加盟店の代理登録');
+        $this->actingAs($viewer, 'admin')->get("/admin/merchants/{$m->id}")->assertOk()->assertDontSee('利用停止');
+        $this->actingAs($viewer, 'admin')->get('/admin/merchants/create')->assertForbidden();
+        $this->actingAs($viewer, 'admin')->post("/admin/merchants/{$m->id}/suspend", ['reason' => 'x'])->assertForbidden();
+        $this->actingAs($this->admin('accounting'), 'admin')->put("/admin/merchants/{$m->id}", $this->form())->assertForbidden();
+        $this->actingAs(AdminUser::where('role', 'reviewer')->first(), 'admin')->post("/admin/merchants/{$m->id}/suspend", ['reason' => 'x'])->assertForbidden();
+    }
+}

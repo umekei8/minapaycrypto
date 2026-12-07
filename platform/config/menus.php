@@ -7,7 +7,7 @@
 return [
     'admin' => [
         ['', [['ダッシュボード', 'admin.dashboard', 'dash'], ['Live MAP', 'admin.map', 'map']]],
-        ['加盟店', [['審査・変更申請', 'admin.reviews.index', 'check'], ['加盟店管理', 'admin.merchants.index', 'store'], ['加盟店の代理登録', 'admin.merchants.create', 'userplus']]],
+        ['加盟店', [['審査・変更申請', 'admin.reviews.index', 'check'], ['加盟店管理', 'admin.merchants.index', 'store'], ['加盟店の代理登録', 'admin.merchants.create', 'userplus', ['super', 'admin', 'reviewer']]]],
         ['取引', [['取引管理', 'admin.payments.index', 'list'], ['返金記録', 'admin.refunds.index', 'receipt'], ['承認アラート', 'admin.alerts.index', 'alert']]],
         ['精算', [['収益管理', 'admin.revenue', 'chart'], ['利用料の月次請求', 'admin.fee-invoices.index', 'yen'], ['入金消込', 'admin.bank-imports.index', 'bank'], ['キャッシュバック', 'admin.cashback.index', 'gift']]],
         ['代理店', [['代理店管理', 'admin.agents.index', 'users'], ['代理店審査', 'admin.agent-reviews.index', 'badge'], ['代理店の代理登録', 'admin.agents.create', 'userplus'], ['代理店精算', 'admin.agent-rewards.index', 'receipt']]],
