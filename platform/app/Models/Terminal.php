@@ -18,6 +18,22 @@ class Terminal extends Model
         return $this->belongsTo(Merchant::class);
     }
 
+    public const STATUS = ['stock' => ['在庫', ''], 'shipped' => ['出荷済', 'i'], 'active' => ['稼働中', 'ok'], 'stopped' => ['停止中', 'r'], 'retired' => ['廃棄', '']];
+
+    public function statusBadge(): string
+    {
+        [$label, $class] = self::STATUS[$this->status] ?? [$this->status, ''];
+
+        return '<span class="b '.$class.'">'.e($label).'</span>';
+    }
+
+    /** Stops the terminal at once: its tokens are revoked, so its next request fails. */
+    public function stop(?string $reason = null): void
+    {
+        $this->forceFill(['status' => 'stopped', 'stop_reason' => $reason])->save();
+        TerminalToken::where('terminal_id', $this->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
+    }
+
     /** Next free number: T-00001, T-00002, … */
     public static function nextDeviceNo(): string
     {

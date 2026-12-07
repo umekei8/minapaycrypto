@@ -1,0 +1,91 @@
+@php
+    use App\Support\PaymentView as PV;
+    $admin = $portal === \App\Support\Portal::Admin;
+    $cur = $p->currency;
+    $txs = $p->transactions()->orderBy('id')->get();
+    $logs = $p->statusLogs()->orderBy('id')->get();
+@endphp
+<x-app :portal="$portal" :title="'取引詳細：'.$p->public_id" :crumbs="[['取引管理', $portal->route('payments.index')]]">
+  <div class="card">
+    <div class="hero">
+      @if ($cur)<img src="{{ asset('img/coins/'.strtolower($cur).'.png') }}" alt="{{ $cur }}">@endif
+      <div>
+        <div class="q">@if ($cur){{ PV::amount($p->crypto_amount, $cur) }} {{ $cur }}@else{{ PV::yen($p->total_jpy) }}@endif</div>
+        <div class="y">{{ PV::yen($p->total_jpy) }}@if ($p->rate_jpy)（決済時レート 1 {{ $cur }} = {{ PV::yen($p->rate_jpy) }}）@endif</div>
+      </div>
+      <span class="sp" style="flex:1"></span>{!! PV::badge($p->status) !!}
+    </div>
+    @if ($cur && in_array($p->status, ['detected', 'confirmed', 'overpaid', 'underpaid'], true))
+      <div style="margin-top:14px">{!! PV::progress($p) !!}
+        <p class="hint" style="margin:4px 0 0">{{ PV::MODE[$p->mode] ?? $p->mode }}モード：@if ((int) $p->required_confirmations === 0)送金の検知で完了します。@else{{ $p->required_confirmations }}承認で完了します。@endif</p>
+      </div>
+    @endif
+    @error('cancel')<div class="alert err" style="margin-top:12px">{{ $message }}</div>@enderror
+  </div>
+
+  <div class="sec">
+    <div class="card"><h3>決済内容</h3><dl class="kv">
+      <dt>決済ID</dt><dd><code>{{ $p->public_id }}</code></dd>
+      @if ($admin && isset($merchant))<dt>加盟店</dt><dd>{{ $merchant->code }} {{ $merchant->store_name }}</dd>@endif
+      <dt>チャネル</dt><dd>{{ PV::CHANNEL[$p->channel] ?? $p->channel }}@if ($terminal)（<a href="{{ $portal->route('terminals.show', $terminal) }}">{{ $terminal->device_no }}</a>）@endif</dd>
+      <dt>金額（円）</dt><dd>{{ PV::yen($p->amount_jpy) }}</dd>
+      @if ($p->fee_payer === 'customer')<dt>利用料（お客様負担・税込）</dt><dd>{{ PV::yen($p->fee_jpy) }}</dd>@endif
+      <dt>請求額（円）</dt><dd>{{ PV::yen($p->total_jpy) }}</dd>
+      @if ($cur)
+        <dt>請求数量</dt><dd>{{ PV::amount($p->crypto_amount, $cur) }} {{ $cur }}@if (in_array($cur, ['BTC', 'ETH', 'JPYC'], true))<br><span class="hint">識別用の端数（最小単位で数〜数千）を含みます</span>@endif</dd>
+        @if ($p->market_rate_jpy)<dt>レート</dt><dd>市場平均 {{ PV::yen($p->market_rate_jpy) }} ／ 適用 {{ PV::yen($p->rate_jpy) }}</dd>@endif
+      @endif
+      <dt>利用料の負担</dt><dd>{{ $p->fee_payer === 'customer' ? 'お客様' : '加盟店（月末に円で請求）' }}</dd>
+      @if ($p->description)<dt>内容</dt><dd>{{ $p->description }}</dd>@endif
+      @if ($p->order_id)<dt>注文番号</dt><dd>{{ $p->order_id }}</dd>@endif
+      <dt>作成</dt><dd>{{ $p->created_at->format('Y-m-d H:i:s') }}</dd>
+      <dt>支払期限</dt><dd>{{ $p->expires_at->format('Y-m-d H:i:s') }}</dd>
+      @if ($p->confirmed_at)<dt>完了</dt><dd>{{ $p->confirmed_at->format('Y-m-d H:i:s') }}</dd>@endif
+    </dl></div>
+    <div class="card"><h3>ブロックチェーン</h3>
+      @if ($cur)
+      <dl class="kv">
+        <dt>ネットワーク</dt><dd>{{ $p->network }}</dd>
+        <dt>受取アドレス</dt><dd><code style="word-break:break-all">{{ $p->pay_to_address }}</code></dd>
+        @if ($p->destination_tag !== null)<dt>宛先タグ</dt><dd><code>{{ $p->destination_tag }}</code></dd>@endif
+        @if ($p->sol_reference)<dt>リファレンス</dt><dd><code style="word-break:break-all">{{ $p->sol_reference }}</code></dd>@endif
+        <dt>受取数量</dt><dd>{{ PV::amount($p->received_amount, $cur) }} {{ $cur }}</dd>
+        <dt>承認数</dt><dd>{{ $p->current_confirmations }}@if ($p->required_confirmations) / {{ $p->required_confirmations }}@endif</dd>
+        @if ($p->last_checked_at)<dt>最終確認</dt><dd>{{ $p->last_checked_at->format('Y-m-d H:i:s') }}</dd>@endif
+      </dl>
+      @if ($txs->isNotEmpty())
+        <div class="tw" style="margin-top:12px"><table><thead><tr><th>トランザクション</th><th class="n">数量</th><th>承認</th><th>検知</th></tr></thead><tbody>
+          @foreach ($txs as $t)
+            <tr><td>@if ($u = PV::explorer($cur, $t->tx_hash))<a href="{{ $u }}" target="_blank" rel="noopener noreferrer"><code>{{ PV::shortAddress($t->tx_hash) }}</code></a>@else<code>{{ PV::shortAddress($t->tx_hash) }}</code>@endif
+              @if ($t->from_address)<br><span class="hint">送金元 {{ PV::shortAddress($t->from_address) }}</span>@endif</td>
+              <td class="n">{{ PV::amount($t->amount, $cur) }}</td><td>{{ $t->confirmations }}</td><td>{{ $t->detected_at->format('m-d H:i') }}</td></tr>
+          @endforeach
+        </tbody></table></div>
+      @else
+        <p class="hint" style="margin-bottom:0">まだ送金は検知されていません。</p>
+      @endif
+      @else
+        <p class="hint" style="margin:0">お客様がまだ通貨を選んでいません。</p>
+      @endif
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="card"><h3>経過</h3><ul class="tl">
+      <li><time>{{ $p->created_at->format('Y-m-d H:i:s') }}</time>決済作成（{{ PV::CHANNEL[$p->channel] ?? $p->channel }}）</li>
+      @foreach ($logs as $l)
+        <li><time>{{ \Illuminate\Support\Carbon::parse($l->at)->format('Y-m-d H:i:s') }}</time>{{ PV::STATUS[$l->to][0] ?? $l->to }}<span class="hint">（{{ PV::SOURCE[$l->source] ?? $l->source }}）</span></li>
+      @endforeach
+    </ul></div>
+    <div class="card"><h3>操作</h3>
+      @if (! $admin && in_array($p->status, \App\Models\Payment::CANCELABLE, true))
+        <form method="post" action="{{ $portal->route('payments.cancel', $p) }}" data-confirm="この決済を取り消す" data-danger>@csrf
+          <button class="btn o" type="submit">この決済を取り消す</button>
+        </form>
+        <p class="hint">送金の検知前だけ取り消せます。取り消した後に届いた送金は自動では反映されません。</p>
+      @else
+        <p class="hint" style="margin:0">@if ($admin)運営による状態変更・返金記録は、返金管理・アラートの画面と合わせて追加します。@else送金の検知後は取り消せません。返金が必要な場合は、返金管理の画面（準備中）で記録します。@endif</p>
+      @endif
+    </div>
+  </div>
+</x-app>
