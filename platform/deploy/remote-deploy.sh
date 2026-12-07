@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs ON THE SERVER (Xserver) after the release files were uploaded.
 # Usage: remote-deploy.sh <app-base-dir> <release-dir> "<docroot> [<docroot> ...]" <app-url> [first-admin-email]
-# Every docroot (one per sub-domain) is linked to the same current/public; Laravel routes by host.
+# Every docroot (one per sub-domain) serves the same live release; Laravel routes by host.
 # Expects <app-base-dir>/shared/.env.incoming (mode 600) with the values from GitHub Secrets.
 set -euo pipefail
 
@@ -81,8 +81,12 @@ ln -sfn "$RELEASE" "$BASE/current.tmp"
 mv -Tf "$BASE/current.tmp" "$BASE/current"
 say "current -> $RELEASE"
 
-# ---- document roots of the sub-domains -> current/public ----
-# - folder already a link: re-pointed;
+# ---- document roots of the sub-domains ----
+# PHP on this host keeps resolved symlink paths for a long time (realpath cache), so a
+# docroot that is a symlink into current/ kept running an old release and broke once that
+# release was pruned. A docroot is therefore a real folder: the static files are copied in,
+# and its index.php reads the live release with readlink() (not cached) and runs it.
+# - our docroot (marker file, or the symlink of earlier deploys): refreshed;
 # - folder with only Xserver's default page: replaced (default page kept next to it);
 # - folder listed in REPLACE_EXISTING (an old system, even one that is only an .htaccess):
 #   moved OUT of public_html to $BACKUP_DIR, never deleted;
@@ -90,6 +94,26 @@ say "current -> $RELEASE"
 # - folder missing (sub-domain not created in the panel): skipped.
 # Every folder is handled before the script reports a problem, so one blocked
 # sub-domain does not hold back the others.
+MARK=".minapay-docroot"
+publish() {
+  local d="$1"
+  mkdir -p "$d"
+  rsync -a --delete --exclude "/index.php" --exclude "/$MARK" "$RELEASE/public/" "$d/"
+  cat > "$d/index.php.tmp" <<PHP
+<?php
+// Written by deploy (remote-deploy.sh). Runs the live release; see the note there.
+\$release = readlink('$BASE/current');
+if (\$release === false || ! is_file(\$release.'/public/index.php')) {
+    http_response_code(503);
+    exit('Service temporarily unavailable.');
+}
+require \$release.'/public/index.php';
+PHP
+  chmod 644 "$d/index.php.tmp"
+  mv -f "$d/index.php.tmp" "$d/index.php"
+  touch "$d/$MARK"
+  chmod 755 "$d"
+}
 BACKUP_DIR="${BACKUP_DIR:-$HOME/old-system-backup}"
 # Links this script made in a folder that turned out not to be a docroot: remove the
 # link (only if it points at this app) and move the newest backup of that folder back.
@@ -101,38 +125,51 @@ for L in ${UNDO_LINKS:-}; do
 done
 blocked=""
 for DOCROOT in $DOCROOTS; do
-  if [ -L "$DOCROOT" ]; then
-    ln -sfn "$BASE/current/public" "$DOCROOT"
-    say "linked: $DOCROOT"
-  elif [ -d "$DOCROOT" ]; then
+  if [ -L "$DOCROOT" ] && [ "$(readlink "$DOCROOT")" = "$BASE/current/public" ]; then
+    rm "$DOCROOT"; publish "$DOCROOT"
+    say "published: $DOCROOT (was a symlink)"
+  elif [ -f "$DOCROOT/$MARK" ]; then
+    publish "$DOCROOT"
+    say "published: $DOCROOT"
+  elif [ -d "$DOCROOT" ] && [ ! -L "$DOCROOT" ]; then
     others="$(find "$DOCROOT" -mindepth 1 -maxdepth 1 ! -name index.html ! -name .htaccess ! -name default_page.png | head -5)"
     stamp="$(date +%Y%m%d%H%M%S)"
     if [[ " ${REPLACE_EXISTING:-} " == *" $DOCROOT "* ]]; then
       mkdir -p "$BACKUP_DIR"
       dest="$BACKUP_DIR/$(basename "$DOCROOT")-$stamp"
       mv "$DOCROOT" "$dest"
-      ln -s "$BASE/current/public" "$DOCROOT"
-      say "linked: $DOCROOT (old files moved, not deleted, to $dest)"
-      echo "To restore the old system: rm '$DOCROOT' && mv '$dest' '$DOCROOT'"
+      publish "$DOCROOT"
+      say "published: $DOCROOT (old files moved, not deleted, to $dest)"
+      echo "To restore the old system: rm -r '$DOCROOT' && mv '$dest' '$DOCROOT'"
     elif [ -z "$others" ]; then
       mv "$DOCROOT" "$DOCROOT.default-$stamp"
-      ln -s "$BASE/current/public" "$DOCROOT"
-      say "linked: $DOCROOT (default page kept as backup)"
+      publish "$DOCROOT"
+      say "published: $DOCROOT (default page kept as backup)"
     else
       echo "BLOCKED: $DOCROOT contains files other than the default page:"; echo "$others"
       blocked="$blocked $DOCROOT"
     fi
+  elif [ -e "$DOCROOT" ]; then
+    echo "BLOCKED: $DOCROOT is a link this script did not make."
+    blocked="$blocked $DOCROOT"
   else
     say "SKIPPED: $DOCROOT does not exist. Add the sub-domain in the Xserver panel, then deploy again."
   fi
 done
+
+# ---- keep the 5 latest releases ----
+# A pruned release becomes a link to the live one instead of disappearing, so a PHP process
+# still holding its old path keeps working (and runs the live code).
+# 20261207122559-1863bc8 was deleted while PHP still served it: bring that path back too.
+[ -e "$BASE/releases/20261207122559-1863bc8" ] || ln -s "$RELEASE" "$BASE/releases/20261207122559-1863bc8"
+find "$BASE/releases" -mindepth 1 -maxdepth 1 -type d | sort -r | tail -n +6 | while IFS= read -r old; do
+  rm -rf "$old"; ln -s "$RELEASE" "$old"
+done
+find "$BASE/releases" -mindepth 1 -maxdepth 1 -type l | while IFS= read -r t; do [ "$t" = "$RELEASE" ] || ln -sfn "$RELEASE" "$t"; done
 if [ -n "$blocked" ]; then
   echo "Nothing was removed from:$blocked"
   exit 1
 fi
-
-# ---- keep the 5 latest releases ----
-ls -1dt "$BASE"/releases/*/ | tail -n +6 | xargs -r rm -rf
 
 # ---- recent application errors: exception class and code location only ----
 # The Actions log is public, so messages (which can hold addresses or SQL values) are never printed.
