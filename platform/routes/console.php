@@ -63,7 +63,9 @@ Artisan::command('mp:chains-check', function () {
         }
     };
     $probe('BTC', fn () => is_numeric(Http::timeout($t)->get(rtrim(config('chains.bitcoin.base_url'), '/').'/blocks/tip/height')->throw()->body()));
-    $probe('XRP', fn () => Http::timeout($t)->post(config('chains.xrpl.urls')[0], ['method' => 'server_info', 'params' => [[]]])->throw()->json('result.status') === 'success');
+    foreach (config('chains.xrpl.urls') as $i => $url) {
+        $probe('XRP #'.($i + 1), fn () => Http::timeout($t)->post($url, ['method' => 'server_info', 'params' => [new stdClass]])->throw()->json('result.status') === 'success');
+    }
     $probe('SOL', fn () => is_int(Http::timeout($t)->post(config('chains.solana.url'), ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'getSlot'])->throw()->json('result')));
     if (config('chains.ethereum.url')) {
         $probe('ETH/JPYC', fn () => is_string(Http::timeout($t)->post(config('chains.ethereum.url'), ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'eth_blockNumber', 'params' => []])->throw()->json('result')));
