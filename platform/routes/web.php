@@ -1,10 +1,15 @@
 <?php
 
+use App\Http\Controllers\Admin\PaymentController as AdminPayments;
 use App\Http\Controllers\Admin\StaffController;
+use App\Http\Controllers\Admin\TerminalController as AdminTerminals;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Merchant\PaymentController as MerchantPayments;
+use App\Http\Controllers\Merchant\TerminalController as MerchantTerminals;
+use App\Http\Controllers\Merchant\WalletController;
 use App\Http\Controllers\SecurityController;
 use App\Support\Portal;
 use Illuminate\Support\Facades\Route;
@@ -38,6 +43,11 @@ foreach (Portal::cases() as $portal) {
             Route::put('security/password', [SecurityController::class, 'updatePassword'])->name('security.password');
 
             if ($portal === Portal::Admin) {
+                Route::get('payments', [AdminPayments::class, 'index'])->name('payments.index');
+                Route::get('payments/{payment}', [AdminPayments::class, 'show'])->name('payments.show');
+                Route::get('terminals', [AdminTerminals::class, 'index'])->name('terminals.index');
+                Route::get('terminals/{terminal}', [AdminTerminals::class, 'show'])->name('terminals.show');
+                Route::post('terminals/{terminal}/stop', [AdminTerminals::class, 'stop'])->name('terminals.stop');
                 Route::middleware('admin.role:super')->prefix('staff')->name('staff.')->controller(StaffController::class)->group(function () {
                     Route::get('/', 'index')->name('index');
                     Route::get('create', 'create')->name('create');
@@ -46,6 +56,24 @@ foreach (Portal::cases() as $portal) {
                     Route::put('{staff}', 'update')->name('update');
                     Route::post('{staff}/two-factor-reset', 'resetTwoFactor')->name('two-factor-reset');
                     Route::post('{staff}/invitation', 'resendInvitation')->name('invitation');
+                });
+            }
+
+            if ($portal === Portal::Merchant) {
+                Route::get('payments', [MerchantPayments::class, 'index'])->name('payments.index');
+                Route::get('payments/{payment}', [MerchantPayments::class, 'show'])->name('payments.show');
+                Route::post('payments/{payment}/cancel', [MerchantPayments::class, 'cancel'])->name('payments.cancel');
+                Route::get('terminals', [MerchantTerminals::class, 'index'])->name('terminals.index');
+                Route::post('terminals/key', [MerchantTerminals::class, 'issueKey'])->middleware('throttle:10,1')->name('terminals.key');
+                Route::get('terminals/{terminal}', [MerchantTerminals::class, 'show'])->whereNumber('terminal')->name('terminals.show');
+                Route::put('terminals/{terminal}', [MerchantTerminals::class, 'update'])->whereNumber('terminal')->name('terminals.update');
+                Route::post('terminals/{terminal}/stop', [MerchantTerminals::class, 'stop'])->whereNumber('terminal')->name('terminals.stop');
+                Route::prefix('wallets')->name('wallets.')->controller(WalletController::class)->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::get('{currency}', 'edit')->name('edit');
+                    Route::post('{currency}/check', 'check')->middleware('throttle:10,1')->name('check');
+                    Route::get('{currency}/confirm', 'confirm')->name('confirm');
+                    Route::post('{currency}', 'store')->middleware('throttle:10,1')->name('store');
                 });
             }
         });

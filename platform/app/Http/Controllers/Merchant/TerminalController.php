@@ -1,0 +1,97 @@
+<?php
+
+namespace App\Http\Controllers\Merchant;
+
+use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
+use App\Models\Payment;
+use App\Models\Terminal;
+use App\Models\TerminalActivationKey;
+use App\Support\Portal;
+use BaconQrCode\Renderer\Image\SvgImageBackEnd;
+use BaconQrCode\Renderer\ImageRenderer;
+use BaconQrCode\Renderer\RendererStyle\RendererStyle;
+use BaconQrCode\Writer;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+/**
+ * 端末管理 (merchant). Activation keys are shown once, right after they are issued
+ * (only their hash is stored). Owners issue keys and stop terminals; staff can view.
+ */
+class TerminalController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $merchantId = $request->user('merchant')->merchant_id;
+        $key = $request->session()->get('activation_key');
+
+        return view('merchant.terminals.index', [
+            'terminals' => Terminal::where('merchant_id', $merchantId)->orderBy('device_no')->get(),
+            'keys' => TerminalActivationKey::where('merchant_id', $merchantId)->latest('id')->limit(10)->get(),
+            'key' => $key,
+            'qr' => $key ? (new Writer(new ImageRenderer(new RendererStyle(180, 1), new SvgImageBackEnd)))->writeString($key) : null,
+            'canEdit' => $this->isOwner($request),
+        ]);
+    }
+
+    public function issueKey(Request $request): RedirectResponse
+    {
+        $this->ensureOwner($request);
+        $user = $request->user('merchant');
+        $plain = TerminalActivationKey::issue($user->merchant, $user->id);
+        AuditLog::record('terminal.key_issued', $user, $user->merchant);
+
+        return redirect()->route('merchant.terminals.index')->with('activation_key', $plain);
+    }
+
+    public function show(Request $request, Terminal $terminal): View
+    {
+        $this->own($request, $terminal);
+        $month = Payment::where('terminal_id', $terminal->id)->where('created_at', '>=', now()->startOfMonth())
+            ->whereIn('status', ['confirmed', 'overpaid'])->get()->groupBy('currency');
+
+        return view('terminals.show', [
+            'portal' => Portal::Merchant, 't' => $terminal, 'month' => $month,
+            'recent' => Payment::where('terminal_id', $terminal->id)->latest('id')->limit(10)->get(),
+            'canEdit' => $this->isOwner($request),
+        ]);
+    }
+
+    public function update(Request $request, Terminal $terminal): RedirectResponse
+    {
+        $this->own($request, $terminal);
+        $this->ensureOwner($request);
+        $data = $request->validate(['location' => ['nullable', 'string', 'max:64']], [], ['location' => '設置場所']);
+        $terminal->update(['location' => $data['location']]);
+
+        return back()->with('status', '保存しました。');
+    }
+
+    public function stop(Request $request, Terminal $terminal): RedirectResponse
+    {
+        $this->own($request, $terminal);
+        $this->ensureOwner($request);
+        abort_unless($terminal->status === 'active', 409);
+        $terminal->stop('加盟店が停止');
+        AuditLog::record('terminal.stopped', $request->user('merchant'), $terminal, ['status' => 'active'], ['status' => 'stopped']);
+
+        return back()->with('status', $terminal->device_no.' を停止しました。再び使うときは、アクティベートキーを発行して端末で入力してください。');
+    }
+
+    private function own(Request $request, Terminal $terminal): void
+    {
+        abort_unless((int) $terminal->merchant_id === (int) $request->user('merchant')->merchant_id, 404);
+    }
+
+    private function isOwner(Request $request): bool
+    {
+        return $request->user('merchant')->role === 'owner';
+    }
+
+    private function ensureOwner(Request $request): void
+    {
+        abort_unless($this->isOwner($request), 403, 'この操作は、オーナー権限のユーザーだけが行えます。');
+    }
+}

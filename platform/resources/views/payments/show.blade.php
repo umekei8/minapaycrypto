@@ -45,7 +45,7 @@
     <div class="card"><h3>ブロックチェーン</h3>
       @if ($cur)
       <dl class="kv">
-        <dt>ネットワーク</dt><dd>{{ $p->network }}</dd>
+        <dt>ネットワーク</dt><dd>{{ PV::NETWORK[$p->network] ?? $p->network }}</dd>
         <dt>受取アドレス</dt><dd><code style="word-break:break-all">{{ $p->pay_to_address }}</code></dd>
         @if ($p->destination_tag !== null)<dt>宛先タグ</dt><dd><code>{{ $p->destination_tag }}</code></dd>@endif
         @if ($p->sol_reference)<dt>リファレンス</dt><dd><code style="word-break:break-all">{{ $p->sol_reference }}</code></dd>@endif

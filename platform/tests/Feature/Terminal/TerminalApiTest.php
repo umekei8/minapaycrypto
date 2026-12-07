@@ -98,7 +98,8 @@ class TerminalApiTest extends TestCase
     {
         $h = ['Authorization' => 'Bearer '.$this->token()];
         $btc = $this->postJson(self::API.'/payments', ['amount_jpy' => 5000, 'currency' => 'BTC'], $h)->json();
-        $this->assertSame("bitcoin:bc1qtest?amount={$btc['crypto_amount']}", $btc['payment_uri']);
+        // The URI drops trailing zeros (0.00033340 -> 0.0003334); the random tail can end in 0.
+        $this->assertSame('bitcoin:bc1qtest?amount='.rtrim(rtrim($btc['crypto_amount'], '0'), '.'), $btc['payment_uri']);
         $sol = $this->postJson(self::API.'/payments', ['amount_jpy' => 2000, 'currency' => 'SOL'], $h)->json();
         $this->assertSame("solana:SoLaddr?amount=0.1&reference={$sol['pay_to']['reference']}&label=MinaPay", $sol['payment_uri']);
         $jpyc = $this->postJson(self::API.'/payments', ['amount_jpy' => 2000, 'currency' => 'JPYC'], $h)->json();

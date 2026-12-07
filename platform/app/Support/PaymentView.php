@@ -38,6 +38,8 @@ final class PaymentView
         'XRP' => 'https://livenet.xrpl.org/transactions/',
     ];
 
+    public const NETWORK = ['bitcoin' => 'Bitcoin', 'ethereum' => 'Ethereum', 'solana' => 'Solana', 'xrpl' => 'XRP Ledger'];
+
     public const COINS = ['BTC', 'ETH', 'SOL', 'XRP', 'JPYC'];
 
     public static function badge(string $status): string
@@ -63,7 +65,7 @@ final class PaymentView
             return '—';
         }
         $d = self::decimals($currency);
-        $s = (string) BigDecimal::of((string) $value)->toScale($d, RoundingMode::DOWN);
+        $s = (string) BigDecimal::of((string) $value)->toScale($d, RoundingMode::Down);
 
         return str_contains($s, '.') ? rtrim(rtrim($s, '0'), '.') : $s;
     }
@@ -90,15 +92,15 @@ final class PaymentView
         return $a && strlen($a) > 16 ? substr($a, 0, 8).'…'.substr($a, -6) : (string) $a;
     }
 
-    /** "3 / 6 承認" progress; null when no confirmations are needed yet. */
+    /** "3 / 6 承認" progress (a block; list cells add the mode below it). */
     public static function progress(Payment $p): string
     {
         $need = (int) $p->required_confirmations;
         if (! $p->currency || in_array($p->status, ['requires_currency', 'awaiting_payment', 'expired', 'canceled'], true)) {
-            return '<span class="hint">—</span>';
+            return '<span class="hint">—</span><br>';
         }
         if ($need === 0) {
-            return '<span class="hint">検知で完了</span>';
+            return '<span class="hint">検知で完了</span><br>';
         }
         $cur = min((int) $p->current_confirmations, $need);
         $pct = (int) round($cur / $need * 100);
