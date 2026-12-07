@@ -50,6 +50,9 @@ jobs:
         /home/mpcrypto/minapay-crypto.com/public_html/admin
         /home/mpcrypto/minapay-crypto.com/public_html/merchant
         /home/mpcrypto/minapay-crypto.com/public_html/agent
+      # The old admin system served from public_html/admin is being replaced (owner's decision,
+      # 2026-12-07). Its files are moved to ~/old-system-backup, never deleted.
+      replace_existing: /home/mpcrypto/minapay-crypto.com/public_html/admin
       app_url: https://merchant.minapay-crypto.com
       health_url: https://merchant.minapay-crypto.com/up
       extra_env: |

@@ -60,26 +60,45 @@ mv -Tf "$BASE/current.tmp" "$BASE/current"
 say "current -> $RELEASE"
 
 # ---- document roots of the sub-domains -> current/public ----
-# Only sub-domains already created in the Xserver panel (their folder exists) are linked.
-# A folder holding anything but Xserver's default page is left alone and the deploy stops.
+# - folder already a link: re-pointed;
+# - folder with only Xserver's default page: replaced (default page kept next to it);
+# - folder with other files (an old system): moved OUT of public_html to $BACKUP_DIR,
+#   only when listed in REPLACE_EXISTING; otherwise left alone and reported;
+# - folder missing (sub-domain not created in the panel): skipped.
+# Every folder is handled before the script reports a problem, so one blocked
+# sub-domain does not hold back the others.
+BACKUP_DIR="${BACKUP_DIR:-$HOME/old-system-backup}"
+blocked=""
 for DOCROOT in $DOCROOTS; do
   if [ -L "$DOCROOT" ]; then
     ln -sfn "$BASE/current/public" "$DOCROOT"
     say "linked: $DOCROOT"
   elif [ -d "$DOCROOT" ]; then
     others="$(find "$DOCROOT" -mindepth 1 -maxdepth 1 ! -name index.html ! -name .htaccess ! -name default_page.png | head -5)"
-    if [ -n "$others" ]; then
-      echo "STOP: $DOCROOT contains files other than the default page:"; echo "$others"
-      echo "Nothing was removed. Move them away or tell the developer, then deploy again."
-      exit 1
+    stamp="$(date +%Y%m%d%H%M%S)"
+    if [ -z "$others" ]; then
+      mv "$DOCROOT" "$DOCROOT.default-$stamp"
+      ln -s "$BASE/current/public" "$DOCROOT"
+      say "linked: $DOCROOT (default page kept as backup)"
+    elif [[ " ${REPLACE_EXISTING:-} " == *" $DOCROOT "* ]]; then
+      mkdir -p "$BACKUP_DIR"
+      dest="$BACKUP_DIR/$(basename "$DOCROOT")-$stamp"
+      mv "$DOCROOT" "$dest"
+      ln -s "$BASE/current/public" "$DOCROOT"
+      say "linked: $DOCROOT (old files moved, not deleted, to $dest)"
+      echo "To restore the old system: rm '$DOCROOT' && mv '$dest' '$DOCROOT'"
+    else
+      echo "BLOCKED: $DOCROOT contains files other than the default page:"; echo "$others"
+      blocked="$blocked $DOCROOT"
     fi
-    mv "$DOCROOT" "$DOCROOT.default-$(date +%Y%m%d%H%M%S)"
-    ln -s "$BASE/current/public" "$DOCROOT"
-    say "linked: $DOCROOT (default page kept as backup)"
   else
     say "SKIPPED: $DOCROOT does not exist. Add the sub-domain in the Xserver panel, then deploy again."
   fi
 done
+if [ -n "$blocked" ]; then
+  echo "Nothing was removed from:$blocked"
+  exit 1
+fi
 
 # ---- keep the 5 latest releases ----
 ls -1dt "$BASE"/releases/*/ | tail -n +6 | xargs -r rm -rf
