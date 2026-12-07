@@ -6,10 +6,12 @@ use App\Models\AdminUser;
 use App\Models\AuditLog;
 use App\Models\TwoFactorSetting;
 use App\Notifications\InvitationNotification;
+use App\Services\Auth\Invitations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
+use RuntimeException;
 use Tests\TestCase;
 
 class StaffManagementTest extends TestCase
@@ -44,6 +46,24 @@ class StaffManagementTest extends TestCase
             ->assertRedirect('/admin/login');
         $this->assertTrue(Hash::check('brand-new-pass-1', $admin->fresh()->password));
         $this->assertSame(1, AuditLog::where('action', 'password.initial_set')->count());
+    }
+
+    public function test_bootstrap_mail_failure_does_not_fail_deploy_and_is_retried_once(): void
+    {
+        $this->mock(Invitations::class, function ($m) {
+            $m->shouldReceive('send')->once()->andThrow(new RuntimeException('Email "no-reply" does not comply with addr-spec of RFC 2822.'));
+        });
+        $this->artisan('mp:bootstrap-admin', ['email' => 'owner@example.com'])->assertSuccessful();
+        $this->assertSame(1, AdminUser::count());
+        $this->assertFalse(AuditLog::where('action', 'admin.bootstrap_mailed')->exists());
+
+        // Mail settings fixed: the next deploy sends it, the one after does nothing.
+        $this->forgetMock(Invitations::class);
+        Notification::fake();
+        $this->artisan('mp:bootstrap-admin', ['email' => 'owner@example.com'])->assertSuccessful();
+        $this->artisan('mp:bootstrap-admin', ['email' => 'owner@example.com'])->assertSuccessful();
+        Notification::assertSentToTimes(AdminUser::first(), InvitationNotification::class, 1);
+        $this->assertSame(1, AdminUser::count());
     }
 
     public function test_invitation_link_expires_after_72_hours(): void

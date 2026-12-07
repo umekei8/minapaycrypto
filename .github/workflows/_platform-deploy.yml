@@ -113,6 +113,9 @@ jobs:
             printf -v "$n" '%s' "$t"
           done
           echo "DB name length ${#DB_DATABASE}, user length ${#DB_USERNAME}, password length ${#DB_PASSWORD}"
+          if [ -n "$MAIL_USERNAME" ] && ! [[ "$MAIL_USERNAME" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]]; then
+            echo "::warning::MAIL_USERNAME is not a full e-mail address (e.g. no-reply@minapay-crypto.com): e-mails cannot be sent."
+          fi
           case "$DB_USERNAME" in mpcrypto_*) ;; *) echo "::warning::DB user name does not start with the server account prefix (mpcrypto_)." ;; esac
           if [ -n "$MAIL_USERNAME" ]; then
             MAIL="MAIL_MAILER=smtp
