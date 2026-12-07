@@ -27,7 +27,9 @@ class MasterSeeder extends Seeder
             ['ETH', 'Ethereum', 'ethereum', 6, null, [0, 1, 12], 30],
             ['SOL', 'Solana', 'solana', 4, null, [0, 1, 32], 30],
             ['XRP', 'XRP', 'xrpl', 4, null, [1, 1, 1], 30],
-            ['JPYC', 'JPYC', 'ethereum', 2, null, [0, 1, 12], 30], // contract address: to be configured
+            // JPYC issued by JPYC Inc. as an electronic payment instrument (資金移動業), Ethereum mainnet.
+            // Source: github.com/jpycoin (official). Not the old prepaid JPYC.
+            ['JPYC', 'JPYC', 'ethereum', 2, '0xE7C3D8C9a439feDe00D2600032D5dB0Be71C3c29', [0, 1, 12], 30],
         ];
         foreach ($currencies as $i => [$code, $name, $network, $dec, $contract, [$speed, $normal, $security], $alert]) {
             Currency::updateOrCreate(['code' => $code], [

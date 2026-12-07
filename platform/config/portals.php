@@ -12,5 +12,6 @@ return [
         'admin' => env('ADMIN_DOMAIN'),
         'merchant' => env('MERCHANT_DOMAIN'),
         'agent' => env('AGENT_DOMAIN'),
+        'api' => env('API_DOMAIN'),          // terminal API (and later the public API)
     ],
 ];

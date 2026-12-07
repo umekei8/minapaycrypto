@@ -1,0 +1,100 @@
+<?php
+
+namespace App\Http\Presenters;
+
+use App\Models\Currency;
+use App\Models\Payment;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
+use Illuminate\Support\Carbon;
+
+/** The Payment object of the API (see the mockup's API reference). Amounts are strings. */
+class PaymentPresenter
+{
+    /** Token decimals on chain, for ERC-20 payment URIs. */
+    private const TOKEN_DECIMALS = ['JPYC' => 18];
+
+    public static function present(Payment $p, bool $withTransactions = true): array
+    {
+        $decimals = $p->currency ? (int) Currency::where('code', $p->currency)->value('decimals') : 0;
+        $out = [
+            'id' => $p->public_id,
+            'object' => 'payment',
+            'status' => $p->status,
+            'amount_jpy' => $p->amount_jpy,
+            'total_jpy' => $p->total_jpy,
+            'currency' => $p->currency,
+            'crypto_amount' => $p->crypto_amount !== null ? self::amount($p->crypto_amount, $decimals) : null,
+            'rate_jpy' => $p->rate_jpy !== null ? self::trim($p->rate_jpy) : null,
+            'network' => $p->network,
+            'pay_to' => $p->pay_to_address ? array_filter([
+                'address' => $p->pay_to_address,
+                'destination_tag' => $p->destination_tag,
+                'reference' => $p->sol_reference,
+            ], fn ($v) => $v !== null) : null,
+            'payment_uri' => self::uri($p, $decimals),
+            'received_amount' => self::trim($p->received_amount),
+            'confirmations' => ['current' => $p->current_confirmations, 'required' => $p->required_confirmations],
+            'mode' => $p->mode,
+            'platform_fee' => ['payer' => $p->fee_payer, 'amount_jpy' => $p->fee_jpy],
+            'refund_status' => $p->refund_status,
+            'description' => $p->description,
+            'order_id' => $p->order_id,
+            'expires_at' => self::time($p->expires_at),
+            'rate_locked_until' => self::time($p->rate_locked_until),
+            'detected_at' => self::time($p->detected_at),
+            'confirmed_at' => self::time($p->confirmed_at),
+            'metadata' => $p->metadata ?? (object) [],
+            'livemode' => $p->livemode,
+            'created' => self::time($p->created_at),
+        ];
+        if ($withTransactions) {
+            $out['transactions'] = $p->transactions()->orderBy('id')->get()->map(fn ($t) => [
+                'tx_hash' => $t->tx_hash, 'amount' => self::trim($t->amount), 'from' => $t->from_address,
+                'confirmations' => $t->confirmations, 'detected_at' => self::time($t->detected_at),
+            ])->all();
+        }
+
+        return $out;
+    }
+
+    /**
+     * Wallet URI for the QR code. Same formats as the current terminal app:
+     * BIP-21, EIP-681 (ETH value in wei; ERC-20 transfer), Solana Pay (with the reference), ripple: with dt.
+     */
+    public static function uri(Payment $p, int $decimals): ?string
+    {
+        if (! $p->pay_to_address || $p->crypto_amount === null) {
+            return null;
+        }
+        $amount = self::amount($p->crypto_amount, $decimals);
+        $plain = self::trim($amount);
+
+        return match ($p->currency) {
+            'BTC' => "bitcoin:{$p->pay_to_address}?amount={$plain}",
+            'ETH' => "ethereum:{$p->pay_to_address}?value=".BigDecimal::of($amount)->withPointMovedRight(18)->toScale(0),
+            'JPYC' => 'ethereum:'.Currency::where('code', 'JPYC')->value('contract_address')
+                ."/transfer?address={$p->pay_to_address}&uint256="
+                .BigDecimal::of($amount)->withPointMovedRight(self::TOKEN_DECIMALS['JPYC'])->toScale(0),
+            'SOL' => "solana:{$p->pay_to_address}?amount={$plain}&reference={$p->sol_reference}&label=MinaPay",
+            'XRP' => "ripple:{$p->pay_to_address}?amount={$plain}".($p->destination_tag !== null ? "&dt={$p->destination_tag}" : ''),
+            default => null,
+        };
+    }
+
+    private static function amount(string $v, int $decimals): string
+    {
+        return (string) BigDecimal::of($v)->toScale($decimals, RoundingMode::Down);
+    }
+
+    /** "0.012300000000000000" → "0.0123" */
+    private static function trim(string $v): string
+    {
+        return str_contains($v, '.') ? rtrim(rtrim($v, '0'), '.') : $v;
+    }
+
+    private static function time(?Carbon $t): ?string
+    {
+        return $t?->copy()->setTimezone('Asia/Tokyo')->toIso8601String();
+    }
+}

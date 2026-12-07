@@ -55,6 +55,7 @@ jobs:
         /home/mpcrypto/minapay-crypto.com/public_html/admin.minapay-crypto.com
         /home/mpcrypto/minapay-crypto.com/public_html/merchant.minapay-crypto.com
         /home/mpcrypto/minapay-crypto.com/public_html/agent.minapay-crypto.com
+        /home/mpcrypto/minapay-crypto.com/public_html/api.minapay-crypto.com
       # The old admin system (routed by the .htaccess in admin.minapay-crypto.com/) is being
       # replaced (owner's decision, 2026-12-07). Moved to ~/old-system-backup, never deleted.
       replace_existing: /home/mpcrypto/minapay-crypto.com/public_html/admin.minapay-crypto.com
@@ -64,6 +65,7 @@ jobs:
         ADMIN_DOMAIN=admin.minapay-crypto.com
         MERCHANT_DOMAIN=merchant.minapay-crypto.com
         AGENT_DOMAIN=agent.minapay-crypto.com
+        API_DOMAIN=api.minapay-crypto.com
     secrets:
       ssh_key: ${{ secrets.XSERVER_SSH_KEY || secrets.SSH_PRIVATE_KEY || secrets.DEPLOY_SSH_KEY || secrets.SSH_KEY }}
       ssh_passphrase: ${{ secrets.XSERVER_SSH_PASSPHRASE }}

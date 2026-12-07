@@ -1,0 +1,174 @@
+<?php
+
+namespace App\Http\Controllers\Terminal;
+
+use App\Http\Middleware\AuthenticateTerminal;
+use App\Http\Presenters\PaymentPresenter;
+use App\Models\AuditLog;
+use App\Models\Currency;
+use App\Models\MerchantWallet;
+use App\Models\Payment;
+use App\Models\Terminal;
+use App\Models\TerminalActivationKey;
+use App\Models\TerminalToken;
+use App\Services\Payments\PaymentMonitor;
+use App\Services\Payments\PaymentService;
+use App\Services\Rates\RateService;
+use App\Support\Portal;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+
+/**
+ * Terminal API (/terminal/v1, internal to the Android app). The server decides amounts,
+ * tails, tags, references and the rate lock; the terminal shows and prints.
+ */
+class TerminalApiController
+{
+    public function activate(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'activation_key' => ['required', 'string', 'max:32'], 'login' => ['required', 'string', 'max:255'],
+            'password' => ['required', 'string', 'max:255'], 'serial' => ['required', 'string', 'max:64'],
+            'app_version' => ['nullable', 'string', 'max:32'],
+        ]);
+        $key = TerminalActivationKey::findUsable($data['activation_key']);
+        $user = Portal::Merchant->findUser($data['login']);
+        // One message for every mismatch, so the endpoint does not reveal which part was wrong.
+        if (! $key || ! $user || ! Hash::check($data['password'], $user->password) || ! $user->canLogIn()
+            || (int) $user->merchant_id !== (int) $key->merchant_id) {
+            return AuthenticateTerminal::error('activation_failed', 'アクティベートキー、ログインID、パスワードのいずれかが正しくないか、キーの有効期限（24時間）が切れています。', 422);
+        }
+        $existing = Terminal::where('serial', $data['serial'])->first();
+        if ($existing && $existing->merchant_id && (int) $existing->merchant_id !== (int) $key->merchant_id && $existing->status === 'active') {
+            return AuthenticateTerminal::error('terminal_in_use', 'この端末は別の加盟店で使用中です。運営にお問い合わせください。', 409);
+        }
+
+        [$terminal, $token] = DB::transaction(function () use ($existing, $data, $key, $user) {
+            $terminal = $existing ?? new Terminal(['serial' => $data['serial'], 'device_no' => Terminal::nextDeviceNo()]);
+            $terminal->fill(['merchant_id' => $key->merchant_id, 'status' => 'active', 'activated_at' => now(),
+                'app_version' => $data['app_version'] ?? $terminal->app_version])->save();
+            TerminalToken::where('terminal_id', $terminal->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
+            $key->forceFill(['used_terminal_id' => $terminal->id, 'used_at' => now()])->save();
+            AuditLog::record('terminal.activated', $user, $terminal, null, ['serial' => $terminal->serial]);
+
+            return [$terminal, TerminalToken::issue($terminal)];
+        });
+
+        return response()->json(['token' => $token, 'config' => $this->configFor($terminal->fresh())], 201);
+    }
+
+    public function config(Request $request): JsonResponse
+    {
+        return response()->json($this->configFor($this->terminal($request)));
+    }
+
+    public function rates(Request $request, RateService $rates): JsonResponse
+    {
+        $out = [];
+        foreach ($this->currencies($this->terminal($request)) as $c) {
+            $r = $rates->current($c->code);
+            $out[$c->code] = $r ? ['rate_jpy' => $r['rate'], 'sources' => $r['sources']] : null;
+        }
+
+        return response()->json(['object' => 'rate_set', 'base' => 'JPY', 'rates' => $out, 'as_of' => now()->setTimezone('Asia/Tokyo')->toIso8601String()]);
+    }
+
+    public function store(Request $request, PaymentService $payments): JsonResponse
+    {
+        $data = $request->validate([
+            'amount_jpy' => ['required', 'integer'], 'currency' => ['required', 'string', 'max:10'],
+            'description' => ['nullable', 'string', 'max:255'], 'order_id' => ['nullable', 'string', 'max:64'],
+        ]);
+        $terminal = $this->terminal($request);
+        $p = $payments->create($terminal->merchant, $data, 'terminal', $terminal->id);
+
+        return response()->json(PaymentPresenter::present($p), 201);
+    }
+
+    /** Fast path: while the terminal polls, the chain is checked at most every few seconds. */
+    public function show(Request $request, string $id, PaymentMonitor $monitor): JsonResponse
+    {
+        $p = $this->payment($request, $id);
+        $p = $monitor->check($p, 'terminal', config('chains.on_demand_interval'));
+
+        return response()->json(PaymentPresenter::present($p));
+    }
+
+    public function index(Request $request): JsonResponse
+    {
+        $limit = min(max((int) $request->query('limit', 20), 1), 100);
+        $q = Payment::where('terminal_id', $this->terminal($request)->id)->orderByDesc('id');
+        if ($after = $request->query('starting_after')) {
+            $q->where('id', '<', Payment::where('public_id', $after)->value('id') ?? 0);
+        }
+        $rows = $q->limit($limit + 1)->get();
+
+        return response()->json([
+            'object' => 'list',
+            'data' => $rows->take($limit)->map(fn ($p) => PaymentPresenter::present($p, false))->values(),
+            'has_more' => $rows->count() > $limit,
+        ]);
+    }
+
+    public function cancel(Request $request, string $id, PaymentService $payments): JsonResponse
+    {
+        return response()->json(PaymentPresenter::present($payments->cancel($this->payment($request, $id), 'terminal')));
+    }
+
+    public function heartbeat(Request $request): JsonResponse
+    {
+        $data = $request->validate(['app_version' => ['nullable', 'string', 'max:32'], 'status' => ['nullable', 'array']]);
+        $terminal = $this->terminal($request);
+        $terminal->forceFill(['last_heartbeat_at' => now(), 'app_version' => $data['app_version'] ?? $terminal->app_version,
+            'last_status' => $data['status'] ?? $terminal->last_status])->save();
+
+        return response()->json(['ok' => true, 'server_time' => now()->setTimezone('Asia/Tokyo')->toIso8601String()]);
+    }
+
+    public function logout(Request $request): JsonResponse
+    {
+        $request->attributes->get('terminal_token')->forceFill(['revoked_at' => now()])->save();
+
+        return response()->json(['ok' => true]);
+    }
+
+    private function terminal(Request $request): Terminal
+    {
+        return $request->attributes->get('terminal');
+    }
+
+    private function payment(Request $request, string $id): Payment
+    {
+        return Payment::where('public_id', $id)->where('terminal_id', $this->terminal($request)->id)->firstOrFail();
+    }
+
+    /** Currencies the terminal can take: enabled in the master and for the merchant, with a wallet. */
+    private function currencies(Terminal $terminal)
+    {
+        $wallets = MerchantWallet::where('merchant_id', $terminal->merchant_id)->where('status', 'active')->pluck('currency')->all();
+
+        return Currency::where('enabled', true)->whereIn('code', $terminal->merchant->enabled_currencies ?? [])
+            ->whereIn('code', $wallets)->orderBy('sort')->get();
+    }
+
+    private function configFor(Terminal $terminal): array
+    {
+        $m = $terminal->merchant;
+
+        return [
+            'terminal' => ['device_no' => $terminal->device_no, 'serial' => $terminal->serial],
+            'merchant' => ['code' => $m->code, 'store_name' => $m->store_name],
+            'mode' => $m->payment_mode,
+            'platform_fee_payer' => $m->fee_payer,
+            'currencies' => $this->currencies($terminal)->map(function (Currency $c) use ($m) {
+                $w = MerchantWallet::activeFor($m->id, $c->code);
+
+                return ['code' => $c->code, 'name' => $c->name, 'network' => $c->network, 'decimals' => $c->decimals,
+                    'required_confirmations' => $c->requiredConfirmations($m->payment_mode),
+                    'wallet' => array_filter(['address' => $w->address, 'destination_tag' => $w->tag_required ? $w->destination_tag : null], fn ($v) => $v !== null)];
+            })->values(),
+        ];
+    }
+}

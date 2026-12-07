@@ -1,0 +1,139 @@
+<?php
+
+namespace Tests\Feature\Terminal;
+
+use App\Models\MerchantUser;
+use App\Models\MerchantWallet;
+use App\Models\Payment;
+use App\Models\Terminal;
+use App\Models\TerminalActivationKey;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
+use Tests\Feature\Payments\PaymentFixtures;
+use Tests\TestCase;
+
+class TerminalApiTest extends TestCase
+{
+    use PaymentFixtures;
+    use RefreshDatabase;
+
+    private const API = '/api/terminal/v1';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->setUpMerchant();
+        MerchantUser::create(['merchant_id' => $this->merchant->id, 'name' => '店主', 'email' => 'owner@shop.example', 'password' => 'correct-horse-42']);
+    }
+
+    private function activate(array $over = []): TestResponse
+    {
+        return $this->postJson(self::API.'/activate', $over + [
+            'activation_key' => TerminalActivationKey::issue($this->merchant), 'login' => 'M-0001',
+            'password' => 'correct-horse-42', 'serial' => 'Z108-0001', 'app_version' => '2.0.0',
+        ]);
+    }
+
+    private function token(): string
+    {
+        return $this->activate()->assertCreated()->json('token');
+    }
+
+    public function test_activation_issues_a_token_and_the_config(): void
+    {
+        $res = $this->activate()->assertCreated();
+        $this->assertStringStartsWith('tt_', $res->json('token'));
+        $res->assertJsonPath('config.terminal.device_no', 'T-00001')
+            ->assertJsonPath('config.merchant.store_name', 'テスト店')
+            ->assertJsonPath('config.currencies.0.code', 'BTC')
+            ->assertJsonPath('config.currencies.0.wallet.address', 'bc1qtest');
+        $this->assertSame('active', Terminal::first()->status);
+        // The key is single-use.
+        $this->postJson(self::API.'/activate', ['activation_key' => 'ACT-XXXX-XXXX', 'login' => 'M-0001', 'password' => 'correct-horse-42', 'serial' => 'Z108-0001'])
+            ->assertStatus(422)->assertJsonPath('error.code', 'activation_failed');
+    }
+
+    public function test_activation_refusals_share_one_message(): void
+    {
+        foreach ([['password' => 'wrong-password-1'], ['login' => 'M-9999'], ['activation_key' => 'ACT-AAAA-BBBB']] as $bad) {
+            $this->activate($bad)->assertStatus(422)->assertJsonPath('error.code', 'activation_failed');
+        }
+        $key = TerminalActivationKey::issue($this->merchant);
+        $this->travel(25)->hours();
+        $this->activate(['activation_key' => $key])->assertStatus(422);
+    }
+
+    public function test_reactivation_revokes_the_old_token(): void
+    {
+        $old = $this->token();
+        $new = $this->token();
+        $this->getJson(self::API.'/config', ['Authorization' => "Bearer {$old}"])->assertStatus(401);
+        $this->getJson(self::API.'/config', ['Authorization' => "Bearer {$new}"])->assertOk();
+        $this->assertSame(1, Terminal::count());
+    }
+
+    public function test_payment_flow_create_poll_list_cancel(): void
+    {
+        $h = ['Authorization' => 'Bearer '.$this->token()];
+        $res = $this->postJson(self::API.'/payments', ['amount_jpy' => 3000, 'currency' => 'XRP'], $h)->assertCreated()
+            ->assertJsonPath('status', 'awaiting_payment')->assertJsonPath('currency', 'XRP')
+            ->assertJsonPath('pay_to.address', 'rXRPaddr');
+        $id = $res->json('id');
+        $tag = $res->json('pay_to.destination_tag');
+        $this->assertSame("ripple:rXRPaddr?amount=10&dt={$tag}", $res->json('payment_uri'));   // 3000 / 300
+
+        Http::fake(['xrplcluster.com' => Http::response(['result' => ['status' => 'success', 'transactions' => []]])]);
+        $this->getJson(self::API."/payments/{$id}", $h)->assertOk()->assertJsonPath('status', 'awaiting_payment');
+        Http::assertSentCount(1);
+        $this->getJson(self::API."/payments/{$id}", $h)->assertOk();
+        Http::assertSentCount(1);   // throttled: at most one chain check per 5 s
+
+        $this->getJson(self::API.'/payments', $h)->assertOk()->assertJsonPath('data.0.id', $id)->assertJsonPath('has_more', false);
+        $this->postJson(self::API."/payments/{$id}/cancel", [], $h)->assertOk()->assertJsonPath('status', 'canceled');
+        $this->postJson(self::API."/payments/{$id}/cancel", [], $h)->assertStatus(409)->assertJsonPath('error.code', 'invalid_state');
+    }
+
+    public function test_uris_for_each_currency(): void
+    {
+        $h = ['Authorization' => 'Bearer '.$this->token()];
+        $btc = $this->postJson(self::API.'/payments', ['amount_jpy' => 5000, 'currency' => 'BTC'], $h)->json();
+        $this->assertSame("bitcoin:bc1qtest?amount={$btc['crypto_amount']}", $btc['payment_uri']);
+        $sol = $this->postJson(self::API.'/payments', ['amount_jpy' => 2000, 'currency' => 'SOL'], $h)->json();
+        $this->assertSame("solana:SoLaddr?amount=0.1&reference={$sol['pay_to']['reference']}&label=MinaPay", $sol['payment_uri']);
+        $jpyc = $this->postJson(self::API.'/payments', ['amount_jpy' => 2000, 'currency' => 'JPYC'], $h)->json();
+        $this->assertStringStartsWith('ethereum:0xE7C3D8C9a439feDe00D2600032D5dB0Be71C3c29/transfer?address=0xabc&uint256=2000', $jpyc['payment_uri']);
+        $this->assertMatchesRegularExpression('/^2000\.\d{2}$/', $jpyc['crypto_amount']);
+    }
+
+    public function test_errors_are_json_with_a_code(): void
+    {
+        $h = ['Authorization' => 'Bearer '.$this->token()];
+        MerchantWallet::where('currency', 'ETH')->delete();
+        $this->postJson(self::API.'/payments', ['amount_jpy' => 1000, 'currency' => 'ETH'], $h)
+            ->assertStatus(422)->assertJsonPath('error.code', 'wallet_not_registered');
+        $this->getJson(self::API.'/payments/pay_nope', $h)->assertStatus(404)->assertJsonPath('error.code', 'not_found');
+        $this->getJson(self::API.'/config')->assertStatus(401)->assertJsonPath('error.code', 'unauthenticated');
+
+        $this->merchant->update(['status' => 'suspended']);
+        $this->getJson(self::API.'/config', $h)->assertStatus(403)->assertJsonPath('error.code', 'merchant_suspended');
+    }
+
+    public function test_terminals_only_see_their_own_payments(): void
+    {
+        $h = ['Authorization' => 'Bearer '.$this->token()];
+        $other = $this->pay(['amount_jpy' => 1000, 'currency' => 'BTC']);   // created without a terminal
+        $this->getJson(self::API."/payments/{$other->public_id}", $h)->assertStatus(404);
+        $this->assertSame(0, Payment::whereNotNull('terminal_id')->count());
+    }
+
+    public function test_heartbeat_and_logout(): void
+    {
+        $h = ['Authorization' => 'Bearer '.$this->token()];
+        $this->postJson(self::API.'/heartbeat', ['app_version' => '2.0.1', 'status' => ['printer' => 'ok']], $h)->assertOk();
+        $t = Terminal::first();
+        $this->assertSame(['2.0.1', ['printer' => 'ok']], [$t->app_version, $t->last_status]);
+        $this->postJson(self::API.'/logout', [], $h)->assertOk();
+        $this->getJson(self::API.'/config', $h)->assertStatus(401);
+    }
+}

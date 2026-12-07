@@ -1,8 +1,11 @@
 <?php
 
+use App\Models\Currency;
 use App\Models\LoginChallenge;
+use App\Models\Merchant;
 use App\Models\Payment;
 use App\Models\RateSnapshot;
+use App\Models\TerminalActivationKey;
 use App\Models\TrustedBrowser;
 use App\Services\Payments\PaymentMonitor;
 use App\Services\Rates\RateService;
@@ -69,7 +72,23 @@ Artisan::command('mp:chains-check', function () {
     $probe('SOL', fn () => is_int(Http::timeout($t)->post(config('chains.solana.url'), ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'getSlot'])->throw()->json('result')));
     if (config('chains.ethereum.url')) {
         $probe('ETH/JPYC', fn () => is_string(Http::timeout($t)->post(config('chains.ethereum.url'), ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'eth_blockNumber', 'params' => []])->throw()->json('result')));
+        // The QR code for JPYC assumes 18 token decimals: confirm it on chain (decimals()).
+        $contract = Currency::where('code', 'JPYC')->value('contract_address');
+        $dec = hexdec(substr((string) Http::timeout($t)->post(config('chains.ethereum.url'), ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'eth_call',
+            'params' => [['to' => $contract, 'data' => '0x313ce567'], 'latest']])->json('result'), 2));
+        $this->line('  JPYC decimals on chain: '.$dec.($dec === 18 ? ' (as expected)' : ' (UNEXPECTED: QR amounts would be wrong)'));
     } else {
         $this->line('  ETH/JPYC not monitored yet (ALCHEMY_API_KEY not set)');
     }
 })->purpose('Check that the chain data sources answer');
+
+// Activation key for a terminal (until the merchant portal screen exists). Shown once.
+Artisan::command('mp:terminal-key {merchant_code}', function (string $merchant_code) {
+    $merchant = Merchant::where('code', strtoupper($merchant_code))->first();
+    if (! $merchant) {
+        $this->error('Merchant not found.');
+
+        return 1;
+    }
+    $this->info(TerminalActivationKey::issue($merchant).'  (valid '.TerminalActivationKey::VALID_HOURS.' h, one use)');
+})->purpose('Issue a terminal activation key for a merchant');
