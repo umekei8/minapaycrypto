@@ -2,52 +2,26 @@
 
 namespace Tests\Feature\Payments;
 
-use App\Models\Merchant;
 use App\Models\MerchantWallet;
-use App\Models\Payment;
 use App\Models\RateSnapshot;
 use App\Models\Setting;
 use App\Services\Payments\PaymentException;
 use App\Services\Payments\PaymentService;
 use App\Services\Rates\RateService;
 use Brick\Math\BigDecimal;
-use Database\Seeders\MasterSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class PaymentCreationTest extends TestCase
 {
+    use PaymentFixtures;
     use RefreshDatabase;
-
-    private Merchant $merchant;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seed(MasterSeeder::class);
-        $this->merchant = Merchant::create([
-            'code' => 'M-0001', 'business_type' => 'corp', 'company' => '株式会社テスト', 'store_name' => 'テスト店',
-            'industry' => 'retail', 'usage' => 'terminal', 'representative' => '山田', 'email' => 'shop@example.com',
-            'phone' => '03-0000-0000', 'enabled_currencies' => ['BTC', 'ETH', 'SOL', 'XRP', 'JPYC'],
-        ]);
-        foreach (['BTC' => 'bc1qtest', 'ETH' => '0xabc', 'SOL' => 'SoLaddr', 'XRP' => 'rXRPaddr', 'JPYC' => '0xabc'] as $c => $a) {
-            MerchantWallet::create(['merchant_id' => $this->merchant->id, 'currency' => $c, 'address' => $a]);
-        }
-        $this->rate('BTC', '15000000');
-        $this->rate('ETH', '500000');
-        $this->rate('SOL', '20000');
-        $this->rate('XRP', '300');
-    }
-
-    private function rate(string $currency, string $rate, string $source = 'coingecko', int $ageSeconds = 0): void
-    {
-        RateSnapshot::create(['currency' => $currency, 'source' => $source, 'rate_jpy' => $rate, 'fetched_at' => now()->subSeconds($ageSeconds)]);
-    }
-
-    private function pay(array $input): Payment
-    {
-        return app(PaymentService::class)->create($this->merchant, $input, 'terminal');
+        $this->setUpMerchant();
     }
 
     public function test_rates_are_the_average_of_fresh_sources_and_jpyc_is_fixed(): void

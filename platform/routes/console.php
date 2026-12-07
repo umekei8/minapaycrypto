@@ -4,9 +4,11 @@ use App\Models\LoginChallenge;
 use App\Models\Payment;
 use App\Models\RateSnapshot;
 use App\Models\TrustedBrowser;
+use App\Services\Payments\PaymentMonitor;
 use App\Services\Rates\RateService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
@@ -42,3 +44,30 @@ Artisan::command('mp:rates-check', function (RateService $rates) {
         $this->line(sprintf('  %-5s %s', $c, $r ? implode(', ', $r['sources']) : 'NO RATE'));
     }
 })->purpose('Fetch rates once and list the sources that answered');
+
+// Chain monitor (slow path). While a customer or terminal waits, the status endpoint checks
+// the same payment every few seconds (fast path); this keeps going after they leave.
+Schedule::call(function (PaymentMonitor $monitor) {
+    Payment::whereIn('status', PaymentMonitor::MONITORED)->orderBy('last_checked_at')->limit(200)->get()
+        ->each(fn (Payment $p) => $monitor->check($p, 'cron', config('chains.cron_interval')));
+})->everyMinute()->name('payments-monitor')->withoutOverlapping();
+
+// Deploy check: can this server reach each chain data source? (no addresses or keys printed)
+Artisan::command('mp:chains-check', function () {
+    $t = config('chains.timeout');
+    $probe = function (string $name, callable $fn) {
+        try {
+            $this->line(sprintf('  %-8s %s', $name, $fn() ? 'ok' : 'unexpected answer'));
+        } catch (Throwable $e) {
+            $this->line(sprintf('  %-8s failed (%s)', $name, class_basename($e)));
+        }
+    };
+    $probe('BTC', fn () => is_numeric(Http::timeout($t)->get(rtrim(config('chains.bitcoin.base_url'), '/').'/blocks/tip/height')->throw()->body()));
+    $probe('XRP', fn () => Http::timeout($t)->post(config('chains.xrpl.urls')[0], ['method' => 'server_info', 'params' => [[]]])->throw()->json('result.status') === 'success');
+    $probe('SOL', fn () => is_int(Http::timeout($t)->post(config('chains.solana.url'), ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'getSlot'])->throw()->json('result')));
+    if (config('chains.ethereum.url')) {
+        $probe('ETH/JPYC', fn () => is_string(Http::timeout($t)->post(config('chains.ethereum.url'), ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'eth_blockNumber', 'params' => []])->throw()->json('result')));
+    } else {
+        $this->line('  ETH/JPYC not monitored yet (ALCHEMY_API_KEY not set)');
+    }
+})->purpose('Check that the chain data sources answer');

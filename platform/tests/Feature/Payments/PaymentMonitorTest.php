@@ -1,0 +1,248 @@
+<?php
+
+namespace Tests\Feature\Payments;
+
+use App\Models\Currency;
+use App\Models\Payment;
+use App\Services\Payments\PaymentMonitor;
+use Brick\Math\BigDecimal;
+use Brick\Math\BigInteger;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class PaymentMonitorTest extends TestCase
+{
+    use PaymentFixtures;
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->setUpMerchant();
+    }
+
+    private function check(Payment $p): Payment
+    {
+        return app(PaymentMonitor::class)->check($p->fresh(), 'test');
+    }
+
+    private function units(string $amount, int $decimals): string
+    {
+        return (string) BigDecimal::of($amount)->withPointMovedRight($decimals)->toScale(0);
+    }
+
+    /** mempool.space /address/{a}/txs entry paying $sats to the merchant (plus change elsewhere). */
+    private function btcTx(string $txid, int $sats, ?int $height = null, ?int $time = null): array
+    {
+        return [
+            'txid' => $txid,
+            'vin' => [['prevout' => ['scriptpubkey_address' => 'bc1qcustomer', 'value' => $sats + 50000]]],
+            'vout' => [['scriptpubkey_address' => 'bc1qtest', 'value' => $sats], ['scriptpubkey_address' => 'bc1qchange', 'value' => 40000]],
+            'status' => $height ? ['confirmed' => true, 'block_height' => $height, 'block_time' => $time ?? now()->timestamp] : ['confirmed' => false],
+        ];
+    }
+
+    /** What the fake chain APIs answer; tests change these between checks. */
+    private mixed $btcTxs = [];
+
+    private ?\Closure $alchemy = null;
+
+    private bool $faked = false;
+
+    private function fakeBtc(array|int $txs): void
+    {
+        $this->btcTxs = $txs;
+        $this->fakeAll();
+    }
+
+    private function fakeAll(): void
+    {
+        if ($this->faked) {
+            return;
+        }
+        $this->faked = true;
+        Http::fake([
+            'mempool.space/api/blocks/tip/height' => fn () => Http::response('900000'),
+            'mempool.space/api/address/*' => fn () => is_int($this->btcTxs) ? Http::response('', $this->btcTxs) : Http::response($this->btcTxs),
+            'eth-mainnet.g.alchemy.com/*' => fn ($req) => ($this->alchemy)($req),
+        ]);
+    }
+
+    public function test_btc_detected_then_confirmed(): void
+    {
+        $p = $this->pay(['amount_jpy' => 5000, 'currency' => 'BTC']);
+        $sats = (int) $this->units($p->crypto_amount, 8);
+
+        $this->fakeBtc([$this->btcTx('tx1', $sats)]);
+        $p = $this->check($p);
+        $this->assertSame(['detected', 0], [$p->status, $p->current_confirmations]);
+        $this->assertNotNull($p->detected_at);
+
+        $this->fakeBtc([$this->btcTx('tx1', $sats, 900000)]);
+        $p = $this->check($p);
+        $this->assertSame(['confirmed', 1], [$p->status, $p->current_confirmations]);
+        $this->assertSame(BigDecimal::of($p->crypto_amount)->toScale(8)->__toString(), (string) BigDecimal::of($p->received_amount)->toScale(8));
+        $this->assertSame(['requires_currency', 'awaiting_payment', 'detected', 'confirmed'], $p->statusLogs()->orderBy('id')->pluck('to')->all());
+        $this->assertSame('bc1qcustomer', $p->transactions()->first()->from_address);
+    }
+
+    public function test_underpaid_then_expired_and_overpaid(): void
+    {
+        $p = $this->pay(['amount_jpy' => 5000, 'currency' => 'BTC']);
+        $sats = (int) $this->units($p->crypto_amount, 8);
+        $this->fakeBtc([$this->btcTx('short', $sats - 1000, 900000)]);
+        $this->assertSame('underpaid', $this->check($p)->status);
+        $this->travel(16)->minutes();
+        $this->assertSame('expired', $this->check($p)->status);
+
+        $this->rate('BTC', '15000000');
+        $q = $this->pay(['amount_jpy' => 5000, 'currency' => 'BTC']);
+        $this->fakeBtc([$this->btcTx('more', (int) $this->units($q->crypto_amount, 8) + 5000, 900000)]);
+        $this->assertSame('overpaid', $this->check($q)->status);
+    }
+
+    public function test_awaiting_payment_expires_only_after_a_successful_check(): void
+    {
+        $p = $this->pay(['amount_jpy' => 5000, 'currency' => 'BTC']);
+        $this->travel(16)->minutes();
+        $this->fakeBtc(503);
+        $this->assertSame('awaiting_payment', $this->check($p)->status);   // source down: money may have arrived
+        $this->fakeBtc([]);
+        $this->assertSame('expired', $this->check($p)->status);
+    }
+
+    public function test_tail_matching_with_several_open_payments_on_one_address(): void
+    {
+        $a = $this->pay(['amount_jpy' => 5000, 'currency' => 'BTC']);
+        $b = $this->pay(['amount_jpy' => 5000, 'currency' => 'BTC']);
+        $bSats = (int) $this->units($b->crypto_amount, 8);
+        // One exact transfer for B, one odd amount nobody can be sure about.
+        $this->fakeBtc([$this->btcTx('forB', $bSats, 900000), $this->btcTx('odd', 12345, 900000)]);
+        $this->assertSame('awaiting_payment', $this->check($a)->status);
+        $this->assertSame('confirmed', $this->check($b)->status);
+        $this->assertSame(['forB'], $b->transactions()->pluck('tx_hash')->all());
+
+        // A transfer already counted for B is never counted again for another payment.
+        $c = $this->pay(['amount_jpy' => 5000, 'currency' => 'BTC']);
+        $c->forceFill(['crypto_amount' => $b->crypto_amount])->save();
+        $this->assertSame('awaiting_payment', $this->check($c)->status);
+    }
+
+    public function test_old_transfers_before_the_payment_are_ignored(): void
+    {
+        $p = $this->pay(['amount_jpy' => 5000, 'currency' => 'BTC']);
+        $this->fakeBtc([$this->btcTx('old', 777, 899000, now()->subHours(3)->timestamp)]);
+        $this->assertSame('awaiting_payment', $this->check($p)->status);
+    }
+
+    public function test_xrp_uses_delivered_amount_tag_and_result(): void
+    {
+        $p = $this->pay(['amount_jpy' => 3000, 'currency' => 'XRP']);   // 10 XRP + tail? no: XRP uses a tag
+        $drops = $this->units($p->crypto_amount, 6);
+        $entry = fn (string $hash, string $delivered, int $tag, string $result = 'tesSUCCESS', bool $validated = true) => [
+            'meta' => ['TransactionResult' => $result, 'delivered_amount' => $delivered],
+            'tx' => ['TransactionType' => 'Payment', 'Account' => 'rCustomer', 'Destination' => 'rXRPaddr', 'DestinationTag' => $tag,
+                'Amount' => $drops, 'hash' => $hash, 'ledger_index' => 90000000, 'date' => now()->timestamp - 946684800],
+            'validated' => $validated,
+        ];
+        Http::fake(['xrplcluster.com' => Http::response(['result' => ['status' => 'success', 'transactions' => [
+            $entry('wrongtag', $drops, $p->destination_tag + 1),
+            $entry('failed', $drops, $p->destination_tag, 'tecUNFUNDED_PAYMENT'),
+            $entry('partial', '1000000', $p->destination_tag),               // "Amount" says full, 1 XRP delivered
+        ]]])]);
+        $p = $this->check($p);
+        $this->assertSame('underpaid', $p->status);
+        $this->assertSame(['partial'], $p->transactions()->pluck('tx_hash')->all());
+        $this->assertTrue(BigDecimal::of($p->received_amount)->isEqualTo(1));
+    }
+
+    public function test_xrp_falls_back_to_the_next_server(): void
+    {
+        $p = $this->pay(['amount_jpy' => 3000, 'currency' => 'XRP']);
+        Http::fake([
+            'xrplcluster.com' => Http::response('', 502),
+            's1.ripple.com:51234' => Http::response(['result' => ['status' => 'success', 'transactions' => [[
+                'meta' => ['TransactionResult' => 'tesSUCCESS', 'delivered_amount' => $this->units($p->crypto_amount, 6)],
+                'tx_json' => ['TransactionType' => 'Payment', 'Account' => 'rC', 'Destination' => 'rXRPaddr', 'DestinationTag' => $p->destination_tag, 'ledger_index' => 1],
+                'hash' => 'v2hash', 'validated' => true,
+            ]]]]),
+        ]);
+        $this->assertSame('confirmed', $this->check($p)->status);
+    }
+
+    public function test_eth_and_jpyc_through_alchemy(): void
+    {
+        $p = $this->pay(['amount_jpy' => 5000, 'currency' => 'ETH']);
+        $this->assertSame('awaiting_payment', $this->check($p)->status);   // no API key: skipped, not expired
+
+        config(['chains.ethereum.url' => 'https://eth-mainnet.g.alchemy.com/v2/k']);
+        $wei = $this->units($p->crypto_amount, 18);
+        $this->fakeAll();
+        $this->alchemy = function ($req) use ($wei) {
+            return match ($req['method']) {
+                'alchemy_getAssetTransfers' => Http::response(['jsonrpc' => '2.0', 'id' => 1, 'result' => ['transfers' => [[
+                    'blockNum' => '0x1312d00', 'hash' => '0xethtx', 'from' => '0xcustomer', 'to' => '0xABC', 'value' => 0.1,
+                    'rawContract' => ['value' => '0x'.BigInteger::of($wei)->toBase(16), 'address' => null, 'decimal' => '0x12'],
+                    'metadata' => ['blockTimestamp' => now()->toIso8601ZuluString()],
+                ]]]]),
+                'eth_blockNumber' => Http::response(['jsonrpc' => '2.0', 'id' => 1, 'result' => '0x1312d00']),
+            };
+        };
+        $p = $this->check($p);
+        $this->assertSame(['confirmed', 1], [$p->status, $p->current_confirmations]);   // address case differs: still matched
+
+        Currency::where('code', 'JPYC')->update(['contract_address' => '0xjpyc']);
+        $j = $this->pay(['amount_jpy' => 2000, 'currency' => 'JPYC']);
+        $this->alchemy = function ($req) use ($j) {
+            $this->assertSame(['erc20'], $req['params'][0]['category'] ?? ['erc20']);
+
+            return $req['method'] === 'eth_blockNumber'
+                ? Http::response(['jsonrpc' => '2.0', 'id' => 1, 'result' => '0x10'])
+                : Http::response(['jsonrpc' => '2.0', 'id' => 1, 'result' => ['transfers' => [[
+                    'blockNum' => '0xa', 'hash' => '0xjpyctx', 'from' => '0xc', 'to' => '0xabc',
+                    'rawContract' => ['value' => '0x'.BigInteger::of($this->units($j->crypto_amount, 18))->toBase(16), 'decimal' => '0x12'],
+                ]]]]);
+        };
+        $j = $this->check($j);
+        $this->assertSame(['confirmed', 7], [$j->status, $j->current_confirmations]);
+    }
+
+    public function test_sol_reference_and_balance_change(): void
+    {
+        $p = $this->pay(['amount_jpy' => 2000, 'currency' => 'SOL']);   // 0.1 SOL
+        $lamports = (int) $this->units($p->crypto_amount, 9);
+        Http::fake(['api.mainnet-beta.solana.com' => function ($req) use ($p, $lamports) {
+            if ($req['method'] === 'getSignaturesForAddress') {
+                $this->assertSame($p->sol_reference, $req['params'][0]);
+
+                return Http::response(['jsonrpc' => '2.0', 'id' => 1, 'result' => [
+                    ['signature' => 'failedSig', 'slot' => 1, 'err' => ['InstructionError' => [0, 'x']], 'confirmationStatus' => 'finalized'],
+                    ['signature' => 'goodSig', 'slot' => 2, 'err' => null, 'confirmationStatus' => 'confirmed'],
+                ]]);
+            }
+
+            return Http::response(['jsonrpc' => '2.0', 'id' => 1, 'result' => [
+                'slot' => 2, 'blockTime' => now()->timestamp,
+                'meta' => ['err' => null, 'preBalances' => [5000000000, 0, 1], 'postBalances' => [5000000000 - $lamports - 5000, $lamports, 1]],
+                'transaction' => ['message' => ['accountKeys' => [
+                    ['pubkey' => 'Customer', 'signer' => true], ['pubkey' => 'SoLaddr', 'signer' => false], ['pubkey' => $p->sol_reference, 'signer' => false],
+                ]]],
+            ]]);
+        }]);
+        $p = $this->check($p);
+        $this->assertSame(['confirmed', 1, 'Customer'], [$p->status, $p->current_confirmations, $p->transactions()->first()->from_address]);
+    }
+
+    public function test_checks_are_throttled(): void
+    {
+        $p = $this->pay(['amount_jpy' => 5000, 'currency' => 'BTC']);
+        $this->fakeBtc([]);
+        app(PaymentMonitor::class)->check($p->fresh(), 'terminal', 5);
+        app(PaymentMonitor::class)->check($p->fresh(), 'terminal', 5);
+        Http::assertSentCount(1);
+        $this->travel(6)->seconds();
+        app(PaymentMonitor::class)->check($p->fresh(), 'terminal', 5);
+        Http::assertSentCount(2);
+    }
+}

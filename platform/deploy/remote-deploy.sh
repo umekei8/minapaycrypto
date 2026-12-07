@@ -174,6 +174,9 @@ fi
 say "Exchange-rate sources reachable from this server"
 "$PHP" "$BASE/current/artisan" mp:rates-check || echo "  (rate check failed; payments need at least one source)"
 
+say "Chain data sources reachable from this server"
+"$PHP" "$BASE/current/artisan" mp:chains-check || echo "  (chain check failed)"
+
 # ---- recent application errors: exception class and code location only ----
 # The Actions log is public, so messages (which can hold addresses or SQL values) are never printed.
 say "Recent errors (last 2 days; class and location only)"
