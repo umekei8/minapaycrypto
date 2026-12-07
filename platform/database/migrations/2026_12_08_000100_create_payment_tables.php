@@ -8,11 +8,20 @@ use Illuminate\Support\Facades\Schema;
  * Payments go straight from the customer to the merchant's own wallet (no custody).
  * Each open payment to the same address is told apart by a unique amount tail
  * (BTC / ETH / JPYC), a destination tag (XRP) or a reference key (SOL).
+ *
+ * NOT NULL times are DATETIME: on the production server (explicit_defaults_for_timestamp
+ * off) a NOT NULL TIMESTAMP needs a default and may get ON UPDATE CURRENT_TIMESTAMP.
  */
 return new class extends Migration
 {
     public function up(): void
     {
+        // The first production run stopped after these two tables (empty) were created.
+        if (! Schema::hasTable('payments')) {
+            Schema::dropIfExists('rate_snapshots');
+            Schema::dropIfExists('merchant_wallets');
+        }
+
         Schema::create('merchant_wallets', function (Blueprint $table) {
             $table->id();
             $table->foreignId('merchant_id')->constrained();
@@ -31,7 +40,7 @@ return new class extends Migration
             $table->string('currency', 10);
             $table->string('source', 24);                         // coingecko, bitflyer, coinmarketcap, fixed
             $table->decimal('rate_jpy', 30, 10);
-            $table->timestamp('fetched_at');
+            $table->dateTime('fetched_at');
             $table->index(['currency', 'fetched_at']);
         });
 
@@ -64,7 +73,7 @@ return new class extends Migration
             $table->string('refund_status', 24)->default('none');
             $table->timestamp('detected_at')->nullable();
             $table->timestamp('confirmed_at')->nullable();
-            $table->timestamp('expires_at');
+            $table->dateTime('expires_at');
             $table->timestamp('last_checked_at')->nullable();     // chain check throttle
             $table->string('description')->nullable();
             $table->string('order_id', 64)->nullable();
@@ -87,7 +96,7 @@ return new class extends Migration
             $table->string('from_address', 128)->nullable();
             $table->unsignedBigInteger('block_height')->nullable();
             $table->unsignedInteger('confirmations')->default(0);
-            $table->timestamp('detected_at');
+            $table->dateTime('detected_at');
             $table->string('status', 16)->default('pending');   // pending, confirmed, dropped
             $table->timestamps();
             $table->unique(['payment_id', 'tx_hash']);
@@ -99,7 +108,7 @@ return new class extends Migration
             $table->string('from', 24)->nullable();
             $table->string('to', 24);
             $table->string('source', 16);                         // chain, cron, api, terminal, admin, checkout
-            $table->timestamp('at');
+            $table->dateTime('at');
         });
     }
 

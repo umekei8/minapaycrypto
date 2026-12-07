@@ -35,6 +35,9 @@ jobs:
           coverage: none
       - run: composer install --no-interaction --prefer-dist --no-progress
       - run: cp .env.example .env && php artisan key:generate
+      # Same as the production server (Xserver): a NOT NULL timestamp column then needs an
+      # explicit default, and the first one silently gets ON UPDATE CURRENT_TIMESTAMP.
+      - run: mysql -h 127.0.0.1 -P 3306 -uroot -proot -e "SET GLOBAL explicit_defaults_for_timestamp=0"
       - name: Tests (MariaDB)
         env:
           DB_CONNECTION: mariadb

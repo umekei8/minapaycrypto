@@ -37,6 +37,9 @@ jobs:
         with: { php-version: '8.4', extensions: 'mbstring, pdo_mysql, intl', coverage: none }
       - run: composer install --no-interaction --prefer-dist --no-progress
       - run: cp .env.example .env && php artisan key:generate
+      # Same as the production server (Xserver): a NOT NULL timestamp column then needs an
+      # explicit default, and the first one silently gets ON UPDATE CURRENT_TIMESTAMP.
+      - run: mysql -h 127.0.0.1 -P 3306 -uroot -pr -e "SET GLOBAL explicit_defaults_for_timestamp=0"
       - run: php artisan test
         env: { DB_CONNECTION: mariadb, DB_HOST: 127.0.0.1, DB_PORT: 3306, DB_DATABASE: t, DB_USERNAME: t, DB_PASSWORD: t }
 
