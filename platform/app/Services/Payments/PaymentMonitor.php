@@ -94,7 +94,7 @@ class PaymentMonitor
         }
         if ($confirmations >= $payment->required_confirmations) {
             return $this->move($payment, $received->isGreaterThan($asked) ? 'overpaid' : 'confirmed', $source,
-                $attrs + ['confirmed_at' => now()]);
+                $attrs + ['confirmed_at' => now(), 'fee_crypto' => Payment::feeFor((string) $received, (string) $payment->fee_rate, $payment->amount_jpy, $payment->total_jpy)]);
         }
 
         return $this->move($payment, 'detected', $source, $attrs);

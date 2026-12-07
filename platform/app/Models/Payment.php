@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -24,11 +26,21 @@ class Payment extends Model
     protected $casts = [
         'fee_rate' => 'decimal:6', 'tax_rate' => 'decimal:4',
         'market_rate_jpy' => 'decimal:10', 'rate_jpy' => 'decimal:10',
-        'crypto_amount' => 'decimal:18', 'received_amount' => 'decimal:18',
+        'crypto_amount' => 'decimal:18', 'received_amount' => 'decimal:18', 'fee_crypto' => 'decimal:18',
         'rate_locked_until' => 'datetime', 'detected_at' => 'datetime', 'confirmed_at' => 'datetime',
         'expires_at' => 'datetime', 'last_checked_at' => 'datetime', 'late_check_until' => 'datetime',
         'metadata' => 'array', 'livemode' => 'boolean',
     ];
+
+    /**
+     * Platform fee in crypto, tax-exclusive: the received amount times the fee rate, on the
+     * part of the price that is the merchant's (a fee paid by the customer is not itself charged).
+     */
+    public static function feeFor(string $received, string $feeRate, int $amountJpy, int $totalJpy): string
+    {
+        return (string) BigDecimal::of($received ?: '0')->multipliedBy($feeRate)->multipliedBy($amountJpy)
+            ->dividedBy(max($totalJpy, 1), 18, RoundingMode::Down);
+    }
 
     public function getRouteKeyName(): string
     {

@@ -7,6 +7,7 @@ use App\Models\Payment;
 use App\Models\RateSnapshot;
 use App\Models\TerminalActivationKey;
 use App\Models\TrustedBrowser;
+use App\Services\Billing\FeeBilling;
 use App\Services\Payments\Alerts;
 use App\Services\Payments\PaymentMonitor;
 use App\Services\Rates\RateService;
@@ -67,6 +68,11 @@ Schedule::call(function (PaymentMonitor $monitor) {
 
 // Approval delay: detected for longer than the currency's alert time.
 Schedule::call(fn (Alerts $alerts) => $alerts->scanDelays())->everyFiveMinutes()->name('payments-delay-alerts')->withoutOverlapping();
+
+// Month-end rates for the platform-fee invoices: fetched at 23:59 on the last day of the
+// month as a draft; an operator confirms them in the admin portal, which issues the invoices.
+Schedule::call(fn (FeeBilling $billing) => $billing->prepare(now()->format('Y-m')))
+    ->lastDayOfMonth('23:59')->name('month-end-rates')->withoutOverlapping();
 
 // Deploy check: can this server reach each chain data source? (no addresses or keys printed)
 Artisan::command('mp:chains-check', function () {

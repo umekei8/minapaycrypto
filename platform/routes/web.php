@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AlertController;
+use App\Http\Controllers\Admin\FeeInvoiceController as AdminFeeInvoices;
 use App\Http\Controllers\Admin\MerchantController;
 use App\Http\Controllers\Admin\PaymentController as AdminPayments;
 use App\Http\Controllers\Admin\RefundController as AdminRefunds;
@@ -10,6 +11,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Merchant\FeeInvoiceController as MerchantFeeInvoices;
 use App\Http\Controllers\Merchant\PaymentController as MerchantPayments;
 use App\Http\Controllers\Merchant\RefundController as MerchantRefunds;
 use App\Http\Controllers\Merchant\TerminalController as MerchantTerminals;
@@ -66,6 +68,21 @@ foreach (Portal::cases() as $portal) {
                 Route::get('payments/{payment}', [AdminPayments::class, 'show'])->name('payments.show');
                 Route::get('refunds', [AdminRefunds::class, 'index'])->name('refunds.index');
                 Route::get('refunds/{refund}', [AdminRefunds::class, 'show'])->name('refunds.show');
+                Route::prefix('fee-invoices')->name('fee-invoices.')->controller(AdminFeeInvoices::class)->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::middleware('admin.role:super,admin')->group(function () {
+                        Route::get('issuer', 'editIssuer')->name('issuer');
+                        Route::put('issuer', 'updateIssuer')->name('issuer.update');
+                    });
+                    Route::middleware('admin.role:super,admin,accounting')->group(function () {
+                        Route::post('close', 'prepare')->name('prepare');
+                        Route::post('close/{close}/confirm', 'confirm')->name('confirm');
+                        Route::post('{invoice}/paid', 'markPaid')->name('paid');
+                        Route::post('{invoice}/unpaid', 'markUnpaid')->name('unpaid');
+                        Route::post('{invoice}/resend', 'resend')->name('resend');
+                    });
+                    Route::get('{invoice}', 'show')->name('show');
+                });
                 Route::get('alerts', [AlertController::class, 'index'])->name('alerts.index');
                 Route::post('alerts/{alert}/resolve', [AlertController::class, 'resolve'])->middleware('admin.role:super,admin')->whereNumber('alert')->name('alerts.resolve');
                 Route::get('terminals', [AdminTerminals::class, 'index'])->name('terminals.index');
@@ -88,6 +105,9 @@ foreach (Portal::cases() as $portal) {
                 Route::post('payments/{payment}/cancel', [MerchantPayments::class, 'cancel'])->name('payments.cancel');
                 Route::get('payments/{payment}/refunds/create', [MerchantRefunds::class, 'create'])->name('refunds.create');
                 Route::post('payments/{payment}/refunds', [MerchantRefunds::class, 'store'])->name('refunds.store');
+                Route::get('fee-invoices', [MerchantFeeInvoices::class, 'index'])->name('fee-invoices.index');
+                Route::get('fee-invoices/{invoice}', [MerchantFeeInvoices::class, 'show'])->name('fee-invoices.show');
+                Route::get('fee-invoices/{invoice}/csv', [MerchantFeeInvoices::class, 'csv'])->name('fee-invoices.csv');
                 Route::prefix('refunds')->name('refunds.')->controller(MerchantRefunds::class)->group(function () {
                     Route::get('/', 'index')->name('index');
                     Route::get('{refund}', 'show')->name('show');

@@ -64,6 +64,31 @@ class RateService
         ];
     }
 
+    /**
+     * The rates to confirm for a month: the average and each source's own value, from a fresh
+     * fetch (or the fixed rate). Currencies without a fresh rate are left out.
+     *
+     * @return array<string, array{rate: string, sources: array<string, string>}>
+     */
+    public function forClosing(array $currencies): array
+    {
+        $this->refresh();
+        $out = [];
+        foreach ($currencies as $c) {
+            $avg = $this->current($c);
+            if (! $avg) {
+                continue;
+            }
+            $sources = isset(config('rates.fixed')[$c]) ? ['fixed' => $avg['rate']] : RateSnapshot::where('currency', $c)
+                ->where('fetched_at', '>=', now()->subSeconds(config('rates.max_age_seconds')))
+                ->orderByDesc('fetched_at')->get()->unique('source')
+                ->mapWithKeys(fn ($r) => [$r->source => (string) BigDecimal::of($r->rate_jpy)->toScale(10)])->sortKeys()->all();
+            $out[$c] = ['rate' => $avg['rate'], 'sources' => $sources];
+        }
+
+        return $out;
+    }
+
     /** Like current(), but fetches once when nothing fresh is stored. */
     public function currentOrFetch(string $currency): ?array
     {
