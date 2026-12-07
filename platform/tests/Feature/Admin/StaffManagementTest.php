@@ -66,6 +66,23 @@ class StaffManagementTest extends TestCase
         $this->assertSame(1, AdminUser::count());
     }
 
+    public function test_password_is_set_even_if_the_security_notice_cannot_be_sent(): void
+    {
+        Notification::fake();
+        $this->artisan('mp:bootstrap-admin', ['email' => 'owner@example.com']);
+        $token = null;
+        Notification::assertSentTo(AdminUser::first(), InvitationNotification::class, function ($n) use (&$token) {
+            $token = $n->token;
+
+            return true;
+        });
+        // A broken sender address makes the real mailer throw (as it did in production).
+        config(['mail.default' => 'array', 'mail.from.address' => 'no-reply']);
+        $this->post('/admin/reset-password', ['invite' => 1, 'token' => $token, 'email' => 'owner@example.com', 'password' => 'brand-new-pass-1', 'password_confirmation' => 'brand-new-pass-1'])
+            ->assertRedirect('/admin/login');
+        $this->assertTrue(Hash::check('brand-new-pass-1', AdminUser::first()->password));
+    }
+
     public function test_invitation_link_expires_after_72_hours(): void
     {
         Notification::fake();

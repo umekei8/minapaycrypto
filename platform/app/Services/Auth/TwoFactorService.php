@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use PragmaRX\Google2FA\Google2FA;
+use Throwable;
 
 /**
  * Second login step: e-mail code (default), authenticator app (TOTP, optional)
@@ -196,8 +197,16 @@ class TwoFactorService
         return $plain;
     }
 
+    /**
+     * The change itself has already been saved; a notice that cannot be sent is
+     * logged and must not turn the user's (successful) change into an error page.
+     */
     public function notify(User $user, string $event): void
     {
-        Mail::to($user->email)->send(new SecurityNoticeMail($user->portal(), $user->name, $event, request()?->ip(), now()->format('Y-m-d H:i')));
+        try {
+            Mail::to($user->email)->send(new SecurityNoticeMail($user->portal(), $user->name, $event, request()?->ip(), now()->format('Y-m-d H:i')));
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 }
