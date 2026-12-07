@@ -2,10 +2,15 @@
 
 namespace App\Services\Rates;
 
+use App\Models\Currency;
+use App\Models\PaymentAlert;
 use App\Models\RateSnapshot;
+use App\Models\Setting;
+use App\Services\Payments\Alerts;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -49,10 +54,9 @@ class RateService
         if (isset(config('rates.fixed')[$currency])) {
             return ['rate' => (string) BigDecimal::of(config('rates.fixed')[$currency])->toScale(10), 'sources' => ['fixed'], 'as_of' => now()];
         }
-        $fresh = RateSnapshot::where('currency', $currency)
-            ->where('fetched_at', '>=', now()->subSeconds(config('rates.max_age_seconds')))
-            ->orderByDesc('fetched_at')->get()->unique('source');
-        if ($fresh->isEmpty()) {
+        $fresh = $this->fresh($currency);
+        // Sources that disagree too much mean one of them is wrong: no rate, so no payment at a bad price.
+        if ($fresh->isEmpty() || $this->spreadTooWide($fresh)) {
             return null;
         }
         $sum = $fresh->reduce(fn (BigDecimal $s, RateSnapshot $r) => $s->plus($r->rate_jpy), BigDecimal::zero());
@@ -62,6 +66,56 @@ class RateService
             'sources' => $fresh->pluck('source')->sort()->values()->all(),
             'as_of' => $fresh->min('fetched_at'),
         ];
+    }
+
+    /** The latest fresh snapshot of each source. */
+    public function fresh(string $currency): Collection
+    {
+        return RateSnapshot::where('currency', $currency)
+            ->where('fetched_at', '>=', now()->subSeconds(config('rates.max_age_seconds')))
+            ->orderByDesc('fetched_at')->get()->unique('source')->values();
+    }
+
+    /** (max - min) / min in percent, to 2 decimals; null with fewer than two sources. */
+    public static function spreadPercent(Collection $snapshots): ?string
+    {
+        if ($snapshots->count() < 2) {
+            return null;
+        }
+        $rates = $snapshots->map(fn ($r) => BigDecimal::of($r->rate_jpy));
+        $min = $rates->reduce(fn ($m, $r) => $m === null || $r->isLessThan($m) ? $r : $m);
+        $max = $rates->reduce(fn ($m, $r) => $m === null || $r->isGreaterThan($m) ? $r : $m);
+
+        return (string) $max->minus($min)->multipliedBy(100)->dividedBy($min, 2, RoundingMode::HalfUp);
+    }
+
+    public static function maxSpreadPercent(): string
+    {
+        return (string) Setting::get('rate_max_spread_percent', '2.0');
+    }
+
+    private function spreadTooWide(Collection $snapshots): bool
+    {
+        $spread = self::spreadPercent($snapshots);
+
+        return $spread !== null && BigDecimal::of($spread)->isGreaterThan(self::maxSpreadPercent());
+    }
+
+    /** After each fetch: raise an alert for a currency whose sources disagree, resolve it when they agree again. */
+    public function checkSpreads(Alerts $alerts): void
+    {
+        foreach (Currency::where('enabled', true)->pluck('code') as $c) {
+            if (isset(config('rates.fixed')[$c])) {
+                continue;
+            }
+            $fresh = $this->fresh($c);
+            if ($this->spreadTooWide($fresh)) {
+                $alerts->raise('rate_spread', null, "{$c} のレート取得元の差が ".self::spreadPercent($fresh).'% あり、上限 '.self::maxSpreadPercent().'% を超えたため、この通貨の決済を止めています', $c);
+            } else {
+                PaymentAlert::open()->where('type', 'rate_spread')->where('currency', $c)
+                    ->update(['status' => 'resolved', 'resolved_at' => now(), 'resolution' => '自動復旧']);
+            }
+        }
     }
 
     /**
@@ -79,9 +133,7 @@ class RateService
             if (! $avg) {
                 continue;
             }
-            $sources = isset(config('rates.fixed')[$c]) ? ['fixed' => $avg['rate']] : RateSnapshot::where('currency', $c)
-                ->where('fetched_at', '>=', now()->subSeconds(config('rates.max_age_seconds')))
-                ->orderByDesc('fetched_at')->get()->unique('source')
+            $sources = isset(config('rates.fixed')[$c]) ? ['fixed' => $avg['rate']] : $this->fresh($c)
                 ->mapWithKeys(fn ($r) => [$r->source => (string) BigDecimal::of($r->rate_jpy)->toScale(10)])->sortKeys()->all();
             $out[$c] = ['rate' => $avg['rate'], 'sources' => $sources];
         }

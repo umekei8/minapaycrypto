@@ -3,8 +3,10 @@
 use App\Http\Controllers\Admin\AlertController;
 use App\Http\Controllers\Admin\ChangeRequestController;
 use App\Http\Controllers\Admin\FeeInvoiceController as AdminFeeInvoices;
+use App\Http\Controllers\Admin\MasterController;
 use App\Http\Controllers\Admin\MerchantController;
 use App\Http\Controllers\Admin\PaymentController as AdminPayments;
+use App\Http\Controllers\Admin\RateController;
 use App\Http\Controllers\Admin\RefundController as AdminRefunds;
 use App\Http\Controllers\Admin\ReviewController;
 use App\Http\Controllers\Admin\StaffController;
@@ -136,6 +138,14 @@ foreach (Portal::cases() as $portal) {
                 });
                 Route::get('alerts', [AlertController::class, 'index'])->name('alerts.index');
                 Route::post('alerts/{alert}/resolve', [AlertController::class, 'resolve'])->middleware('admin.role:super,admin')->whereNumber('alert')->name('alerts.resolve');
+                Route::get('rates', [RateController::class, 'index'])->name('rates.index');
+                Route::post('rates/refresh', [RateController::class, 'refresh'])->middleware(['admin.role:super,admin,accounting', 'throttle:6,1'])->name('rates.refresh');
+                Route::put('rates', [RateController::class, 'update'])->middleware('admin.role:super,admin')->name('rates.update');
+                Route::get('masters', [MasterController::class, 'index'])->name('masters.index');
+                Route::middleware('admin.role:super,admin')->group(function () {
+                    Route::post('masters/{kind}', [MasterController::class, 'store'])->whereIn('kind', ['fee', 'tax', 'price'])->name('masters.store');
+                    Route::delete('masters/{kind}/{id}', [MasterController::class, 'destroy'])->whereIn('kind', ['fee', 'tax', 'price'])->whereNumber('id')->name('masters.destroy');
+                });
                 Route::get('terminals', [AdminTerminals::class, 'index'])->name('terminals.index');
                 Route::get('terminals/{terminal}', [AdminTerminals::class, 'show'])->name('terminals.show');
                 Route::post('terminals/{terminal}/stop', [AdminTerminals::class, 'stop'])->name('terminals.stop');

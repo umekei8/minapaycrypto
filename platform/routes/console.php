@@ -27,8 +27,9 @@ Schedule::call(function () {
 })->daily()->name('auth-housekeeping')->withoutOverlapping();
 
 // Exchange rates from the public sources (config/rates.php); old snapshots are pruned daily.
-Artisan::command('mp:rates', function (RateService $rates) {
+Artisan::command('mp:rates', function (RateService $rates, Alerts $alerts) {
     $this->info($rates->refresh().' rates stored.');
+    $rates->checkSpreads($alerts);
 })->purpose('Fetch exchange rates now');
 Schedule::command('mp:rates')->everyMinute()->name('rates')->withoutOverlapping();
 Schedule::call(fn () => RateSnapshot::where('fetched_at', '<', now()->subDays(7))->delete())

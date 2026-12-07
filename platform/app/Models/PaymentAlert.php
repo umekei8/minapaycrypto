@@ -14,6 +14,7 @@ class PaymentAlert extends Model
         'overpaid' => ['過剰入金', 'w', true],
         'late_payment' => ['期限後入金', 'r', true],
         'monitor_error' => ['監視エラー', 'i', false],
+        'rate_spread' => ['レート乖離', 'r', false],
     ];
 
     protected $guarded = [];
