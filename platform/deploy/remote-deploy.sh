@@ -44,6 +44,15 @@ ln -sfn "$SHARED/storage" "$RELEASE/storage"
 mkdir -p "$RELEASE/bootstrap/cache"
 
 cd "$RELEASE"
+say "Database connection"
+if ! "$PHP" -r 'require "vendor/autoload.php"; $a=require "bootstrap/app.php"; $a->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); DB::connection()->getPdo();' 2>/dev/null; then
+  echo "ERROR: cannot log in to the database. Check PROD_DB_USERNAME / PROD_DB_PASSWORD in GitHub Secrets"
+  echo "       against the MySQL user list in the Xserver panel, and that the user has access to the database."
+  echo "       Nothing was switched; the current site keeps running."
+  exit 1
+fi
+echo "ok"
+
 say "Migrate"
 "$PHP" artisan migrate --force
 "$PHP" artisan db:seed --class=MasterSeeder --force   # re-runnable; never overwrites admin edits made with a new effective date
