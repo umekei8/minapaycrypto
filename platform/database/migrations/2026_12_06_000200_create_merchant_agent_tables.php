@@ -20,7 +20,7 @@ return new class extends Migration
             $table->string('phone', 32);
             $table->string('postal_code', 8)->nullable();
             $table->string('address')->nullable();
-            $table->json('bank_account')->nullable();          // for reward payouts
+            $table->text('bank_account')->nullable();          // for reward payouts; encrypted JSON (not a json column: MariaDB checks json_valid)
             $table->string('status', 16)->default('active');   // active, suspended
             $table->timestamps();
         });
@@ -40,7 +40,7 @@ return new class extends Migration
             $table->string('postal_code', 8)->nullable();
             $table->string('address')->nullable();
             $table->string('website')->nullable();
-            $table->json('bank_account')->nullable();          // for cashback payouts
+            $table->text('bank_account')->nullable();          // for cashback payouts; encrypted JSON (see agents.bank_account)
             $table->string('payment_mode', 16)->default('normal'); // speed, normal, security
             $table->string('fee_payer', 16)->default('merchant');  // merchant, customer
             $table->json('enabled_currencies');
