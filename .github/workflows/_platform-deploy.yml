@@ -116,6 +116,10 @@ jobs:
           echo "DB name length ${#DB_DATABASE}, user length ${#DB_USERNAME}, password length ${#DB_PASSWORD}"
           if [ -n "$MAIL_USERNAME" ] && ! [[ "$MAIL_USERNAME" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]]; then
             echo "::warning::MAIL_USERNAME is not a full e-mail address (e.g. no-reply@minapay-crypto.com): e-mails cannot be sent."
+            # Shape only, never the value: length, ASCII "@" count, non-ASCII (e.g. full-width) characters.
+            at="${MAIL_USERNAME//[^@]/}"
+            na=$(printf '%s' "$MAIL_USERNAME" | LC_ALL=C grep -c '[^ -~]' || true)
+            echo "MAIL_USERNAME: length ${#MAIL_USERNAME}, ASCII @ count ${#at}, contains non-ASCII characters: $([ "$na" -gt 0 ] && echo yes || echo no)"
           fi
           case "$DB_USERNAME" in mpcrypto_*) ;; *) echo "::warning::DB user name does not start with the server account prefix (mpcrypto_)." ;; esac
           if [ -n "$MAIL_USERNAME" ]; then
