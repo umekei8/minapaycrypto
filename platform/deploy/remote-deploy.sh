@@ -67,11 +67,11 @@ fi
 say "Web folders on this account"
 for top in "$HOME"/*/public_html; do
   [ -d "$top" ] || continue
-  echo "$top  $(cd "$top" && ls -d index.* .htaccess 2>/dev/null | tr '\n' ' ')"
+  echo "$top  $(cd "$top" && { ls -d index.* .htaccess 2>/dev/null || true; } | tr '\n' ' ')"
   for d in "$top"/*/; do
     [ -e "$d" ] || continue
     entry="${d%/}"; kind=dir; [ -L "$entry" ] && kind="link -> $(readlink "$entry")"
-    idx=$(cd "$entry" 2>/dev/null && ls -d index.* .htaccess 2>/dev/null | tr '\n' ' ')
+    idx=$(cd "$entry" 2>/dev/null && { ls -d index.* .htaccess 2>/dev/null || true; } | tr '\n' ' ')
     echo "  $(basename "$entry")/  [$kind] ${idx}"
   done
 done
