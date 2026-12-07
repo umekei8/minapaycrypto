@@ -134,6 +134,19 @@ fi
 # ---- keep the 5 latest releases ----
 ls -1dt "$BASE"/releases/*/ | tail -n +6 | xargs -r rm -rf
 
+# ---- recent application errors: exception class and code location only ----
+# The Actions log is public, so messages (which can hold addresses or SQL values) are never printed.
+say "Recent errors (last 2 days; class and location only)"
+for f in $(ls -1t "$SHARED/storage/logs"/laravel-*.log 2>/dev/null | head -2); do
+  { grep -a '\.ERROR: ' "$f" || true; } | while IFS= read -r line; do
+    t="${line:1:19}"
+    cls=$(printf '%s' "$line" | { grep -ao 'object\] ([A-Za-z0-9_\\]*' || true; } | head -1 | sed 's/.*(//; s/\\\\/\\/g')
+    loc=$(printf '%s' "$line" | { grep -ao ' at /[^ ]*:[0-9]*)' || true; } | head -1 | sed 's#.*/releases/[^/]*/##; s/)$//')
+    echo "  $t ${cls:-?} ${loc:-}"
+  done | tail -10
+done
+echo "(end)"
+
 say "Cron (set once in the Xserver panel, every minute):"
 echo "$PHP $BASE/current/artisan schedule:run >> /dev/null 2>&1"
 say "Done: $APP_URL"
