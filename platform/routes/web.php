@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AlertController;
+use App\Http\Controllers\Admin\ChangeRequestController;
 use App\Http\Controllers\Admin\FeeInvoiceController as AdminFeeInvoices;
 use App\Http\Controllers\Admin\MerchantController;
 use App\Http\Controllers\Admin\PaymentController as AdminPayments;
@@ -15,7 +16,9 @@ use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Merchant\FeeInvoiceController as MerchantFeeInvoices;
 use App\Http\Controllers\Merchant\PaymentController as MerchantPayments;
+use App\Http\Controllers\Merchant\ProfileController;
 use App\Http\Controllers\Merchant\RefundController as MerchantRefunds;
+use App\Http\Controllers\Merchant\SettingsController;
 use App\Http\Controllers\Merchant\TerminalController as MerchantTerminals;
 use App\Http\Controllers\Merchant\WalletController;
 use App\Http\Controllers\Public\MerchantApplicationController;
@@ -80,6 +83,15 @@ foreach (Portal::cases() as $portal) {
                         Route::post('{merchant}/resume', 'resume')->name('resume');
                     });
                     Route::get('{merchant}', 'show')->name('show');
+                });
+                Route::prefix('reviews/changes')->name('reviews.changes.')->controller(ChangeRequestController::class)->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::get('{change}', 'show')->whereNumber('change')->name('show');
+                    Route::get('{change}/document', 'document')->whereNumber('change')->name('document');
+                    Route::middleware('admin.role:super,admin,reviewer')->group(function () {
+                        Route::post('{change}/approve', 'approve')->whereNumber('change')->name('approve');
+                        Route::post('{change}/reject', 'reject')->whereNumber('change')->name('reject');
+                    });
                 });
                 Route::prefix('reviews')->name('reviews.')->controller(ReviewController::class)->group(function () {
                     Route::get('/', 'index')->name('index');
@@ -154,6 +166,12 @@ foreach (Portal::cases() as $portal) {
                     Route::put('{refund}', 'update')->name('update');
                     Route::post('{refund}/cancel', 'cancel')->name('cancel');
                 });
+                Route::get('profile', [ProfileController::class, 'show'])->name('profile');
+                Route::get('profile/change', [ProfileController::class, 'create'])->name('profile.change');
+                Route::post('profile/change', [ProfileController::class, 'store'])->middleware('throttle:10,1')->name('profile.change.store');
+                Route::post('profile/change/{change}/cancel', [ProfileController::class, 'cancel'])->whereNumber('change')->name('profile.change.cancel');
+                Route::get('settings', [SettingsController::class, 'edit'])->name('settings');
+                Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');
                 Route::get('terminals', [MerchantTerminals::class, 'index'])->name('terminals.index');
                 Route::post('terminals/key', [MerchantTerminals::class, 'issueKey'])->middleware('throttle:10,1')->name('terminals.key');
                 Route::get('terminals/{terminal}', [MerchantTerminals::class, 'show'])->whereNumber('terminal')->name('terminals.show');

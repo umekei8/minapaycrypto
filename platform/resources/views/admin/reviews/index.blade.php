@@ -3,7 +3,8 @@
     use App\Models\Merchant as M;
     $portal = \App\Support\Portal::Admin;
 @endphp
-<x-app :portal="$portal" title="加盟店審査">
+<x-app :portal="$portal" title="加盟店審査・変更申請">
+  @include('admin.reviews._tabs', ['tab' => 'new'])
   <div class="stat">
     <a href="{{ route('admin.reviews.index') }}" @class(['on' => ! $status])><b>{{ $counts->sum() }}</b><span>すべて</span></a>
     @foreach (A::STATUS as $k => [$l])

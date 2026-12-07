@@ -8,7 +8,7 @@
         'application.documents_ok' => '書類確認 完了 → ステップ2へ', 'application.documents_returned' => '書類の再提出を依頼（メール）', 'application.resubmitted' => '申込者が書類を再提出',
         'application.screening_saved' => '審査結果を保存', 'application.screened' => '審査 完了 → ステップ3へ', 'application.approved' => '加盟店コード発行・アカウント通知', 'application.rejected' => '却下（メール）'];
 @endphp
-<x-app :portal="$portal" :title="'加盟店審査：'.$a->store_name" :crumbs="[['加盟店審査', route('admin.reviews.index')]]">
+<x-app :portal="$portal" :title="'加盟店審査：'.$a->store_name" :crumbs="[['加盟店審査・変更申請', route('admin.reviews.index')]]">
   <div class="row" style="margin-bottom:10px;align-items:center;flex-wrap:wrap">
     {!! $a->badge() !!}<span class="hint">{{ $a->public_id }} ／ 申込 {{ $a->submitted_at?->format('Y-m-d H:i') }} ／ 担当 {{ $admins[$a->assignee_id] ?? '未割当' }}</span>
     <span class="sp" style="flex:1"></span>

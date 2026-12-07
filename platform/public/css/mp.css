@@ -341,3 +341,6 @@ pre{white-space:pre-wrap;word-break:break-all}
 
 /* Printing an invoice: only the paper. */
 @media print{body *{visibility:hidden}.paper,.paper *{visibility:visible}.paper{position:absolute;left:0;top:0;box-shadow:none;border:0;padding:0;max-width:none}}
+.tabs a{flex:none;padding:8px 12px;border-bottom:3px solid transparent;color:var(--mute);text-decoration:none}
+.tabs a.on{border-color:var(--red);color:var(--ink);font-weight:600}
+.tabs a.on .cnt{background:var(--red);color:#fff}

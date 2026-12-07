@@ -1,0 +1,114 @@
+<?php
+
+namespace App\Http\Controllers\Merchant;
+
+use App\Http\Controllers\Controller;
+use App\Http\Controllers\Public\MerchantApplicationController;
+use App\Models\AuditLog;
+use App\Models\MerchantChangeRequest as Change;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\View\View;
+
+/**
+ * 加盟店情報: the registered details (read-only) and change requests. Changes are applied
+ * only after an operator approves them; payments keep working meanwhile. One open request at a time.
+ */
+class ProfileController extends Controller
+{
+    public function show(Request $request): View
+    {
+        $merchant = $request->user('merchant')->merchant;
+
+        return view('merchant.profile.show', [
+            'm' => $merchant->load('agent'),
+            'pending' => Change::where('merchant_id', $merchant->id)->where('status', 'pending')->first(),
+            'history' => Change::where('merchant_id', $merchant->id)->orderByDesc('id')->limit(30)->get(),
+            'isOwner' => $request->user('merchant')->role === 'owner',
+        ]);
+    }
+
+    public function create(Request $request): View|RedirectResponse
+    {
+        $this->ownerOnly($request);
+        $merchant = $request->user('merchant')->merchant;
+        if ($this->hasPending($merchant->id)) {
+            return redirect()->route('merchant.profile')->withErrors(['change' => '申請中の変更があります。運営の確認が終わるか、申請を取り消してから申請してください。']);
+        }
+
+        return view('merchant.profile.form', ['m' => $merchant]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $this->ownerOnly($request);
+        $user = $request->user('merchant');
+        $merchant = $user->merchant;
+        abort_if($this->hasPending($merchant->id), 409);
+        $data = $request->validate([
+            'store_name' => ['required', 'string', 'max:255'],
+            'phone' => ['required', 'string', 'max:32', 'regex:/^[0-9+\-() ]{8,}$/'],
+            'postal_code' => ['nullable', 'regex:/^\d{3}-?\d{4}$/'],
+            'address' => ['required', 'string', 'max:255'],
+            'website' => ['nullable', 'url:http,https', 'max:255'],
+            'email' => ['required', 'email', 'max:255'],
+            'company' => ['required', 'string', 'max:255'],
+            'representative' => ['required', 'string', 'max:100'],
+            'reason' => ['nullable', 'string', 'max:500'],
+            'document' => ['nullable', ...MerchantApplicationController::FILE_RULE],
+        ], ['phone.regex' => '電話番号は数字とハイフンで入力してください。', 'postal_code.regex' => '郵便番号は 123-4567 の形式で入力してください。'],
+            Change::FIELDS + ['reason' => '変更の理由', 'document' => '確認書類']);
+        $data['email'] = mb_strtolower(trim($data['email']));
+        $data['postal_code'] = isset($data['postal_code']) ? preg_replace('/^(\d{3})-?(\d{4})$/', '$1-$2', $data['postal_code']) : null;
+
+        $changes = [];
+        foreach (array_keys(Change::FIELDS) as $f) {
+            $new = blank($data[$f] ?? null) ? null : trim((string) $data[$f]);
+            if ($new !== $merchant->{$f}) {
+                $changes[$f] = [$merchant->{$f}, $new];
+            }
+        }
+        if (! $changes) {
+            return back()->withInput()->withErrors(['change' => '変更された項目がありません。']);
+        }
+        if (array_intersect(array_keys($changes), Change::NEEDS_DOCUMENT) && ! $request->hasFile('document')) {
+            return back()->withInput()->withErrors(['document' => '会社名・屋号または代表者を変更するときは、確認書類（登記事項証明書・本人確認書類など）を添付してください。']);
+        }
+        $file = $request->file('document');
+        $change = Change::create([
+            'merchant_id' => $merchant->id, 'requested_by' => $user->id, 'fields' => $changes, 'reason' => $data['reason'] ?? null,
+            'document_path' => $file?->store("change-requests/{$merchant->code}", 'local'),
+            'document_name' => $file ? mb_substr($file->getClientOriginalName(), 0, 200) : null,
+            'document_mime' => $file ? ($file->getMimeType() ?? 'application/octet-stream') : null,
+        ]);
+        AuditLog::record('merchant.change_requested', $user, $merchant, null, ['request' => $change->id, 'fields' => array_keys($changes)]);
+
+        return redirect()->route('merchant.profile')->with('status', '変更を申請しました。運営の確認後に反映し、メールでお知らせします。');
+    }
+
+    public function cancel(Request $request, Change $change): RedirectResponse
+    {
+        $this->ownerOnly($request);
+        $user = $request->user('merchant');
+        abort_unless((int) $change->merchant_id === (int) $user->merchant_id, 404);
+        abort_unless($change->status === 'pending', 409);
+        $change->update(['status' => 'canceled', 'decided_at' => now()]);
+        if ($change->document_path) {
+            Storage::disk('local')->delete($change->document_path);
+        }
+        AuditLog::record('merchant.change_canceled', $user, $change->merchant, null, ['request' => $change->id]);
+
+        return redirect()->route('merchant.profile')->with('status', '変更申請を取り消しました。');
+    }
+
+    private function hasPending(int $merchantId): bool
+    {
+        return Change::where('merchant_id', $merchantId)->where('status', 'pending')->exists();
+    }
+
+    private function ownerOnly(Request $request): void
+    {
+        abort_unless($request->user('merchant')->role === 'owner', 403, '加盟店情報の変更申請は、オーナー権限のユーザーだけが行えます。');
+    }
+}
