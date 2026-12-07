@@ -3,21 +3,36 @@
 namespace App\Mail;
 
 use App\Support\Portal;
-use Illuminate\Mail\Mailable;
-use Illuminate\Mail\Mailables\Content;
-use Illuminate\Mail\Mailables\Envelope;
 
-class LoginCodeMail extends Mailable
+class LoginCodeMail extends SystemMail
 {
     public function __construct(public Portal $portal, public string $name, public string $code, public int $minutes) {}
 
-    public function envelope(): Envelope
+    protected function subjectLine(): string
     {
-        return new Envelope(subject: '【みなペイ Crypto】ログイン確認コード '.$this->code);
+        return '【みなペイ Crypto】ログイン確認コード '.$this->code;
     }
 
-    public function content(): Content
+    protected function greeting(): string
     {
-        return new Content(text: 'mail.login-code');
+        return $this->name.' 様';
+    }
+
+    protected function intro(): array
+    {
+        return [$this->portal->label().'へのログイン確認コードです。'];
+    }
+
+    protected function code(): ?string
+    {
+        return $this->code;
+    }
+
+    protected function outro(): array
+    {
+        return [
+            '有効期限は'.$this->minutes.'分です。このコードを他の人に伝えないでください。みなペイ Crypto の担当者がコードをお尋ねすることはありません。',
+            'ログインした覚えがない場合は、パスワードが第三者に知られている可能性があります。すぐにパスワードを変更してください。',
+        ];
     }
 }

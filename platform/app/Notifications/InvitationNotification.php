@@ -2,8 +2,8 @@
 
 namespace App\Notifications;
 
+use App\Mail\PasswordLinkMail;
 use App\Support\Portal;
-use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 /** "Set your password" mail for a newly created account. */
@@ -16,17 +16,10 @@ class InvitationNotification extends Notification
         return ['mail'];
     }
 
-    public function toMail(object $notifiable): MailMessage
+    public function toMail(object $notifiable): PasswordLinkMail
     {
         $url = $this->portal->route('password.reset', ['token' => $this->token, 'email' => $notifiable->email, 'invite' => 1]);
 
-        return (new MailMessage)
-            ->subject('【みなペイ Crypto】'.$this->portal->label().'のアカウントを作成しました')
-            ->greeting($notifiable->name.' 様')
-            ->line($this->portal->label().'のアカウントを作成しました。下のボタンからパスワードを設定してください。')
-            ->action('パスワードを設定する', $url)
-            ->line('このリンクの有効期限は72時間です。期限が過ぎた場合は、管理者に再送を依頼してください。')
-            ->line('ログイン時は、パスワードのあとにメールで届く確認コードを入力します。')
-            ->salutation('みなペイ Crypto');
+        return (new PasswordLinkMail($this->portal, $notifiable->name, $url, true, intdiv((int) config('auth.passwords.'.$this->portal->passwordBroker(true).'.expire'), 60)))->to($notifiable->email);
     }
 }
