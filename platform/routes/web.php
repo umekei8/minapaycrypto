@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\AgentReviewController;
 use App\Http\Controllers\Admin\AgentRewardController;
 use App\Http\Controllers\Admin\AgentSettlementController;
 use App\Http\Controllers\Admin\AlertController;
+use App\Http\Controllers\Admin\BankImportController;
 use App\Http\Controllers\Admin\CashbackController as AdminCashback;
 use App\Http\Controllers\Admin\ChangeRequestController;
 use App\Http\Controllers\Admin\FeeInvoiceController as AdminFeeInvoices;
@@ -200,6 +201,13 @@ foreach (Portal::cases() as $portal) {
                     Route::get('{settlement}', 'show')->name('show');
                     Route::post('{settlement}/paid', 'paid')->name('paid');
                     Route::post('{settlement}/resend', 'resend')->middleware('throttle:10,1,settlement-resend')->name('resend');
+                });
+                Route::middleware('admin.role:super,admin,accounting')->prefix('bank-imports')->name('bank-imports.')->controller(BankImportController::class)->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::post('/', 'store')->middleware('throttle:20,1,bank-import')->name('store');
+                    Route::post('deposits/{deposit}/link', 'link')->name('link');
+                    Route::post('deposits/{deposit}/ignore', 'ignore')->name('ignore');
+                    Route::post('deposits/{deposit}/restore', 'restore')->name('restore');
                 });
                 Route::get('map', [MapController::class, 'index'])->name('map');
                 Route::get('map/csv', [MapController::class, 'csv'])->middleware('throttle:20,1')->name('map.csv');

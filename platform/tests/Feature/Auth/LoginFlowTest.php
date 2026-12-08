@@ -214,15 +214,15 @@ class LoginFlowTest extends TestCase
         $this->post('/agent/forgot-password', ['email' => 'nobody@example.com'])->assertSessionHas('status');
     }
 
-    public function test_menu_shows_unbuilt_screens_as_coming_soon(): void
+    public function test_menus_have_no_unbuilt_screens(): void
     {
         $rank = AgentRank::first();
         $agent = Agent::create(['code' => 'A-001', 'agent_rank_id' => $rank->id, 'business_type' => 'corp', 'company' => 'サンプルリンク', 'representative' => 'R', 'email' => 'a@example.com', 'phone' => '0']);
         $user = AgentUser::create(['agent_id' => $agent->id, 'name' => 'Partner', 'email' => 'partner@example.com', 'password' => self::PW]);
         $this->actingAs($user, 'agent')->get('/agent')->assertOk()->assertSee('セキュリティ')->assertSee('代理店紹介')->assertDontSee('準備中');
-        // Admin still has screens waiting for external input (Live MAP, 入金消込).
+        // Every admin screen is built too.
         $admin = AdminUser::create(['name' => 'a', 'email' => 'adm@example.com', 'password' => self::PW, 'role' => 'super']);
-        $this->actingAs($admin, 'admin')->get('/admin')->assertOk()->assertSee('準備中');
+        $this->actingAs($admin, 'admin')->get('/admin')->assertOk()->assertSee('入金消込')->assertDontSee('準備中');
     }
 
     public function test_suspended_merchant_cannot_log_in_and_is_logged_out(): void

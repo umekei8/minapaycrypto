@@ -7,6 +7,7 @@ use App\Models\AdminUser;
 use App\Models\AuditLog;
 use App\Models\Terminal;
 use App\Models\TerminalOrder;
+use App\Services\Banking\Receivables;
 use App\Services\Terminals\TerminalOrders;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -52,10 +53,7 @@ class TerminalOrderController extends Controller
     {
         $data = $request->validate(['paid_on' => ['required', 'date', 'before_or_equal:today'], 'note' => ['nullable', 'string', 'max:255']],
             [], ['paid_on' => '入金日', 'note' => 'メモ']);
-        abort_unless($order->status === 'unpaid', 409);
-        $order->update(['status' => 'paid', 'paid_on' => $data['paid_on'], 'payment_note' => $data['note'] ?? null]);
-        AuditLog::record('terminal_order.paid', $request->user('admin'), $order, ['status' => 'unpaid'], ['status' => 'paid', 'paid_on' => $data['paid_on']], $data['note'] ?? null);
-        $this->orders->mail($order, 'paid');
+        abort_unless(app(Receivables::class)->pay('order', $order, $data['paid_on'], $data['note'] ?? null, $request->user('admin')), 409);
 
         return back()->with('status', '入金確認済にし、代理店にメールで知らせました。');
     }

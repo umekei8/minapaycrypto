@@ -1,0 +1,68 @@
+@php
+    use App\Models\BankDeposit as BD;
+    use App\Services\Banking\Receivables as RV;
+    use App\Support\PaymentView as PV;
+    $opt = fn ($r) => RV::TYPES[$r['type']].' '.$r['number'].'　'.$r['code'].' '.$r['name'].'　'.PV::yen($r['amount']).($r['due_on'] ? '（期限 '.$r['due_on'].'）' : '');
+@endphp
+<x-app :portal="$portal" title="入金消込（全銀協フォーマット）">
+  <div class="sec">
+    <form class="card form" method="post" action="{{ route('admin.bank-imports.store') }}" enctype="multipart/form-data">@csrf<h3>入出金明細ファイルを取り込む</h3>
+      <div class="f"><label for="f-file">入出金取引明細ファイル（全銀協形式・200バイト固定長） <span class="req">*</span></label><input id="f-file" type="file" name="file" required>
+        @error('file')<div class="err">{{ $message }}</div>@enderror
+        <div class="hint">インターネットバンキングからダウンロードした「入出金取引明細（全銀協フォーマット）」をそのまま選びます。入金の行だけを取り込み、ファイル自体は保存しません。期間が重なるファイルを取り込んでも、同じ入金は二重に取り込みません。</div></div>
+      <div class="row"><button class="btn p" type="submit">読み込んで照合</button></div>
+    </form>
+    <div class="card"><h3>照合のしかた</h3><ul class="hint" style="margin:0;padding-left:18px;line-height:1.8">
+      <li>振込名義の<b>先頭の番号</b>（加盟店コード・注文番号・請求番号・代理店コード。ハイフンなし）と<b>金額</b>が1件だけ一致したものを自動で入金済にします（入金日＝勘定日）。</li>
+      <li>金額の違い（振込手数料の差し引きなど）・番号なし・候補が複数のものは「要確認」になります。内容を確かめて紐付けてください。</li>
+      <li>照合の対象：利用料の請求書・端末注文・代理店加盟金・代理店精算書（月額費用が報酬を上回る月）。</li>
+      <li>紐付けると、各書類の「入金を記録」と同じ処理をします（端末注文は代理店へメール、加盟金は代理店の利用開始など）。</li>
+    </ul></div>
+  </div>
+
+  <div class="stat" style="margin-top:16px">
+    <a href="{{ route('admin.bank-imports.index') }}" @class(['on' => ! $status])><b>{{ ($counts['review'] ?? 0) + ($counts['unmatched'] ?? 0) }}</b><span>対応が必要</span></a>
+    @foreach (BD::STATUS as $k => [$l])<a href="{{ route('admin.bank-imports.index', ['status' => $k]) }}" @class(['on' => $status === $k])><b>{{ $counts[$k] ?? 0 }}</b><span>{{ $l }}</span></a>@endforeach
+  </div>
+  @error('target')<div class="alert err">{{ $message }}</div>@enderror
+  @error('reason')<div class="alert err">{{ $message }}</div>@enderror
+  <div class="card"><div class="tw"><table><thead><tr><th>勘定日</th><th>振込名義</th><th class="n">金額</th><th>状態</th><th>紐付け先・候補</th><th></th></tr></thead><tbody>
+    @forelse ($deposits as $d)
+      @php($t = $targets[$d->id] ?? null)
+      <tr>
+        <td>{{ $d->booked_on->format('Y-m-d') }}<br><span class="hint">照会 {{ $d->ref }}</span></td>
+        <td>{{ $d->payer_name }}@if ($d->payer_bank)<br><span class="hint">{{ $d->payer_bank }} {{ $d->payer_branch }}</span>@endif</td>
+        <td class="n">{{ PV::yen($d->amount) }}</td>
+        <td>{!! $d->badge() !!}@if ($d->matched_by === 'auto')<br><span class="hint">自動</span>@endif</td>
+        <td>@if ($t){{ RV::TYPES[$d->target_type] }} {{ $t->number }}（{{ PV::yen($d->target_type === 'settlement' ? $t->amount() : ($t->total_jpy ?? $t->amount_jpy)) }}）@else — @endif
+          @if ($d->reason)<br><span class="hint">{{ $d->reason }}</span>@endif</td>
+        <td class="act">
+          @if (in_array($d->status, ['review', 'unmatched'], true))
+            <form method="post" action="{{ route('admin.bank-imports.link', $d) }}" data-confirm="この入金を選んだ書類に紐付け、{{ $d->booked_on->format('Y-m-d') }} 付で入金済にする" style="display:flex;gap:6px;align-items:center;margin-bottom:6px">@csrf
+              <select name="target" aria-label="紐付け先" style="max-width:340px"><option value="">紐付け先を選ぶ</option>
+                @foreach ($open as $r)<option value="{{ $r['type'] }}:{{ $r['id'] }}" @selected($d->target_type === $r['type'] && (int) $d->target_id === $r['id'])>{{ $opt($r) }}</option>@endforeach</select>
+              <button class="btn s p" type="submit">紐付け</button></form>
+            <form method="post" action="{{ route('admin.bank-imports.ignore', $d) }}" data-confirm="この入金を対象外にする（請求とは関係のない入金など）" data-reason>@csrf<button class="btn s" type="submit">対象外</button></form>
+          @elseif ($d->status === 'ignored')
+            <form method="post" action="{{ route('admin.bank-imports.restore', $d) }}">@csrf<button class="btn s" type="submit">未照合に戻す</button></form>
+          @endif
+        </td>
+      </tr>
+    @empty
+      <tr><td colspan="6" class="hint">{{ $status ? '該当する入金はありません。' : '対応が必要な入金はありません。' }}</td></tr>
+    @endforelse
+  </tbody></table></div>{{ $deposits->links() }}
+  <p class="hint" style="margin:8px 0 0">消込済にした書類を取り消すときは、各書類の画面で未入金に戻してください（利用料の請求書）。誤って紐付けた場合は運営の管理者に連絡してください。</p></div>
+
+  <h2>取り込み履歴</h2>
+  <div class="card"><div class="tw"><table><thead><tr><th>取込日時</th><th>ファイル</th><th>口座</th><th>期間</th><th class="n">入金</th><th class="n">新規</th><th class="n">自動消込</th><th>担当</th></tr></thead><tbody>
+    @forelse ($imports as $i)
+      <tr><td>{{ $i->created_at->format('Y-m-d H:i') }}</td><td>{{ $i->file_name }}</td>
+        <td>{{ $i->account['bank_name'] ?? '' }} {{ $i->account['branch_name'] ?? '' }}（…{{ $i->account['account_last4'] ?? '' }}）</td>
+        <td>{{ $i->period_from?->format('Y-m-d') }}〜{{ $i->period_to?->format('Y-m-d') }}</td>
+        <td class="n">{{ $i->deposit_count }}件<br><span class="hint">{{ PV::yen($i->deposit_total) }}</span></td><td class="n">{{ $i->new_count }}</td><td class="n">{{ $i->matched_count }}</td><td>{{ $i->admin?->name }}</td></tr>
+    @empty
+      <tr><td colspan="8" class="hint">まだ取り込んでいません。</td></tr>
+    @endforelse
+  </tbody></table></div></div>
+</x-app>

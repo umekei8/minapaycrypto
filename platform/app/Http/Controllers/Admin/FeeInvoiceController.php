@@ -9,6 +9,7 @@ use App\Models\Merchant;
 use App\Models\MonthClose;
 use App\Models\Setting;
 use App\Models\TaxRate;
+use App\Services\Banking\Receivables;
 use App\Services\Billing\FeeBilling;
 use App\Support\Portal;
 use Illuminate\Http\RedirectResponse;
@@ -100,9 +101,7 @@ class FeeInvoiceController extends Controller
     {
         $data = $request->validate(['paid_on' => ['required', 'date', 'before_or_equal:today'], 'note' => ['nullable', 'string', 'max:255']],
             [], ['paid_on' => '入金日', 'note' => 'メモ']);
-        abort_unless($invoice->status === 'unpaid', 409);
-        $invoice->update(['status' => 'paid', 'paid_on' => $data['paid_on'], 'payment_note' => $data['note'] ?? null]);
-        AuditLog::record('fee_invoice.paid', $request->user('admin'), $invoice, ['status' => 'unpaid'], ['status' => 'paid', 'paid_on' => $data['paid_on']], $data['note'] ?? null);
+        abort_unless(app(Receivables::class)->pay('fee', $invoice, $data['paid_on'], $data['note'] ?? null, $request->user('admin')), 409);
 
         return back()->with('status', '入金済にしました。');
     }
