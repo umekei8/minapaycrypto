@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\Payment;
 use App\Models\Refund;
 use App\Services\Wallets\AddressValidator;
+use App\Services\Webhooks\Events;
 use App\Support\Portal;
 use Brick\Math\BigDecimal;
 use Illuminate\Http\RedirectResponse;
@@ -67,6 +68,7 @@ class RefundController extends Controller
                 'merchant_id' => $payment->merchant_id, 'created_by' => $user->id]);
             Refund::syncPaymentStatus($payment);
             AuditLog::record('refund.created', $user, $refund, null, ['status' => $refund->status, 'amount_jpy' => $refund->amount_jpy]);
+            app(Events::class)->refund($refund, 'refund.created');
 
             return $refund;
         });
@@ -104,6 +106,7 @@ class RefundController extends Controller
             if ($changed) {
                 AuditLog::record('refund.updated', $request->user('merchant'), $refund,
                     array_intersect_key($before, array_flip($changed)), array_intersect_key($after, array_flip($changed)));
+                app(Events::class)->refund($refund->fresh(), 'refund.updated');
             }
             Refund::syncPaymentStatus($refund->payment);
         });
@@ -121,6 +124,7 @@ class RefundController extends Controller
             $before = $refund->status;
             $refund->update(['status' => 'canceled', 'cancel_reason' => $data['reason']]);
             AuditLog::record('refund.canceled', $request->user('merchant'), $refund, ['status' => $before], ['status' => 'canceled'], $data['reason']);
+            app(Events::class)->refund($refund, 'refund.canceled');
             Refund::syncPaymentStatus($refund->payment);
         });
 

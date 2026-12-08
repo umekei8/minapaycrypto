@@ -10,6 +10,7 @@ use App\Models\MerchantInvoice;
 use App\Models\MerchantWallet;
 use App\Services\Payments\MerchantInvoices;
 use App\Services\Payments\PaymentService;
+use App\Services\Webhooks\Events;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -128,6 +129,7 @@ class InvoiceController extends Controller
         abort_unless(in_array($invoice->status(), ['sent', 'overdue', 'paying'], true), 409);
         $invoice->update(['voided_at' => now()]);
         AuditLog::record('merchant_invoice.voided', $request->user('merchant'), $invoice);
+        app(Events::class)->invoice($invoice, 'invoice.voided');
 
         return back()->with('status', '請求書を取り消しました。お客様はこの請求書から支払えなくなります（支払い中の決済はそのまま処理されます）。');
     }

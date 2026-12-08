@@ -7,6 +7,7 @@ use App\Models\Merchant;
 use App\Models\MerchantInvoice;
 use App\Models\MerchantUser;
 use App\Models\Payment;
+use App\Services\Webhooks\Events;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 
@@ -60,6 +61,7 @@ class MerchantInvoices
     {
         Mail::to($invoice->customer_email)->send(new MerchantInvoiceMail($invoice));
         $invoice->forceFill(['sent_at' => now(), 'send_count' => $invoice->send_count + 1])->save();
+        app(Events::class)->invoice($invoice, 'invoice.sent');
     }
 
     public function opened(MerchantInvoice $invoice): void

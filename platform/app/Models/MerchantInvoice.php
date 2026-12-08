@@ -68,6 +68,11 @@ class MerchantInvoice extends Model
         return sprintf('MP-INV-%04d', $last ? ((int) substr($last, 7)) + 1 : 1);
     }
 
+    protected static function booted(): void
+    {
+        static::creating(fn (self $i) => $i->public_id ??= 'inv_'.Str::random(20));
+    }
+
     public static function newToken(): string
     {
         return Str::random(24);

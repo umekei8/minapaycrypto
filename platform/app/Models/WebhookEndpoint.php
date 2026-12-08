@@ -21,6 +21,12 @@ class WebhookEndpoint extends Model
         'payment.expired' => '期限切れ',
         'payment.canceled' => '取消',
         'payment.failed' => 'チェーン上で無効化',
+        'refund.created' => '返金記録の登録',
+        'refund.updated' => '返金記録の更新',
+        'refund.canceled' => '返金記録の取消',
+        'invoice.sent' => '請求書をお客様にメールで送付（再送を含む）',
+        'invoice.paid' => '請求書の支払いが完了',
+        'invoice.voided' => '請求書の取消',
     ];
 
     public const MAX_PER_MODE = 5;
