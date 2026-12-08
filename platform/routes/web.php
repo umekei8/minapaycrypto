@@ -433,6 +433,7 @@ $pay->group(function () {
     Route::get('pay/{payment}/status', 'status')->middleware('throttle:120,1,pay-status')->name('status');
     Route::post('pay/{payment}/currency', 'currency')->middleware('throttle:20,1,pay-currency')->name('currency');
     Route::post('pay/{payment}/cancel', 'cancel')->middleware('throttle:20,1,pay-cancel')->name('cancel');
+    Route::get('pay/{payment}/receipt', 'receiptPaper')->middleware('throttle:60,1,pay-receipt-paper')->name('receipt.show');
     Route::post('pay/{payment}/receipt', 'receipt')->middleware('throttle:5,10,pay-receipt')->name('receipt');
     Route::post('pay/{payment}/test/{action}', 'test')->whereIn('action', ['detect', 'underpay', 'confirm', 'expire', 'delay'])->middleware('throttle:30,1,pay-test')->name('test');
 });

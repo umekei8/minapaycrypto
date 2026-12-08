@@ -237,6 +237,19 @@ class CheckoutController extends Controller
         return redirect()->route('pay.show', $payment)->with('status', '領収のメールを送信しました。');
     }
 
+    /** A printable receipt issued by the merchant; the customer types the addressee. */
+    public function receiptPaper(Request $request, Payment $payment): View
+    {
+        $this->publicOnly($payment);
+        abort_unless(in_array($payment->status, PaymentLink::COMPLETED, true), 404);
+        $to = trim((string) $request->query('to', ''));
+        $to = mb_substr(preg_replace('/[\p{Cc}\p{Cf}]/u', '', $to), 0, 60);
+        $tx = $payment->transactions()->where('status', 'confirmed')->orderBy('id')->first()
+            ?? $payment->transactions()->orderBy('id')->first();
+
+        return view('pay.receipt', ['p' => $payment, 'merchant' => $payment->merchant, 'to' => $to, 'tx' => $tx]);
+    }
+
     /** Only payments made on a public page are shown here (terminal payments are not). */
     private function publicOnly(Payment $payment): void
     {

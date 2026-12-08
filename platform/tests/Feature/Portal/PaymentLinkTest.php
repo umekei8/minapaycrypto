@@ -161,6 +161,28 @@ class PaymentLinkTest extends TestCase
         $this->post('/pay/'.$q->public_id.'/receipt', ['email' => 'other@example.com'])->assertStatus(409);
     }
 
+    public function test_printable_receipt_for_a_completed_payment(): void
+    {
+        Mail::fake();
+        $l = $this->link();
+        $this->post('/l/'.$l->token, ['currency' => 'BTC']);
+        $p = Payment::firstOrFail();
+        $this->get('/pay/'.$p->public_id.'/receipt')->assertNotFound();
+
+        $p->forceFill(['status' => 'confirmed', 'received_amount' => $p->crypto_amount, 'confirmed_at' => now()])->save();
+        $p->transactions()->create(['tx_hash' => 'abc123tx', 'amount' => $p->crypto_amount, 'detected_at' => now(), 'status' => 'confirmed']);
+        $this->get('/pay/'.$p->public_id)->assertSee('/pay/'.$p->public_id.'/receipt', false);
+        $this->get('/pay/'.$p->public_id.'/receipt?to='.urlencode('山田商事'))->assertOk()
+            ->assertSee('領収書')->assertSee('山田商事 様')->assertSee('¥3,240')->assertSee('コーヒー豆 定期便')
+            ->assertSee('テスト店')->assertSee('abc123tx')->assertSee($p->public_id);
+        $this->get('/pay/'.$p->public_id.'/receipt?to='.str_repeat('あ', 80))->assertOk()->assertSee(str_repeat('あ', 60).' 様')
+            ->assertDontSee(str_repeat('あ', 61));
+
+        // terminal payments have no public pages
+        $p->forceFill(['channel' => 'terminal'])->save();
+        $this->get('/pay/'.$p->public_id.'/receipt')->assertNotFound();
+    }
+
     public function test_expired_disabled_and_reusable_links(): void
     {
         Mail::fake();

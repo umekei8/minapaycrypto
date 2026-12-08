@@ -96,6 +96,9 @@
       @else
         <p class="hint" style="margin:0">@if ($admin)返金は加盟店とお客様の間で行うため、Admin は閲覧のみです。@elseif ($refundable)返金の記録は、オーナー権限のユーザーが行います。@else送金の検知後は取り消せません。@endif</p>
       @endif
+      @if (in_array($p->status, \App\Models\PaymentLink::COMPLETED, true) && in_array($p->channel, ['link', 'invoice', 'tag', 'api'], true))
+        <p style="margin:10px 0 0"><a class="btn s" href="{{ route('pay.receipt.show', $p) }}" target="_blank" rel="noopener">お客様向けの領収書を表示</a></p>
+      @endif
     </div>
   </div>
   @if ($refunds->isNotEmpty() || $alerts->isNotEmpty())

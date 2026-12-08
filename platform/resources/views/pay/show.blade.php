@@ -95,6 +95,7 @@
           <dt>完了日時</dt><dd>{{ $p->confirmed_at?->format('Y-m-d H:i') }}</dd>
           @if ($p->status === 'overpaid')<dt>受取数量</dt><dd>{{ PV::amount($p->received_amount, $c) }} {{ $c }}（多く送られた分は {{ $merchant->store_name }} にご相談ください）</dd>@endif
         </dl>
+        <a class="btn w" style="margin-top:12px" href="{{ route('pay.receipt.show', $p) }}" target="_blank" rel="noopener">領収書を表示</a>
         @if ($p->receipt_sent_at)
           <p class="hint" style="margin-top:10px">お支払い完了のメールを送信しました。</p>
         @else
