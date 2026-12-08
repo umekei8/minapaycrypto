@@ -10,6 +10,12 @@
       <dt>PHP</dt><dd>{{ $version['php'] }}</dd>
       <dt>データベース</dt><dd>{{ $version['db'] }}</dd>
     </dl><p class="hint" style="margin-bottom:0">システムの更新は GitHub からの自動デプロイで行います（リリース名は「日時-コミット」）。</p></div>
+    <div class="card"><h3>各種設定へのリンク</h3><ul style="margin:0;padding-left:18px;line-height:1.9">
+      <li><a href="{{ route('admin.fee-invoices.issuer') }}">請求書の発行元</a>（会社名・住所・適格請求書の登録番号・振込先口座）</li>
+      <li><a href="{{ route('admin.terms.index') }}">規約の管理</a>（加盟店規約・代理店規約・利用規約。改定は新しい版として登録）</li>
+      <li><a href="{{ route('admin.masters.index') }}">料率・ランクマスタ</a>（利用料率・税率・端末価格・送料・送料の地域設定・代理店ランク）</li>
+      <li><a href="{{ route('admin.agent-settlements.source') }}">振込元口座</a>（総合振込データの依頼人情報）</li>
+    </ul></div>
     <div class="card form"><h3>メンテナンス表示 @if ($state['enabled'])<span class="b r">オン</span>@else<span class="b">オフ</span>@endif</h3>
       @if ($canMaintain)
         <form method="post" action="{{ route('admin.system.maintenance') }}" data-confirm="メンテナンス表示を切り替えますか？オンにすると、Admin 以外の画面・API・決済ページが止まります。">@csrf @method('PUT')
