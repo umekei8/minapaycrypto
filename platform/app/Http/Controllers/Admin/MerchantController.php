@@ -15,6 +15,7 @@ use App\Models\Payment;
 use App\Models\TerminalShipment;
 use App\Services\Auth\Invitations;
 use App\Services\Merchants\Onboarding;
+use App\Support\BankAccount;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
@@ -33,7 +34,7 @@ class MerchantController extends Controller
         'business_type' => '法人／個人', 'company' => '会社名・屋号', 'store_name' => '店舗名', 'industry' => '業種',
         'usage' => 'ご利用方法', 'representative' => '代表者名', 'email' => 'メールアドレス', 'phone' => '電話番号',
         'postal_code' => '郵便番号', 'address' => '住所', 'website' => 'WebサイトURL', 'agent_code' => '紹介代理店コード',
-        'payment_mode' => '決済モード', 'fee_payer' => '利用料の負担', 'enabled_currencies' => '利用する通貨', 'consent' => '規約への同意',
+        'payment_mode' => '決済モード', 'fee_payer' => '利用料の負担', 'enabled_currencies' => '利用する通貨', 'consent' => '規約への同意', ...BankAccount::LABELS,
     ];
 
     public function __construct(private Invitations $invitations, private Onboarding $onboarding) {}
@@ -108,8 +109,10 @@ class MerchantController extends Controller
         $after = $merchant->fresh()->only(array_keys($new));
         $changed = array_keys(array_filter($after, fn ($v, $k) => $v != $before[$k], ARRAY_FILTER_USE_BOTH));
         if ($changed) {
-            AuditLog::record('merchant.updated', $request->user('admin'), $merchant,
-                array_intersect_key($before, array_flip($changed)), array_intersect_key($after, array_flip($changed)));
+            // The payout account is logged by name only, never its details.
+            $values = fn (array $a) => array_intersect_key(array_diff_key($a, ['bank_account' => 1]), array_flip($changed))
+                + (in_array('bank_account', $changed, true) ? ['bank_account' => '（変更あり）'] : []);
+            AuditLog::record('merchant.updated', $request->user('admin'), $merchant, $values($before), $values($after));
         }
 
         return redirect()->route('admin.merchants.show', $merchant)->with('status', $changed ? '加盟店情報を更新しました。' : '変更はありませんでした。');
@@ -180,6 +183,7 @@ class MerchantController extends Controller
             'fee_payer' => ['required', Rule::in(array_keys(Merchant::FEE_PAYERS))],
             'enabled_currencies' => ['required', 'array', 'min:1'],
             'enabled_currencies.*' => [Rule::in($this->allCurrencies())],
+            ...BankAccount::rules(),
             ...($creating ? ['consent' => ['accepted']] : []),
         ];
     }
@@ -191,6 +195,7 @@ class MerchantController extends Controller
         $out['postal_code'] = isset($data['postal_code']) ? preg_replace('/^(\d{3})-?(\d{4})$/', '$1-$2', $data['postal_code']) : null;
         $out['agent_id'] = ! empty($data['agent_code']) ? Agent::where('code', strtoupper($data['agent_code']))->value('id') : null;
         $out['enabled_currencies'] = array_values(array_intersect($this->allCurrencies(), $data['enabled_currencies']));
+        $out['bank_account'] = BankAccount::fromInput($data);
 
         return $out;
     }

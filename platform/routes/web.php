@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\AgentController;
 use App\Http\Controllers\Admin\AgentRewardController;
 use App\Http\Controllers\Admin\AgentSettlementController;
 use App\Http\Controllers\Admin\AlertController;
+use App\Http\Controllers\Admin\CashbackController as AdminCashback;
 use App\Http\Controllers\Admin\ChangeRequestController;
 use App\Http\Controllers\Admin\FeeInvoiceController as AdminFeeInvoices;
 use App\Http\Controllers\Admin\MasterController;
@@ -26,6 +27,7 @@ use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Merchant\ApiKeyController;
+use App\Http\Controllers\Merchant\CashbackController as MerchantCashback;
 use App\Http\Controllers\Merchant\FeeInvoiceController as MerchantFeeInvoices;
 use App\Http\Controllers\Merchant\InvoiceController as MerchantInvoices;
 use App\Http\Controllers\Merchant\PaymentButtonController as MerchantButtons;
@@ -178,6 +180,14 @@ foreach (Portal::cases() as $portal) {
                     Route::post('{settlement}/paid', 'paid')->name('paid');
                     Route::post('{settlement}/resend', 'resend')->middleware('throttle:10,1,settlement-resend')->name('resend');
                 });
+                Route::middleware('admin.role:super,admin,accounting')->prefix('cashback')->name('cashback.')->controller(AdminCashback::class)->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::post('confirm', 'confirm')->name('confirm');
+                    Route::post('transfer', 'transfer')->name('transfer');
+                    Route::post('paid-bulk', 'paidBulk')->name('paid-bulk');
+                    Route::get('{cashback}', 'show')->name('show');
+                    Route::post('{cashback}/resend', 'resend')->middleware('throttle:10,1,cashback-resend')->name('resend');
+                });
                 Route::prefix('agents')->name('agents.')->controller(AgentController::class)->group(function () {
                     Route::get('/', 'index')->name('index');
                     Route::middleware('admin.role:super,admin')->group(function () {
@@ -238,6 +248,8 @@ foreach (Portal::cases() as $portal) {
                 Route::get('payments/{payment}/refunds/create', [MerchantRefunds::class, 'create'])->name('refunds.create');
                 Route::post('payments/{payment}/refunds', [MerchantRefunds::class, 'store'])->name('refunds.store');
                 Route::get('fee-invoices', [MerchantFeeInvoices::class, 'index'])->name('fee-invoices.index');
+                Route::get('cashback', [MerchantCashback::class, 'index'])->name('cashback.index');
+                Route::get('cashback/{period}', [MerchantCashback::class, 'show'])->where('period', '\d{4}-\d{2}')->name('cashback.show');
                 Route::get('fee-invoices/{invoice}', [MerchantFeeInvoices::class, 'show'])->name('fee-invoices.show');
                 Route::get('fee-invoices/{invoice}/csv', [MerchantFeeInvoices::class, 'csv'])->name('fee-invoices.csv');
                 Route::prefix('refunds')->name('refunds.')->controller(MerchantRefunds::class)->group(function () {

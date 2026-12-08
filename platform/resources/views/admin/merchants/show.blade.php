@@ -36,6 +36,7 @@
       <dt>決済モード</dt><dd>{{ M::PAYMENT_MODES[$m->payment_mode] ?? $m->payment_mode }}</dd>
       <dt>利用料の負担</dt><dd>{{ M::FEE_PAYERS[$m->fee_payer] ?? $m->fee_payer }}</dd>
       <dt>利用する通貨</dt><dd>{{ implode('・', (array) $m->enabled_currencies) }}</dd>
+      <dt>キャッシュバック振込先</dt><dd>{{ \App\Support\BankAccount::text($m->bank_account) ?? "未登録" }}</dd>
     </dl></div>
     <div>
       <div class="card"><h3>今月の受取（完了分）</h3>
