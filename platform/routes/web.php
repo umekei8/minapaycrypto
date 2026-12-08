@@ -52,6 +52,7 @@ use App\Http\Controllers\Merchant\TerminalController as MerchantTerminals;
 use App\Http\Controllers\Merchant\WalletController;
 use App\Http\Controllers\Merchant\WebhookEndpointController;
 use App\Http\Controllers\Public\AgentApplicationController;
+use App\Http\Controllers\Public\ApiDocsController;
 use App\Http\Controllers\Public\CheckoutController;
 use App\Http\Controllers\Public\MerchantApplicationController;
 use App\Http\Controllers\Public\TermsPageController;
@@ -450,6 +451,10 @@ if (config('portals.domains.pay') && Portal::Merchant->domain() && config('porta
 Route::get('terms/merchant', [TermsPageController::class, 'show'])->defaults('kind', 'merchant')->name('terms.merchant');
 Route::get('terms/agent', [TermsPageController::class, 'show'])->defaults('kind', 'agent')->name('terms.agent');
 Route::get('terms/user', [TermsPageController::class, 'show'])->defaults('kind', 'user')->name('terms.user');
+
+// Public API reference, on every host.
+Route::get('docs/api/{page?}', [ApiDocsController::class, 'show'])
+    ->whereIn('page', array_keys(ApiDocsController::PAGES))->name('docs.api');
 
 // Shared host (staging / local): the bare root goes to the merchant login.
 if (! Portal::Merchant->domain()) {

@@ -348,3 +348,4 @@ pre{white-space:pre-wrap;word-break:break-all}
 .tabs a.on .cnt{background:var(--red);color:#fff}
 .stat>div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
 .stat>div b{display:block;font-size:22px;line-height:1.2}.stat>div span{font-size:12px;color:var(--mute)}
+.apidoc td{white-space:normal;word-break:break-word}.apidoc td:first-child{white-space:nowrap}.apidoc .doc-max,.apidoc>p,.apidoc>ul,.apidoc>ol{max-width:900px}

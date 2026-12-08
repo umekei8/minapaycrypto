@@ -73,6 +73,7 @@
     </div>
 
     <div class="card"><h3>使い方（最短手順）</h3>
+      <p style="margin-top:0"><a class="btn s" href="{{ route('docs.api') }}" target="_blank" rel="noopener">APIリファレンス</a> <span class="hint">項目・エラーコード・Webhook の署名検証などの詳細</span></p>
       <ol style="margin-top:0;padding-left:18px">
         <li>テストキー（<code>sk_test_</code>）とテスト用の Webhook 送信先を用意する</li>
         <li>サーバーから <code>POST {{ $create }}</code> で決済を作り、返ってきた <code>checkout_url</code> にお客様を移動する</li>
