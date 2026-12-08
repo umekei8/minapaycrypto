@@ -86,7 +86,7 @@
   -d '{"amount_jpy": 5500, "description": "オリジナルTシャツ", "order_id": "10023",
        "success_url": "https://shop.example.com/thanks", "cancel_url": "https://shop.example.com/cart"}'</pre>
       <p class="hint">テストの決済ページには「テスト操作」のボタンが出ます。API でも <code>POST {{ $v1 }}/test/payments/{id}/detect</code>（<code>amount</code> で不足・過剰も再現）、<code>/confirm</code>、<code>/expire</code> で状態を進められます。</p>
-      <p class="hint" style="margin-bottom:0">使えるもの：決済の作成・取得・一覧・取消（<code>/payments</code>）、返金の記録（<code>/payments/{id}/refunds</code>・<code>/refunds</code>。送金はしません。<code>tx_hash</code> を入れるとチェーンと照合し <code>refund.verified</code> / <code>refund.verification_failed</code> で通知。テストでは <code>test_ok_…</code> が一致、<code>test_ng_…</code> が不一致）、イベント（<code>/events</code>、直近30日）、参考レート（<code>/rates</code>）、加盟店情報（<code>/account</code>）。お客様が戻ってきたこと（success_url）は支払いの証明にならないので、必ず Webhook か API で状態を確認してください。</p>
+      <p class="hint" style="margin-bottom:0">使えるもの：決済の作成・取得・一覧・取消（<code>/payments</code>）、返金の記録（<code>/payments/{id}/refunds</code>・<code>/refunds</code>。送金はしません。<code>tx_hash</code> を入れるとチェーンと照合し <code>refund.verified</code> / <code>refund.verification_failed</code> で通知。テストでは <code>test_ok_…</code> が一致、<code>test_ng_…</code> が不一致）、イベント（<code>/events</code>、直近30日）、Webhook 送信先の管理（<code>/webhook_endpoints</code>。キーと同じモードの送信先だけ）、参考レート（<code>/rates</code>）、加盟店情報（<code>/account</code>）。お客様が戻ってきたこと（success_url）は支払いの証明にならないので、必ず Webhook か API で状態を確認してください。</p>
     </div>
   </div>
 

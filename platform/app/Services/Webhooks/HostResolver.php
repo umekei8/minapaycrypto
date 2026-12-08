@@ -22,6 +22,23 @@ class HostResolver
         return array_values(array_unique($ips));
     }
 
+    /** Why this https URL cannot receive webhooks (null: it can): its host must resolve, to public addresses only. */
+    public function urlError(string $url): ?string
+    {
+        $host = trim((string) parse_url($url, PHP_URL_HOST), '[]');
+        $ips = $host !== '' ? $this->resolve($host) : [];
+        if (! $ips) {
+            return 'この URL のホスト名を確認できませんでした（DNS に登録されているか確認してください）。';
+        }
+        foreach ($ips as $ip) {
+            if (! self::isPublic($ip)) {
+                return '社内ネットワーク・ループバックなど、インターネット上にない宛先には送信できません。';
+            }
+        }
+
+        return null;
+    }
+
     /** Public unicast only: no private, loopback, link-local or reserved ranges. */
     public static function isPublic(string $ip): bool
     {

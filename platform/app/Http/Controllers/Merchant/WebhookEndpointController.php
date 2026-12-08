@@ -143,13 +143,8 @@ class WebhookEndpointController extends Controller
             'url.url' => '送信先 URL は https:// で始まる URL にしてください。',
             'events.required_if' => '通知するイベントを1つ以上選んでください。',
         ], ['url' => '送信先 URL', 'description' => 'メモ', 'mode' => 'モード', 'events' => 'イベント'])->validate();
-        $host = trim((string) parse_url($data['url'], PHP_URL_HOST), '[]');
-        $ips = $host !== '' ? $resolver->resolve($host) : [];
-        if (! $ips) {
-            throw ValidationException::withMessages(['url' => 'この URL のホスト名を確認できませんでした（DNS に登録されているか確認してください）。']);
-        }
-        if (collect($ips)->contains(fn ($ip) => ! HostResolver::isPublic($ip))) {
-            throw ValidationException::withMessages(['url' => '社内ネットワーク・ループバックなど、インターネット上にない宛先には送信できません。']);
+        if ($error = $resolver->urlError($data['url'])) {
+            throw ValidationException::withMessages(['url' => $error]);
         }
         $data['events'] = $data['scope'] === 'all' ? null : array_values(array_unique($data['events']));
 

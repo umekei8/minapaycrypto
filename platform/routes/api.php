@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1Controller as V1;
 use App\Http\Controllers\Api\V1RefundsController as V1Refunds;
+use App\Http\Controllers\Api\V1WebhookEndpointsController as V1Webhooks;
 use App\Http\Controllers\Terminal\TerminalApiController as T;
 use Illuminate\Support\Facades\Route;
 
@@ -48,6 +49,12 @@ $v1->group(function () {
     Route::get('refunds/{id}', [V1Refunds::class, 'show'])->name('refunds.show');
     Route::post('refunds/{id}', [V1Refunds::class, 'update'])->name('refunds.update');
     Route::post('refunds/{id}/cancel', [V1Refunds::class, 'cancel'])->name('refunds.cancel');
+    Route::post('webhook_endpoints', [V1Webhooks::class, 'store'])->name('webhook_endpoints.store');
+    Route::get('webhook_endpoints', [V1Webhooks::class, 'index'])->name('webhook_endpoints.index');
+    Route::get('webhook_endpoints/{id}', [V1Webhooks::class, 'show'])->name('webhook_endpoints.show');
+    Route::post('webhook_endpoints/{id}', [V1Webhooks::class, 'update'])->name('webhook_endpoints.update');
+    Route::post('webhook_endpoints/{id}/rotate_secret', [V1Webhooks::class, 'rotate'])->name('webhook_endpoints.rotate');
+    Route::delete('webhook_endpoints/{id}', [V1Webhooks::class, 'destroy'])->name('webhook_endpoints.destroy');
     Route::get('events', [V1::class, 'events'])->name('events.index');
     Route::get('events/{id}', [V1::class, 'event'])->name('events.show');
     Route::post('test/payments/{id}/{action}', [V1::class, 'testPayment'])->whereIn('action', ['detect', 'confirm', 'expire'])->name('test.payments');
