@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -28,7 +29,22 @@ class PaymentLink extends Model
     protected $casts = [
         'reusable' => 'boolean', 'expires_at' => 'datetime', 'sent_at' => 'datetime',
         'opened_at' => 'datetime', 'last_opened_at' => 'datetime', 'disabled_at' => 'datetime',
+        'livemode' => 'boolean', 'metadata' => 'array',
     ];
+
+    /** Test-mode links (made with sk_test_ keys) stay out of the portal, like their payments. */
+    protected static function booted(): void
+    {
+        static::addGlobalScope('live', fn (Builder $q) => $q->where($q->getModel()->getTable().'.livemode', true));
+        static::creating(function (PaymentLink $l) {
+            $l->public_id ??= 'plink_'.Str::random(20);
+        });
+    }
+
+    public static function anyMode(): Builder
+    {
+        return static::withoutGlobalScope('live');
+    }
 
     public function getRouteKeyName(): string
     {
@@ -37,7 +53,7 @@ class PaymentLink extends Model
 
     public static function nextNumber(): string
     {
-        $last = static::orderByDesc('id')->value('number');
+        $last = static::orderByDesc('id')->value('number');   // live links only (global scope)
 
         return sprintf('L-%04d', $last ? ((int) substr($last, 2)) + 1 : 1);
     }
@@ -54,7 +70,7 @@ class PaymentLink extends Model
 
     public function payments(): HasMany
     {
-        return $this->hasMany(Payment::class);
+        return $this->hasMany(Payment::class)->withoutGlobalScope('live');
     }
 
     public function url(): string

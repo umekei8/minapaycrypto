@@ -85,7 +85,7 @@ class Payment extends Model
 
     public function link(): BelongsTo
     {
-        return $this->belongsTo(PaymentLink::class, 'payment_link_id');
+        return $this->belongsTo(PaymentLink::class, 'payment_link_id')->withoutGlobalScope('live');
     }
 
     public function invoice(): BelongsTo

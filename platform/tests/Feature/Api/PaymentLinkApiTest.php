@@ -1,0 +1,102 @@
+<?php
+
+namespace Tests\Feature\Api;
+
+use App\Mail\PaymentLinkMail;
+use App\Models\ApiKey;
+use App\Models\MerchantUser;
+use App\Models\Payment;
+use App\Models\PaymentLink;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Mail;
+use Tests\Feature\Payments\PaymentFixtures;
+use Tests\TestCase;
+
+class PaymentLinkApiTest extends TestCase
+{
+    use PaymentFixtures, RefreshDatabase;
+
+    private MerchantUser $owner;
+
+    private string $test;
+
+    private string $live;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->travelTo(Carbon::parse('2026-12-10 12:00:00'));
+        $this->setUpMerchant();
+        $this->merchant->update(['usage' => 'both']);
+        $this->owner = MerchantUser::create(['merchant_id' => $this->merchant->id, 'name' => '山田', 'email' => 'shop@example.com', 'password' => 'correct-horse-42']);
+        $this->test = ApiKey::issue($this->merchant, null, false)[1];
+        $this->live = ApiKey::issue($this->merchant, null)[1];
+        Mail::fake();
+    }
+
+    private function api(string $key): static
+    {
+        return $this->flushHeaders()->withHeaders(['Authorization' => 'Bearer '.$key, 'Accept' => 'application/json']);
+    }
+
+    public function test_live_links_are_the_portal_links(): void
+    {
+        $url = '/api/v1/payment_links';
+        $this->api($this->live)->postJson($url, ['amount_jpy' => 3000])->assertStatus(400)->assertJsonPath('error.param', 'description');
+        $this->api($this->live)->postJson($url, ['amount_jpy' => 3000, 'description' => 'x', 'expires_at' => '2027-02-01T00:00:00+09:00'])
+            ->assertStatus(400)->assertJsonPath('error.param', 'expires_at');
+
+        $res = $this->api($this->live)->withHeaders(['Idempotency-Key' => 'pl-1'])->postJson($url, ['amount_jpy' => 3000, 'description' => 'オリジナルTシャツ',
+            'customer_email' => 'buyer@example.com', 'message' => 'ご注文ありがとうございます', 'metadata' => ['order' => '10023']])
+            ->assertCreated()->assertJson(['object' => 'payment_link', 'number' => 'L-0001', 'status' => 'active', 'amount_jpy' => 3000,
+                'description' => 'オリジナルTシャツ', 'reusable' => false, 'completed_count' => 0, 'metadata' => ['order' => '10023'],
+                'expires_at' => '2026-12-17T12:00:00+09:00', 'sent_at' => '2026-12-10T12:00:00+09:00', 'livemode' => true]);
+        $id = $res->json('id');
+        $this->assertStringStartsWith('plink_', $id);
+        Mail::assertSent(PaymentLinkMail::class, 1);
+        $this->api($this->live)->withHeaders(['Idempotency-Key' => 'pl-1'])->postJson($url, ['amount_jpy' => 3000, 'description' => 'オリジナルTシャツ',
+            'customer_email' => 'buyer@example.com', 'message' => 'ご注文ありがとうございます', 'metadata' => ['order' => '10023']])->assertHeader('Idempotent-Replayed', 'true');
+        Mail::assertSent(PaymentLinkMail::class, 1);
+
+        // The customer pays through the link page.
+        $link = PaymentLink::first();
+        $this->get($res->json('url'))->assertOk()->assertDontSee('テストモード');
+        $this->post(route('pay.start', $link->token), ['currency' => 'BTC'])->assertRedirect();
+        Payment::first()->moveTo('confirmed', 'test', ['received_amount' => Payment::first()->crypto_amount, 'confirmed_at' => now()]);
+        $this->api($this->live)->getJson("{$url}/{$id}")->assertOk()->assertJson(['status' => 'completed', 'completed_count' => 1])
+            ->assertJsonCount(1, 'payments')->assertJsonPath('payments.0.status', 'confirmed');
+
+        // The portal sees it; a test key does not.
+        $this->actingAs($this->owner, 'merchant')->get('/merchant/links/L-0001')->assertOk();
+        $this->api($this->test)->getJson("{$url}/{$id}")->assertNotFound();
+
+        $two = $this->api($this->live)->postJson($url, ['amount_jpy' => 500, 'description' => '寄付', 'reusable' => true,
+            'expires_at' => '2027-01-09T12:00:00+09:00'])->assertCreated()->assertJson(['number' => 'L-0002', 'reusable' => true, 'sent_at' => null])->json('id');
+        $this->api($this->live)->getJson($url)->assertJsonCount(2, 'data')->assertJsonPath('data.0.id', $two);
+        $this->api($this->live)->getJson("{$url}?limit=1&starting_after={$two}")->assertJsonPath('data.0.id', $id)->assertJsonPath('has_more', false);
+        $this->api($this->live)->postJson("{$url}/{$two}/deactivate")->assertOk()->assertJsonPath('status', 'deactivated');
+        $this->post(route('pay.start', PaymentLink::where('public_id', $two)->value('token')), ['currency' => 'BTC'])->assertSessionHas('error');
+    }
+
+    public function test_test_links_make_test_payments_and_stay_out_of_the_portal(): void
+    {
+        $res = $this->api($this->test)->postJson('/api/v1/payment_links', ['amount_jpy' => 2000, 'description' => 'テスト商品', 'customer_email' => 'buyer@example.com'])
+            ->assertCreated()->assertJson(['livemode' => false, 'sent_at' => null]);
+        $this->assertStringStartsWith('T-', $res->json('number'));
+        Mail::assertNothingSent();
+
+        $link = PaymentLink::anyMode()->first();
+        $this->get($res->json('url'))->assertOk()->assertSee('テストモード');
+        $this->post(route('pay.start', $link->token), ['currency' => 'ETH'])->assertRedirect();
+        $p = Payment::anyMode()->first();
+        $this->assertSame([false, $link->id], [(bool) $p->livemode, $p->payment_link_id]);
+
+        $this->actingAs($this->owner, 'merchant')->get('/merchant/links')->assertOk()->assertDontSee($res->json('number'));
+        $this->actingAs($this->owner, 'merchant')->get('/merchant/links/'.$res->json('number'))->assertNotFound();
+        $this->api($this->live)->getJson('/api/v1/payment_links')->assertJsonCount(0, 'data');
+
+        // Live numbering is not affected by test links.
+        $this->api($this->live)->postJson('/api/v1/payment_links', ['amount_jpy' => 100, 'description' => 'x'])->assertJsonPath('number', 'L-0001');
+    }
+}

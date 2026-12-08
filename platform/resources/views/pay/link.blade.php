@@ -4,6 +4,9 @@
     $open = $link->acceptsPayments();
 @endphp
 <x-pay.layout :merchant="$merchant" :title="$link->title">
+  @unless ($link->livemode)
+    <div class="alert w" role="note" style="margin-bottom:10px"><b>テストモード</b>　このリンクはテスト用です。実際の送金はできません。</div>
+  @endunless
   <p class="hint" style="margin:2px 0 10px">{{ $link->title }}</p>
   @if ($link->message)
     <div class="alert i" style="white-space:pre-line">{{ $link->message }}</div>

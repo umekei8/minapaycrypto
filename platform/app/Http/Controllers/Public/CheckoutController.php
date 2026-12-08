@@ -38,14 +38,14 @@ class CheckoutController extends Controller
 {
     public function link(string $token, PaymentLinks $links): View
     {
-        $link = PaymentLink::where('token', $token)->firstOrFail();
+        $link = PaymentLink::anyMode()->where('token', $token)->firstOrFail();
         $merchant = $link->merchant;
         $links->opened($link);
 
         return view('pay.link', [
             'link' => $link, 'merchant' => $merchant,
             'quote' => PaymentService::quote($link->amount_jpy, $merchant->fee_payer),
-            'coins' => $this->coins($merchant),
+            'coins' => $this->coins($merchant, (bool) $link->livemode),
             'waiting' => $link->reusable ? null
                 : $link->payments()->where('status', 'awaiting_payment')->where('expires_at', '>', now())->latest('id')->first(),
         ]);
@@ -53,7 +53,7 @@ class CheckoutController extends Controller
 
     public function start(Request $request, string $token, PaymentLinks $links): RedirectResponse
     {
-        $link = PaymentLink::where('token', $token)->firstOrFail();
+        $link = PaymentLink::anyMode()->where('token', $token)->firstOrFail();
         $data = $request->validate(['currency' => ['required', 'string', 'max:10']]);
         try {
             $payment = $links->start($link, $data['currency']);

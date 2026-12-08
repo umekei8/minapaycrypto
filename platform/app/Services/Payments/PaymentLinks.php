@@ -4,32 +4,39 @@ namespace App\Services\Payments;
 
 use App\Mail\PaymentLinkMail;
 use App\Mail\PaymentReceiptMail;
+use App\Models\ApiKey;
 use App\Models\Merchant;
 use App\Models\MerchantUser;
 use App\Models\Payment;
 use App\Models\PaymentLink;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 
 /** メールリンク決済: links made by merchants and the payments customers start from them. */
 class PaymentLinks
 {
     public function __construct(private PaymentService $payments) {}
 
-    /** @param array{amount_jpy:int, title:string, customer_email:?string, message:?string, expires:string, reusable:bool} $data */
-    public function create(Merchant $merchant, array $data, MerchantUser $by): PaymentLink
+    /**
+     * Test-mode links get a T-… number so the merchant's L-… numbers stay continuous.
+     *
+     * @param  array<string, mixed>  $data  amount_jpy, title, customer_email, message, reusable, metadata, and expires (a key of EXPIRES) or expires_at
+     */
+    public function create(Merchant $merchant, array $data, MerchantUser|ApiKey $by, bool $livemode = true): PaymentLink
     {
-        return DB::transaction(function () use ($merchant, $data, $by) {
+        return DB::transaction(function () use ($merchant, $data, $by, $livemode) {
             // Serializes numbering (L-0001 ...) across merchants.
             Merchant::whereKey($merchant->id)->lockForUpdate()->first();
 
             return PaymentLink::create([
-                'number' => PaymentLink::nextNumber(), 'token' => PaymentLink::newToken(), 'merchant_id' => $merchant->id,
+                'number' => $livemode ? PaymentLink::nextNumber() : 'T-'.strtoupper(Str::random(10)),
+                'token' => PaymentLink::newToken(), 'merchant_id' => $merchant->id, 'livemode' => $livemode,
                 'title' => $data['title'], 'amount_jpy' => $data['amount_jpy'],
                 'customer_email' => $data['customer_email'] ?? null, 'message' => $data['message'] ?? null,
-                'reusable' => (bool) $data['reusable'],
-                'expires_at' => now()->addHours(PaymentLink::EXPIRES[$data['expires']][1]),
-                'created_by' => $by->id,
+                'metadata' => $data['metadata'] ?? null, 'reusable' => (bool) $data['reusable'],
+                'expires_at' => $data['expires_at'] ?? now()->addHours(PaymentLink::EXPIRES[$data['expires']][1]),
+                'created_by' => $by instanceof MerchantUser ? $by->id : null, 'api_key_id' => $by instanceof ApiKey ? $by->id : null,
             ]);
         });
     }
@@ -52,7 +59,7 @@ class PaymentLinks
     public function start(PaymentLink $link, string $currency): Payment
     {
         return DB::transaction(function () use ($link, $currency) {
-            $link = PaymentLink::whereKey($link->id)->lockForUpdate()->first();
+            $link = PaymentLink::anyMode()->whereKey($link->id)->lockForUpdate()->first();
             if (! $link->acceptsPayments()) {
                 throw new PaymentException('link_unavailable', 'このリンクではお支払いいただけません。', 409);
             }
@@ -65,7 +72,7 @@ class PaymentLinks
 
             return $this->payments->create($link->merchant, [
                 'amount_jpy' => $link->amount_jpy, 'currency' => $currency, 'description' => $link->title,
-                'customer_email' => $link->customer_email, 'payment_link_id' => $link->id,
+                'customer_email' => $link->customer_email, 'payment_link_id' => $link->id, 'livemode' => (bool) $link->livemode,
             ], 'link');
         });
     }

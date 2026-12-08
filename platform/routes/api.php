@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1Controller as V1;
+use App\Http\Controllers\Api\V1PaymentLinksController as V1Links;
 use App\Http\Controllers\Api\V1RefundsController as V1Refunds;
 use App\Http\Controllers\Api\V1WebhookEndpointsController as V1Webhooks;
 use App\Http\Controllers\Terminal\TerminalApiController as T;
@@ -49,6 +50,10 @@ $v1->group(function () {
     Route::get('refunds/{id}', [V1Refunds::class, 'show'])->name('refunds.show');
     Route::post('refunds/{id}', [V1Refunds::class, 'update'])->name('refunds.update');
     Route::post('refunds/{id}/cancel', [V1Refunds::class, 'cancel'])->name('refunds.cancel');
+    Route::post('payment_links', [V1Links::class, 'store'])->name('payment_links.store');
+    Route::get('payment_links', [V1Links::class, 'index'])->name('payment_links.index');
+    Route::get('payment_links/{id}', [V1Links::class, 'show'])->name('payment_links.show');
+    Route::post('payment_links/{id}/deactivate', [V1Links::class, 'deactivate'])->name('payment_links.deactivate');
     Route::post('webhook_endpoints', [V1Webhooks::class, 'store'])->name('webhook_endpoints.store');
     Route::get('webhook_endpoints', [V1Webhooks::class, 'index'])->name('webhook_endpoints.index');
     Route::get('webhook_endpoints/{id}', [V1Webhooks::class, 'show'])->name('webhook_endpoints.show');
