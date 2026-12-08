@@ -67,6 +67,21 @@
     @endif
   </div>
 
+  <h2>送料の地域設定（国内のみ・1回の配送あたり）</h2>
+  <div class="card">
+    <p class="hint" style="margin-top:0">空欄の都道府県は全国一律の送料（上の表「送料（全国一律・1配送あたり）」：@if ($shipBase){{ PV::yen($shipBase->amount_excl_tax) }}（税込 {{ PV::yen($shipBase->amountInclTax()) }}）@else未設定@endif）を使います。金額は税抜で、税率は全国一律の送料と同じです。保存するとこれからの注文に適用します（注文済みの請求書は変わりません）。お届け先は国内（都道府県名から始まる住所）のみ受け付けます。</p>
+    <form method="post" action="{{ route('admin.masters.shipping') }}">@csrf @method('PUT')
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px 14px">
+        @foreach (\App\Support\Prefectures::LIST as $i => $p)
+          <label style="display:flex;align-items:center;gap:6px;font-size:13px"><span style="width:5em">{{ $p }}</span>
+            <input name="ship[{{ $i }}]" type="number" min="0" step="1" value="{{ old('ship.'.$i, $shipOwn[$p] ?? '') }}" placeholder="一律" style="width:90px" @disabled(! $canEdit) aria-label="{{ $p }}の送料（税抜）"></label>
+        @endforeach
+      </div>
+      @error('ship.*')<div class="err">{{ $message }}</div>@enderror
+      @if ($canEdit)<div class="row" style="margin-top:12px"><button class="btn p" type="submit">地域設定を保存する</button></div>@endif
+    </form>
+  </div>
+
   <h2>代理店ランク（金額はすべて税込）</h2>
   <div>
     <div class="tw"><table><thead><tr><th>ランク・適用開始日</th><th class="n">加盟金<br><span class="hint">税込</span></th><th class="n">月額費用<br><span class="hint">税込</span></th><th class="n">端末販売報酬<br><span class="hint">1台・税込</span></th><th class="n">継続報酬</th><th class="n">紹介報酬</th><th>状態</th><th></th></tr></thead><tbody>

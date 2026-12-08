@@ -64,6 +64,7 @@ class MasterSeeder extends Seeder
         ProductPrice::updateOrCreate(['item' => 'merchant_price', 'effective_from' => self::FROM], ['amount_excl_tax' => 120000, 'tax_rate' => '0.1000']);
         ProductPrice::updateOrCreate(['item' => 'agent_wholesale', 'effective_from' => self::FROM], ['amount_excl_tax' => 60000, 'tax_rate' => '0.1000']);
         ProductPrice::updateOrCreate(['item' => 'unit_cost', 'effective_from' => self::FROM], ['amount_excl_tax' => 30000, 'tax_rate' => '0.1000']);
+        ProductPrice::updateOrCreate(['item' => 'shipping', 'effective_from' => self::FROM], ['amount_excl_tax' => 2000, 'tax_rate' => '0.1000']);   // ¥2,200 incl. tax per delivery, nationwide (owner, 2026-12)
 
         Setting::updateOrCreate(['key' => 'cashback_min_payout'], ['value' => 10000]);
         Setting::updateOrCreate(['key' => 'refunds_count_for_fee_and_cashback'], ['value' => true]);

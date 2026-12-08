@@ -8,8 +8,10 @@ use App\Models\Terminal;
 use App\Models\TerminalOrder;
 use App\Models\TerminalShipment;
 use App\Services\Terminals\TerminalOrders;
+use App\Support\Prefectures;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /** 端末購入（仕入れ）, 注文・請求管理 and 保有端末 in the agent portal. */
@@ -35,7 +37,9 @@ class TerminalOrderController extends Controller
         }
         $data = $this->validated($request);
 
-        return view('agent.orders.confirm', ['data' => $data, 'shipTo' => $this->shipTo($request, $data), 'q' => $this->orders->quote((int) $data['quantity']),
+        $shipTo = $this->shipTo($request, $data);
+
+        return view('agent.orders.confirm', ['data' => $data, 'shipTo' => $shipTo, 'q' => $this->orders->quote((int) $data['quantity'], Prefectures::of($shipTo['address'])),
             'dueDays' => TerminalOrders::DUE_DAYS]);
     }
 
@@ -108,7 +112,7 @@ class TerminalOrderController extends Controller
     {
         $other = $request->input('ship') === 'other';
 
-        return $request->validate([
+        $data = $request->validate([
             'quantity' => ['required', 'integer', 'min:1', 'max:'.TerminalOrders::MAX_QUANTITY],
             'ship' => ['required', 'in:registered,other'],
             'ship_name' => [$other ? 'required' : 'nullable', 'string', 'max:100'],
@@ -116,6 +120,14 @@ class TerminalOrderController extends Controller
             'ship_address' => [$other ? 'required' : 'nullable', 'string', 'max:255'],
             'ship_phone' => [$other ? 'required' : 'nullable', 'string', 'max:32', 'regex:/^[0-9+\-() ]{8,}$/'],
         ], [], self::LABELS);
+        // Delivery is domestic only, and the shipping fee depends on the prefecture.
+        if (! Prefectures::of($this->shipTo($request, $data)['address'])) {
+            throw ValidationException::withMessages([$other ? 'ship_address' : 'ship' => $other
+                ? '住所は都道府県名から入力してください（お届けは国内のみです）。'
+                : '登録住所から都道府県を読み取れません。「別の住所を指定」で都道府県名から入力するか、運営に登録住所の修正をご依頼ください（お届けは国内のみです）。']);
+        }
+
+        return $data;
     }
 
     private function shipTo(Request $request, array $data): array

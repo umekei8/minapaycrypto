@@ -11,6 +11,8 @@ use App\Models\FeeRate;
 use App\Models\ProductPrice;
 use App\Models\Setting;
 use App\Models\TaxRate;
+use App\Services\Terminals\Shipping;
+use App\Support\Prefectures;
 use Brick\Math\BigDecimal;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
@@ -26,7 +28,7 @@ use Illuminate\View\View;
  */
 class MasterController extends Controller
 {
-    public const PRICE_ITEMS = ['merchant_price' => '加盟店向け販売価格', 'agent_wholesale' => '代理店への卸価格', 'unit_cost' => '仕入原価', 'shipping' => '送料（1台あたり）'];
+    public const PRICE_ITEMS = ['merchant_price' => '加盟店向け販売価格', 'agent_wholesale' => '代理店への卸価格', 'unit_cost' => '仕入原価', 'shipping' => '送料（全国一律・1配送あたり）'];
 
     public function index(Request $request): View
     {
@@ -37,6 +39,7 @@ class MasterController extends Controller
             'ranks' => AgentRank::orderBy('sort')->get(),
             'rankTerms' => AgentRankTerm::orderByDesc('effective_from')->get()->groupBy('agent_rank_id'), 'tiers' => CashbackTier::query()->inForceOn()->get()->unique('nth')->sortBy('nth'),
             'minPayout' => (int) Setting::get('cashback_min_payout', 0),
+            'shipBase' => ProductPrice::for('shipping'), 'shipOwn' => app(Shipping::class)->overrides(),
             'canEdit' => $request->user('admin')->hasRole('super', 'admin'),
         ]);
     }
@@ -81,6 +84,24 @@ class MasterController extends Controller
         AuditLog::record("master.{$kind}_saved", $request->user('admin'), $row, $before, $values + ['effective_from' => $data['effective_from']]);
 
         return redirect()->route('admin.masters.index')->with('status', "{$data['effective_from']} から適用する値を保存しました。");
+    }
+
+    /** 送料の地域設定: a tax-exclusive amount per prefecture (blank = the nationwide rate). Applies to orders placed from now on. */
+    public function shippingPrefectures(Request $request): RedirectResponse
+    {
+        $data = $request->validate(['ship' => ['nullable', 'array'], 'ship.*' => ['nullable', 'integer', 'min:0', 'max:1000000']], [], ['ship.*' => '送料']);
+        $values = [];
+        foreach (Prefectures::LIST as $i => $p) {
+            $v = $data['ship'][$i] ?? null;
+            if ($v !== null && $v !== '') {
+                $values[$p] = (int) $v;
+            }
+        }
+        $before = app(Shipping::class)->overrides();
+        Setting::updateOrCreate(['key' => Shipping::SETTING], ['value' => $values]);
+        AuditLog::record('master.shipping_prefectures_saved', $request->user('admin'), null, $before ?: null, $values ?: null);
+
+        return redirect()->route('admin.masters.index')->with('status', '送料の地域設定を保存しました（これからの注文に適用します）。');
     }
 
     public function destroy(Request $request, string $kind, int $id): RedirectResponse

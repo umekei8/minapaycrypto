@@ -38,7 +38,7 @@ class TerminalOrderTest extends TestCase
 
     private function ready(): void
     {
-        ProductPrice::create(['item' => 'shipping', 'effective_from' => '2026-12-01', 'amount_excl_tax' => 1001, 'tax_rate' => '0.1000']);
+        ProductPrice::updateOrCreate(['item' => 'shipping', 'effective_from' => '2026-12-01'], ['amount_excl_tax' => 1001, 'tax_rate' => '0.1000']);
         Setting::updateOrCreate(['key' => 'invoice_issuer'], ['value' => array_merge((array) Setting::get('invoice_issuer', []),
             ['registration_number' => 'T1234567890123', 'bank' => 'サンプル銀行 本店 普通 1234567'])]);
     }
@@ -61,27 +61,35 @@ class TerminalOrderTest extends TestCase
         $this->actingAs($this->user, 'agent')->post('/agent/orders', ['quantity' => 1, 'ship' => 'registered'])->assertRedirect('/agent/shop');
         $this->assertSame(0, TerminalOrder::count());
         $this->actingAs($this->admin(), 'admin')->get('/admin/terminal-orders')->assertOk()
-            ->assertSee('送料（1台あたり）')->assertSee('登録番号（適格請求書）')->assertSee('振込先口座');
+            ->assertSee('登録番号（適格請求書）')->assertSee('振込先口座');
     }
 
     public function test_agent_places_an_order_and_gets_the_invoice(): void
     {
         Mail::fake();
         $this->ready();
-        $this->actingAs($this->user, 'agent')->get('/agent/shop')->assertOk()->assertSee('¥67,101');   // (60,000 + 1,001) × 1.1, truncated
+        $this->actingAs($this->user, 'agent')->get('/agent/shop')->assertOk()->assertSee('¥66,000')->assertSee('¥1,101');   // body and per-delivery shipping, tax-inclusive
         $this->actingAs($this->user, 'agent')->post('/agent/shop/confirm', ['quantity' => 0, 'ship' => 'registered'])->assertSessionHasErrors('quantity');
         $this->actingAs($this->user, 'agent')->post('/agent/shop/confirm', ['quantity' => 2, 'ship' => 'other'])
             ->assertSessionHasErrors(['ship_name', 'ship_postal', 'ship_address', 'ship_phone']);
+        // shipping once per delivery: 180,000 + 1,001 = 181,001; tax 18,100
         $this->actingAs($this->user, 'agent')->post('/agent/shop/confirm', ['quantity' => 3, 'ship' => 'registered'])->assertOk()
-            ->assertSee('¥201,303')->assertSee('2026-12-17');
+            ->assertSee('送料（東京都）')->assertSee('¥199,101')->assertSee('2026-12-17');
+        // domestic only
+        $this->actingAs($this->user, 'agent')->post('/agent/shop/confirm', ['quantity' => 1, 'ship' => 'other', 'ship_name' => 'x', 'ship_postal' => '1000001',
+            'ship_address' => '123 Main St, Seoul', 'ship_phone' => '03-1111-2222'])->assertSessionHasErrors('ship_address');
+        // a prefecture's own rate (Okinawa ¥5,000) applies to orders delivered there
+        $this->actingAs($this->admin(), 'admin')->put('/admin/masters/shipping-prefectures', ['ship' => [46 => '5000']])->assertSessionHas('status');
+        $this->actingAs($this->user, 'agent')->post('/agent/shop/confirm', ['quantity' => 1, 'ship' => 'other', 'ship_name' => 'x', 'ship_postal' => '9000001',
+            'ship_address' => '沖縄県那覇市1-1', 'ship_phone' => '03-1111-2222'])->assertOk()->assertSee('送料（沖縄県）')->assertSee('¥71,500');   // (60,000 + 5,000) × 1.1
         $this->assertSame(0, TerminalOrder::count());
 
         $res = $this->actingAs($this->user, 'agent')->post('/agent/orders', ['quantity' => 3, 'ship' => 'other', 'ship_name' => '倉庫',
             'ship_postal' => '1000001', 'ship_address' => '東京都千代田区1-1', 'ship_phone' => '03-1111-2222']);
         $o = TerminalOrder::firstOrFail();
         $res->assertRedirect('/agent/orders/O-0001');
-        // per-rate tax on the total: 183,003 × 10% = 18,300 (truncated)
-        $this->assertSame([3, 183003, 18300, 201303, 'unpaid', '2026-12-17'], [$o->quantity, $o->subtotal_jpy, $o->tax_jpy, $o->total_jpy, $o->status, $o->due_on->toDateString()]);
+        // per-rate tax on the total: 181,001 × 10% = 18,100 (truncated)
+        $this->assertSame([3, 181001, 18100, 199101, 'unpaid', '2026-12-17'], [$o->quantity, $o->subtotal_jpy, $o->tax_jpy, $o->total_jpy, $o->status, $o->due_on->toDateString()]);
         $this->assertSame(['倉庫', '100-0001'], [$o->ship_to['name'], $o->ship_to['postal']]);
         $this->assertSame('T1234567890123', $o->issuer['registration_number']);
         Mail::assertSent(TerminalOrderMail::class, function ($m) {
@@ -95,7 +103,7 @@ class TerminalOrderTest extends TestCase
 
         // a later price change does not alter the issued invoice
         ProductPrice::where('item', 'agent_wholesale')->update(['amount_excl_tax' => 99999]);
-        $this->assertSame(201303, $o->fresh()->total_jpy);
+        $this->assertSame(199101, $o->fresh()->total_jpy);
 
         // another agent cannot see it
         $other = Agent::create(['code' => 'A-002', 'agent_rank_id' => $this->agent->agent_rank_id, 'business_type' => 'corp', 'company' => '他社',

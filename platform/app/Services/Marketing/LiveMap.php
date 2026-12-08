@@ -6,6 +6,7 @@ use App\Models\Merchant;
 use App\Models\Payment;
 use App\Models\PaymentTransaction;
 use App\Services\Dashboard\Stats;
+use App\Support\Prefectures;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -28,14 +29,7 @@ class LiveMap
     /** The prefecture an address starts with, or null. */
     public function prefecture(?string $address): ?string
     {
-        $a = preg_replace('/^[\s　]*(〒?\s*\d{3}-?\d{4}[\s　]*)?/u', '', (string) $address);
-        foreach ($this->geo()['prefectures'] as $p) {
-            if (str_starts_with($a, $p['name'])) {
-                return $p['name'];
-            }
-        }
-
-        return null;
+        return Prefectures::of($address);
     }
 
     public function since(string $period): Carbon
