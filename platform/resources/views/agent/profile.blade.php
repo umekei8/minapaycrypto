@@ -15,7 +15,7 @@
       <dt>紹介元</dt><dd>{{ $a->referrer?->code ?? 'なし' }}</dd><dt>登録日</dt><dd>{{ $a->created_at->format('Y-m-d') }}</dd>
     </dl></div>
     <div class="card"><h3>ランクの条件</h3>
-      @if ($term)<dl class="kv"><dt>月額費用</dt><dd>{{ PV::yen($term->monthly_fee) }}（税込）</dd><dt>端末販売報酬</dt><dd>{{ PV::yen($term->terminal_reward) }}／台</dd><dt>継続報酬</dt><dd>紹介加盟店の決済額の {{ $pct($term->continuing_rate) }}</dd><dt>紹介報酬</dt><dd>紹介した代理店の加盟金の {{ $pct($term->referral_rate) }}</dd></dl>
+      @if ($term)<dl class="kv"><dt>月額費用</dt><dd>{{ PV::yen($term->monthly_fee) }}（税込）</dd><dt>端末販売報酬</dt><dd>{{ PV::yen($term->terminal_reward) }}／台（税込）</dd><dt>継続報酬</dt><dd>紹介加盟店の決済額の {{ $pct($term->continuing_rate) }}</dd><dt>紹介報酬</dt><dd>紹介した代理店の加盟金の {{ $pct($term->referral_rate) }}</dd></dl>
       @else<p class="hint">未設定です。</p>@endif
     </div>
   </div>

@@ -22,6 +22,24 @@
       <p style="margin:0">{{ $settled->isEmpty() ? '精算の対象（報酬または月額費用のある代理店）はありません。' : 'すべての代理店を確定済みです。' }}</p>
     @endif
   </div>
+  @php([$ready, $missing] = $transfer)
+  @if ($ready->isNotEmpty() || $missing->isNotEmpty())
+    <div class="card" style="margin-bottom:16px">
+      <h3>振込データ（全銀形式・総合振込）</h3>
+      <p class="hint" style="margin-top:0">{{ MonthClose::label($period) }}分の支払予定 {{ $ready->count() }}件・{{ PV::yen($ready->sum(fn ($s) => $s->amount())) }}。インターネットバンキングの総合振込に取り込んでください。振込後は各精算書で「振込済み」にします。</p>
+      @if ($missing->isNotEmpty())<div class="alert w">振込先口座（金融機関コード・支店コード）が未登録のため入らない代理店：{{ $missing->map(fn ($s) => $s->agent->code)->implode('、') }}。代理店情報で登録してください。</div>@endif
+      @if (! $sourceReady)
+        <div class="alert w">振込元口座が未登録です。@if ($canEditSource)<a href="{{ route('admin.agent-settlements.source') }}">振込元口座を登録する</a>@endif</div>
+      @elseif ($ready->isNotEmpty() && $canConfirm)
+        <form class="row" method="post" action="{{ route('admin.agent-settlements.transfer') }}" style="align-items:flex-end">@csrf
+          <input type="hidden" name="period" value="{{ $period }}">
+          <x-field name="transfer_on" type="date" label="振込指定日" :value="max($dueOn, today()->toDateString())" :required="true" />
+          <button class="btn p" type="submit" style="margin-bottom:16px">振込データをダウンロード</button>
+        </form>
+      @endif
+      @if ($canEditSource && $sourceReady)<p class="hint" style="margin:0"><a href="{{ route('admin.agent-settlements.source') }}">振込元口座を変更</a></p>@endif
+    </div>
+  @endif
   <div class="tw"><table>
     <thead><tr><th>代理店</th><th>ランク</th><th class="n">出荷台数</th><th class="n">端末販売報酬</th><th class="n">継続報酬</th><th class="n">紹介報酬</th><th class="n">月額費用</th><th class="n">差引</th><th>精算</th></tr></thead>
     <tbody>

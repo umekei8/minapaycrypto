@@ -5,8 +5,8 @@
     $pct = fn ($v) => rtrim(rtrim(number_format((float) $v * 100, 3), '0'), '.').'%';
 @endphp
 <div class="grid g4" style="margin-bottom:16px">
-  <div class="card kpi" style="margin:0"><div class="l">端末販売報酬</div><div class="v">{{ PV::yen($r['terminal']['amount']) }}</div><div class="d">{{ $r['terminal']['units'] }}台</div></div>
-  <div class="card kpi" style="margin:0"><div class="l">継続報酬</div><div class="v">{{ PV::yen($r['continuing']['amount']) }}</div><div class="d">{{ $r['continuing']['rows']->pluck('merchant.id')->unique()->count() }}店・{{ number_format($r['continuing']['count']) }}件</div></div>
+  <div class="card kpi" style="margin:0"><div class="l">端末販売報酬（税込）</div><div class="v">{{ PV::yen($r['terminal']['amount']) }}</div><div class="d">{{ $r['terminal']['units'] }}台</div></div>
+  <div class="card kpi" style="margin:0"><div class="l">継続報酬（税込）</div><div class="v">{{ PV::yen($r['continuing']['amount']) }}</div><div class="d">{{ $r['continuing']['rows']->pluck('merchant.id')->unique()->count() }}店・{{ number_format($r['continuing']['count']) }}件</div></div>
   <div class="card kpi" style="margin:0"><div class="l">月額費用（税込）</div><div class="v">−{{ PV::yen($r['monthly_fee']) }}</div><div class="d">{{ $r['rank']->code }} {{ $r['rank']->name }}</div></div>
   <div class="card kpi" style="margin:0"><div class="l">差引</div><div class="v">{{ $r['net'] < 0 ? '−' : '' }}{{ PV::yen(abs($r['net'])) }}</div><div class="d">報酬合計 {{ PV::yen($r['total']) }}</div></div>
 </div>
@@ -30,4 +30,4 @@
   <tr><td>代理店紹介報酬</td><td class="hint">紹介した代理店の加盟金の入金確認後に計上します（代理店の申込・加盟金の機能は準備中）</td><td class="n">{{ PV::yen($r['referral']['amount']) }}</td></tr>
   <tr><td>月額費用（{{ MonthClose::label($r['period']) }}分・税込）</td><td class="hint">{{ $r['rank']->code }} {{ $r['rank']->name }}</td><td class="n">−{{ PV::yen($r['monthly_fee']) }}</td></tr>
 </tbody></table></div>
-<p class="hint">月末締め・翌月末払いです。確定するまでの金額は見込みです。端末販売報酬は出荷登録した月に、継続報酬は加盟店の決済が完了した月に計上します（返金した決済も対象）。継続報酬の円換算は各決済の決済時レートです。料率は各日に適用されていたランク条件によります。当月の月額費用（税込）を当月の報酬から差し引き、引き切れない場合は差額を請求します。源泉徴収はしていません。</p>
+<p class="hint">金額はすべて税込です。月末締め・翌月末払いです。確定するまでの金額は見込みです。端末販売報酬は出荷登録した月に、継続報酬は加盟店の決済が完了した月に計上します（返金した決済も対象）。継続報酬の円換算は各決済の決済時レートです。料率は各日に適用されていたランク条件によります。当月の月額費用（税込）を当月の報酬から差し引き、引き切れない場合は差額を請求します。源泉徴収はしていません。</p>

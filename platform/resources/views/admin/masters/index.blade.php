@@ -67,9 +67,9 @@
     @endif
   </div>
 
-  <h2>代理店ランク</h2>
+  <h2>代理店ランク（金額はすべて税込）</h2>
   <div>
-    <div class="tw"><table><thead><tr><th>ランク・適用開始日</th><th class="n">加盟金</th><th class="n">月額費用<br><span class="hint">税込</span></th><th class="n">端末販売報酬<br><span class="hint">1台</span></th><th class="n">継続報酬</th><th class="n">紹介報酬</th><th>状態</th><th></th></tr></thead><tbody>
+    <div class="tw"><table><thead><tr><th>ランク・適用開始日</th><th class="n">加盟金<br><span class="hint">税込</span></th><th class="n">月額費用<br><span class="hint">税込</span></th><th class="n">端末販売報酬<br><span class="hint">1台・税込</span></th><th class="n">継続報酬</th><th class="n">紹介報酬</th><th>状態</th><th></th></tr></thead><tbody>
       @foreach ($ranks as $rank)
         @php($now = $rank->termsOn())
         @foreach ($rankTerms[$rank->id] ?? [] as $t)
@@ -83,10 +83,10 @@
         <h3 style="margin:0">ランクの条件を変更する</h3>
         <x-select name="agent_rank_id" label="ランク" :options="$ranks->mapWithKeys(fn ($r) => [$r->id => $r->code.' '.$r->name])->all()" :required="true" />
         <div class="f"><label for="rank-from">適用開始日 <span class="req">*</span></label><input id="rank-from" type="date" name="effective_from" min="{{ $tomorrow }}" value="{{ old('effective_from', $tomorrow) }}" required>@error('effective_from', 'rank')<div class="err">{{ $message }}</div>@enderror</div>
-        @foreach ([['join_fee', '加盟金（円）', null], ['monthly_fee', '月額費用（円・税込）', '消費税込みの金額を入力してください。報酬から差し引く額・請求する額はこの金額です。'], ['terminal_reward', '端末販売報酬（円／台）', null], ['continuing_percent', '継続報酬（%）', '例：0.2'], ['referral_percent', '紹介報酬（%）', '例：5']] as [$n, $l, $h])
+        @foreach ([['join_fee', '加盟金（円・税込）', null], ['monthly_fee', '月額費用（円・税込）', null], ['terminal_reward', '端末販売報酬（円／台・税込）', null], ['continuing_percent', '継続報酬（%）', '例：0.2'], ['referral_percent', '紹介報酬（%）', '例：5']] as [$n, $l, $h])
           <div class="f"><label for="rank-{{ $n }}">{{ $l }} <span class="req">*</span></label><input id="rank-{{ $n }}" name="{{ $n }}" inputmode="decimal" value="{{ old($n) }}" required>@error($n, 'rank')<div class="err">{{ $message }}</div>@enderror @if ($h)<div class="hint">{{ $h }}</div>@endif</div>
         @endforeach
-        <p class="hint" style="margin:0">変更しない項目も、現在の値を入力してください。月額費用は各月の1日時点の値、報酬は出荷日・決済完了日時点の値を使います。</p>
+        <p class="hint" style="margin:0">金額はすべて消費税込みで入力してください（報酬・月額費用・加盟金を税込で統一しています）。変更しない項目も、現在の値を入力してください。月額費用は各月の1日時点の値、報酬は出荷日・決済完了日時点の値を使います。</p>
         <div><button class="btn p" type="submit">登録する</button></div>
       </form>
     @endif

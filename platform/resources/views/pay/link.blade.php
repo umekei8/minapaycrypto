@@ -44,5 +44,5 @@
     </form>
     <p class="hint" style="margin-top:10px">通貨を選ぶと、その時点のレートで送金数量を計算し、15分間固定します。有効期限：{{ $link->expires_at->format('Y-m-d H:i') }}</p>
   @endif
-  <p class="hint" style="text-align:center;margin:10px 0 0;font-size:11px">暗号資産の送金は取り消せません。商品・返金についてのお問い合わせは {{ $merchant->store_name }} へお願いします。</p>
+  <p class="hint" style="text-align:center;margin:10px 0 0;font-size:11px">通貨を選んでお支払いを進めると、<a href="{{ route('terms.user') }}" target="_blank" rel="noopener">決済サービス利用規約</a>に同意したものとみなします。暗号資産の送金は取り消せません。商品・返金についてのお問い合わせは {{ $merchant->store_name }} へお願いします。</p>
 </x-pay.layout>

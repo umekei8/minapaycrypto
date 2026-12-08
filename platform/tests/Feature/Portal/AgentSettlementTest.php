@@ -37,7 +37,8 @@ class AgentSettlementTest extends TestCase
         $make = fn ($code, $email) => Agent::create(['code' => $code, 'agent_rank_id' => $rank->id, 'business_type' => 'corp', 'company' => "代理店{$code}",
             'representative' => 'x', 'email' => $email, 'phone' => '03-0000-0000']);
         $this->agent = $make('A-001', 'a1@example.com');
-        $this->agent->update(['bank_account' => ['bank' => 'みなと銀行', 'branch' => '本店', 'type' => 'ordinary', 'number' => '1234567', 'holder' => 'カ）リンク']]);
+        $this->agent->update(['bank_account' => ['bank' => 'みなと銀行', 'bank_code' => '0001', 'branch' => '本店', 'branch_code' => '001',
+            'type' => 'ordinary', 'number' => '1234567', 'holder' => 'カ）リンク']]);
         $this->idle = $make('A-002', 'a2@example.com');
         $this->merchant->update(['agent_id' => $this->agent->id]);
         TerminalShipment::create(['number' => 'S-0001', 'merchant_id' => $this->merchant->id, 'agent_id' => $this->agent->id, 'quantity' => 1,
@@ -91,6 +92,45 @@ class AgentSettlementTest extends TestCase
         $this->actingAs($support, 'admin')->post('/admin/agent-settlements/PN-2612-0002/paid', ['paid_on' => '2027-01-29'])->assertForbidden();
     }
 
+    public function test_transfer_file_in_zengin_format(): void
+    {
+        Mail::fake();
+        $this->travelTo(Carbon::parse('2027-01-05 10:00:00'));
+        app(Settlements::class)->confirm('2026-12', $this->admin);
+
+        // no source account yet
+        $this->actingAs($this->admin, 'admin')->post('/admin/agent-settlements/transfer', ['period' => '2026-12', 'transfer_on' => '2027-01-29'])->assertSessionHas('error');
+        $this->actingAs($this->admin, 'admin')->get('/admin/agent-settlements/source')->assertForbidden();   // accounting cannot change it
+
+        $admin = AdminUser::create(['name' => 'a', 'email' => 'a@example.com', 'password' => 'correct-horse-42', 'role' => 'admin']);
+        $src = ['requester_code' => '1234567890', 'requester_name' => 'ガネッチ（カ', 'bank_code' => '0005', 'bank_name' => 'ミナトギンコウ',
+            'branch_code' => '123', 'branch_name' => 'ホンテン', 'type' => 'ordinary', 'number' => '7654321'];
+        $this->actingAs($admin, 'admin')->put('/admin/agent-settlements/source', ['requester_code' => '123'] + $src)->assertSessionHasErrors('requester_code');
+        $this->actingAs($admin, 'admin')->put('/admin/agent-settlements/source', $src)->assertSessionHasNoErrors();
+        $this->assertSame('ｶﾞﾈﾂﾁ(ｶ', Setting::get('transfer_source')['requester_name']);
+        $this->actingAs($admin, 'admin')->get('/admin/agent-rewards?period=2026-12')->assertSee('振込データをダウンロード');
+
+        $res = $this->actingAs($this->admin, 'admin')->post('/admin/agent-settlements/transfer', ['period' => '2026-12', 'transfer_on' => '2027-01-29']);
+        $res->assertOk()->assertHeader('Content-Disposition', 'attachment; filename="sogofurikomi-202612-20270129.txt"');
+        $lines = explode("\r\n", rtrim($res->getContent(), "\r\n"));
+        $this->assertCount(4, $lines);   // header, one payout (the invoice is not a transfer), trailer, end
+        foreach ($lines as $l) {
+            $this->assertSame(120, strlen($l));
+        }
+        $this->assertSame('12101234567890', substr($lines[0], 0, 14));
+        $this->assertSame('0129', substr($lines[0], 54, 4));
+        $this->assertSame('20001', substr($lines[1], 0, 5));
+        $this->assertSame('001', substr($lines[1], 20, 3));
+        $this->assertSame('11234567', substr($lines[1], 42, 8));
+        $this->assertSame('ｶ)ﾘﾝｸ', rtrim(mb_convert_encoding(substr($lines[1], 50, 30), 'UTF-8', 'SJIS-win')));
+        $this->assertSame('0000017030', substr($lines[1], 80, 10));
+        $this->assertSame('8000001000000017030', substr($lines[2], 0, 19));
+        $this->assertSame('9', $lines[3][0]);
+
+        // transfer dates in the past are refused
+        $this->actingAs($this->admin, 'admin')->post('/admin/agent-settlements/transfer', ['period' => '2026-12', 'transfer_on' => '2027-01-04'])->assertSessionHasErrors('transfer_on');
+    }
+
     public function test_agents_see_only_their_own_statements(): void
     {
         Mail::fake();
@@ -120,8 +160,10 @@ class AgentSettlementTest extends TestCase
         $form = ['agent_rank_id' => $this->idle->agent_rank_id, 'business_type' => 'corp', 'company' => '代理店A-002', 'representative' => 'x',
             'email' => 'a2@example.com', 'phone' => '03-0000-0000', 'address' => '東京'];
         $this->actingAs($admin, 'admin')->put("/admin/agents/{$this->idle->id}", $form + ['bank_name' => 'みなと銀行'])->assertSessionHasErrors(['bank_branch', 'bank_number']);
-        $this->actingAs($admin, 'admin')->put("/admin/agents/{$this->idle->id}", $form + ['bank_name' => 'みなと銀行', 'bank_branch' => '本店',
-            'bank_type' => 'ordinary', 'bank_number' => '7654321', 'bank_holder' => 'ｶ)ﾘﾝｸ'])->assertSessionHasNoErrors();
+        $this->actingAs($admin, 'admin')->put("/admin/agents/{$this->idle->id}", $form + ['bank_name' => 'みなと銀行', 'bank_code' => '0001', 'bank_branch' => '本店',
+            'branch_code' => '001', 'bank_type' => 'ordinary', 'bank_number' => '7654321', 'bank_holder' => '山田'])->assertSessionHasErrors('bank_holder');
+        $this->actingAs($admin, 'admin')->put("/admin/agents/{$this->idle->id}", $form + ['bank_name' => 'みなと銀行', 'bank_code' => '0001', 'bank_branch' => '本店',
+            'branch_code' => '001', 'bank_type' => 'ordinary', 'bank_number' => '7654321', 'bank_holder' => 'ｶ)ﾘﾝｸ'])->assertSessionHasNoErrors();
         $this->assertSame('カ)リンク', $this->idle->fresh()->bank_account['holder']);
         $this->assertStringNotContainsString('7654321', (string) \DB::table('agents')->where('id', $this->idle->id)->value('bank_account'));
         $this->actingAs($admin, 'admin')->get("/admin/agents/{$this->idle->id}")->assertSee('みなと銀行 本店 普通 7654321');

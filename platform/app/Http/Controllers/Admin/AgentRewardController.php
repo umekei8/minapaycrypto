@@ -21,7 +21,9 @@ class AgentRewardController extends Controller
         return view('admin.agent-rewards.index', ['periods' => $periods, 'period' => $period, 'rows' => $rows,
             'settled' => AgentSettlement::where('period', $period)->get()->keyBy('agent_id'),
             'pending' => $settlements->pending($period)->count(), 'blockers' => $settlements->blockers($period),
-            'dueOn' => Settlements::dueOn($period), 'canConfirm' => $request->user('admin')->hasRole('super', 'admin', 'accounting')]);
+            'dueOn' => Settlements::dueOn($period), 'canConfirm' => $request->user('admin')->hasRole('super', 'admin', 'accounting'),
+            'canEditSource' => $request->user('admin')->hasRole('super', 'admin'),
+            'transfer' => AgentSettlementController::transferRows($period), 'sourceReady' => ! in_array('', AgentSettlementController::source(), true)]);
     }
 
     public function show(Request $request, Agent $agent, Rewards $rewards): View

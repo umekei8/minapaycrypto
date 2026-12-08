@@ -9,6 +9,7 @@
     $rate = (string) ($s->details['tax_rate'] ?? '0.1');
     $taxPct = rtrim(rtrim(number_format((float) $rate * 100, 2), '0'), '.');
     $feeTax = Settlements::includedTax($s->monthly_fee, $rate);
+    $rewardTax = Settlements::includedTax($s->rewards(), $rate);
     $pct = fn ($r) => rtrim(rtrim(number_format((float) $r * 100, 4), '0'), '.').'%';
     $invoice = $s->kind === 'invoice';
     $bank = $s->bank;
@@ -33,7 +34,7 @@
     @if ($s->rewards() === 0)<tr><td colspan="5" class="hint">この月の報酬はありません。</td></tr>@endif
   </tbody></table>
   <table class="sum" style="margin-top:12px"><tbody>
-    <tr><td>報酬合計</td><td style="text-align:right">{{ PV::yen($s->rewards()) }}</td></tr>
+    <tr><td>報酬合計（税込・内消費税{{ $taxPct }}% {{ PV::yen($rewardTax) }}）</td><td style="text-align:right">{{ PV::yen($s->rewards()) }}</td></tr>
     <tr><td>月額費用 {{ MonthClose::label($s->period) }}分（税込・内消費税{{ $taxPct }}% {{ PV::yen($feeTax) }}）</td><td style="text-align:right">−{{ PV::yen($s->monthly_fee) }}</td></tr>
     <tr><td><b>{{ $invoice ? 'ご請求金額' : '差引お支払い金額' }}</b></td><td style="text-align:right"><b>{{ PV::yen($s->amount()) }}</b></td></tr></tbody></table>
   @if ($invoice)
@@ -43,5 +44,5 @@
     <h3>お振込先</h3>
     <p>{{ $bank ? ($bank['bank'].' '.$bank['branch'].' '.(Agent::BANK_TYPES[$bank['type']] ?? $bank['type']).' '.$bank['number'].' '.$bank['holder']) : '未登録（サポートまで振込先をご連絡ください）' }}</p>
   @endif
-  <p class="hint">月末締め・翌月末{{ $invoice ? 'お支払い期限' : '払い' }}です。月額費用は当月分を当月の報酬から差し引いています。源泉徴収はしていません。継続報酬は決済ごとに決済時のレートで円換算（円未満切り捨て）した額の合計に料率を掛け、加盟店ごとに円未満を切り捨てています。</p>
+  <p class="hint">金額はすべて税込です。月末締め・翌月末{{ $invoice ? 'お支払い期限' : '払い' }}です。月額費用は当月分を当月の報酬から差し引いています。源泉徴収はしていません。継続報酬は決済ごとに決済時のレートで円換算（円未満切り捨て）した額の合計に料率を掛け、加盟店ごとに円未満を切り捨てています。</p>
 </div></div>

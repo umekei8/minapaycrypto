@@ -11,7 +11,7 @@ use Brick\Math\RoundingMode;
 use Carbon\Carbon;
 
 /**
- * Agent rewards of a month, computed from the formulas in the spec (報酬・キャッシュバックの計算):
+ * Agent rewards of a month (tax-inclusive, as the rank terms are), computed from the formulas in the spec (報酬・キャッシュバックの計算):
  *  - terminal sales: terminals shipped to merchants (shipment registered) in the month × the rank's reward per unit;
  *  - continuing: referred merchants' completed payments of the month (refunded ones included), each converted
  *    to yen at its own payment rate (received qty × applied rate, yen truncated), × the rank's rate, truncated per merchant;

@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Mail;
 
 /**
  * 代理店精算 (owner, 2026-12): closed at month end and settled at the end of the next month.
- * The month's tax-inclusive monthly fee is deducted from the same month's rewards; when the fee
+ * All agent amounts are tax-inclusive. The month's monthly fee is deducted from the same month's rewards; when the fee
  * is larger, the shortfall is invoiced. No withholding tax, for individuals as for companies.
  */
 class Settlements

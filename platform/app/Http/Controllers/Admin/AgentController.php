@@ -12,6 +12,7 @@ use App\Models\AuditLog;
 use App\Models\MerchantApplication;
 use App\Models\Payment;
 use App\Services\Auth\Invitations;
+use App\Support\Zengin;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -29,7 +30,7 @@ class AgentController extends Controller
     private const LABELS = [
         'agent_rank_id' => 'ランク', 'referrer_code' => '紹介元の代理店コード', 'business_type' => '法人／個人', 'company' => '会社名・屋号',
         'representative' => '代表者名', 'email' => 'メールアドレス', 'phone' => '電話番号', 'postal_code' => '郵便番号', 'address' => '住所',
-        'bank_name' => '金融機関名', 'bank_branch' => '支店名', 'bank_type' => '口座種別', 'bank_number' => '口座番号', 'bank_holder' => '口座名義（カナ）',
+        'bank_name' => '金融機関名', 'bank_code' => '金融機関コード', 'bank_branch' => '支店名', 'branch_code' => '支店コード', 'bank_type' => '口座種別', 'bank_number' => '口座番号', 'bank_holder' => '口座名義（カナ）',
         'consent' => '規約への同意',
     ];
 
@@ -184,11 +185,17 @@ class AgentController extends Controller
             'postal_code' => ['nullable', 'string', 'regex:/^\d{3}-?\d{4}$/'],
             'address' => ['required', 'string', 'max:255'],
             // Payout account for rewards: all fields or none.
-            'bank_name' => ['nullable', 'required_with:bank_branch,bank_number,bank_holder', 'string', 'max:50'],
+            'bank_name' => ['nullable', 'required_with:bank_branch,bank_number,bank_holder,bank_code,branch_code', 'string', 'max:50'],
+            'bank_code' => ['nullable', 'required_with:bank_name', 'regex:/^\d{4}$/'],
             'bank_branch' => ['nullable', 'required_with:bank_name', 'string', 'max:50'],
+            'branch_code' => ['nullable', 'required_with:bank_name', 'regex:/^\d{3}$/'],
             'bank_type' => ['nullable', 'required_with:bank_name', Rule::in(array_keys(Agent::BANK_TYPES))],
             'bank_number' => ['nullable', 'required_with:bank_name', 'regex:/^\d{7}$/'],
-            'bank_holder' => ['nullable', 'required_with:bank_name', 'string', 'max:60', 'regex:/^[ァ-ヶー０-９0-9Ａ-Ｚa-zA-Z（）()．.・\-ー 　]+$/u'],
+            'bank_holder' => ['nullable', 'required_with:bank_name', 'string', 'max:60', function ($a, $v, $fail) {
+                if (Zengin::kana($v) === null || mb_strlen((string) Zengin::kana($v)) > 30) {
+                    $fail('口座名義は、カナ・英数字と ( ) . - / , で30文字以内（半角換算）で入力してください。');
+                }
+            }],
         ] + ($creating ? ['consent' => ['accepted']] : []);
     }
 
@@ -198,7 +205,7 @@ class AgentController extends Controller
         $out['email'] = mb_strtolower(trim($data['email']));
         $out['postal_code'] = isset($data['postal_code']) ? preg_replace('/^(\d{3})-?(\d{4})$/', '$1-$2', $data['postal_code']) : null;
         $out['bank_account'] = ! empty($data['bank_name']) ? [
-            'bank' => $data['bank_name'], 'branch' => $data['bank_branch'], 'type' => $data['bank_type'],
+            'bank' => $data['bank_name'], 'bank_code' => $data['bank_code'], 'branch' => $data['bank_branch'], 'branch_code' => $data['branch_code'], 'type' => $data['bank_type'],
             'number' => $data['bank_number'], 'holder' => $data['bank_holder'],
         ] : null;
         $out['referrer_agent_id'] = ! empty($data['referrer_code']) ? Agent::where('code', strtoupper($data['referrer_code']))->value('id') : null;

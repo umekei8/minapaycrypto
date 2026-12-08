@@ -164,6 +164,11 @@ foreach (Portal::cases() as $portal) {
                 Route::get('agent-rewards/{agent}', [AgentRewardController::class, 'show'])->middleware('admin.role:super,admin,accounting')->name('agent-rewards.show');
                 Route::middleware('admin.role:super,admin,accounting')->prefix('agent-settlements')->name('agent-settlements.')->controller(AgentSettlementController::class)->group(function () {
                     Route::post('confirm', 'confirm')->name('confirm');
+                    Route::post('transfer', 'transfer')->name('transfer');
+                    Route::middleware('admin.role:super,admin')->group(function () {
+                        Route::get('source', 'editSource')->name('source');
+                        Route::put('source', 'updateSource')->name('source.update');
+                    });
                     Route::get('{settlement}', 'show')->name('show');
                     Route::post('{settlement}/paid', 'paid')->name('paid');
                     Route::post('{settlement}/resend', 'resend')->middleware('throttle:10,1,settlement-resend')->name('resend');
@@ -300,9 +305,18 @@ $pay->group(function () {
     Route::post('pay/{payment}/receipt', 'receipt')->middleware('throttle:5,10,pay-receipt')->name('receipt');
 });
 
+// Links sent before the payment pages moved to PAY_DOMAIN keep working on the merchant host.
+if (config('portals.domains.pay') && Portal::Merchant->domain() && config('portals.domains.pay') !== Portal::Merchant->domain()) {
+    Route::domain(Portal::Merchant->domain())->group(function () {
+        Route::get('l/{token}', fn (string $token) => redirect()->route('pay.link', $token, 301));
+        Route::get('pay/{payment}', fn (string $payment) => redirect()->route('pay.show', $payment, 301));
+    });
+}
+
 // Public terms pages, on every host.
 Route::get('terms/merchant', [TermsPageController::class, 'show'])->defaults('kind', 'merchant')->name('terms.merchant');
 Route::get('terms/agent', [TermsPageController::class, 'show'])->defaults('kind', 'agent')->name('terms.agent');
+Route::get('terms/user', [TermsPageController::class, 'show'])->defaults('kind', 'user')->name('terms.user');
 
 // Shared host (staging / local): the bare root goes to the merchant login.
 if (! Portal::Merchant->domain()) {

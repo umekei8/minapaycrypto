@@ -22,7 +22,7 @@ use Illuminate\View\View;
  * 料率・ランクマスタ. Values are effective-dated: a change is a new row that starts on a
  * future date, so payments, invoices and rewards already calculated never change.
  * Only rows not yet in force can be deleted. Cashback is shown only for now.
- * The agent monthly fee is entered tax-inclusive (owner, 2026-12).
+ * Agent amounts (join fee, monthly fee, terminal reward) are all entered tax-inclusive (owner, 2026-12).
  */
 class MasterController extends Controller
 {
@@ -46,7 +46,7 @@ class MasterController extends Controller
         $tomorrow = today()->addDay()->toDateString();
         $base = ['effective_from' => ['required', 'date', 'after_or_equal:'.$tomorrow]];
         $labels = ['effective_from' => '適用開始日', 'percent' => '料率', 'amount' => '金額（税抜）', 'item' => '項目', 'tax_percent' => '消費税率',
-            'agent_rank_id' => 'ランク', 'join_fee' => '加盟金', 'monthly_fee' => '月額費用（税込）', 'terminal_reward' => '端末販売報酬',
+            'agent_rank_id' => 'ランク', 'join_fee' => '加盟金（税込）', 'monthly_fee' => '月額費用（税込）', 'terminal_reward' => '端末販売報酬（税込）',
             'continuing_percent' => '継続報酬の料率', 'referral_percent' => '紹介報酬の料率'];
         $messages = ['effective_from.after_or_equal' => '適用開始日は明日以降の日付にしてください（すでに計算した決済・請求を変えないため）。'];
         [$model, $attrs] = match ($kind) {

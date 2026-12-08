@@ -1,4 +1,4 @@
-@props(['portal', 'title' => null])
+@props(['portal', 'title' => null, 'public' => false])
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -12,8 +12,12 @@
 </head>
 <body>
 <header class="top">
-  <a class="logo" href="{{ $portal->route('dashboard') }}"><img src="{{ asset('img/logo.png') }}" alt="みなペイ Crypto"></a>
-  <span class="hint">{{ $portal->label() }}</span>
+  @if ($public)
+    <span class="logo"><img src="{{ asset('img/logo.png') }}" alt="みなペイ Crypto"></span>
+  @else
+    <a class="logo" href="{{ $portal->route('dashboard') }}"><img src="{{ asset('img/logo.png') }}" alt="みなペイ Crypto"></a>
+    <span class="hint">{{ $portal->label() }}</span>
+  @endif
 </header>
 {{ $slot }}
 <script src="{{ asset('js/mp.js') }}?v={{ filemtime(public_path('js/mp.js')) }}" defer></script>

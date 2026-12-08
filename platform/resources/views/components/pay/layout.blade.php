@@ -18,6 +18,7 @@
     @if (session('status'))<div class="alert ok" role="status" style="margin-top:10px">{{ session('status') }}</div>@endif
     @if (session('error'))<div class="alert err" role="alert" style="margin-top:10px">{{ session('error') }}</div>@endif
     {{ $slot }}
+    <p class="hint" style="text-align:center;margin:10px 0 0;font-size:11px"><a href="{{ route('terms.user') }}" target="_blank" rel="noopener">決済サービス利用規約</a></p>
     <div class="pb">powered by <img src="{{ asset('img/logo.png') }}" alt="みなペイ Crypto"></div>
   </div>
 </div>
