@@ -171,6 +171,9 @@ if [ -n "$blocked" ]; then
   exit 1
 fi
 
+say "Scheduler (Xserver cron)"
+"$PHP" "$BASE/current/artisan" mp:cron-check || true
+
 say "Exchange-rate sources reachable from this server"
 "$PHP" "$BASE/current/artisan" mp:rates-check || echo "  (rate check failed; payments need at least one source)"
 

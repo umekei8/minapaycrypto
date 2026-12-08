@@ -40,7 +40,7 @@ class Events
         return $event;
     }
 
-    /** refund.created / refund.updated / refund.canceled */
+    /** refund.created / refund.updated / refund.canceled / refund.verified / refund.verification_failed */
     public function refund(Refund $r, string $type): WebhookEvent
     {
         return $this->record($r->merchant_id, (bool) $r->payment->livemode, $type, RefundPresenter::present($r), $r->payment_id);

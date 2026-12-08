@@ -22,7 +22,7 @@
     <thead><tr><th>記録日時</th><th>返金ID・状態</th><th>決済ID</th>@if ($admin)<th>加盟店</th>@endif<th>返金方法</th><th class="n">返金額</th><th>返金数量</th></tr></thead>
     <tbody>
     @forelse ($refunds as $r)
-      <tr><td>{{ $r->created_at->format('Y-m-d') }}<br><span class="hint">{{ $r->created_at->format('H:i') }}</span></td><td><a href="{{ $portal->route('refunds.show', $r) }}">{{ $r->public_id }}</a><br>{!! $r->badge() !!}</td>
+      <tr><td>{{ $r->created_at->format('Y-m-d') }}<br><span class="hint">{{ $r->created_at->format('H:i') }}</span></td><td><a href="{{ $portal->route('refunds.show', $r) }}">{{ $r->public_id }}</a><br>{!! $r->badge() !!}@if (in_array($r->chain_status, ['mismatch', 'not_found'], true)) <span class="b err" title="TxHash のチェーン照合">{{ $r->chain_status === 'mismatch' ? '照合不一致' : 'TxHash 未検出' }}</span>@endif</td>
         <td><a href="{{ $portal->route('payments.show', $r->payment) }}"><code>{{ $r->payment->public_id }}</code></a></td>
         @if ($admin)<td>{{ $r->merchant->code }} {{ $r->merchant->store_name }}</td>@endif
         <td>{{ R::METHODS[$r->method] ?? $r->method }}</td><td class="n">{{ PV::yen($r->amount_jpy) }}</td>

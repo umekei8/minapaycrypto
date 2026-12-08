@@ -30,6 +30,9 @@ class RefundPresenter
                 'amount' => $r->crypto_amount !== null ? rtrim(rtrim((string) $r->crypto_amount, '0'), '.') : null,
                 'to_address' => $r->to_address, 'tx_hash' => $r->tx_hash,
             ] : null,
+            'chain_verification' => $r->isCrypto() && $r->chain_status ? [
+                'status' => $r->chain_status, 'checked_at' => self::time($r->chain_checked_at),
+            ] : null,
             'reason' => self::REASON[$r->reason] ?? $r->reason,
             'memo' => $r->memo,
             'metadata' => $r->metadata ?: (object) [],

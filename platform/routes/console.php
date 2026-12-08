@@ -11,16 +11,30 @@ use App\Models\WebhookEvent;
 use App\Services\Billing\FeeBilling;
 use App\Services\Payments\Alerts;
 use App\Services\Payments\PaymentMonitor;
+use App\Services\Payments\RefundVerifier;
 use App\Services\Rates\RateService;
 use App\Services\Webhooks\Deliverer;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+// Heartbeat: proves the every-minute cron (schedule:run) is set up; read by mp:cron-check at deploy.
+Schedule::call(fn () => Cache::forever('mp:scheduler-heartbeat', now()->timestamp))->everyMinute()->name('heartbeat');
+Artisan::command('mp:cron-check', function () {
+    $at = Cache::get('mp:scheduler-heartbeat');
+    if (! $at) {
+        $this->line('  scheduler: no run recorded yet (cron not set, or set less than a minute ago)');
+    } else {
+        $min = intdiv(now()->timestamp - (int) $at, 60);
+        $this->line('  scheduler: last run '.$min.' min ago'.($min > 5 ? ' (STOPPED? check the Xserver cron)' : ' (ok)'));
+    }
+})->purpose('Show when the scheduler last ran');
 
 // Housekeeping for the login flow: used/expired e-mail codes and expired trusted browsers.
 Schedule::call(function () {
@@ -64,6 +78,9 @@ Schedule::call(function (PaymentMonitor $monitor) {
 Schedule::call(fn (Deliverer $deliverer) => $deliverer->runDue())->everyMinute()->name('webhooks-deliver')->withoutOverlapping();
 Schedule::call(fn () => WebhookEvent::where('created_at', '<', now()->subDays(WebhookEvent::KEEP_DAYS))->delete())
     ->daily()->name('webhooks-housekeeping');
+
+// Refund records: TxHashes waiting for their chain check (results go out as refund.verified / refund.verification_failed).
+Schedule::call(fn (RefundVerifier $verifier) => $verifier->runDue())->everyMinute()->name('refunds-verify')->withoutOverlapping();
 
 // Expired payments: a late transfer is recorded and alerted (the payment stays expired).
 Schedule::call(function (PaymentMonitor $monitor) {

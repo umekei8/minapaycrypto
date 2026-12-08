@@ -27,7 +27,7 @@
           <x-field name="crypto_amount" label="返金した数量" :value="$r->crypto_amount !== null ? PV::amount($r->crypto_amount, $r->currency) : null" inputmode="decimal" hint="送金手数料（ガス代など）はお店の負担です。" />
         </div>
         <x-field name="to_address" label="返金先アドレス（お客様）" :value="$r->to_address" spellcheck="false" hint="元の決済の送金元アドレスを初期値にしています。お客様に指定された返金先が違う場合は書き換えてください。" />
-        <x-field name="tx_hash" label="返金のトランザクションID（送金後に入力）" :value="$r->tx_hash" spellcheck="false" />
+        <x-field name="tx_hash" label="返金のトランザクションID（送金後に入力）" hint="入力すると、返金先アドレスと数量をチェーン上の送金と自動で照合します（ETH・JPYC は照合用のキー設定後）。" :value="$r->tx_hash" spellcheck="false" />
       </div>
     </div>
     <div class="card form" style="margin-top:16px"><h3>状態・メモ</h3>

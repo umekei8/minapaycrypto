@@ -25,12 +25,48 @@ class Refund extends Model
 
     protected $guarded = [];
 
-    protected $casts = ['crypto_amount' => 'decimal:18', 'refunded_at' => 'datetime', 'livemode' => 'boolean', 'metadata' => 'array'];
+    protected $casts = ['crypto_amount' => 'decimal:18', 'refunded_at' => 'datetime', 'livemode' => 'boolean', 'metadata' => 'array',
+        'chain_issues' => 'array', 'chain_checked_at' => 'datetime', 'chain_since' => 'datetime', 'chain_next_check_at' => 'datetime'];
+
+    public const CHAIN = [
+        'pending' => ['照合中', 'w'], 'matched' => ['一致', 'ok'], 'mismatch' => ['不一致', 'err'], 'not_found' => ['見つかりません', 'err'],
+    ];
+
+    public const CHAIN_ISSUES = ['to_address' => '返金先アドレスへの送金がありません', 'amount' => '数量が記録と違います', 'failed' => 'トランザクションが失敗しています'];
 
     /** Records on test-mode payments (made with sk_test_ keys) are invisible outside the API, like the payments. */
     protected static function booted(): void
     {
         static::addGlobalScope('live', fn (Builder $q) => $q->where($q->getModel()->getTable().'.livemode', true));
+        // A new or changed TxHash (or what it is compared with) starts a fresh chain check.
+        static::saving(function (Refund $r) {
+            if ($r->isDirty(['tx_hash', 'to_address', 'crypto_amount', 'currency', 'method', 'status'])) {
+                $r->restartChainCheck();
+            }
+        });
+    }
+
+    private function restartChainCheck(): void
+    {
+        $checkable = $this->isCrypto() && $this->tx_hash && $this->status !== 'canceled';
+        if (! $checkable) {
+            if ($this->chain_status === 'pending' || ! $this->isCrypto() || ! $this->tx_hash) {
+                $this->forceFill(['chain_status' => null, 'chain_issues' => null, 'chain_next_check_at' => null]);
+            }
+
+            return;
+        }
+        if ($this->exists && ! $this->isDirty(['tx_hash', 'to_address', 'crypto_amount', 'currency']) && $this->chain_status !== null) {
+            return;   // only the status changed (pending → done): the check stands
+        }
+        $this->forceFill(['chain_status' => 'pending', 'chain_issues' => null, 'chain_checked_at' => null, 'chain_since' => now(),
+            'chain_attempts' => 0, 'chain_next_check_at' => now()]);
+    }
+
+    /** [label, badge class] of the chain check, or null when there is nothing to check. */
+    public function chainBadge(): ?array
+    {
+        return $this->chain_status ? (self::CHAIN[$this->chain_status] ?? [$this->chain_status, '']) : null;
     }
 
     public static function anyMode(): Builder

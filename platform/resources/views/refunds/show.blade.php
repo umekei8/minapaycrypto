@@ -5,7 +5,8 @@
     $p = $r->payment;
     $users = \App\Models\MerchantUser::where('merchant_id', $r->merchant_id)->pluck('name', 'id');
     $keys = \App\Models\ApiKey::where('merchant_id', $r->merchant_id)->pluck('last4', 'id');
-    $ACT = ['refund.created' => '返金を記録', 'refund.updated' => '記録を編集', 'refund.canceled' => '記録を取消'];
+    $ACT = ['refund.created' => '返金を記録', 'refund.updated' => '記録を編集', 'refund.canceled' => '記録を取消',
+        'refund.verified' => 'チェーン照合：一致', 'refund.verification_failed' => 'チェーン照合：不一致・見つからない'];
     $FIELD = ['scope' => '範囲', 'amount_jpy' => '返金額', 'reason' => '理由', 'method' => '方法', 'currency' => '通貨', 'crypto_amount' => '数量', 'to_address' => '返金先', 'tx_hash' => 'トランザクションID', 'status' => '状態', 'memo' => 'メモ', 'refunded_at' => '返金日'];
 @endphp
 <x-app :portal="$portal" :title="'返金の記録：'.$r->public_id" :crumbs="[[$admin ? '返金記録' : '返金管理', $portal->route('refunds.index')]]">
@@ -28,13 +29,20 @@
       @if ($r->isCrypto())
         <dt>返金先</dt><dd><code style="word-break:break-all">{{ $r->to_address ?? '—' }}</code></dd>
         <dt>トランザクションID</dt><dd>@if ($r->tx_hash)@if ($u = PV::explorer($r->currency, $r->tx_hash))<a href="{{ $u }}" target="_blank" rel="noopener noreferrer"><code>{{ PV::shortAddress($r->tx_hash) }}</code></a>@else<code>{{ $r->tx_hash }}</code>@endif @else<span class="hint">未入力</span>@endif</dd>
+        @if ($cb = $r->chainBadge())
+          <dt>チェーン照合</dt><dd><span class="b {{ $cb[1] }}">{{ $cb[0] }}</span>
+            @if ($r->chain_issues)<span class="hint">{{ implode('・', array_map(fn ($k) => R::CHAIN_ISSUES[$k] ?? $k, $r->chain_issues)) }}</span>@endif
+            @if ($r->chain_status === 'pending')<br><span class="hint">チェーン上の送金を確認しています（見つかるまで最大24時間、承認待ちは最大7日）。</span>
+            @elseif ($r->chain_status === 'not_found')<br><span class="hint">このトランザクションIDはチェーン上で見つかりませんでした。入力ミスがないか確認し、正しいIDに編集すると再度照合します。</span>
+            @elseif ($r->chain_checked_at)<br><span class="hint">{{ $r->chain_checked_at->format('Y-m-d H:i') }} 照合</span>@endif</dd>
+        @endif
       @endif
       <dt>返金日</dt><dd>{{ $r->refunded_at?->format('Y-m-d') ?? '—' }}</dd>
       @if ($r->memo)<dt>メモ</dt><dd style="white-space:pre-wrap">{{ $r->memo }}</dd>@endif
     </dl></div>
     <div class="card"><h3>履歴（変更・取消もすべて残ります）</h3><ul class="tl">
       @foreach ($logs as $l)
-        <li><time>{{ $l->created_at->format('Y-m-d H:i') }}</time>{{ $l->actor_type === 'api' ? 'API（キー末尾 '.($keys[$l->actor_id] ?? '—').'）' : ($users[$l->actor_id] ?? '') }}：{{ $ACT[$l->action] ?? $l->action }}@if ($l->action === 'refund.updated' && is_array($l->after))（{{ implode('・', array_map(fn ($k) => $FIELD[$k] ?? $k, array_keys($l->after))) }}）@endif @if ($l->reason)<span class="hint">理由：{{ $l->reason }}</span>@endif</li>
+        <li><time>{{ $l->created_at->format('Y-m-d H:i') }}</time>{{ $l->actor_type === 'api' ? 'API（キー末尾 '.($keys[$l->actor_id] ?? '—').'）' : ($l->actor_type === 'system' ? 'システム' : ($users[$l->actor_id] ?? '')) }}：{{ $ACT[$l->action] ?? $l->action }}@if ($l->action === 'refund.updated' && is_array($l->after))（{{ implode('・', array_map(fn ($k) => $FIELD[$k] ?? $k, array_keys($l->after))) }}）@endif @if ($l->reason)<span class="hint">理由：{{ $l->reason }}</span>@endif</li>
       @endforeach
     </ul></div>
   </div>

@@ -31,7 +31,7 @@ class V1RefundsController extends V1Controller
                 return $this->notFound($id);
             }
             $in = $request->json()->all();
-            $v = Validator::make($in, $this->rules(true) + [
+            $v = Validator::make($in, $this->rules(true, $this->livemode($request)) + [
                 'method' => ['required', Rule::in(array_unique(array_values(RefundPresenter::METHOD)))],
                 'crypto.currency' => ['nullable', 'required_if:method,crypto', Rule::in(self::COINS)],
                 'crypto.amount' => ['nullable', 'required_if:method,crypto', 'string', 'regex:/^\d+(\.\d+)?$/'],
@@ -124,7 +124,7 @@ class V1RefundsController extends V1Controller
             if (array_key_exists('method', $in)) {
                 return ApiError::make('parameter_invalid', '返金方法は変更できません。記録を取り消して、記録し直してください。', 400, 'method');
             }
-            $v = Validator::make($in, $this->rules(false) + [
+            $v = Validator::make($in, $this->rules(false, $this->livemode($request)) + [
                 'crypto.currency' => ['nullable', Rule::in(self::COINS)],
                 'crypto.amount' => ['nullable', 'string', 'regex:/^\d+(\.\d+)?$/'],
             ]);
@@ -197,7 +197,8 @@ class V1RefundsController extends V1Controller
         });
     }
 
-    private function rules(bool $creating): array
+    /** Test-mode hashes may start with test_ok_ / test_ng_ to choose the check's result. */
+    private function rules(bool $creating, bool $live): array
     {
         return [
             'amount_jpy' => [$creating ? 'required' : 'nullable', 'integer', 'min:1', 'max:10000000'],
@@ -208,7 +209,7 @@ class V1RefundsController extends V1Controller
             'metadata' => ['nullable', 'array', 'max:50'], 'metadata.*' => ['nullable', 'string', 'max:500'],
             'crypto' => ['nullable', 'array'],
             'crypto.to_address' => ['nullable', 'string', 'max:128'],
-            'crypto.tx_hash' => ['nullable', 'string', 'max:128', 'regex:/^[0-9A-Za-z]+$/'],
+            'crypto.tx_hash' => ['nullable', 'string', 'max:128', $live ? 'regex:/^[0-9A-Za-z]+$/' : 'regex:/^(test_(ok|ng)_)?[0-9A-Za-z]+$/'],
         ];
     }
 
