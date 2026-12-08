@@ -67,13 +67,13 @@ class CheckoutController extends Controller
     /** 請求書ページ: the invoice itself, with currency choice while it can be paid. */
     public function invoice(string $token, MerchantInvoices $invoices): View
     {
-        $invoice = MerchantInvoice::where('token', $token)->firstOrFail();
+        $invoice = MerchantInvoice::anyMode()->where('token', $token)->firstOrFail();
         $invoices->opened($invoice);
 
         return view('pay.invoice', [
             'invoice' => $invoice, 'merchant' => $invoice->merchant,
             'quote' => PaymentService::quote($invoice->total_jpy, $invoice->merchant->fee_payer),
-            'coins' => $this->coins($invoice->merchant),
+            'coins' => $this->coins($invoice->merchant, (bool) $invoice->livemode),
             'waiting' => $invoice->payments()->where('status', 'awaiting_payment')->where('expires_at', '>', now())->latest('id')->first(),
             'qr' => self::qr($invoice->url(), 120),
         ]);
@@ -81,7 +81,7 @@ class CheckoutController extends Controller
 
     public function invoiceStart(Request $request, string $token, MerchantInvoices $invoices): RedirectResponse
     {
-        $invoice = MerchantInvoice::where('token', $token)->firstOrFail();
+        $invoice = MerchantInvoice::anyMode()->where('token', $token)->firstOrFail();
         $data = $request->validate(['currency' => ['required', 'string', 'max:10']]);
         try {
             $payment = $invoices->start($invoice, $data['currency']);

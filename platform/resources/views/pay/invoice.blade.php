@@ -5,6 +5,9 @@
 @endphp
 <x-pay.layout :merchant="$merchant" :title="'請求書 '.$invoice->number" :wide="true">
   <div style="max-width:440px;margin:0 auto">
+    @unless ($invoice->livemode)
+      <div class="alert w" role="note" style="margin-top:10px"><b>テストモード</b>　この請求書はテスト用です。実際の送金はできません。</div>
+    @endunless
     @if ($quote['fee_jpy'] > 0)
       <dl class="kv" style="grid-template-columns:1fr auto;font-size:14px;margin:12px 0 8px">
         <dt>ご請求金額（税込）</dt><dd style="text-align:right">{{ PV::yen($invoice->total_jpy) }}</dd>

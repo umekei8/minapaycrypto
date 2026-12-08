@@ -90,7 +90,7 @@ class Payment extends Model
 
     public function invoice(): BelongsTo
     {
-        return $this->belongsTo(MerchantInvoice::class, 'merchant_invoice_id');
+        return $this->belongsTo(MerchantInvoice::class, 'merchant_invoice_id')->withoutGlobalScope('live');
     }
 
     public function button(): BelongsTo

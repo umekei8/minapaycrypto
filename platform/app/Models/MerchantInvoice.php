@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -28,7 +29,7 @@ class MerchantInvoice extends Model
     protected $casts = [
         'lines' => 'array', 'tax' => 'array', 'issued_on' => 'date', 'due_on' => 'date',
         'issued_at' => 'datetime', 'sent_at' => 'datetime', 'opened_at' => 'datetime',
-        'last_opened_at' => 'datetime', 'voided_at' => 'datetime',
+        'last_opened_at' => 'datetime', 'voided_at' => 'datetime', 'livemode' => 'boolean', 'metadata' => 'array',
     ];
 
     /**
@@ -71,6 +72,13 @@ class MerchantInvoice extends Model
     protected static function booted(): void
     {
         static::creating(fn (self $i) => $i->public_id ??= 'inv_'.Str::random(20));
+        // Test-mode invoices (made with sk_test_ keys) stay out of the portal, like their payments.
+        static::addGlobalScope('live', fn (Builder $q) => $q->where($q->getModel()->getTable().'.livemode', true));
+    }
+
+    public static function anyMode(): Builder
+    {
+        return static::withoutGlobalScope('live');
     }
 
     public static function newToken(): string
@@ -85,7 +93,7 @@ class MerchantInvoice extends Model
 
     public function payments(): HasMany
     {
-        return $this->hasMany(Payment::class);
+        return $this->hasMany(Payment::class)->withoutGlobalScope('live');
     }
 
     public function url(): ?string
@@ -126,7 +134,11 @@ class MerchantInvoice extends Model
 
     public function badge(): string
     {
-        [$l, $c] = self::STATUS[$this->status()];
+        $state = $this->status();
+        [$l, $c] = self::STATUS[$state];
+        if ($state === 'sent' && $this->sent_at === null) {
+            $l = '発行済';   // finalized through the API without the e-mail
+        }
 
         return '<span class="b '.$c.'">'.e($l).'</span>';
     }

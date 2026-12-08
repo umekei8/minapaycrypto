@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1Controller as V1;
+use App\Http\Controllers\Api\V1InvoicesController as V1Invoices;
 use App\Http\Controllers\Api\V1PaymentLinksController as V1Links;
 use App\Http\Controllers\Api\V1RefundsController as V1Refunds;
 use App\Http\Controllers\Api\V1WebhookEndpointsController as V1Webhooks;
@@ -54,6 +55,14 @@ $v1->group(function () {
     Route::get('payment_links', [V1Links::class, 'index'])->name('payment_links.index');
     Route::get('payment_links/{id}', [V1Links::class, 'show'])->name('payment_links.show');
     Route::post('payment_links/{id}/deactivate', [V1Links::class, 'deactivate'])->name('payment_links.deactivate');
+    Route::post('invoices', [V1Invoices::class, 'store'])->name('invoices.store');
+    Route::get('invoices', [V1Invoices::class, 'index'])->name('invoices.index');
+    Route::get('invoices/{id}', [V1Invoices::class, 'show'])->name('invoices.show');
+    Route::post('invoices/{id}', [V1Invoices::class, 'update'])->name('invoices.update');
+    Route::delete('invoices/{id}', [V1Invoices::class, 'destroy'])->name('invoices.destroy');
+    Route::post('invoices/{id}/finalize', [V1Invoices::class, 'finalize'])->name('invoices.finalize');
+    Route::post('invoices/{id}/send', [V1Invoices::class, 'send'])->name('invoices.send');
+    Route::post('invoices/{id}/void', [V1Invoices::class, 'void'])->name('invoices.void');
     Route::post('webhook_endpoints', [V1Webhooks::class, 'store'])->name('webhook_endpoints.store');
     Route::get('webhook_endpoints', [V1Webhooks::class, 'index'])->name('webhook_endpoints.index');
     Route::get('webhook_endpoints/{id}', [V1Webhooks::class, 'show'])->name('webhook_endpoints.show');

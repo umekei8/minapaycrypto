@@ -30,7 +30,7 @@ class Events
         $event = $this->record($p->merchant_id, (bool) $p->livemode, $type, PaymentPresenter::merchant($p), $p->id);
         // The payment that settles an invoice also pays the invoice (once, even if a second payment completes).
         if (in_array($type, ['payment.confirmed', 'payment.overpaid'], true) && $p->merchant_invoice_id) {
-            $invoice = MerchantInvoice::find($p->merchant_invoice_id);
+            $invoice = MerchantInvoice::anyMode()->find($p->merchant_invoice_id);
             $already = WebhookEvent::where('type', 'invoice.paid')->whereIn('payment_id', $invoice->payments()->select('id'))->exists();
             if (! $already) {
                 $this->invoice($invoice, 'invoice.paid', $p);
@@ -49,7 +49,7 @@ class Events
     /** invoice.sent / invoice.paid / invoice.voided ($paidBy: the payment that settled it). */
     public function invoice(MerchantInvoice $i, string $type, ?Payment $paidBy = null): WebhookEvent
     {
-        return $this->record($i->merchant_id, true, $type, InvoicePresenter::present($i), $paidBy?->id);
+        return $this->record($i->merchant_id, (bool) ($i->livemode ?? true), $type, InvoicePresenter::present($i), $paidBy?->id);
     }
 
     /** @param  WebhookEndpoint|null  $only  send to this endpoint only (test sends) */
