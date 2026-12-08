@@ -166,6 +166,7 @@ foreach (Portal::cases() as $portal) {
                 Route::middleware('admin.role:super,admin,accounting')->prefix('agent-settlements')->name('agent-settlements.')->controller(AgentSettlementController::class)->group(function () {
                     Route::post('confirm', 'confirm')->name('confirm');
                     Route::post('transfer', 'transfer')->name('transfer');
+                    Route::post('paid-bulk', 'paidBulk')->name('paid-bulk');
                     Route::middleware('admin.role:super,admin')->group(function () {
                         Route::get('source', 'editSource')->name('source');
                         Route::put('source', 'updateSource')->name('source.update');
@@ -270,6 +271,8 @@ foreach (Portal::cases() as $portal) {
                 Route::post('profile/change/{change}/cancel', [ProfileController::class, 'cancel'])->whereNumber('change')->name('profile.change.cancel');
                 Route::get('settings', [SettingsController::class, 'edit'])->name('settings');
                 Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');
+                Route::post('settings/seal', [SettingsController::class, 'updateSeal'])->middleware('throttle:10,1,settings-seal')->name('settings.seal');
+                Route::delete('settings/seal', [SettingsController::class, 'destroySeal'])->name('settings.seal.destroy');
                 Route::get('terminals', [MerchantTerminals::class, 'index'])->name('terminals.index');
                 Route::post('terminals/key', [MerchantTerminals::class, 'issueKey'])->middleware('throttle:10,1,terminals-key')->name('terminals.key');
                 Route::get('terminals/{terminal}', [MerchantTerminals::class, 'show'])->whereNumber('terminal')->name('terminals.show');

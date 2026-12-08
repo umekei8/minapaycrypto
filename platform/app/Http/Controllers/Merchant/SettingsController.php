@@ -8,6 +8,8 @@ use App\Models\Currency;
 use App\Models\Merchant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -45,5 +47,39 @@ class SettingsController extends Controller
         AuditLog::record('merchant.settings_updated', $user, $merchant, array_intersect_key($before, array_flip($changed)), array_intersect_key($data, array_flip($changed)));
 
         return back()->with('status', '設定を保存しました。これから作成する決済に適用されます。');
+    }
+
+    /** 店印: an image printed on the merchant's invoices (owner only). */
+    public function updateSeal(Request $request): RedirectResponse
+    {
+        $user = $request->user('merchant');
+        abort_unless($user->role === 'owner', 403, '設定の変更は、オーナー権限のユーザーだけが行えます。');
+        $request->validate(['seal' => ['required', 'file', 'mimes:png,jpg,jpeg', 'max:512', 'dimensions:min_width=60,min_height=60,max_width=2000,max_height=2000']],
+            ['seal.dimensions' => '店印の画像は、縦横とも60〜2000ピクセルにしてください。'], ['seal' => '店印の画像']);
+        $merchant = $user->merchant;
+        $file = $request->file('seal');
+        $ext = $file->extension() === 'png' ? 'png' : 'jpg';
+        $old = $merchant->seal_path;
+        $merchant->update(['seal_path' => $file->storeAs('seals', $merchant->id.'-'.Str::random(12).'.'.$ext, 'local')]);
+        if ($old) {
+            Storage::disk('local')->delete($old);
+        }
+        AuditLog::record('merchant.seal_updated', $user, $merchant);
+
+        return back()->with('status', '店印を登録しました。これから表示する請求書に印字されます。');
+    }
+
+    public function destroySeal(Request $request): RedirectResponse
+    {
+        $user = $request->user('merchant');
+        abort_unless($user->role === 'owner', 403, '設定の変更は、オーナー権限のユーザーだけが行えます。');
+        $merchant = $user->merchant;
+        if ($merchant->seal_path) {
+            Storage::disk('local')->delete($merchant->seal_path);
+            $merchant->update(['seal_path' => null]);
+            AuditLog::record('merchant.seal_deleted', $user, $merchant);
+        }
+
+        return back()->with('status', '店印を削除しました。');
     }
 }

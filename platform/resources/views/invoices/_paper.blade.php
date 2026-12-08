@@ -18,8 +18,10 @@
       <p>下記のとおりご請求申し上げます。</p>
       <div class="amt"><span>ご請求金額（税込）</span><b>{{ PV::yen($invoice->total_jpy) }}</b></div>
       <dl class="kv" style="grid-template-columns:90px minmax(0,1fr)"><dt>件名</dt><dd>{{ $invoice->title }}</dd><dt>支払期限</dt><dd>{{ $invoice->due_on->format('Y-m-d') }}</dd></dl></div>
-    <div style="text-align:right"><p>請求番号：{{ $invoice->number ?? '（発行時に採番）' }}<br>発行日：{{ ($invoice->issued_on ?? today())->format('Y-m-d') }}</p>
-      <p><b>{{ $m->store_name }}</b>@if ($m->company !== $m->store_name)<br>{{ $m->company }}@endif
+    <div style="text-align:right">
+      <p>請求番号：{{ $invoice->number ?? '（発行時に採番）' }}<br>発行日：{{ ($invoice->issued_on ?? today())->format('Y-m-d') }}</p>
+      <p style="position:relative">@if ($seal = $m->sealDataUri())<img src="{{ $seal }}" alt="店印" style="position:absolute;right:-12px;top:-8px;max-width:72px;max-height:72px;opacity:.85">@endif
+        <b>{{ $m->store_name }}</b>@if ($m->company !== $m->store_name)<br>{{ $m->company }}@endif
         @if ($m->address)<br>@if ($m->postal_code)〒{{ $m->postal_code }} @endif{{ $m->address }}@endif
         <br>TEL {{ $m->phone }}
         @if ($invoice->registration_number)<br>登録番号：{{ $invoice->registration_number }}@endif</p></div></div>

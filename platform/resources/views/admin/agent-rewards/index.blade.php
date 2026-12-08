@@ -38,6 +38,27 @@
         </form>
       @endif
       @if ($canEditSource && $sourceReady)<p class="hint" style="margin:0"><a href="{{ route('admin.agent-settlements.source') }}">振込元口座を変更</a></p>@endif
+      @if ($canConfirm)
+        <h4 style="margin:16px 0 6px">振込後：まとめて「振込済み」にする</h4>
+        <form method="post" action="{{ route('admin.agent-settlements.paid-bulk') }}" data-confirm="選んだ精算書を振込済みにしますか？">@csrf
+          <input type="hidden" name="period" value="{{ $period }}">
+          <div class="tw"><table>
+            <thead><tr><th style="width:36px"><input type="checkbox" aria-label="すべて選択" checked onclick="this.closest('table').querySelectorAll('tbody input[type=checkbox]').forEach(c => c.checked = this.checked)"></th><th>精算書</th><th>代理店</th><th class="n">支払額</th><th>振込データ</th></tr></thead>
+            <tbody>@foreach ($ready->concat($missing) as $s)
+              <tr><td><input type="checkbox" name="ids[]" value="{{ $s->id }}" aria-label="{{ $s->number }}" @checked($ready->contains($s))></td>
+                <td><a href="{{ route('admin.agent-settlements.show', $s) }}">{{ $s->number }}</a></td><td><code>{{ $s->agent->code }}</code> {{ $s->agent->company }}</td>
+                <td class="n">{{ PV::yen($s->amount()) }}</td><td>{!! $ready->contains($s) ? '<span class="b ok">含む</span>' : '<span class="b w">口座未登録</span>' !!}</td></tr>
+            @endforeach</tbody>
+          </table></div>
+          @error('ids')<div class="err">{{ $message }}</div>@enderror
+          <div class="row" style="align-items:flex-end;margin-top:8px;flex-wrap:wrap">
+            <x-field name="paid_on" type="date" label="振込日" :value="today()->toDateString()" :required="true" />
+            <x-field name="payment_note" label="メモ（任意）" maxlength="255" placeholder="例：総合振込 12/31 実行分" />
+            <button class="btn p" type="submit" style="margin-bottom:16px">選んだ精算書を振込済みにする</button>
+          </div>
+          <p class="hint" style="margin:0">銀行で振込が完了したことを確かめてから記録してください。振込データに入らなかった精算書（口座未登録）は、別に振り込んだ場合だけ選んでください。</p>
+        </form>
+      @endif
     </div>
   @endif
   <div class="tw"><table>

@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Models\MonthClose;
 use App\Models\Setting;
 use App\Services\Agents\Settlements;
+use App\Support\PaymentView;
 use App\Support\Portal;
 use App\Support\Zengin;
 use Illuminate\Http\RedirectResponse;
@@ -124,6 +125,28 @@ class AgentSettlementController extends Controller
         AuditLog::record('agent_settlement.paid', $request->user('admin'), $settlement, ['status' => 'unpaid'], ['status' => 'paid'] + $data);
 
         return back()->with('status', $settlement->kind === 'payout' ? '振込済みにしました。' : '入金済みにしました。');
+    }
+
+    /** Marks several payouts of one month as transferred at once (after the bank processed the file). */
+    public function paidBulk(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'period' => ['required', 'date_format:Y-m'],
+            'ids' => ['required', 'array', 'min:1'], 'ids.*' => ['integer'],
+            'paid_on' => ['required', 'date', 'before_or_equal:today'], 'payment_note' => ['nullable', 'string', 'max:255'],
+        ], ['ids.required' => '振込済みにする精算書を選んでください。', 'paid_on.before_or_equal' => ':attributeは今日以前の日付にしてください。'],
+            ['paid_on' => '振込日', 'payment_note' => 'メモ']);
+        $rows = AgentSettlement::where('period', $data['period'])->where('kind', 'payout')->where('status', 'unpaid')->whereIn('id', $data['ids'])->get();
+        if ($rows->isEmpty()) {
+            return back()->with('error', '振込済みにできる精算書がありません（すでに振込済みの可能性があります）。');
+        }
+        $values = ['status' => 'paid', 'paid_on' => $data['paid_on'], 'payment_note' => $data['payment_note'] ?? null];
+        foreach ($rows as $s) {
+            $s->update($values);
+            AuditLog::record('agent_settlement.paid', $request->user('admin'), $s, ['status' => 'unpaid'], $values + ['bulk' => true]);
+        }
+
+        return back()->with('status', $rows->count().'件の精算書を振込済みにしました（合計 '.PaymentView::yen($rows->sum(fn ($s) => $s->amount())).'）。');
     }
 
     public function resend(Request $request, AgentSettlement $settlement, Settlements $settlements): RedirectResponse

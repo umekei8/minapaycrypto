@@ -129,6 +129,17 @@ class AgentSettlementTest extends TestCase
 
         // transfer dates in the past are refused
         $this->actingAs($this->admin, 'admin')->post('/admin/agent-settlements/transfer', ['period' => '2026-12', 'transfer_on' => '2027-01-04'])->assertSessionHasErrors('transfer_on');
+        // after the bank ran the transfer: mark the payouts paid together
+        $this->actingAs($this->admin, 'admin')->get('/admin/agent-rewards?period=2026-12')->assertSee('まとめて「振込済み」にする');
+        $payout = AgentSettlement::where('kind', 'payout')->firstOrFail();
+        $invoice = AgentSettlement::where('kind', 'invoice')->firstOrFail();
+        $this->actingAs($this->admin, 'admin')->post('/admin/agent-settlements/paid-bulk', ['period' => '2026-12', 'ids' => [], 'paid_on' => '2027-01-05'])->assertSessionHasErrors('ids');
+        $this->actingAs($this->admin, 'admin')->post('/admin/agent-settlements/paid-bulk', ['period' => '2026-12', 'ids' => [$payout->id], 'paid_on' => '2027-01-06'])->assertSessionHasErrors('paid_on');
+        $this->actingAs($this->admin, 'admin')->post('/admin/agent-settlements/paid-bulk', ['period' => '2026-12', 'ids' => [$payout->id, $invoice->id], 'paid_on' => '2027-01-05', 'payment_note' => '総合振込'])
+            ->assertSessionHas('status', '1件の精算書を振込済みにしました（合計 ¥17,030）。');
+        $this->assertSame(['paid', '2027-01-05', '総合振込'], [$payout->fresh()->status, $payout->fresh()->paid_on->format('Y-m-d'), $payout->fresh()->payment_note]);
+        $this->assertSame('unpaid', $invoice->fresh()->status);   // invoices are recorded one by one when the money arrives
+        $this->actingAs($this->admin, 'admin')->post('/admin/agent-settlements/paid-bulk', ['period' => '2026-12', 'ids' => [$payout->id], 'paid_on' => '2027-01-05'])->assertSessionHas('error');
     }
 
     public function test_agents_see_only_their_own_statements(): void

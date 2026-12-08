@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
 class Merchant extends Model
 {
@@ -49,6 +50,17 @@ class Merchant extends Model
     public function usesOnline(): bool
     {
         return in_array($this->usage, ['online', 'both'], true);
+    }
+
+    /** The seal image as a data: URI, so invoice pages need no public file URL. */
+    public function sealDataUri(): ?string
+    {
+        if (! $this->seal_path || ! Storage::disk('local')->exists($this->seal_path)) {
+            return null;
+        }
+        $mime = str_ends_with($this->seal_path, '.png') ? 'image/png' : 'image/jpeg';
+
+        return 'data:'.$mime.';base64,'.base64_encode(Storage::disk('local')->get($this->seal_path));
     }
 
     public function wallets(): HasMany

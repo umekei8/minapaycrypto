@@ -12,9 +12,11 @@ use App\Models\MerchantWallet;
 use App\Models\Payment;
 use Brick\Math\BigDecimal;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Tests\Feature\Payments\PaymentFixtures;
 use Tests\TestCase;
 
@@ -207,5 +209,26 @@ class MerchantInvoiceTest extends TestCase
         $i = $this->invoice(['lines' => [['description' => '作業費', 'quantity' => '1', 'unit_price' => '10000', 'tax_rate' => '0']]]);
         // 1% fixture fee: ¥100 + 10% tax = ¥110
         $this->get('/i/'.$i->token)->assertOk()->assertSee('プラットフォーム利用料（税込）')->assertSee('¥10,110');
+    }
+
+    public function test_owner_uploads_a_seal_printed_on_invoices(): void
+    {
+        Mail::fake();
+        Storage::fake('local');
+        $png = UploadedFile::fake()->image('seal.png', 200, 200);
+        $staff = MerchantUser::create(['merchant_id' => $this->merchant->id, 'name' => 's', 'email' => 'staff@example.com', 'password' => 'correct-horse-42', 'role' => 'staff']);
+        $this->actingAs($staff, 'merchant')->post('/merchant/settings/seal', ['seal' => $png])->assertForbidden();
+        $this->actingAs($this->user, 'merchant')->post('/merchant/settings/seal', ['seal' => UploadedFile::fake()->create('seal.pdf', 10, 'application/pdf')])->assertSessionHasErrors('seal');
+        $this->actingAs($this->user, 'merchant')->post('/merchant/settings/seal', ['seal' => UploadedFile::fake()->image('tiny.png', 20, 20)])->assertSessionHasErrors('seal');
+
+        $this->actingAs($this->user, 'merchant')->post('/merchant/settings/seal', ['seal' => $png])->assertSessionHas('status');
+        $path = $this->merchant->fresh()->seal_path;
+        Storage::disk('local')->assertExists($path);
+        $i = $this->invoice();
+        $this->get('/i/'.$i->token)->assertOk()->assertSee('alt="店印"', false)->assertSee('data:image/png;base64,', false);
+
+        $this->actingAs($this->user, 'merchant')->delete('/merchant/settings/seal')->assertSessionHas('status');
+        Storage::disk('local')->assertMissing($path);
+        $this->get('/i/'.$i->token)->assertOk()->assertDontSee('alt="店印"', false);
     }
 }
