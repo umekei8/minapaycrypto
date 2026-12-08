@@ -16,6 +16,7 @@ use App\Http\Controllers\Admin\RevenueController;
 use App\Http\Controllers\Admin\ReviewController;
 use App\Http\Controllers\Admin\ShipmentController as AdminShipments;
 use App\Http\Controllers\Admin\StaffController;
+use App\Http\Controllers\Admin\SystemController;
 use App\Http\Controllers\Admin\TerminalController as AdminTerminals;
 use App\Http\Controllers\Admin\TerminalOrderController as AdminTerminalOrders;
 use App\Http\Controllers\Admin\TermsController;
@@ -184,6 +185,8 @@ foreach (Portal::cases() as $portal) {
                     Route::post('{settlement}/paid', 'paid')->name('paid');
                     Route::post('{settlement}/resend', 'resend')->middleware('throttle:10,1,settlement-resend')->name('resend');
                 });
+                Route::get('system', [SystemController::class, 'index'])->middleware('admin.role:super,admin')->name('system');
+                Route::put('system/maintenance', [SystemController::class, 'maintenance'])->middleware('admin.role:super')->name('system.maintenance');
                 Route::get('revenue', [RevenueController::class, 'index'])->middleware('admin.role:super,admin,accounting')->name('revenue');
                 Route::get('revenue/csv', [RevenueController::class, 'csv'])->middleware('admin.role:super,admin,accounting')->name('revenue.csv');
                 Route::middleware('admin.role:super,admin,accounting')->prefix('cashback')->name('cashback.')->controller(AdminCashback::class)->group(function () {

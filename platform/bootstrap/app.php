@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AuthenticateApiKey;
 use App\Http\Middleware\AuthenticateTerminal;
+use App\Http\Middleware\CheckMaintenance;
 use App\Http\Middleware\EnsureAccountActive;
 use App\Http\Middleware\EnsureAdminRole;
 use App\Services\Payments\PaymentException;
@@ -28,6 +29,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'terminal' => AuthenticateTerminal::class, 'api.key' => AuthenticateApiKey::class]);
         // Customer pages can run inside the merchant's site (HTMLタグ決済 modal, an iframe), where the
         // browser sends no session cookie. These POSTs need no login and act only on random ids.
+        $middleware->appendToGroup('web', CheckMaintenance::class);
+        $middleware->appendToGroup('api', CheckMaintenance::class);
         $middleware->validateCsrfTokens(except: ['b/*', 'pay/*/currency', 'pay/*/cancel', 'pay/*/receipt', 'pay/*/test/*']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
