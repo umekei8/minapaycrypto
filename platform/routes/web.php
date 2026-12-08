@@ -26,11 +26,13 @@ use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Merchant\FeeInvoiceController as MerchantFeeInvoices;
 use App\Http\Controllers\Merchant\PaymentController as MerchantPayments;
+use App\Http\Controllers\Merchant\PaymentLinkController as MerchantLinks;
 use App\Http\Controllers\Merchant\ProfileController;
 use App\Http\Controllers\Merchant\RefundController as MerchantRefunds;
 use App\Http\Controllers\Merchant\SettingsController;
 use App\Http\Controllers\Merchant\TerminalController as MerchantTerminals;
 use App\Http\Controllers\Merchant\WalletController;
+use App\Http\Controllers\Public\CheckoutController;
 use App\Http\Controllers\Public\MerchantApplicationController;
 use App\Http\Controllers\Public\TermsPageController;
 use App\Http\Controllers\SecurityController;
@@ -49,9 +51,9 @@ foreach (Portal::cases() as $portal) {
         Route::post('login', [LoginController::class, 'login'])->name('login.attempt');
         Route::get('two-factor', [TwoFactorController::class, 'show'])->name('two-factor');
         Route::post('two-factor', [TwoFactorController::class, 'verify'])->name('two-factor.verify');
-        Route::post('two-factor/resend', [TwoFactorController::class, 'resend'])->middleware('throttle:10,1')->name('two-factor.resend');
+        Route::post('two-factor/resend', [TwoFactorController::class, 'resend'])->middleware('throttle:10,1,two-factor-resend')->name('two-factor.resend');
         Route::get('forgot-password', [PasswordResetController::class, 'request'])->name('password.request');
-        Route::post('forgot-password', [PasswordResetController::class, 'email'])->middleware('throttle:5,1')->name('password.email');
+        Route::post('forgot-password', [PasswordResetController::class, 'email'])->middleware('throttle:5,1,password-email')->name('password.email');
         Route::get('reset-password/{token}', [PasswordResetController::class, 'edit'])->name('password.reset');
         Route::post('reset-password', [PasswordResetController::class, 'update'])->name('password.update');
 
@@ -59,9 +61,9 @@ foreach (Portal::cases() as $portal) {
             // Public application form (no login).
             Route::prefix('apply')->name('apply.')->controller(MerchantApplicationController::class)->group(function () {
                 Route::get('/', 'create')->name('create');
-                Route::post('/', 'store')->middleware('throttle:10,10')->name('store');
+                Route::post('/', 'store')->middleware('throttle:10,10,apply-store')->name('store');
                 Route::get('done', 'done')->name('done');
-                Route::middleware(['signed', 'throttle:10,1'])->group(function () {
+                Route::middleware(['signed', 'throttle:10,1,apply-documents'])->group(function () {
                     Route::get('{application}/documents', 'documents')->name('documents');
                     Route::post('{application}/documents', 'resubmit')->name('resubmit');
                 });
@@ -194,7 +196,7 @@ foreach (Portal::cases() as $portal) {
                 Route::get('alerts', [AlertController::class, 'index'])->name('alerts.index');
                 Route::post('alerts/{alert}/resolve', [AlertController::class, 'resolve'])->middleware('admin.role:super,admin')->whereNumber('alert')->name('alerts.resolve');
                 Route::get('rates', [RateController::class, 'index'])->name('rates.index');
-                Route::post('rates/refresh', [RateController::class, 'refresh'])->middleware(['admin.role:super,admin,accounting', 'throttle:6,1'])->name('rates.refresh');
+                Route::post('rates/refresh', [RateController::class, 'refresh'])->middleware(['admin.role:super,admin,accounting', 'throttle:6,1,rates-refresh'])->name('rates.refresh');
                 Route::put('rates', [RateController::class, 'update'])->middleware('admin.role:super,admin')->name('rates.update');
                 Route::get('masters', [MasterController::class, 'index'])->name('masters.index');
                 Route::middleware('admin.role:super,admin')->group(function () {
@@ -228,23 +230,31 @@ foreach (Portal::cases() as $portal) {
                     Route::put('{refund}', 'update')->name('update');
                     Route::post('{refund}/cancel', 'cancel')->name('cancel');
                 });
+                Route::prefix('links')->name('links.')->controller(MerchantLinks::class)->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::post('/', 'store')->middleware('throttle:20,1,links-store')->name('store');
+                    Route::get('{link}', 'show')->name('show');
+                    Route::post('{link}/resend', 'resend')->middleware('throttle:10,1,links-resend')->name('resend');
+                    Route::post('{link}/extend', 'extend')->name('extend');
+                    Route::post('{link}/disable', 'disable')->name('disable');
+                });
                 Route::get('profile', [ProfileController::class, 'show'])->name('profile');
                 Route::get('profile/change', [ProfileController::class, 'create'])->name('profile.change');
-                Route::post('profile/change', [ProfileController::class, 'store'])->middleware('throttle:10,1')->name('profile.change.store');
+                Route::post('profile/change', [ProfileController::class, 'store'])->middleware('throttle:10,1,profile-change-store')->name('profile.change.store');
                 Route::post('profile/change/{change}/cancel', [ProfileController::class, 'cancel'])->whereNumber('change')->name('profile.change.cancel');
                 Route::get('settings', [SettingsController::class, 'edit'])->name('settings');
                 Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');
                 Route::get('terminals', [MerchantTerminals::class, 'index'])->name('terminals.index');
-                Route::post('terminals/key', [MerchantTerminals::class, 'issueKey'])->middleware('throttle:10,1')->name('terminals.key');
+                Route::post('terminals/key', [MerchantTerminals::class, 'issueKey'])->middleware('throttle:10,1,terminals-key')->name('terminals.key');
                 Route::get('terminals/{terminal}', [MerchantTerminals::class, 'show'])->whereNumber('terminal')->name('terminals.show');
                 Route::put('terminals/{terminal}', [MerchantTerminals::class, 'update'])->whereNumber('terminal')->name('terminals.update');
                 Route::post('terminals/{terminal}/stop', [MerchantTerminals::class, 'stop'])->whereNumber('terminal')->name('terminals.stop');
                 Route::prefix('wallets')->name('wallets.')->controller(WalletController::class)->group(function () {
                     Route::get('/', 'index')->name('index');
                     Route::get('{currency}', 'edit')->name('edit');
-                    Route::post('{currency}/check', 'check')->middleware('throttle:10,1')->name('check');
+                    Route::post('{currency}/check', 'check')->middleware('throttle:10,1,wallets-check')->name('check');
                     Route::get('{currency}/confirm', 'confirm')->name('confirm');
-                    Route::post('{currency}', 'store')->middleware('throttle:10,1')->name('store');
+                    Route::post('{currency}', 'store')->middleware('throttle:10,1,wallets-store')->name('store');
                 });
             }
 
@@ -254,7 +264,7 @@ foreach (Portal::cases() as $portal) {
                 Route::get('profile', [AgentPagesController::class, 'profile'])->name('profile');
                 Route::get('shop', [AgentTerminalOrders::class, 'shop'])->name('shop');
                 Route::post('shop/confirm', [AgentTerminalOrders::class, 'confirm'])->name('shop.confirm');
-                Route::post('orders', [AgentTerminalOrders::class, 'store'])->middleware('throttle:10,1')->name('orders.store');
+                Route::post('orders', [AgentTerminalOrders::class, 'store'])->middleware('throttle:10,1,orders-store')->name('orders.store');
                 Route::get('orders', [AgentTerminalOrders::class, 'index'])->name('orders.index');
                 Route::get('orders/{order}', [AgentTerminalOrders::class, 'show'])->name('orders.show');
                 Route::post('orders/{order}/cancel', [AgentTerminalOrders::class, 'cancel'])->name('orders.cancel');
@@ -267,6 +277,20 @@ foreach (Portal::cases() as $portal) {
         });
     });
 }
+
+// Customer payment pages (no login): on PAY_DOMAIN, else the merchant host, else under the shared host.
+$pay = Route::name('pay.')->controller(CheckoutController::class);
+if ($host = config('portals.domains.pay') ?: Portal::Merchant->domain()) {
+    $pay->domain($host);
+}
+$pay->group(function () {
+    Route::get('l/{token}', 'link')->middleware('throttle:60,1,pay-link')->name('link');
+    Route::post('l/{token}', 'start')->middleware('throttle:20,1,pay-start')->name('start');
+    Route::get('pay/{payment}', 'show')->middleware('throttle:60,1,pay-show')->name('show');
+    Route::get('pay/{payment}/status', 'status')->middleware('throttle:120,1,pay-status')->name('status');
+    Route::post('pay/{payment}/cancel', 'cancel')->middleware('throttle:20,1,pay-cancel')->name('cancel');
+    Route::post('pay/{payment}/receipt', 'receipt')->middleware('throttle:5,10,pay-receipt')->name('receipt');
+});
 
 // Public terms pages, on every host.
 Route::get('terms/merchant', [TermsPageController::class, 'show'])->defaults('kind', 'merchant')->name('terms.merchant');

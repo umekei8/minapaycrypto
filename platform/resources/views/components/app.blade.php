@@ -35,6 +35,7 @@
     </div>
     <h1>{{ $title }}</h1>
     @if (session('status'))<div class="alert ok" role="status">{{ session('status') }}</div>@endif
+    @if (session('error'))<div class="alert err" role="alert">{{ session('error') }}</div>@endif
     @if ($errors->any())<div class="alert err" role="alert">入力内容を確認してください。</div>@endif
     {{ $slot }}
   </main>

@@ -63,3 +63,48 @@
   document.addEventListener('DOMContentLoaded', sync);
   document.addEventListener('change', e => { if (e.target.matches('select')) sync(); });
 })();
+
+/*
+ * Copy button: <button type="button" data-copy="text to copy">コピー</button>
+ */
+(() => {
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-copy]');
+    if (!b) return;
+    e.preventDefault();
+    const label = b.dataset.label || b.textContent;
+    b.dataset.label = label;
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'コピーしました'; }
+    catch { b.textContent = 'コピーできません'; }
+    setTimeout(() => { b.textContent = label; }, 1500);
+  });
+})();
+
+/*
+ * Payment page: <div data-poll="/pay/…/status" data-status="awaiting_payment">
+ * reloads the page when the payment's status changes; a countdown for [data-until].
+ */
+(() => {
+  document.addEventListener('DOMContentLoaded', () => {
+    const el = document.querySelector('[data-poll]');
+    if (el) {
+      const tick = async () => {
+        try {
+          const r = await fetch(el.dataset.poll, {headers: {Accept: 'application/json'}});
+          if (r.ok) { const j = await r.json(); if (j.status !== el.dataset.status) { location.reload(); return; } }
+        } catch { /* network hiccup: try again */ }
+        setTimeout(tick, 5000);
+      };
+      setTimeout(tick, 5000);
+    }
+    document.querySelectorAll('[data-until]').forEach(t => {
+      const end = Date.parse(t.dataset.until);
+      const draw = () => {
+        const s = Math.max(0, Math.round((end - Date.now()) / 1000));
+        t.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+        if (s > 0) setTimeout(draw, 1000);
+      };
+      draw();
+    });
+  });
+})();

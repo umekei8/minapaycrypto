@@ -38,7 +38,7 @@ class PaymentService
 
     /**
      * @param  array{amount_jpy:int, currency?:?string, mode?:?string, fee_payer?:?string, description?:?string,
-     *     order_id?:?string, customer_email?:?string, success_url?:?string, cancel_url?:?string,
+     *     order_id?:?string, payment_link_id?:?int, customer_email?:?string, success_url?:?string, cancel_url?:?string,
      *     expires_in?:?int, metadata?:?array}  $input
      */
     public function create(Merchant $merchant, array $input, string $channel, ?int $terminalId = null): Payment
@@ -55,11 +55,7 @@ class PaymentService
         if (! in_array($mode, ['speed', 'normal', 'security'], true) || ! in_array($feePayer, ['merchant', 'customer'], true)) {
             throw new PaymentException('invalid_request', '決済モードまたは利用料の負担者の指定が正しくありません。');
         }
-        $today = now()->toDateString();
-        $feeRate = FeeRate::inForceOn($today)->firstOrFail()->rate;
-        $taxRate = TaxRate::inForceOn($today)->firstOrFail()->rate;
-        // Customer-paid fee: the tax-inclusive fee is added to the price (fractions of a yen truncated).
-        $feeJpy = $feePayer === 'customer' ? Tax::inclusive(Tax::of($amount, (string) $feeRate), (string) $taxRate) : 0;
+        ['fee_rate' => $feeRate, 'tax_rate' => $taxRate, 'fee_jpy' => $feeJpy] = self::quote($amount, $feePayer);
         $expiresIn = (int) ($input['expires_in'] ?? self::DEFAULT_EXPIRES_IN);
         if ($expiresIn < 300 || $expiresIn > 86400) {
             throw new PaymentException('invalid_request', '有効期限は300秒から86400秒の間で指定してください。');
@@ -69,6 +65,7 @@ class PaymentService
             $payment = Payment::create([
                 'public_id' => 'pay_'.Str::random(20),
                 'merchant_id' => $merchant->id, 'channel' => $channel, 'terminal_id' => $terminalId,
+                'payment_link_id' => $input['payment_link_id'] ?? null,
                 'amount_jpy' => $amount, 'fee_payer' => $feePayer, 'fee_rate' => $feeRate, 'tax_rate' => $taxRate,
                 'fee_jpy' => $feeJpy, 'total_jpy' => $amount + $feeJpy, 'mode' => $mode,
                 'status' => 'requires_currency', 'expires_at' => now()->addSeconds($expiresIn),
@@ -83,6 +80,22 @@ class PaymentService
         });
 
         return empty($input['currency']) ? $payment : $this->selectCurrency($payment, $input['currency'], $channel);
+    }
+
+    /**
+     * Price shown to the customer before the payment exists. A customer-paid fee is the
+     * tax-inclusive fee added to the price (fractions of a yen truncated).
+     *
+     * @return array{fee_rate:string, tax_rate:string, fee_jpy:int, total_jpy:int}
+     */
+    public static function quote(int $amount, string $feePayer): array
+    {
+        $today = now()->toDateString();
+        $feeRate = (string) FeeRate::inForceOn($today)->firstOrFail()->rate;
+        $taxRate = (string) TaxRate::inForceOn($today)->firstOrFail()->rate;
+        $feeJpy = $feePayer === 'customer' ? Tax::inclusive(Tax::of($amount, $feeRate), $taxRate) : 0;
+
+        return ['fee_rate' => $feeRate, 'tax_rate' => $taxRate, 'fee_jpy' => $feeJpy, 'total_jpy' => $amount + $feeJpy];
     }
 
     /** Fixes the currency, rate (15 minutes), amount and identification of the payment. */

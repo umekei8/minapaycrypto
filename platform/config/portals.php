@@ -12,6 +12,7 @@ return [
         'admin' => env('ADMIN_DOMAIN'),
         'merchant' => env('MERCHANT_DOMAIN'),
         'agent' => env('AGENT_DOMAIN'),
-        'api' => env('API_DOMAIN'),          // terminal API (and later the public API)
+        'api' => env('API_DOMAIN'),
+        'pay' => env('PAY_DOMAIN'),          // customer payment pages; the merchant host when empty          // terminal API (and later the public API)
     ],
 ];

@@ -12,8 +12,8 @@ if ($domain = config('portals.domains.api')) {
     $group->domain($domain);
 }
 $group->group(function () {
-    Route::post('activate', [T::class, 'activate'])->middleware('throttle:5,1')->name('activate');
-    Route::middleware(['terminal', 'throttle:120,1'])->group(function () {
+    Route::post('activate', [T::class, 'activate'])->middleware('throttle:5,1,terminal-activate')->name('activate');
+    Route::middleware(['terminal', 'throttle:120,1,terminal-api'])->group(function () {
         Route::get('config', [T::class, 'config'])->name('config');
         Route::get('rates', [T::class, 'rates'])->name('rates');
         Route::post('payments', [T::class, 'store'])->name('payments.store');

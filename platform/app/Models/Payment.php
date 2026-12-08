@@ -29,7 +29,7 @@ class Payment extends Model
         'crypto_amount' => 'decimal:18', 'received_amount' => 'decimal:18', 'fee_crypto' => 'decimal:18',
         'rate_locked_until' => 'datetime', 'detected_at' => 'datetime', 'confirmed_at' => 'datetime',
         'expires_at' => 'datetime', 'last_checked_at' => 'datetime', 'late_check_until' => 'datetime',
-        'metadata' => 'array', 'livemode' => 'boolean',
+        'metadata' => 'array', 'livemode' => 'boolean', 'receipt_sent_at' => 'datetime',
     ];
 
     /**
@@ -50,6 +50,11 @@ class Payment extends Model
     public function merchant(): BelongsTo
     {
         return $this->belongsTo(Merchant::class);
+    }
+
+    public function link(): BelongsTo
+    {
+        return $this->belongsTo(PaymentLink::class, 'payment_link_id');
     }
 
     public function transactions(): HasMany

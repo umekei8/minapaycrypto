@@ -131,6 +131,7 @@ class PaymentMonitor
         };
         if (in_array($status, ['confirmed', 'overpaid'], true)) {
             $this->alerts->resolve($payment, ['delay', 'underpaid'], '決済が完了したため自動で解消');
+            app(PaymentLinks::class)->sendReceipt($payment);
         }
 
         return $payment;

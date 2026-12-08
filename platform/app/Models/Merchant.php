@@ -40,6 +40,17 @@ class Merchant extends Model
         return $this->hasMany(Terminal::class);
     }
 
+    public function paymentLinks(): HasMany
+    {
+        return $this->hasMany(PaymentLink::class);
+    }
+
+    /** Online payments (links, invoices, tags, API) are for merchants that applied for them. */
+    public function usesOnline(): bool
+    {
+        return in_array($this->usage, ['online', 'both'], true);
+    }
+
     public function wallets(): HasMany
     {
         return $this->hasMany(MerchantWallet::class);

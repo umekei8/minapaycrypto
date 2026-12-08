@@ -1,0 +1,26 @@
+@props(['merchant', 'title'])
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>{{ $title }}｜みなペイ Crypto</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+JP:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ asset('css/mp.css') }}?v={{ filemtime(public_path('css/mp.css')) }}">
+</head>
+<body style="background:var(--bg2)">
+<div style="padding:24px 12px">
+  <div class="co">
+    <div class="shop"><b>{{ $merchant->store_name }}</b></div>
+    @if (session('status'))<div class="alert ok" role="status" style="margin-top:10px">{{ session('status') }}</div>@endif
+    @if (session('error'))<div class="alert err" role="alert" style="margin-top:10px">{{ session('error') }}</div>@endif
+    {{ $slot }}
+    <div class="pb">powered by <img src="{{ asset('img/logo.png') }}" alt="みなペイ Crypto"></div>
+  </div>
+</div>
+<script src="{{ asset('js/mp.js') }}?v={{ filemtime(public_path('js/mp.js')) }}" defer></script>
+</body>
+</html>
