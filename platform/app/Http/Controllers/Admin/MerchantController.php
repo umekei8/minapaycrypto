@@ -12,6 +12,7 @@ use App\Models\Merchant;
 use App\Models\MerchantUser;
 use App\Models\MerchantWallet;
 use App\Models\Payment;
+use App\Models\TerminalShipment;
 use App\Services\Auth\Invitations;
 use App\Services\Merchants\Onboarding;
 use Illuminate\Http\RedirectResponse;
@@ -84,6 +85,7 @@ class MerchantController extends Controller
             'users' => $merchant->users()->orderBy('id')->get(),
             'wallets' => MerchantWallet::where('merchant_id', $merchant->id)->where('status', 'active')->get()->keyBy('currency'),
             'terminals' => $merchant->terminals()->orderBy('device_no')->get(),
+            'shipments' => TerminalShipment::where('merchant_id', $merchant->id)->where('status', 'requested')->orderBy('id')->get(),
             'payments' => Payment::where('merchant_id', $merchant->id)->latest('id')->limit(10)->get(),
             'logs' => AuditLog::where('subject_type', 'Merchant')->where('subject_id', $merchant->id)->latest('id')->limit(30)->get(),
             'admins' => AdminUser::pluck('name', 'id'),

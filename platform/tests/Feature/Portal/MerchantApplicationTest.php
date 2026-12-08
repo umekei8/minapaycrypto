@@ -3,6 +3,7 @@
 namespace Tests\Feature\Portal;
 
 use App\Mail\ApplicationMail;
+use App\Mail\TerminalShipmentMail;
 use App\Models\AdminUser;
 use App\Models\Agent;
 use App\Models\AgentRank;
@@ -10,6 +11,7 @@ use App\Models\AuditLog;
 use App\Models\Merchant;
 use App\Models\MerchantApplication;
 use App\Models\MerchantUser;
+use App\Models\TerminalShipment;
 use App\Models\TermsVersion;
 use App\Notifications\InvitationNotification;
 use Database\Seeders\MasterSeeder;
@@ -163,6 +165,10 @@ class MerchantApplicationTest extends TestCase
         $app->refresh();
         $this->assertSame(['approved', $m->id], [$app->status, $app->merchant_id]);
         $this->assertSame('R-1001', AuditLog::where('action', 'merchant.created')->first()->after['terms_consent']['application']);
+        // a terminal user: a shipping instruction is created (no referring agent: from the operator's stock, no mail)
+        $sh = TerminalShipment::firstOrFail();
+        $this->assertSame([$m->id, null, 1, 'application', 'requested'], [$sh->merchant_id, $sh->agent_id, $sh->quantity, $sh->source, $sh->status]);
+        Mail::assertNotSent(TerminalShipmentMail::class);
         $this->actingAs($admin, 'admin')->get("/admin/reviews/{$app->public_id}")->assertOk()->assertSee('発行済み')->assertSee('加盟店コード発行・アカウント通知');
 
         // a second application with the same e-mail cannot be issued; it can be rejected

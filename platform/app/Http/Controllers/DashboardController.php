@@ -9,6 +9,7 @@ use App\Models\Payment;
 use App\Models\PaymentAlert;
 use App\Models\Refund;
 use App\Models\Terminal;
+use App\Models\TerminalShipment;
 use App\Services\Dashboard\Stats;
 use App\Support\Portal;
 use Illuminate\Http\Request;
@@ -62,6 +63,7 @@ class DashboardController extends Controller
             'portal' => Portal::Agent, 'agent' => $agent, 's' => $stats->for($ids),
             'merchantCounts' => $agent->merchants()->toBase()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status'),
             'reviewing' => MerchantApplication::where('agent_id', $agent->id)->whereIn('status', MerchantApplication::OPEN)->count(),
+            'pendingShipments' => TerminalShipment::with('merchant')->where('agent_id', $agent->id)->where('status', 'requested')->orderBy('due_on')->limit(5)->get(),
         ]);
     }
 }

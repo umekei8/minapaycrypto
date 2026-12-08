@@ -3,55 +3,97 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AdminUser;
+use App\Models\Agent;
 use App\Models\AuditLog;
 use App\Models\Merchant;
 use App\Models\Payment;
 use App\Models\Terminal;
-use App\Support\Portal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
-/** 端末管理 (admin): every terminal; remote stop with a reason. */
+/** 端末管理: every terminal with its owner agent, merchant and status; operator stock registration. */
 class TerminalController extends Controller
 {
     public function index(Request $request): View
     {
         $status = array_key_exists((string) $request->query('status'), Terminal::STATUS) ? $request->query('status') : null;
+        $owner = $request->query('owner');   // agent code, or "operator"
+        $agentId = $owner && $owner !== 'operator' ? Agent::where('code', $owner)->value('id') : null;
         $q = trim((string) $request->query('q'));
-        $terminals = Terminal::with('merchant')
+        $terminals = Terminal::with('owner', 'merchant')
             ->when($status, fn ($w) => $w->where('status', $status))
+            ->when($owner === 'operator', fn ($w) => $w->whereNull('owner_agent_id'))
+            ->when($owner && $owner !== 'operator', fn ($w) => $w->where('owner_agent_id', $agentId ?? 0))
             ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x->where('device_no', $q)->orWhere('serial', $q)
                 ->orWhereIn('merchant_id', Merchant::where('code', strtoupper($q))->select('id'))))
-            ->orderByDesc('id')->simplePaginate(50)->withQueryString();
+            ->orderByDesc('device_no')->simplePaginate(50)->withQueryString();
 
-        return view('admin.terminals.index', [
-            'terminals' => $terminals, 'status' => $status, 'q' => $q,
+        return view('admin.terminals.index', ['terminals' => $terminals, 'status' => $status, 'owner' => $owner, 'q' => $q,
+            'agents' => Agent::orderBy('code')->pluck('company', 'code'),
             'counts' => Terminal::toBase()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status'),
-        ]);
+            'operatorStock' => Terminal::query()->inStock(null)->count(),
+            'canEdit' => $request->user('admin')->hasRole('super', 'admin')]);
     }
 
-    public function show(Terminal $terminal): View
+    /** Terminals bought by the operator, kept for merchants without an agent. */
+    public function store(Request $request): RedirectResponse
     {
-        $month = Payment::where('terminal_id', $terminal->id)->where('created_at', '>=', now()->startOfMonth())
-            ->whereIn('status', ['confirmed', 'overpaid'])->get()->groupBy('currency');
+        $serials = collect(preg_split('/\R/', (string) $request->input('serials')))->map(fn ($s) => trim($s))->filter()->values();
+        $request->merge(['serial_list' => $serials->all()]);
+        $request->validate([
+            'serial_list' => ['required', 'array', 'max:200'],
+            'serial_list.*' => ['string', 'max:64', 'regex:/^[A-Za-z0-9\-_.]+$/', 'distinct', Rule::unique('terminals', 'serial')],
+        ], ['serial_list.required' => 'シリアルを入力してください。', 'serial_list.*.unique' => ':input はすでに登録されている端末です。',
+            'serial_list.*.distinct' => 'シリアルが重複しています。', 'serial_list.*.regex' => ':input に使えない文字が含まれています。'],
+            ['serial_list' => 'シリアル', 'serial_list.*' => 'シリアル']);
+        DB::transaction(function () use ($serials, $request) {
+            foreach ($serials as $s) {
+                $t = Terminal::create(['serial' => $s, 'device_no' => Terminal::nextDeviceNo(), 'status' => 'stock']);
+                AuditLog::record('terminal.registered', $request->user('admin'), $t, null, ['serial' => $s]);
+            }
+        });
 
-        return view('terminals.show', [
-            'portal' => Portal::Admin, 't' => $terminal, 'month' => $month,
+        return back()->with('status', "運営の在庫として {$serials->count()} 台を登録しました。");
+    }
+
+    public function show(Request $request, Terminal $terminal): View
+    {
+        $month = Payment::where('terminal_id', $terminal->id)->whereIn('status', ['confirmed', 'overpaid'])->where('confirmed_at', '>=', now()->startOfMonth())
+            ->get()->groupBy('currency');
+
+        return view('admin.terminals.show', ['t' => $terminal->load('owner', 'merchant', 'order', 'shipment'), 'month' => $month,
             'recent' => Payment::where('terminal_id', $terminal->id)->latest('id')->limit(10)->get(),
-            'history' => AuditLog::where('subject_type', 'Terminal')->where('subject_id', $terminal->id)->latest('id')->limit(30)->get(),
-            'canEdit' => request()->user('admin')->hasRole('super', 'admin'),
-        ]);
+            'agents' => Agent::orderBy('code')->get(['id', 'code', 'company']),
+            'logs' => AuditLog::where('subject_type', 'Terminal')->where('subject_id', $terminal->id)->latest('id')->limit(50)->get(),
+            'admins' => AdminUser::pluck('name', 'id'), 'canEdit' => $request->user('admin')->hasRole('super', 'admin')]);
+    }
+
+    public function update(Request $request, Terminal $terminal): RedirectResponse
+    {
+        $data = $request->validate(['owner_agent_id' => ['nullable', Rule::exists('agents', 'id')], 'memo' => ['nullable', 'string', 'max:255']],
+            [], ['owner_agent_id' => '所有代理店', 'memo' => 'メモ']);
+        $new = ['owner_agent_id' => $data['owner_agent_id'] ? (int) $data['owner_agent_id'] : null, 'memo' => $data['memo'] ?? null];
+        $before = $terminal->only(array_keys($new));
+        $terminal->update($new);
+        $changed = array_keys(array_filter($new, fn ($v, $k) => $v != $before[$k], ARRAY_FILTER_USE_BOTH));
+        if ($changed) {
+            AuditLog::record('terminal.updated', $request->user('admin'), $terminal, array_intersect_key($before, array_flip($changed)), array_intersect_key($new, array_flip($changed)));
+        }
+
+        return back()->with('status', $changed ? '端末情報を更新しました。' : '変更はありませんでした。');
     }
 
     public function stop(Request $request, Terminal $terminal): RedirectResponse
     {
-        abort_unless($request->user('admin')->hasRole('super', 'admin'), 403);
-        abort_unless($terminal->status === 'active', 409);
         $data = $request->validate(['reason' => ['required', 'string', 'max:255']], [], ['reason' => '理由']);
+        abort_unless($terminal->status === 'active', 409);
         $terminal->stop($data['reason']);
         AuditLog::record('terminal.stopped', $request->user('admin'), $terminal, ['status' => 'active'], ['status' => 'stopped'], $data['reason']);
 
-        return back()->with('status', $terminal->device_no.' を遠隔停止しました。');
+        return back()->with('status', '端末を停止しました。端末からの決済・通信はすぐに使えなくなります。再開するには、加盟店がアクティベートし直します。');
     }
 }

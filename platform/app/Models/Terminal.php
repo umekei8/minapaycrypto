@@ -28,6 +28,25 @@ class Terminal extends Model
         return $this->belongsTo(TerminalOrder::class, 'terminal_order_id');
     }
 
+    public function shipment(): BelongsTo
+    {
+        return $this->belongsTo(TerminalShipment::class, 'terminal_shipment_id');
+    }
+
+    /**
+     * Terminals that can be shipped to a merchant: delivered to the agent (or, with null,
+     * in the operator's stock) and not yet sent anywhere.
+     */
+    public function scopeInStock($q, ?int $agentId): void
+    {
+        $q->where('status', 'stock')->whereNull('merchant_id')->whereNull('terminal_shipment_id');
+        if ($agentId) {
+            $q->where('owner_agent_id', $agentId)->whereHas('order', fn ($o) => $o->where('status', 'delivered'));
+        } else {
+            $q->whereNull('owner_agent_id');
+        }
+    }
+
     public const STATUS = ['stock' => ['在庫', ''], 'shipped' => ['出荷済', 'i'], 'active' => ['稼働中', 'ok'], 'stopped' => ['停止中', 'r'], 'retired' => ['廃棄', '']];
 
     public function statusBadge(): string

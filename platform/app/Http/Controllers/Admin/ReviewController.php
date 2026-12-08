@@ -11,6 +11,7 @@ use App\Models\Currency;
 use App\Models\MerchantApplication;
 use App\Models\MerchantUser;
 use App\Services\Merchants\Onboarding;
+use App\Services\Terminals\Shipments;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -116,7 +117,7 @@ class ReviewController extends Controller
     }
 
     /** Step 3: the merchant is created (active) and the owner gets the password-setup mail. */
-    public function approve(Request $request, MerchantApplication $application, Onboarding $onboarding): RedirectResponse
+    public function approve(Request $request, MerchantApplication $application, Onboarding $onboarding, Shipments $shipments): RedirectResponse
     {
         abort_unless($application->status === 'contract', 409);
         if (MerchantUser::where('email', $application->email)->exists()) {
@@ -131,9 +132,13 @@ class ReviewController extends Controller
                 'agreed_at' => $application->terms_agreed_at->toIso8601String()]]);
         $application->update(['status' => 'approved', 'merchant_id' => $merchant->id, 'decided_at' => now()]);
         AuditLog::record('application.approved', $request->user('admin'), $application, null, ['merchant' => $merchant->code]);
+        // Terminal users: the referring agent (or the operator) is asked to ship the terminals.
+        $shipment = in_array($merchant->usage, ['terminal', 'both'], true)
+            ? $shipments->request($merchant, max(1, (int) $application->terminal_count), 'application', $request->user('admin')) : null;
 
         return redirect()->route('admin.merchants.show', $merchant)->with('status', "{$merchant->code} を発行しました。"
-            .($sent ? 'アカウント通知（パスワード設定）のメールを送りました。' : '案内メールを送れませんでした。加盟店詳細から再送してください。'));
+            .($sent ? 'アカウント通知（パスワード設定）のメールを送りました。' : '案内メールを送れませんでした。加盟店詳細から再送してください。')
+            .($shipment ? ($shipment->agent_id ? "紹介代理店に端末{$shipment->quantity}台の出荷指示（{$shipment->number}）を出しました。" : "紹介代理店がないため、運営の在庫から出荷してください（出荷指示 {$shipment->number}）。") : ''));
     }
 
     public function reject(Request $request, MerchantApplication $application): RedirectResponse

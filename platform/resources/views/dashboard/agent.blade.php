@@ -4,6 +4,9 @@
     $change = Stats::change($s['count'], $s['prev_count']);
 @endphp
 <x-app :portal="$portal" title="ダッシュボード">
+  @foreach ($pendingShipments as $sh)
+    <div @class(['alert', 'r' => $sh->isOverdue(), 'w' => ! $sh->isOverdue()])>出荷指示があります：{{ $sh->merchant->store_name }} へ 端末{{ $sh->quantity }}台を {{ $sh->due_on->format('Y-m-d') }} までに出荷してください。<a href="{{ route('agent.shipments.show', $sh) }}">出荷登録へ</a></div>
+  @endforeach
   <div class="grid g4">
     <div class="card kpi" style="margin:0"><div class="l">紹介加盟店</div><div class="v">{{ $merchantCounts->sum() }}店</div><div class="d">稼働 {{ $merchantCounts['active'] ?? 0 }}・審査中の申込 {{ $reviewing }}</div></div>
     <div class="card kpi" style="margin:0"><div class="l">紹介加盟店の今月の決済件数</div><div class="v">{{ number_format($s['count']) }}件</div><div class="d">@if ($change)前月同期比 {{ $change }}@else前月同期 {{ number_format($s['prev_count']) }}件@endif</div></div>

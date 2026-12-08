@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Terminal;
 use App\Models\TerminalOrder;
+use App\Models\TerminalShipment;
 use App\Services\Terminals\TerminalOrders;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -91,6 +92,10 @@ class TerminalOrderController extends Controller
             ->whereHas('order', fn ($q) => $q->where('status', 'delivered'))->orderBy('device_no')->get();
 
         return view('agent.orders.stock', ['terminals' => $terminals,
+            'shipments' => TerminalShipment::with('merchant')->where('agent_id', $agentId)
+                ->where(fn ($q) => $q->where('status', 'requested')->orWhere('updated_at', '>=', now()->subDays(60)))
+                ->orderByRaw("case when status = 'requested' then 0 else 1 end")->orderByDesc('id')->limit(50)->get(),
+            'available' => Terminal::query()->inStock($agentId)->count(),
             'inTransit' => TerminalOrder::where('agent_id', $agentId)->whereIn('status', ['paid', 'preparing', 'shipped'])->sum('quantity')]);
     }
 

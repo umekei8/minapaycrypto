@@ -70,6 +70,10 @@
           <tr><td><a href="{{ route('admin.terminals.show', $t) }}">{{ $t->device_no }}</a></td><td>{{ $t->location ?: '—' }}</td><td>{{ $t->last_heartbeat_at?->diffForHumans() ?? '—' }}</td><td>{!! $t->statusBadge() !!}</td></tr>
         @empty<tr><td colspan="4" class="hint" style="text-align:center">端末はまだありません。</td></tr>@endforelse
       </tbody></table></div>
+      @foreach ($shipments as $sh)
+        <p class="hint" style="margin:8px 0 0">出荷指示 <a href="{{ route('admin.shipping.show', $sh) }}">{{ $sh->number }}</a>：{{ $sh->quantity }}台・期限 {{ $sh->due_on->format('Y-m-d') }} {!! $sh->badge() !!}</p>
+      @endforeach
+      @if (auth('admin')->user()->hasRole('super', 'admin'))<div class="row" style="margin-top:10px"><a class="btn s" href="{{ route('admin.shipping.create', ['merchant' => $m->code]) }}">＋ 出荷指示を作成</a></div>@endif
     </div>
   </div>
 

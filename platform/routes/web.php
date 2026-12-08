@@ -10,11 +10,13 @@ use App\Http\Controllers\Admin\PaymentController as AdminPayments;
 use App\Http\Controllers\Admin\RateController;
 use App\Http\Controllers\Admin\RefundController as AdminRefunds;
 use App\Http\Controllers\Admin\ReviewController;
+use App\Http\Controllers\Admin\ShipmentController as AdminShipments;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Admin\TerminalController as AdminTerminals;
 use App\Http\Controllers\Admin\TerminalOrderController as AdminTerminalOrders;
 use App\Http\Controllers\Admin\TermsController;
 use App\Http\Controllers\Agent\AgentPagesController;
+use App\Http\Controllers\Agent\ShipmentController as AgentShipments;
 use App\Http\Controllers\Agent\TerminalOrderController as AgentTerminalOrders;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
@@ -121,6 +123,26 @@ foreach (Portal::cases() as $portal) {
                     });
                     Route::get('{terms}', 'show')->whereNumber('terms')->name('show');
                 });
+                Route::prefix('shipping')->name('shipping.')->controller(AdminShipments::class)->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::middleware('admin.role:super,admin')->group(function () {
+                        Route::get('create', 'create')->name('create');
+                        Route::post('/', 'store')->name('store');
+                        Route::post('{shipment}/ship', 'ship')->name('ship');
+                        Route::post('{shipment}/resend', 'resend')->name('resend');
+                        Route::post('{shipment}/cancel', 'cancel')->name('cancel');
+                    });
+                    Route::get('{shipment}', 'show')->name('show');
+                });
+                Route::prefix('terminals')->name('terminals.')->controller(AdminTerminals::class)->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::get('{terminal}', 'show')->name('show');
+                    Route::middleware('admin.role:super,admin')->group(function () {
+                        Route::post('/', 'store')->name('store');
+                        Route::put('{terminal}', 'update')->name('update');
+                        Route::post('{terminal}/stop', 'stop')->name('stop');
+                    });
+                });
                 Route::prefix('terminal-orders')->name('terminal-orders.')->controller(AdminTerminalOrders::class)->group(function () {
                     Route::get('/', 'index')->name('index');
                     Route::get('{order}', 'show')->name('show');
@@ -175,9 +197,6 @@ foreach (Portal::cases() as $portal) {
                     Route::post('masters/{kind}', [MasterController::class, 'store'])->whereIn('kind', ['fee', 'tax', 'price'])->name('masters.store');
                     Route::delete('masters/{kind}/{id}', [MasterController::class, 'destroy'])->whereIn('kind', ['fee', 'tax', 'price'])->whereNumber('id')->name('masters.destroy');
                 });
-                Route::get('terminals', [AdminTerminals::class, 'index'])->name('terminals.index');
-                Route::get('terminals/{terminal}', [AdminTerminals::class, 'show'])->name('terminals.show');
-                Route::post('terminals/{terminal}/stop', [AdminTerminals::class, 'stop'])->name('terminals.stop');
                 Route::middleware('admin.role:super')->prefix('staff')->name('staff.')->controller(StaffController::class)->group(function () {
                     Route::get('/', 'index')->name('index');
                     Route::get('create', 'create')->name('create');
@@ -237,6 +256,8 @@ foreach (Portal::cases() as $portal) {
                 Route::post('orders/{order}/cancel', [AgentTerminalOrders::class, 'cancel'])->name('orders.cancel');
                 Route::post('orders/{order}/delivered', [AgentTerminalOrders::class, 'delivered'])->name('orders.delivered');
                 Route::get('stock', [AgentTerminalOrders::class, 'stock'])->name('stock.index');
+                Route::get('shipments/{shipment}', [AgentShipments::class, 'show'])->name('shipments.show');
+                Route::post('shipments/{shipment}/ship', [AgentShipments::class, 'ship'])->name('shipments.ship');
             }
         });
     });
