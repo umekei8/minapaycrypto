@@ -80,7 +80,7 @@ class Settlements
                     'rank' => ['code' => $r['rank']->code, 'name' => $r['rank']->name],
                     'terminal_amount' => $r['terminal']['amount'], 'continuing_amount' => $r['continuing']['amount'],
                     'referral_amount' => $r['referral']['amount'], 'monthly_fee' => $r['monthly_fee'], 'net' => $r['net'],
-                    'kind' => $kind, 'details' => $this->details($r) + ['tax_rate' => $taxRate],
+                    'kind' => $kind, 'details' => $this->details($r) + ['tax_rate' => $taxRate, 'agent_registration_number' => $agent->invoice_registration_number],
                     'issuer' => $issuer, 'bank' => $kind === 'payout' ? $agent->bank_account : null,
                     'issued_on' => today()->toDateString(), 'due_on' => self::dueOn($period),
                     'status' => $kind === 'none' ? 'none' : 'unpaid', 'confirmed_by' => $by->id,

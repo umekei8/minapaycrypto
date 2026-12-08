@@ -18,6 +18,7 @@
 <div class="paper"><h2 class="ttl">{{ $invoice ? '請求書' : '支払通知書' }}</h2>
   <div class="two"><div><div class="to">{{ $a->company }} 御中</div>
       <p>代理店コード：{{ $a->code }}（{{ $s->rank['code'] }} {{ $s->rank['name'] }}）<br>
+        @if (! empty($s->details['agent_registration_number']))登録番号：{{ $s->details['agent_registration_number'] }}<br>@endif
         {{ MonthClose::label($s->period) }}分の代理店報酬と月額費用を、下記のとおり{{ $invoice ? '精算し、差額をご請求申し上げます' : ($s->kind === 'payout' ? '精算し、お支払いします' : '精算しました') }}。</p>
       <div class="amt"><span>{{ $invoice ? 'ご請求金額（税込）' : 'お支払い金額' }}</span><b>{{ PV::yen($s->amount()) }}</b></div>
       @if ($s->kind !== 'none')<p>{{ $invoice ? '支払期限' : 'お支払い予定日' }}：<b>{{ $s->due_on->format('Y-m-d') }}</b></p>@endif</div>

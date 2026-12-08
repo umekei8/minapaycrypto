@@ -2,6 +2,7 @@
     use App\Models\AgentApplication as A;
 @endphp
 <x-app :portal="$portal" title="代理店審査">
+  @include('admin.agent-reviews._tabs', ['tab' => 'new'])
   <div class="stat">
     <a href="{{ route('admin.agent-reviews.index') }}" @class(['on' => ! $status])><b>{{ $counts->sum() }}</b><span>すべて</span></a>
     @foreach (A::STATUS as $k => [$l])

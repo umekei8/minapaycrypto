@@ -40,11 +40,4 @@ class AgentPagesController extends Controller
             'applications' => MerchantApplication::where('agent_id', $agent->id)->whereIn('status', [...MerchantApplication::OPEN, 'rejected'])
                 ->orderByDesc('id')->limit(50)->get()]);
     }
-
-    public function profile(Request $request): View
-    {
-        $agent = $request->user('agent')->agent->load('rank', 'referrer');
-
-        return view('agent.profile', ['a' => $agent, 'term' => $agent->rank->termsOn()]);
-    }
 }

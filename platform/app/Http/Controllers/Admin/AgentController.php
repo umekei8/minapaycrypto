@@ -31,7 +31,7 @@ class AgentController extends Controller
 {
     private const LABELS = [
         'agent_rank_id' => 'ランク', 'referrer_code' => '紹介元の代理店コード', 'business_type' => '法人／個人', 'company' => '会社名・屋号',
-        'representative' => '代表者名', 'email' => 'メールアドレス', 'phone' => '電話番号', 'postal_code' => '郵便番号', 'address' => '住所',
+        'representative' => '代表者名', 'email' => 'メールアドレス', 'phone' => '電話番号', 'postal_code' => '郵便番号', 'address' => '住所', 'invoice_registration_number' => 'インボイス登録番号',
         'bank_name' => '金融機関名', 'bank_code' => '金融機関コード', 'bank_branch' => '支店名', 'branch_code' => '支店コード', 'bank_type' => '口座種別', 'bank_number' => '口座番号', 'bank_holder' => '口座名義（カナ）',
         'consent' => '規約への同意',
     ];
@@ -164,6 +164,9 @@ class AgentController extends Controller
 
     private function normalize(Request $request): void
     {
+        if ($request->filled('invoice_registration_number')) {
+            $request->merge(['invoice_registration_number' => strtoupper(mb_convert_kana(trim((string) $request->input('invoice_registration_number')), 'a'))]);
+        }
         if ($request->filled('bank_holder')) {
             // Bank holders are full-width katakana; half-width input is converted first.
             $request->merge(['bank_holder' => mb_convert_kana(trim((string) $request->input('bank_holder')), 'KVas')]);
@@ -189,6 +192,7 @@ class AgentController extends Controller
             'phone' => ['required', 'string', 'max:32', 'regex:/^[0-9+\-() ]{8,}$/'],
             'postal_code' => ['nullable', 'string', 'regex:/^\d{3}-?\d{4}$/'],
             'address' => ['required', 'string', 'max:255'],
+            'invoice_registration_number' => ['nullable', 'regex:/^T\d{13}$/'],
             // Payout account for rewards: all fields or none.
             'bank_name' => ['nullable', 'required_with:bank_branch,bank_number,bank_holder,bank_code,branch_code', 'string', 'max:50'],
             'bank_code' => ['nullable', 'required_with:bank_name', 'regex:/^\d{4}$/'],
@@ -207,6 +211,7 @@ class AgentController extends Controller
     private function attributes(array $data): array
     {
         $out = collect($data)->only(['agent_rank_id', 'business_type', 'company', 'representative', 'phone', 'address'])->all();
+        $out['invoice_registration_number'] = ($data['invoice_registration_number'] ?? null) ?: null;
         $out['email'] = mb_strtolower(trim($data['email']));
         $out['postal_code'] = isset($data['postal_code']) ? preg_replace('/^(\d{3})-?(\d{4})$/', '$1-$2', $data['postal_code']) : null;
         $out['bank_account'] = ! empty($data['bank_name']) ? [

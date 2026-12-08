@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AgentChangeController;
 use App\Http\Controllers\Admin\AgentController;
 use App\Http\Controllers\Admin\AgentReviewController;
 use App\Http\Controllers\Admin\AgentRewardController;
@@ -27,6 +28,7 @@ use App\Http\Controllers\Admin\TermsController;
 use App\Http\Controllers\Admin\UpdateController;
 use App\Http\Controllers\Agent\AgentPagesController;
 use App\Http\Controllers\Agent\PaymentController as AgentPayments;
+use App\Http\Controllers\Agent\ProfileController as AgentProfile;
 use App\Http\Controllers\Agent\ReferralController as AgentReferrals;
 use App\Http\Controllers\Agent\RewardController as AgentRewards;
 use App\Http\Controllers\Agent\ShipmentController as AgentShipments;
@@ -233,6 +235,15 @@ foreach (Portal::cases() as $portal) {
                         Route::post('{fee}/resend', 'resend')->middleware('throttle:10,1,join-fee-resend')->name('resend');
                     });
                 });
+                Route::prefix('agent-changes')->name('agent-changes.')->controller(AgentChangeController::class)->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::get('{change}', 'show')->whereNumber('change')->name('show');
+                    Route::get('{change}/document', 'document')->whereNumber('change')->name('document');
+                    Route::middleware('admin.role:super,admin,reviewer')->group(function () {
+                        Route::post('{change}/approve', 'approve')->whereNumber('change')->name('approve');
+                        Route::post('{change}/reject', 'reject')->whereNumber('change')->name('reject');
+                    });
+                });
                 Route::prefix('agent-reviews')->name('agent-reviews.')->controller(AgentReviewController::class)->group(function () {
                     Route::get('/', 'index')->name('index');
                     Route::get('{application}', 'show')->name('show');
@@ -383,7 +394,10 @@ foreach (Portal::cases() as $portal) {
                 Route::get('payments', [AgentPayments::class, 'index'])->name('payments.index');
                 Route::get('referrals', [AgentReferrals::class, 'index'])->name('referrals.index');
                 Route::get('join-fees/{fee}', [AgentReferrals::class, 'joinFee'])->name('join-fees.show');
-                Route::get('profile', [AgentPagesController::class, 'profile'])->name('profile');
+                Route::get('profile', [AgentProfile::class, 'show'])->name('profile');
+                Route::get('profile/change', [AgentProfile::class, 'create'])->name('profile.change');
+                Route::post('profile/change', [AgentProfile::class, 'store'])->middleware('throttle:10,1,agent-profile-change')->name('profile.change.store');
+                Route::post('profile/change/{change}/cancel', [AgentProfile::class, 'cancel'])->whereNumber('change')->name('profile.change.cancel');
                 Route::get('shop', [AgentTerminalOrders::class, 'shop'])->name('shop');
                 Route::post('shop/confirm', [AgentTerminalOrders::class, 'confirm'])->name('shop.confirm');
                 Route::post('orders', [AgentTerminalOrders::class, 'store'])->middleware('throttle:10,1,orders-store')->name('orders.store');

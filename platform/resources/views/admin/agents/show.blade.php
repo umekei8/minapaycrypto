@@ -32,6 +32,7 @@
       <dt>連絡先メール</dt><dd>{{ $a->email }}</dd>
       <dt>電話番号</dt><dd>{{ $a->phone }}</dd>
       <dt>住所</dt><dd>@if ($a->postal_code)〒{{ $a->postal_code }} @endif{{ $a->address }}</dd>
+      <dt>インボイス登録番号</dt><dd>{{ $a->invoice_registration_number ?? '未登録' }}</dd>
       <dt>報酬の振込先</dt><dd>{!! $a->bankText() ? e($a->bankText()) : '<span class="b w">未登録</span>' !!}</dd>
     </dl></div>
     <div class="card"><h3>ランクの条件（現在）</h3>
