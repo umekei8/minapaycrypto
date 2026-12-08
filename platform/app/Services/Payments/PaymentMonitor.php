@@ -45,6 +45,10 @@ class PaymentMonitor
             return $payment;
         }
         $payment->forceFill(['last_checked_at' => now()])->save();
+        if (! $payment->livemode) {
+            // Test mode: no chain. Only the simulated transfers (TestPayments) and the expiry move it.
+            return $this->settle($payment, $source);
+        }
         try {
             $observed = $this->watcher($payment->currency)->incoming($payment);
         } catch (ChainUnavailable $e) {
@@ -56,7 +60,7 @@ class PaymentMonitor
         $this->alerts->chainOk($payment->currency);
 
         return DB::transaction(function () use ($payment, $observed, $source) {
-            $payment = Payment::whereKey($payment->id)->lockForUpdate()->first();
+            $payment = Payment::anyMode()->whereKey($payment->id)->lockForUpdate()->first();
             if (! in_array($payment->status, self::MONITORED, true)) {
                 return $payment;
             }
@@ -71,6 +75,12 @@ class PaymentMonitor
 
             return $this->advance($payment, $source);
         });
+    }
+
+    /** Re-reads the payment's recorded transfers and moves it on (used by test mode). */
+    public function settle(Payment $payment, string $source): Payment
+    {
+        return DB::transaction(fn () => $this->advance(Payment::anyMode()->whereKey($payment->id)->lockForUpdate()->first(), $source));
     }
 
     private function advance(Payment $payment, string $source): Payment
@@ -117,8 +127,8 @@ class PaymentMonitor
             $attrs['late_check_until'] = now()->addHours(self::LATE_WATCH_HOURS);
         }
         $payment->moveTo($status, $source, $attrs);
-        if ($from === $status) {
-            return $payment;
+        if ($from === $status || ! $payment->livemode) {
+            return $payment;   // test payments raise no alerts and send no receipts
         }
         $asked = $this->fmt($payment->crypto_amount, $payment);
         $got = $this->fmt($payment->received_amount, $payment);

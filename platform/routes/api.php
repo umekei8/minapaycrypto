@@ -41,4 +41,7 @@ $v1->group(function () {
     Route::post('payments/{id}/cancel', [V1::class, 'cancelPayment'])->name('payments.cancel');
     Route::get('rates', [V1::class, 'rates'])->name('rates');
     Route::get('account', [V1::class, 'account'])->name('account');
+    Route::get('events', [V1::class, 'events'])->name('events.index');
+    Route::get('events/{id}', [V1::class, 'event'])->name('events.show');
+    Route::post('test/payments/{id}/{action}', [V1::class, 'testPayment'])->whereIn('action', ['detect', 'confirm', 'expire'])->name('test.payments');
 });

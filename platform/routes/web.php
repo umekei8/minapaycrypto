@@ -36,6 +36,7 @@ use App\Http\Controllers\Merchant\RefundController as MerchantRefunds;
 use App\Http\Controllers\Merchant\SettingsController;
 use App\Http\Controllers\Merchant\TerminalController as MerchantTerminals;
 use App\Http\Controllers\Merchant\WalletController;
+use App\Http\Controllers\Merchant\WebhookEndpointController;
 use App\Http\Controllers\Public\CheckoutController;
 use App\Http\Controllers\Public\MerchantApplicationController;
 use App\Http\Controllers\Public\TermsPageController;
@@ -257,6 +258,16 @@ foreach (Portal::cases() as $portal) {
                 Route::get('api', [ApiKeyController::class, 'index'])->name('api');
                 Route::post('api/keys', [ApiKeyController::class, 'store'])->middleware('throttle:5,1,api-keys')->name('api.keys.store');
                 Route::post('api/keys/{key}/revoke', [ApiKeyController::class, 'revoke'])->whereNumber('key')->name('api.keys.revoke');
+                Route::prefix('api/webhooks')->name('webhooks.')->controller(WebhookEndpointController::class)->group(function () {
+                    Route::post('/', 'store')->middleware('throttle:10,1,webhooks-store')->name('store');
+                    Route::get('{endpoint}', 'show')->name('show');
+                    Route::put('{endpoint}', 'update')->middleware('throttle:20,1,webhooks-update')->name('update');
+                    Route::post('{endpoint}/toggle', 'toggle')->name('toggle');
+                    Route::post('{endpoint}/rotate', 'rotate')->middleware('throttle:5,1,webhooks-rotate')->name('rotate');
+                    Route::delete('{endpoint}', 'destroy')->name('destroy');
+                    Route::post('{endpoint}/ping', 'ping')->middleware('throttle:10,1,webhooks-ping')->name('ping');
+                    Route::post('{endpoint}/deliveries/{delivery}/redeliver', 'redeliver')->whereNumber('delivery')->middleware('throttle:20,1,webhooks-redeliver')->name('redeliver');
+                });
                 Route::prefix('buttons')->name('buttons.')->controller(MerchantButtons::class)->group(function () {
                     Route::get('/', 'index')->name('index');
                     Route::post('/', 'store')->middleware('throttle:20,1,buttons-store')->name('store');
@@ -339,6 +350,7 @@ $pay->group(function () {
     Route::post('pay/{payment}/currency', 'currency')->middleware('throttle:20,1,pay-currency')->name('currency');
     Route::post('pay/{payment}/cancel', 'cancel')->middleware('throttle:20,1,pay-cancel')->name('cancel');
     Route::post('pay/{payment}/receipt', 'receipt')->middleware('throttle:5,10,pay-receipt')->name('receipt');
+    Route::post('pay/{payment}/test/{action}', 'test')->whereIn('action', ['detect', 'underpay', 'confirm', 'expire'])->middleware('throttle:30,1,pay-test')->name('test');
 });
 
 // Links sent before the payment pages moved to PAY_DOMAIN keep working on the merchant host.

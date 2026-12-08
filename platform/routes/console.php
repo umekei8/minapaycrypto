@@ -7,10 +7,12 @@ use App\Models\Payment;
 use App\Models\RateSnapshot;
 use App\Models\TerminalActivationKey;
 use App\Models\TrustedBrowser;
+use App\Models\WebhookEvent;
 use App\Services\Billing\FeeBilling;
 use App\Services\Payments\Alerts;
 use App\Services\Payments\PaymentMonitor;
 use App\Services\Rates\RateService;
+use App\Services\Webhooks\Deliverer;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
@@ -38,7 +40,7 @@ Schedule::call(fn () => RateSnapshot::where('fetched_at', '<', now()->subDays(7)
 // Payments whose currency was never chosen have no address yet, so they simply expire.
 // (Payments waiting for money are expired by the chain monitor, which checks the chain first.)
 Schedule::call(function () {
-    Payment::where('status', 'requires_currency')->where('expires_at', '<', now())->get()
+    Payment::anyMode()->where('status', 'requires_currency')->where('expires_at', '<', now())->get()
         ->each(fn (Payment $p) => $p->moveTo('expired', 'cron'));
 })->everyMinute()->name('payments-expire-unselected')->withoutOverlapping();
 
@@ -54,9 +56,14 @@ Artisan::command('mp:rates-check', function (RateService $rates) {
 // Chain monitor (slow path). While a customer or terminal waits, the status endpoint checks
 // the same payment every few seconds (fast path); this keeps going after they leave.
 Schedule::call(function (PaymentMonitor $monitor) {
-    Payment::whereIn('status', PaymentMonitor::MONITORED)->orderBy('last_checked_at')->limit(200)->get()
+    Payment::anyMode()->whereIn('status', PaymentMonitor::MONITORED)->orderBy('last_checked_at')->limit(200)->get()
         ->each(fn (Payment $p) => $monitor->check($p, 'cron', config('chains.cron_interval')));
 })->everyMinute()->name('payments-monitor')->withoutOverlapping();
+
+// Webhooks: deliveries whose (re)try time has come. Events are kept 30 days (deliveries go with them).
+Schedule::call(fn (Deliverer $deliverer) => $deliverer->runDue())->everyMinute()->name('webhooks-deliver')->withoutOverlapping();
+Schedule::call(fn () => WebhookEvent::where('created_at', '<', now()->subDays(WebhookEvent::KEEP_DAYS))->delete())
+    ->daily()->name('webhooks-housekeeping');
 
 // Expired payments: a late transfer is recorded and alerted (the payment stays expired).
 Schedule::call(function (PaymentMonitor $monitor) {

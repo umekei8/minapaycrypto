@@ -11,5 +11,5 @@ class ApiRequest extends Model
 
     protected $guarded = [];
 
-    protected $casts = ['created_at' => 'datetime'];
+    protected $casts = ['created_at' => 'datetime', 'livemode' => 'boolean'];
 }

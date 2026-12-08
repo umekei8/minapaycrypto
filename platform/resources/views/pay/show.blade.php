@@ -8,6 +8,9 @@
 @endphp
 <x-pay.layout :merchant="$merchant" :title="$p->description ?: 'お支払い'">
   @if ($p->description)<p class="hint" style="margin:2px 0 10px">{{ $p->description }}</p>@endif
+  @if (! $p->livemode)
+    <div class="alert w" role="note" style="margin-bottom:10px"><b>テストモード</b>　このお支払いはテスト用です。実際の送金はできません。</div>
+  @endif
   <div @if ($polling) data-poll="{{ route('pay.status', $p) }}" data-status="{{ $p->status }}" @endif>
     @if ($c)
       <div class="big">{!! PV::coinIcon($c, 40) !!}<div><b>{{ $plain }}</b> <small>{{ $c }}</small></div></div>
@@ -50,6 +53,11 @@
         @endif
         @break
       @case('awaiting_payment')
+        @if (! $p->livemode)
+          <p style="text-align:center">送金数量 <b>{{ $plain }} {{ $c }}</b>（残り <span data-until="{{ $p->expires_at->toIso8601String() }}">{{ max(0, (int) now()->diffInMinutes($p->expires_at)) }}分</span>）</p>
+          @include('pay._test')
+          @break
+        @endif
         <div class="qrbox">{!! $qr !!}{!! PV::coinIcon($c, 44) !!}</div>
         <dl class="kv" style="grid-template-columns:96px minmax(0,1fr);font-size:13px">
           <dt>ネットワーク</dt><dd>{{ PV::NETWORK[$p->network] ?? $p->network }}</dd>
@@ -72,10 +80,12 @@
         <h3 style="text-align:center">送金を受け付けました</h3>
         <p style="text-align:center">ブロックチェーンでの承認を待っています。このページを閉じても大丈夫です。@if ($p->customer_email)確定したらメールでお知らせします。@endif</p>
         {!! PV::progress($p) !!}
+        @unless ($p->livemode) @include('pay._test') @endunless
         @break
       @case('underpaid')
         <h3 style="text-align:center;color:var(--red-d)">送金数量が不足しています</h3>
         <p>受け取った数量：{{ PV::amount($p->received_amount, $c) }} {{ $c }}（必要な数量：{{ $plain }} {{ $c }}）。不足分を同じ送金先へ有効期限内にお送りいただくか、{{ $merchant->store_name }} にお問い合わせください。</p>
+        @unless ($p->livemode) @include('pay._test') @endunless
         @break
       @case('confirmed')
       @case('overpaid')

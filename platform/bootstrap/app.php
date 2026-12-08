@@ -28,7 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'terminal' => AuthenticateTerminal::class, 'api.key' => AuthenticateApiKey::class]);
         // Customer pages can run inside the merchant's site (HTMLタグ決済 modal, an iframe), where the
         // browser sends no session cookie. These POSTs need no login and act only on random ids.
-        $middleware->validateCsrfTokens(except: ['b/*', 'pay/*/currency', 'pay/*/cancel', 'pay/*/receipt']);
+        $middleware->validateCsrfTokens(except: ['b/*', 'pay/*/currency', 'pay/*/cancel', 'pay/*/receipt', 'pay/*/test/*']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $isApi = fn (Request $request) => $request->is('api/*', 'terminal/*', 'v1/*') || $request->expectsJson();

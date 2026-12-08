@@ -16,6 +16,7 @@ use App\Services\Payments\PaymentException;
 use App\Services\Payments\PaymentLinks;
 use App\Services\Payments\PaymentMonitor;
 use App\Services\Payments\PaymentService;
+use App\Services\Payments\TestPayments;
 use BaconQrCode\Common\ErrorCorrectionLevel;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
@@ -144,7 +145,7 @@ class CheckoutController extends Controller
 
         return view('pay.show', [
             'p' => $payment, 'merchant' => $payment->merchant, 'data' => $data, 'again' => $this->againUrl($payment),
-            'coins' => $payment->status === 'requires_currency' ? $this->coins($payment->merchant) : [],
+            'coins' => $payment->status === 'requires_currency' ? $this->coins($payment->merchant, $payment->livemode) : [],
             'qr' => $uri && $payment->status === 'awaiting_payment' ? self::qr($uri, 220) : null,
         ]);
     }
@@ -196,11 +197,33 @@ class CheckoutController extends Controller
         };
     }
 
+    /** Test mode: the buttons on the payment page that stand in for the chain. */
+    public function test(Payment $payment, string $action, TestPayments $tests): RedirectResponse
+    {
+        $this->publicOnly($payment);
+        abort_if($payment->livemode, 404);
+        try {
+            match ($action) {
+                'detect' => $tests->detect($payment, null, 'checkout'),
+                'underpay' => $tests->detect($payment, $tests->half($payment), 'checkout'),
+                'confirm' => $tests->confirm($payment, 'checkout'),
+                'expire' => $tests->expire($payment, 'checkout'),
+            };
+        } catch (PaymentException $e) {
+            return redirect()->route('pay.show', $payment)->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('pay.show', $payment);
+    }
+
     /** Receipt address entered on the completion page, when none was known. */
     public function receipt(Request $request, Payment $payment, PaymentLinks $links): RedirectResponse
     {
         $this->publicOnly($payment);
         abort_unless(in_array($payment->status, PaymentLink::COMPLETED, true) && ! $payment->receipt_sent_at, 409);
+        if (! $payment->livemode) {
+            return redirect()->route('pay.show', $payment)->with('status', 'テストモードのため、メールは送信しません。');
+        }
         // Back to the payment page explicitly: inside an iframe there is neither a referrer nor a session.
         $v = Validator::make($request->all(), ['email' => ['required', 'email:rfc', 'max:254']], [], ['email' => 'メールアドレス']);
         if ($v->fails()) {
@@ -236,12 +259,12 @@ class CheckoutController extends Controller
     }
 
     /** Currencies the merchant accepts and can receive now (enabled + wallet registered). */
-    private function coins(Merchant $merchant): array
+    private function coins(Merchant $merchant, bool $livemode = true): array
     {
         $enabled = $merchant->enabled_currencies ?? [];
 
         return Currency::where('enabled', true)->whereIn('code', $enabled)->orderBy('sort')->get()
-            ->filter(fn (Currency $c) => MerchantWallet::activeFor($merchant->id, $c->code) !== null)
+            ->filter(fn (Currency $c) => ! $livemode || MerchantWallet::activeFor($merchant->id, $c->code) !== null)
             ->pluck('code')->all();
     }
 }

@@ -58,13 +58,24 @@ class PaymentPresenter
         return $out;
     }
 
+    /** What merchants see through the API and webhooks: the payment object plus channel, URLs and the customer's e-mail. */
+    public static function merchant(Payment $p, bool $withTransactions = true): array
+    {
+        return self::present($p, $withTransactions) + [
+            'channel' => $p->channel,
+            'checkout_url' => in_array($p->channel, ['api', 'link', 'invoice', 'tag'], true) ? route('pay.show', $p) : null,
+            'customer_email' => $p->customer_email,
+            'success_url' => $p->success_url, 'cancel_url' => $p->cancel_url,
+        ];
+    }
+
     /**
      * Wallet URI for the QR code. Same formats as the current terminal app:
      * BIP-21, EIP-681 (ETH value in wei; ERC-20 transfer), Solana Pay (with the reference), ripple: with dt.
      */
     public static function uri(Payment $p, int $decimals): ?string
     {
-        if (! $p->pay_to_address || $p->crypto_amount === null) {
+        if (! $p->pay_to_address || $p->crypto_amount === null || ! $p->livemode) {
             return null;
         }
         $amount = self::amount($p->crypto_amount, $decimals);

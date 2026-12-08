@@ -8,9 +8,11 @@ use App\Models\Currency;
 use App\Models\Merchant;
 use App\Models\MerchantWallet;
 use App\Models\Payment;
+use App\Models\WebhookEvent;
 use App\Services\Payments\PaymentException;
 use App\Services\Payments\PaymentMonitor;
 use App\Services\Payments\PaymentService;
+use App\Services\Payments\TestPayments;
 use App\Services\Rates\RateService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -59,7 +61,8 @@ class V1Controller
             unset($data['platform_fee_payer']);
             try {
                 // One transaction: a currency that cannot be priced leaves no half-made payment.
-                $p = DB::transaction(fn () => $payments->create($merchant, array_filter($data, fn ($x) => $x !== null), 'api'));
+                $input = array_filter($data, fn ($x) => $x !== null) + ['livemode' => $this->livemode($request)];
+                $p = DB::transaction(fn () => $payments->create($merchant, $input, 'api'));
             } catch (PaymentException $e) {
                 return ApiError::payment($e);
             }
@@ -96,7 +99,7 @@ class V1Controller
         }
         $merchant = $this->merchant($request);
         $limit = (int) $request->query('limit', 20);
-        $q = Payment::where('merchant_id', $merchant->id);
+        $q = $this->scoped($request);
         foreach (['status', 'order_id'] as $f) {
             if ($request->filled($f)) {
                 $q->where($f, $request->query($f));
@@ -119,7 +122,7 @@ class V1Controller
         $before = $request->query('ending_before');
         foreach (['starting_after' => $request->query('starting_after'), 'ending_before' => $before] as $param => $cursor) {
             if ($cursor) {
-                $id = Payment::where('merchant_id', $merchant->id)->where('public_id', $cursor)->value('id');
+                $id = $this->scoped($request)->where('public_id', $cursor)->value('id');
                 if (! $id) {
                     return ApiError::make('resource_missing', "$param に指定した決済が見つかりません。", 404, $param);
                 }
@@ -154,10 +157,72 @@ class V1Controller
         });
     }
 
+    /** Events of the last 30 days in the key's mode, newest first (the same bodies webhooks send). */
+    public function events(Request $request): JsonResponse
+    {
+        $v = Validator::make($request->query(), [
+            'limit' => ['nullable', 'integer', 'min:1', 'max:100'], 'type' => ['nullable', 'string', 'max:64'],
+            'starting_after' => ['nullable', 'string', 'max:32'],
+        ]);
+        if ($v->fails()) {
+            return ApiError::validation($v);
+        }
+        $limit = (int) $request->query('limit', 20);
+        $q = $this->scopedEvents($request);
+        if ($request->filled('type')) {
+            $q->where('type', $request->query('type'));
+        }
+        if ($cursor = $request->query('starting_after')) {
+            $id = $this->scopedEvents($request)->where('public_id', $cursor)->value('id');
+            if (! $id) {
+                return ApiError::make('resource_missing', 'starting_after に指定したイベントが見つかりません。', 404, 'starting_after');
+            }
+            $q->where('id', '<', $id);
+        }
+        $rows = $q->orderByDesc('id')->limit($limit + 1)->get();
+
+        return response()->json(['object' => 'list', 'data' => $rows->take($limit)->map(fn ($e) => $e->body())->values(),
+            'has_more' => $rows->count() > $limit, 'url' => '/v1/events']);
+    }
+
+    public function event(Request $request, string $id): JsonResponse
+    {
+        $e = $this->scopedEvents($request)->where('public_id', $id)->first();
+
+        return $e ? response()->json($e->body()) : ApiError::make('resource_missing', "イベント {$id} は見つかりません。", 404, 'id');
+    }
+
+    /** Test mode only: POST /v1/test/payments/{id}/detect|confirm|expire. */
+    public function testPayment(Request $request, string $id, string $action, TestPayments $tests): JsonResponse
+    {
+        if ($this->livemode($request)) {
+            return ApiError::make('livemode_not_allowed', 'テスト操作はテストキー（sk_test_）でだけ使えます。', 400);
+        }
+        $p = $this->find($request, $id);
+        if (! $p) {
+            return $this->notFound($id);
+        }
+        $amount = $request->json('amount');
+        if ($amount !== null && ! is_string($amount) && ! is_int($amount)) {
+            return ApiError::make('parameter_invalid', 'amount は数値の文字列で指定してください（例 "0.0001"）。', 400, 'amount');
+        }
+        try {
+            $p = match ($action) {
+                'detect' => $tests->detect($p, $amount === null ? null : (string) $amount, 'api'),
+                'confirm' => $tests->confirm($p, 'api'),
+                'expire' => $tests->expire($p, 'api'),
+            };
+        } catch (PaymentException $e) {
+            return ApiError::payment($e);
+        }
+
+        return response()->json($this->present($p->fresh()));
+    }
+
     public function rates(Request $request, RateService $rates): JsonResponse
     {
         $out = [];
-        foreach ($this->currencies($this->merchant($request)) as $c) {
+        foreach ($this->currencies($this->merchant($request), $this->livemode($request)) as $c) {
             $r = $rates->current($c->code);
             $out[$c->code] = $r ? ['rate_jpy' => $r['rate'], 'sources' => $r['sources']] : null;
         }
@@ -172,19 +237,14 @@ class V1Controller
         return response()->json([
             'object' => 'account', 'id' => $m->code, 'store_name' => $m->store_name, 'status' => $m->status,
             'mode' => $m->payment_mode, 'platform_fee_payer' => $m->fee_payer,
-            'currencies' => $this->currencies($m)->pluck('code')->values(),
+            'currencies' => $this->currencies($m, $this->livemode($request))->pluck('code')->values(),
+            'livemode' => $this->livemode($request),
         ]);
     }
 
-    /** API object: the shared Payment object plus what only merchants see through the API. */
     private function present(Payment $p, bool $withTransactions = true): array
     {
-        return PaymentPresenter::present($p, $withTransactions) + [
-            'channel' => $p->channel,
-            'checkout_url' => in_array($p->channel, ['api', 'link', 'invoice', 'tag'], true) ? route('pay.show', $p) : null,
-            'customer_email' => $p->customer_email,
-            'success_url' => $p->success_url, 'cancel_url' => $p->cancel_url,
-        ];
+        return PaymentPresenter::merchant($p, $withTransactions);
     }
 
     /**
@@ -202,6 +262,8 @@ class V1Controller
         }
         $merchant = $this->merchant($request);
         $hash = hash('sha256', $request->method().' '.$request->path().' '.$request->getContent());
+        // Test and live keys never share idempotency records.
+        $key = ($this->livemode($request) ? 'live:' : 'test:').hash('sha256', $key);
         DB::table('api_idempotency_keys')->where('created_at', '<', now()->subHours(self::IDEMPOTENCY_HOURS))->delete();
         $seen = DB::table('api_idempotency_keys')->where('merchant_id', $merchant->id)->where('idem_key', $key)->first();
         if ($seen) {
@@ -227,9 +289,26 @@ class V1Controller
         return $request->attributes->get('merchant');
     }
 
+    private function livemode(Request $request): bool
+    {
+        return (bool) $request->attributes->get('livemode', true);
+    }
+
+    /** The merchant's payments in the key's mode (a test key sees test payments only, and the reverse). */
+    private function scoped(Request $request)
+    {
+        return Payment::anyMode()->where('merchant_id', $this->merchant($request)->id)->where('livemode', $this->livemode($request));
+    }
+
+    private function scopedEvents(Request $request)
+    {
+        return WebhookEvent::where('merchant_id', $this->merchant($request)->id)->where('livemode', $this->livemode($request))
+            ->where('type', '!=', 'ping')->where('created_at', '>=', now()->subDays(WebhookEvent::KEEP_DAYS));
+    }
+
     private function find(Request $request, string $id): ?Payment
     {
-        return Payment::where('merchant_id', $this->merchant($request)->id)->where('public_id', $id)->first();
+        return $this->scoped($request)->where('public_id', $id)->first();
     }
 
     private function notFound(string $id): JsonResponse
@@ -237,10 +316,10 @@ class V1Controller
         return ApiError::make('resource_missing', "決済 {$id} は見つかりません。", 404, 'id');
     }
 
-    /** Currencies the merchant can take now: enabled in the master and by the merchant, with a wallet. */
-    private function currencies(Merchant $m)
+    /** Currencies the merchant can take now: enabled in the master and by the merchant, with a wallet (not needed in test mode). */
+    private function currencies(Merchant $m, bool $livemode = true)
     {
         return Currency::where('enabled', true)->whereIn('code', $m->enabled_currencies ?? [])->orderBy('sort')->get()
-            ->filter(fn (Currency $c) => MerchantWallet::activeFor($m->id, $c->code) !== null)->values();
+            ->filter(fn (Currency $c) => ! $livemode || MerchantWallet::activeFor($m->id, $c->code) !== null)->values();
     }
 }

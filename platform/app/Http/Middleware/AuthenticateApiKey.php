@@ -19,16 +19,18 @@ class AuthenticateApiKey
 {
     public const PER_SECOND = 100;
 
+    public const TEST_PER_SECOND = 25;
+
     public function handle(Request $request, Closure $next): Response
     {
         $requestId = 'req_'.Str::random(20);
         $key = $request->bearerToken() ? ApiKey::findUsable($request->bearerToken()) : null;
         if (! $key) {
-            return $this->tag(ApiError::make('invalid_api_key', 'APIキーがない、または無効です。Authorization: Bearer sk_live_… を付けてください。', 401), $requestId);
+            return $this->tag(ApiError::make('invalid_api_key', 'APIキーがない、または無効です。Authorization: Bearer sk_live_…（テストは sk_test_…）を付けてください。', 401), $requestId);
         }
         $merchant = $key->merchant;
-        $limiter = 'api:'.$merchant->id;
-        if (RateLimiter::tooManyAttempts($limiter, self::PER_SECOND)) {
+        $limiter = 'api:'.$merchant->id.($key->livemode ? '' : ':test');
+        if (RateLimiter::tooManyAttempts($limiter, $key->livemode ? self::PER_SECOND : self::TEST_PER_SECOND)) {
             $response = ApiError::make('rate_limited', '回数制限を超えました。少し待ってから再試行してください。', 429);
         } elseif (! $merchant->isActive()) {
             $response = ApiError::make('merchant_suspended', 'この加盟店は現在停止中のため、APIを利用できません。', 403);
@@ -39,11 +41,12 @@ class AuthenticateApiKey
             }
             $request->attributes->set('merchant', $merchant);
             $request->attributes->set('api_key', $key);
+            $request->attributes->set('livemode', $key->livemode);
             $response = $next($request);
         }
         $error = $response->getStatusCode() >= 400 ? (json_decode((string) $response->getContent(), true)['error']['code'] ?? null) : null;
         ApiRequest::create([
-            'merchant_id' => $merchant->id, 'api_key_id' => $key->id, 'request_id' => $requestId, 'method' => $request->method(),
+            'merchant_id' => $merchant->id, 'api_key_id' => $key->id, 'livemode' => $key->livemode, 'request_id' => $requestId, 'method' => $request->method(),
             'path' => mb_substr('/'.ltrim($request->path(), '/'), 0, 255), 'status' => $response->getStatusCode(),
             'error_code' => is_string($error) ? mb_substr($error, 0, 64) : null, 'ip' => $request->ip(), 'created_at' => now(),
         ]);

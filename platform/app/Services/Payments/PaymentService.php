@@ -10,6 +10,7 @@ use App\Models\Payment;
 use App\Models\Setting;
 use App\Models\TaxRate;
 use App\Services\Rates\RateService;
+use App\Services\Webhooks\Events;
 use App\Support\Base58;
 use App\Support\Tax;
 use Brick\Math\BigDecimal;
@@ -34,12 +35,15 @@ class PaymentService
 
     public const MAX_AMOUNT_JPY = 10_000_000;
 
+    /** Shown as the destination of test payments: obviously not an address. */
+    public const TEST_ADDRESS = 'TEST-MODE-DO-NOT-SEND';
+
     public function __construct(private RateService $rates) {}
 
     /**
      * @param  array{amount_jpy:int, currency?:?string, mode?:?string, fee_payer?:?string, description?:?string,
      *     order_id?:?string, payment_link_id?:?int, merchant_invoice_id?:?int, payment_button_id?:?int, customer_email?:?string, success_url?:?string, cancel_url?:?string,
-     *     expires_in?:?int, metadata?:?array}  $input
+     *     expires_in?:?int, metadata?:?array, livemode?:bool}  $input
      */
     public function create(Merchant $merchant, array $input, string $channel, ?int $terminalId = null): Payment
     {
@@ -74,9 +78,10 @@ class PaymentService
                 'description' => $input['description'] ?? null, 'order_id' => $input['order_id'] ?? null,
                 'customer_email' => $input['customer_email'] ?? null,
                 'success_url' => $input['success_url'] ?? null, 'cancel_url' => $input['cancel_url'] ?? null,
-                'metadata' => $input['metadata'] ?? null, 'livemode' => true,
+                'metadata' => $input['metadata'] ?? null, 'livemode' => $input['livemode'] ?? true,
             ]);
             $payment->statusLogs()->create(['from' => null, 'to' => 'requires_currency', 'source' => $channel, 'at' => now()]);
+            app(Events::class)->payment($payment, 'payment.created');
 
             return $payment;
         });
@@ -109,8 +114,10 @@ class PaymentService
         if (! $currency || ! in_array($code, $merchant->enabled_currencies ?? [], true)) {
             throw new PaymentException('currency_not_available', "{$code} はこの加盟店では利用できません。");
         }
-        $wallet = MerchantWallet::activeFor($merchant->id, $code);
-        if (! $wallet) {
+        // Test payments never use a real wallet: nothing can be sent to them by mistake.
+        $test = ! $payment->livemode;
+        $wallet = $test ? null : MerchantWallet::activeFor($merchant->id, $code);
+        if (! $test && ! $wallet) {
             throw new PaymentException('wallet_not_registered', "{$code} の受取ウォレットが登録されていません。加盟店管理画面で登録してください。");
         }
         $rate = $this->rates->currentOrFetch($code);
@@ -124,18 +131,21 @@ class PaymentService
 
         return DB::transaction(function () use ($payment, $currency, $wallet, $rate, $applied, $base, $source) {
             // One payment at a time per wallet picks its identification (serializes tails and tags).
-            MerchantWallet::whereKey($wallet->id)->lockForUpdate()->first();
-            $fresh = Payment::whereKey($payment->id)->lockForUpdate()->first();
+            if ($wallet) {
+                MerchantWallet::whereKey($wallet->id)->lockForUpdate()->first();
+            }
+            $fresh = Payment::anyMode()->whereKey($payment->id)->lockForUpdate()->first();
             if ($fresh->status !== 'requires_currency' || $fresh->expires_at->isPast()) {
                 throw new PaymentException('invalid_state', 'この決済は通貨を選べる状態ではありません。', 409);
             }
-            $id = $this->identification($currency, $wallet, $base);
+            $id = $wallet ? $this->identification($currency, $wallet, $base) : ['crypto_amount' => (string) $base]
+                + ($currency->code === 'SOL' ? ['sol_reference' => Base58::encode(random_bytes(32))] : []);
             $fresh->moveTo('awaiting_payment', $source, [
                 'currency' => $currency->code, 'network' => $currency->network,
                 'market_rate_jpy' => $rate['rate'], 'rate_jpy' => (string) $applied,
                 'rate_locked_until' => now()->addSeconds(self::RATE_LOCK_SECONDS),
                 'expires_at' => now()->addSeconds(self::RATE_LOCK_SECONDS),
-                'pay_to_address' => $wallet->address,
+                'pay_to_address' => $wallet ? $wallet->address : self::TEST_ADDRESS,
                 'required_confirmations' => $currency->requiredConfirmations($fresh->mode),
             ] + $id);
 
@@ -146,7 +156,7 @@ class PaymentService
     public function cancel(Payment $payment, string $source): Payment
     {
         return DB::transaction(function () use ($payment, $source) {
-            $fresh = Payment::whereKey($payment->id)->lockForUpdate()->first();
+            $fresh = Payment::anyMode()->whereKey($payment->id)->lockForUpdate()->first();
             if (! in_array($fresh->status, Payment::CANCELABLE, true)) {
                 throw new PaymentException('invalid_state', '送金を検知した後の決済は取り消せません。返金が必要な場合は返金記録を登録してください。', 409);
             }

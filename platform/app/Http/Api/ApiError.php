@@ -30,7 +30,7 @@ class ApiError
     public static function payment(PaymentException $e): JsonResponse
     {
         $status = match (true) {
-            in_array($e->errorCode, ['invalid_amount', 'invalid_request', 'currency_not_available', 'wallet_not_registered'], true) => 400,
+            in_array($e->errorCode, ['invalid_amount', 'invalid_request', 'parameter_invalid', 'livemode_not_allowed', 'currency_not_available', 'wallet_not_registered'], true) => 400,
             $e->status === 409 => 422,
             default => $e->status,
         };
