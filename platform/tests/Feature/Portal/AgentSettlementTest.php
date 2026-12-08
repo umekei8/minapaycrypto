@@ -179,4 +179,17 @@ class AgentSettlementTest extends TestCase
         $this->assertStringNotContainsString('7654321', (string) \DB::table('agents')->where('id', $this->idle->id)->value('bank_account'));
         $this->actingAs($admin, 'admin')->get("/admin/agents/{$this->idle->id}")->assertSee('みなと銀行 本店 普通 7654321');
     }
+
+    public function test_agent_sees_referred_payments_and_continuing_reward(): void
+    {
+        $other = $this->pay(['amount_jpy' => 500, 'currency' => 'BTC']);   // waiting for approval
+        $other->forceFill(['status' => 'detected'])->save();
+        $user = AgentUser::create(['agent_id' => $this->agent->id, 'name' => 'x', 'email' => 'a1@example.com', 'password' => 'correct-horse-42']);
+        $res = $this->actingAs($user, 'agent')->get('/agent/payments')->assertOk();
+        // 0.001 BTC × ¥15,000,000 = ¥15,000 at 0.2% = ¥30
+        $res->assertSee('¥15,000')->assertSee('0.2%')->assertSee('¥30')->assertSee('承認待ち')->assertSee('¥500')->assertSee('テスト店')
+            ->assertDontSee($other->public_id)->assertDontSee('bc1qtest');
+        $idle = AgentUser::create(['agent_id' => $this->idle->id, 'name' => 'y', 'email' => 'a2@example.com', 'password' => 'correct-horse-42']);
+        $this->actingAs($idle, 'agent')->get('/agent/payments')->assertOk()->assertDontSee('テスト店')->assertSee('この月の取引はありません');
+    }
 }

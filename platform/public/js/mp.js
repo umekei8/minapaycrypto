@@ -179,3 +179,12 @@
     if (el && window.parent !== window) window.parent.postMessage({type: 'minapay.paid', payment: el.dataset.paid}, '*');
   });
 })();
+
+/*
+ * Manual search: <input data-msearch> hides the .msec sections that do not contain the text.
+ */
+document.addEventListener('input', e => {
+  if (!e.target.matches('[data-msearch]')) return;
+  const q = e.target.value.trim();
+  document.querySelectorAll('.msec').forEach(s => { s.hidden = !!q && !s.textContent.includes(q); });
+});

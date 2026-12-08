@@ -19,5 +19,5 @@
       @foreach ($applications as $ap)<tr><td>{{ $ap->submitted_at?->format('Y-m-d') }}</td><td>{{ $ap->store_name }}</td><td>{!! $ap->badge() !!}</td></tr>@endforeach
     </tbody></table></div>
   @endif
-  <p class="hint">決済額は完了した決済の請求額（円）の合計です。個々の取引の内容は表示しません。</p>
+  <p class="hint">決済額は完了した決済の請求額（円）の合計です。取引ごとの内訳と継続報酬は「取引・継続報酬」で確認できます。</p>
 </x-app>

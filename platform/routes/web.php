@@ -20,6 +20,7 @@ use App\Http\Controllers\Admin\TerminalController as AdminTerminals;
 use App\Http\Controllers\Admin\TerminalOrderController as AdminTerminalOrders;
 use App\Http\Controllers\Admin\TermsController;
 use App\Http\Controllers\Agent\AgentPagesController;
+use App\Http\Controllers\Agent\PaymentController as AgentPayments;
 use App\Http\Controllers\Agent\RewardController as AgentRewards;
 use App\Http\Controllers\Agent\ShipmentController as AgentShipments;
 use App\Http\Controllers\Agent\TerminalOrderController as AgentTerminalOrders;
@@ -27,6 +28,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ManualController;
 use App\Http\Controllers\Merchant\ApiKeyController;
 use App\Http\Controllers\Merchant\CashbackController as MerchantCashback;
 use App\Http\Controllers\Merchant\FeeInvoiceController as MerchantFeeInvoices;
@@ -82,6 +84,7 @@ foreach (Portal::cases() as $portal) {
             Route::get('/', DashboardController::class)->name('dashboard');
             Route::post('logout', [LoginController::class, 'logout'])->name('logout');
             Route::get('security', [SecurityController::class, 'show'])->name('security');
+            Route::get('manual', ManualController::class)->name('manual');
             Route::post('security/totp', [SecurityController::class, 'startTotp'])->name('security.totp.start');
             Route::post('security/totp/confirm', [SecurityController::class, 'confirmTotp'])->name('security.totp.confirm');
             Route::delete('security/totp', [SecurityController::class, 'disableTotp'])->name('security.totp.disable');
@@ -328,6 +331,7 @@ foreach (Portal::cases() as $portal) {
             if ($portal === Portal::Agent) {
                 Route::get('urls', [AgentPagesController::class, 'urls'])->name('urls');
                 Route::get('merchants', [AgentPagesController::class, 'merchants'])->name('merchants.index');
+                Route::get('payments', [AgentPayments::class, 'index'])->name('payments.index');
                 Route::get('profile', [AgentPagesController::class, 'profile'])->name('profile');
                 Route::get('shop', [AgentTerminalOrders::class, 'shop'])->name('shop');
                 Route::post('shop/confirm', [AgentTerminalOrders::class, 'confirm'])->name('shop.confirm');
