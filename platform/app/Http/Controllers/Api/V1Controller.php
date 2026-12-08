@@ -49,10 +49,8 @@ class V1Controller
                 return ApiError::validation($v);
             }
             $data = $v->validated();
-            foreach (array_keys($data['metadata'] ?? []) as $k) {
-                if (! is_string($k) || mb_strlen($k) > 40) {
-                    return ApiError::make('parameter_invalid', 'metadata のキーは40文字以内の文字列にしてください。', 400, 'metadata');
-                }
+            if ($error = $this->metadataError($data['metadata'] ?? null)) {
+                return $error;
             }
             if (isset($data['currency'])) {
                 $data['currency'] = strtoupper($data['currency']);
@@ -242,7 +240,7 @@ class V1Controller
         ]);
     }
 
-    private function present(Payment $p, bool $withTransactions = true): array
+    protected function present(Payment $p, bool $withTransactions = true): array
     {
         return PaymentPresenter::merchant($p, $withTransactions);
     }
@@ -251,7 +249,7 @@ class V1Controller
      * Idempotency-Key: the same key returns the first result for 24 hours; the same key with
      * different parameters is refused. Server errors (5xx) are not kept, so they can be retried.
      */
-    private function idempotent(Request $request, \Closure $run): JsonResponse
+    protected function idempotent(Request $request, \Closure $run): JsonResponse
     {
         $key = $request->header('Idempotency-Key');
         if ($key === null || $key === '') {
@@ -284,18 +282,30 @@ class V1Controller
         return $response;
     }
 
-    private function merchant(Request $request): Merchant
+    protected function merchant(Request $request): Merchant
     {
         return $request->attributes->get('merchant');
     }
 
-    private function livemode(Request $request): bool
+    /** metadata: at most 50 keys of up to 40 characters (values are checked by the validator). */
+    protected function metadataError(?array $metadata): ?JsonResponse
+    {
+        foreach (array_keys($metadata ?? []) as $k) {
+            if (! is_string($k) || mb_strlen($k) > 40) {
+                return ApiError::make('parameter_invalid', 'metadata のキーは40文字以内の文字列にしてください。', 400, 'metadata');
+            }
+        }
+
+        return null;
+    }
+
+    protected function livemode(Request $request): bool
     {
         return (bool) $request->attributes->get('livemode', true);
     }
 
     /** The merchant's payments in the key's mode (a test key sees test payments only, and the reverse). */
-    private function scoped(Request $request)
+    protected function scoped(Request $request)
     {
         return Payment::anyMode()->where('merchant_id', $this->merchant($request)->id)->where('livemode', $this->livemode($request));
     }
@@ -306,12 +316,12 @@ class V1Controller
             ->where('type', '!=', 'ping')->where('created_at', '>=', now()->subDays(WebhookEvent::KEEP_DAYS));
     }
 
-    private function find(Request $request, string $id): ?Payment
+    protected function find(Request $request, string $id): ?Payment
     {
         return $this->scoped($request)->where('public_id', $id)->first();
     }
 
-    private function notFound(string $id): JsonResponse
+    protected function notFound(string $id): JsonResponse
     {
         return ApiError::make('resource_missing', "決済 {$id} は見つかりません。", 404, 'id');
     }

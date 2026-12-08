@@ -8,11 +8,11 @@ use Illuminate\Support\Carbon;
 /** The Refund object of the API and webhooks (a record of a refund the merchant made itself). */
 class RefundPresenter
 {
-    private const STATUS = ['pending' => 'pending', 'done' => 'succeeded', 'canceled' => 'canceled'];
+    public const STATUS = ['pending' => 'pending', 'done' => 'succeeded', 'canceled' => 'canceled'];
 
-    private const METHOD = ['crypto_same' => 'crypto', 'crypto_other' => 'crypto', 'cash' => 'cash', 'bank' => 'bank_transfer', 'other' => 'other'];
+    public const METHOD = ['crypto_same' => 'crypto', 'crypto_other' => 'crypto', 'cash' => 'cash', 'bank' => 'bank_transfer', 'other' => 'other'];
 
-    private const REASON = ['customer' => 'requested_by_customer', 'defect' => 'defective', 'overpaid' => 'overpayment',
+    public const REASON = ['customer' => 'requested_by_customer', 'defect' => 'defective', 'overpaid' => 'overpayment',
         'duplicate' => 'duplicate', 'late' => 'late_payment', 'other' => 'other'];
 
     public static function present(Refund $r): array
@@ -32,6 +32,9 @@ class RefundPresenter
             ] : null,
             'reason' => self::REASON[$r->reason] ?? $r->reason,
             'memo' => $r->memo,
+            'metadata' => $r->metadata ?: (object) [],
+            'created_by' => $r->api_key_id ? 'api' : 'dashboard',
+            'livemode' => (bool) $r->livemode,
             'cancellation_reason' => $r->cancel_reason,
             'refunded_at' => self::time($r->refunded_at),
             'created' => self::time($r->created_at),

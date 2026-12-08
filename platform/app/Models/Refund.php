@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -24,7 +25,18 @@ class Refund extends Model
 
     protected $guarded = [];
 
-    protected $casts = ['crypto_amount' => 'decimal:18', 'refunded_at' => 'datetime'];
+    protected $casts = ['crypto_amount' => 'decimal:18', 'refunded_at' => 'datetime', 'livemode' => 'boolean', 'metadata' => 'array'];
+
+    /** Records on test-mode payments (made with sk_test_ keys) are invisible outside the API, like the payments. */
+    protected static function booted(): void
+    {
+        static::addGlobalScope('live', fn (Builder $q) => $q->where($q->getModel()->getTable().'.livemode', true));
+    }
+
+    public static function anyMode(): Builder
+    {
+        return static::withoutGlobalScope('live');
+    }
 
     public function getRouteKeyName(): string
     {
@@ -33,7 +45,7 @@ class Refund extends Model
 
     public function payment(): BelongsTo
     {
-        return $this->belongsTo(Payment::class);
+        return $this->belongsTo(Payment::class)->withoutGlobalScope('live');
     }
 
     public function merchant(): BelongsTo
@@ -56,7 +68,7 @@ class Refund extends Model
     /** Next RF-0001… (call inside a transaction). */
     public static function nextId(): string
     {
-        $max = static::lockForUpdate()->pluck('public_id')->map(fn ($c) => (int) substr($c, 3))->max() ?? 0;
+        $max = static::anyMode()->lockForUpdate()->pluck('public_id')->map(fn ($c) => (int) substr($c, 3))->max() ?? 0;
 
         return sprintf('RF-%04d', $max + 1);
     }
@@ -64,7 +76,7 @@ class Refund extends Model
     /** payments.refund_status from the records that are not canceled: none, pending, partial, full. */
     public static function syncPaymentStatus(Payment $payment): void
     {
-        $live = static::where('payment_id', $payment->id)->where('status', '!=', 'canceled')->get();
+        $live = static::anyMode()->where('payment_id', $payment->id)->where('status', '!=', 'canceled')->get();
         $done = (int) $live->where('status', 'done')->sum('amount_jpy');
         $status = match (true) {
             $live->isEmpty() => 'none',

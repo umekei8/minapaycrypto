@@ -4,6 +4,7 @@
     $admin = $portal === \App\Support\Portal::Admin;
     $p = $r->payment;
     $users = \App\Models\MerchantUser::where('merchant_id', $r->merchant_id)->pluck('name', 'id');
+    $keys = \App\Models\ApiKey::where('merchant_id', $r->merchant_id)->pluck('last4', 'id');
     $ACT = ['refund.created' => '返金を記録', 'refund.updated' => '記録を編集', 'refund.canceled' => '記録を取消'];
     $FIELD = ['scope' => '範囲', 'amount_jpy' => '返金額', 'reason' => '理由', 'method' => '方法', 'currency' => '通貨', 'crypto_amount' => '数量', 'to_address' => '返金先', 'tx_hash' => 'トランザクションID', 'status' => '状態', 'memo' => 'メモ', 'refunded_at' => '返金日'];
 @endphp
@@ -33,7 +34,7 @@
     </dl></div>
     <div class="card"><h3>履歴（変更・取消もすべて残ります）</h3><ul class="tl">
       @foreach ($logs as $l)
-        <li><time>{{ $l->created_at->format('Y-m-d H:i') }}</time>{{ $users[$l->actor_id] ?? '' }}：{{ $ACT[$l->action] ?? $l->action }}@if ($l->action === 'refund.updated' && is_array($l->after))（{{ implode('・', array_map(fn ($k) => $FIELD[$k] ?? $k, array_keys($l->after))) }}）@endif @if ($l->reason)<span class="hint">理由：{{ $l->reason }}</span>@endif</li>
+        <li><time>{{ $l->created_at->format('Y-m-d H:i') }}</time>{{ $l->actor_type === 'api' ? 'API（キー末尾 '.($keys[$l->actor_id] ?? '—').'）' : ($users[$l->actor_id] ?? '') }}：{{ $ACT[$l->action] ?? $l->action }}@if ($l->action === 'refund.updated' && is_array($l->after))（{{ implode('・', array_map(fn ($k) => $FIELD[$k] ?? $k, array_keys($l->after))) }}）@endif @if ($l->reason)<span class="hint">理由：{{ $l->reason }}</span>@endif</li>
       @endforeach
     </ul></div>
   </div>
