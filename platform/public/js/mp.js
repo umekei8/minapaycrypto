@@ -3,6 +3,7 @@
  *   data-confirm="label"   asks before submitting
  *   data-danger            uses the red "danger" style
  *   data-reason            also asks for a reason, sent as the "reason" field
+ * A submit button with data-confirm asks only when that button is used.
  */
 (() => {
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -13,12 +14,13 @@
 
   function close() { host.innerHTML = ''; }
 
-  function open(form) {
+  function open(form, btn) {
+    const label = btn && btn.dataset.confirm ? btn.dataset.confirm : form.dataset.confirm;
     const danger = form.hasAttribute('data-danger'), reason = form.hasAttribute('data-reason');
     host.innerHTML = `<div class="modal-bg"><div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="cfmT">
       <div class="dlg-ic ${danger ? 'r' : ''}">${icon(danger ? ALERT : CHECK)}</div>
       <h3 id="cfmT">${danger ? 'この操作を実行しますか？' : '内容を確認してください'}</h3>
-      <p>「${esc(form.dataset.confirm)}」を実行します。</p>
+      <p>「${esc(label)}」を実行します。</p>
       ${reason ? '<div class="f" style="text-align:left;margin-top:12px"><label for="cfmR">理由（必須・操作ログに記録）</label><textarea id="cfmR" maxlength="255"></textarea></div>' : ''}
       <div class="row" style="justify-content:flex-end;margin-top:16px"><button type="button" class="btn" data-cf="no">キャンセル</button>
       <button type="button" class="btn ${danger ? 'o' : 'p'}" data-cf="ok" ${danger ? 'style="background:var(--red);color:#fff"' : ''}>${danger ? '実行する' : 'OK'}</button></div></div></div>`;
@@ -33,17 +35,17 @@
       }
       form.dataset.confirmed = '1';
       close();
-      form.requestSubmit();
+      form.requestSubmit(btn || undefined);
     };
   }
 
   document.addEventListener('DOMContentLoaded', () => {
     host = document.createElement('div'); host.id = 'cfm'; document.body.appendChild(host);
     document.addEventListener('submit', e => {
-      const form = e.target;
-      if (!form.matches('form[data-confirm]') || form.dataset.confirmed) return;
+      const form = e.target, btn = e.submitter && e.submitter.matches('[data-confirm]') ? e.submitter : null;
+      if (!(btn || form.matches('form[data-confirm]')) || form.dataset.confirmed) return;
       e.preventDefault();
-      open(form);
+      open(form, btn);
     });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && host.innerHTML) close(); });
   });
@@ -106,5 +108,63 @@
       };
       draw();
     });
+  });
+})();
+
+/*
+ * Invoice form: add / remove line rows and show the totals as the server computes them
+ * (tax once per rate, yen fractions cut off).
+ */
+(() => {
+  const yen = n => '¥' + n.toLocaleString('ja-JP');
+  const int = v => { const n = parseInt(String(v).replace(/[^0-9]/g, ''), 10); return Number.isFinite(n) ? n : 0; };
+  function recalc(form) {
+    const incl = form.querySelector('[name=price_mode]').value === 'incl';
+    const groups = {};
+    form.querySelectorAll('[data-line]').forEach(tr => {
+      const q = int(tr.querySelector('[name$="[quantity]"]').value), p = int(tr.querySelector('[name$="[unit_price]"]').value);
+      const r = tr.querySelector('[name$="[tax_rate]"]').value, a = q * p;
+      tr.querySelector('[data-amount]').textContent = p || q > 1 ? yen(a) : '—';
+      groups[r] = (groups[r] || 0) + a;
+    });
+    let sum = 0, tax = 0;
+    for (const [r, a] of Object.entries(groups)) {
+      const rate = int(r);
+      tax += incl ? Math.floor(a * rate / (100 + rate)) : Math.floor(a * rate / 100);
+      sum += a;
+    }
+    form.querySelector('[data-subtotal]').textContent = yen(incl ? sum - tax : sum);
+    form.querySelector('[data-tax]').textContent = yen(tax);
+    form.querySelector('[data-total]').textContent = yen(incl ? sum : sum + tax);
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    const form = document.querySelector('[data-inv-form]');
+    if (!form) return;
+    const body = form.querySelector('[data-lines]');
+    let next = body.querySelectorAll('[data-line]').length;
+    form.addEventListener('input', () => recalc(form));
+    form.addEventListener('change', () => recalc(form));
+    form.addEventListener('click', e => {
+      if (e.target.closest('[data-add-line]')) {
+        if (body.querySelectorAll('[data-line]').length >= 20) return;
+        const tr = body.querySelector('[data-line]').cloneNode(true);
+        tr.querySelectorAll('input, select').forEach(f => {
+          f.name = f.name.replace(/lines\[\d+\]/, `lines[${next}]`);
+          if (f.tagName === 'INPUT') f.value = f.name.endsWith('[quantity]') ? '1' : '';
+        });
+        next++;
+        body.appendChild(tr);
+        tr.querySelector('input').focus();
+        recalc(form);
+      }
+      const rm = e.target.closest('[data-remove-line]');
+      if (rm) {
+        const rows = body.querySelectorAll('[data-line]');
+        if (rows.length > 1) rm.closest('tr').remove();
+        else rows[0].querySelectorAll('input').forEach(f => { f.value = f.name.endsWith('[quantity]') ? '1' : ''; });
+        recalc(form);
+      }
+    });
+    recalc(form);
   });
 })();

@@ -26,6 +26,7 @@ use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Merchant\FeeInvoiceController as MerchantFeeInvoices;
+use App\Http\Controllers\Merchant\InvoiceController as MerchantInvoices;
 use App\Http\Controllers\Merchant\PaymentController as MerchantPayments;
 use App\Http\Controllers\Merchant\PaymentLinkController as MerchantLinks;
 use App\Http\Controllers\Merchant\ProfileController;
@@ -250,6 +251,19 @@ foreach (Portal::cases() as $portal) {
                     Route::post('{link}/extend', 'extend')->name('extend');
                     Route::post('{link}/disable', 'disable')->name('disable');
                 });
+                Route::prefix('invoices')->name('invoices.')->controller(MerchantInvoices::class)->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::get('create', 'create')->name('create');
+                    Route::post('/', 'store')->middleware('throttle:20,1,invoices-store')->name('store');
+                    Route::get('{invoice}', 'show')->whereNumber('invoice')->name('show');
+                    Route::get('{invoice}/edit', 'edit')->whereNumber('invoice')->name('edit');
+                    Route::put('{invoice}', 'update')->whereNumber('invoice')->middleware('throttle:20,1,invoices-update')->name('update');
+                    Route::post('{invoice}/issue', 'issue')->whereNumber('invoice')->middleware('throttle:10,1,invoices-issue')->name('issue');
+                    Route::post('{invoice}/resend', 'resend')->whereNumber('invoice')->middleware('throttle:10,1,invoices-resend')->name('resend');
+                    Route::post('{invoice}/void', 'void')->whereNumber('invoice')->name('void');
+                    Route::post('{invoice}/duplicate', 'duplicate')->whereNumber('invoice')->name('duplicate');
+                    Route::delete('{invoice}', 'destroy')->whereNumber('invoice')->name('destroy');
+                });
                 Route::get('profile', [ProfileController::class, 'show'])->name('profile');
                 Route::get('profile/change', [ProfileController::class, 'create'])->name('profile.change');
                 Route::post('profile/change', [ProfileController::class, 'store'])->middleware('throttle:10,1,profile-change-store')->name('profile.change.store');
@@ -299,6 +313,8 @@ if ($host = config('portals.domains.pay') ?: Portal::Merchant->domain()) {
 $pay->group(function () {
     Route::get('l/{token}', 'link')->middleware('throttle:60,1,pay-link')->name('link');
     Route::post('l/{token}', 'start')->middleware('throttle:20,1,pay-start')->name('start');
+    Route::get('i/{token}', 'invoice')->middleware('throttle:60,1,pay-invoice')->name('invoice');
+    Route::post('i/{token}', 'invoiceStart')->middleware('throttle:20,1,pay-invoice-start')->name('invoice.start');
     Route::get('pay/{payment}', 'show')->middleware('throttle:60,1,pay-show')->name('show');
     Route::get('pay/{payment}/status', 'status')->middleware('throttle:120,1,pay-status')->name('status');
     Route::post('pay/{payment}/cancel', 'cancel')->middleware('throttle:20,1,pay-cancel')->name('cancel');

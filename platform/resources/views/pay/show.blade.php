@@ -56,14 +56,14 @@
         @break
       @case('expired')
         <h3 style="text-align:center">お支払いの有効期限が切れました</h3>
-        <p>この数量での送金は受け付けを終了しました。@if ($link && $link->acceptsPayments())もう一度通貨を選んでお支払いください。@endif すでに送金された場合は、{{ $merchant->store_name }} にお問い合わせください。</p>
+        <p>この数量での送金は受け付けを終了しました。@if ($again)もう一度通貨を選んでお支払いください。@endif すでに送金された場合は、{{ $merchant->store_name }} にお問い合わせください。</p>
         @break
       @default
         <h3 style="text-align:center">このお支払いは取り消されました</h3>
     @endswitch
 
-    @if ($link && ! $done && in_array($p->status, ['expired', 'canceled'], true) && $link->acceptsPayments())
-      <a class="btn p w" style="margin-top:12px" href="{{ route('pay.link', $link->token) }}">通貨を選んでお支払い</a>
+    @if ($again && ! $done && in_array($p->status, ['expired', 'canceled'], true))
+      <a class="btn p w" style="margin-top:12px" href="{{ $again }}">通貨を選んでお支払い</a>
     @endif
   </div>
 </x-pay.layout>

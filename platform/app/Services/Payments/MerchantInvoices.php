@@ -1,0 +1,101 @@
+<?php
+
+namespace App\Services\Payments;
+
+use App\Mail\MerchantInvoiceMail;
+use App\Models\Merchant;
+use App\Models\MerchantInvoice;
+use App\Models\MerchantUser;
+use App\Models\Payment;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+
+/** 請求書決済: drafts, issuing (number + public URL + mail) and the payments customers start. */
+class MerchantInvoices
+{
+    public function __construct(private PaymentService $payments) {}
+
+    /** @param array<string, mixed> $data validated form input (lines already cleaned) */
+    public function save(Merchant $merchant, array $data, MerchantUser $by, ?MerchantInvoice $invoice = null): MerchantInvoice
+    {
+        $values = [
+            'customer_name' => $data['customer_name'], 'honorific' => $data['honorific'],
+            'customer_contact' => $data['customer_contact'] ?? null, 'customer_email' => $data['customer_email'],
+            'customer_address' => $data['customer_address'] ?? null, 'title' => $data['title'],
+            'issued_on' => $data['issued_on'] ?? null, 'due_on' => $data['due_on'],
+            'registration_number' => $data['registration_number'] ?? null, 'notes' => $data['notes'] ?? null,
+            'price_mode' => $data['price_mode'], 'lines' => $data['lines'],
+            ...MerchantInvoice::totals($data['lines'], $data['price_mode']),
+        ];
+        if ($invoice) {
+            $invoice->update($values);
+
+            return $invoice;
+        }
+
+        return MerchantInvoice::create(['merchant_id' => $merchant->id, 'created_by' => $by->id, ...$values]);
+    }
+
+    /** Draft -> issued: numbered, given its public URL and mailed to the customer. */
+    public function issue(MerchantInvoice $invoice): MerchantInvoice
+    {
+        $invoice = DB::transaction(function () use ($invoice) {
+            // Serializes numbering within the merchant.
+            Merchant::whereKey($invoice->merchant_id)->lockForUpdate()->first();
+            $invoice = MerchantInvoice::whereKey($invoice->id)->lockForUpdate()->first();
+            abort_if($invoice->issued_at !== null, 409);
+            $invoice->forceFill([
+                'number' => MerchantInvoice::nextNumber($invoice->merchant_id), 'token' => MerchantInvoice::newToken(),
+                'issued_on' => $invoice->issued_on ?? today(), 'issued_at' => now(),
+            ])->save();
+
+            return $invoice;
+        });
+        $this->send($invoice);
+
+        return $invoice;
+    }
+
+    public function send(MerchantInvoice $invoice): void
+    {
+        Mail::to($invoice->customer_email)->send(new MerchantInvoiceMail($invoice));
+        $invoice->forceFill(['sent_at' => now(), 'send_count' => $invoice->send_count + 1])->save();
+    }
+
+    public function opened(MerchantInvoice $invoice): void
+    {
+        $invoice->forceFill(['opened_at' => $invoice->opened_at ?? now(), 'last_opened_at' => now()])->save();
+    }
+
+    /** Copy as a new draft (dates cleared). */
+    public function duplicate(MerchantInvoice $invoice, MerchantUser $by): MerchantInvoice
+    {
+        return MerchantInvoice::create([
+            ...$invoice->only(['merchant_id', 'customer_name', 'honorific', 'customer_contact', 'customer_email', 'customer_address',
+                'title', 'registration_number', 'notes', 'price_mode', 'lines', 'tax', 'subtotal_jpy', 'total_jpy']),
+            'due_on' => today()->addDays(max(1, $invoice->issued_on ? (int) $invoice->issued_on->diffInDays($invoice->due_on) : 14)),
+            'created_by' => $by->id,
+        ]);
+    }
+
+    /** One payment waiting for money at a time: opening the invoice again returns it. */
+    public function start(MerchantInvoice $invoice, string $currency): Payment
+    {
+        return DB::transaction(function () use ($invoice, $currency) {
+            $invoice = MerchantInvoice::whereKey($invoice->id)->lockForUpdate()->first();
+            if (! $invoice->acceptsPayments()) {
+                throw new PaymentException('invoice_unavailable', 'この請求書ではお支払いいただけません。', 409);
+            }
+            $waiting = $invoice->payments()->where('status', 'awaiting_payment')->where('expires_at', '>', now())->latest('id')->first();
+            if ($waiting) {
+                return $waiting;
+            }
+
+            return $this->payments->create($invoice->merchant, [
+                'amount_jpy' => $invoice->total_jpy, 'currency' => $currency,
+                'description' => $invoice->title.'（'.$invoice->number.'）', 'order_id' => $invoice->number,
+                'customer_email' => $invoice->customer_email, 'merchant_invoice_id' => $invoice->id,
+            ], 'invoice');
+        });
+    }
+}

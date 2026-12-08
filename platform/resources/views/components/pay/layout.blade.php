@@ -1,4 +1,4 @@
-@props(['merchant', 'title'])
+@props(['merchant', 'title', 'wide' => false])
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -13,7 +13,7 @@
 </head>
 <body style="background:var(--bg2)">
 <div style="padding:24px 12px">
-  <div class="co">
+  <div class="co" @if ($wide) style="max-width:860px" @endif>
     <div class="shop"><b>{{ $merchant->store_name }}</b></div>
     @if (session('status'))<div class="alert ok" role="status" style="margin-top:10px">{{ session('status') }}</div>@endif
     @if (session('error'))<div class="alert err" role="alert" style="margin-top:10px">{{ session('error') }}</div>@endif

@@ -339,6 +339,8 @@ pre{white-space:pre-wrap;word-break:break-all}
 .qrkey svg{display:block;width:100%;height:auto}
 .f input[type=checkbox],.f input[type=radio]{width:auto;height:auto;padding:0}
 
+/* Invoices on a phone: less padding so the item table fits. */
+@media(max-width:560px){.pdfwrap{padding:6px}.paper{padding:16px 12px;font-size:12px}.paper th,.paper td{padding:4px 5px}.paper .amt b{font-size:20px}.co .pdfwrap{margin:0 -12px}}
 /* Printing an invoice: only the paper. */
 @media print{body *{visibility:hidden}.paper,.paper *{visibility:visible}.paper{position:absolute;left:0;top:0;box-shadow:none;border:0;padding:0;max-width:none}}
 .tabs a{flex:none;padding:8px 12px;border-bottom:3px solid transparent;color:var(--mute);text-decoration:none}

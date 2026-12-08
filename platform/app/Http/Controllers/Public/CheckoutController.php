@@ -5,9 +5,12 @@ namespace App\Http\Controllers\Public;
 use App\Http\Controllers\Controller;
 use App\Http\Presenters\PaymentPresenter;
 use App\Models\Currency;
+use App\Models\Merchant;
+use App\Models\MerchantInvoice;
 use App\Models\MerchantWallet;
 use App\Models\Payment;
 use App\Models\PaymentLink;
+use App\Services\Payments\MerchantInvoices;
 use App\Services\Payments\PaymentException;
 use App\Services\Payments\PaymentLinks;
 use App\Services\Payments\PaymentMonitor;
@@ -37,7 +40,7 @@ class CheckoutController extends Controller
         return view('pay.link', [
             'link' => $link, 'merchant' => $merchant,
             'quote' => PaymentService::quote($link->amount_jpy, $merchant->fee_payer),
-            'coins' => $this->coins($link),
+            'coins' => $this->coins($merchant),
             'waiting' => $link->reusable ? null
                 : $link->payments()->where('status', 'awaiting_payment')->where('expires_at', '>', now())->latest('id')->first(),
         ]);
@@ -56,6 +59,34 @@ class CheckoutController extends Controller
         return redirect()->route('pay.show', $payment);
     }
 
+    /** 請求書ページ: the invoice itself, with currency choice while it can be paid. */
+    public function invoice(string $token, MerchantInvoices $invoices): View
+    {
+        $invoice = MerchantInvoice::where('token', $token)->firstOrFail();
+        $invoices->opened($invoice);
+
+        return view('pay.invoice', [
+            'invoice' => $invoice, 'merchant' => $invoice->merchant,
+            'quote' => PaymentService::quote($invoice->total_jpy, $invoice->merchant->fee_payer),
+            'coins' => $this->coins($invoice->merchant),
+            'waiting' => $invoice->payments()->where('status', 'awaiting_payment')->where('expires_at', '>', now())->latest('id')->first(),
+            'qr' => self::qr($invoice->url(), 120),
+        ]);
+    }
+
+    public function invoiceStart(Request $request, string $token, MerchantInvoices $invoices): RedirectResponse
+    {
+        $invoice = MerchantInvoice::where('token', $token)->firstOrFail();
+        $data = $request->validate(['currency' => ['required', 'string', 'max:10']]);
+        try {
+            $payment = $invoices->start($invoice, $data['currency']);
+        } catch (PaymentException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('pay.show', $payment);
+    }
+
     public function show(Payment $payment): View
     {
         $this->publicOnly($payment);
@@ -63,10 +94,8 @@ class CheckoutController extends Controller
         $uri = $data['payment_uri'];
 
         return view('pay.show', [
-            'p' => $payment, 'merchant' => $payment->merchant, 'link' => $payment->link, 'data' => $data,
-            'qr' => $uri && $payment->status === 'awaiting_payment'
-                ? (new Writer(new ImageRenderer(new RendererStyle(220, 1), new SvgImageBackEnd)))->writeString($uri, 'UTF-8', ErrorCorrectionLevel::H())
-                : null,
+            'p' => $payment, 'merchant' => $payment->merchant, 'data' => $data, 'again' => $this->againUrl($payment),
+            'qr' => $uri && $payment->status === 'awaiting_payment' ? self::qr($uri, 220) : null,
         ]);
     }
 
@@ -94,7 +123,11 @@ class CheckoutController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
-        return $payment->link ? redirect()->route('pay.link', $payment->link->token) : back();
+        return match (true) {
+            $payment->link !== null => redirect()->route('pay.link', $payment->link->token),
+            $payment->invoice !== null => redirect()->route('pay.invoice', $payment->invoice->token),
+            default => back(),
+        };
     }
 
     /** Receipt address entered on the completion page, when none was known. */
@@ -112,16 +145,31 @@ class CheckoutController extends Controller
     /** Only payments made on a public page are shown here (terminal payments are not). */
     private function publicOnly(Payment $payment): void
     {
-        abort_unless($payment->channel === 'link', 404);
+        abort_unless(in_array($payment->channel, ['link', 'invoice'], true), 404);
+    }
+
+    /** Where the customer can choose a currency again, while the link / invoice still takes payments. */
+    private function againUrl(Payment $payment): ?string
+    {
+        return match (true) {
+            $payment->link !== null => $payment->link->acceptsPayments() ? route('pay.link', $payment->link->token) : null,
+            $payment->invoice !== null => $payment->invoice->acceptsPayments() ? route('pay.invoice', $payment->invoice->token) : null,
+            default => null,
+        };
+    }
+
+    public static function qr(string $text, int $size): string
+    {
+        return (new Writer(new ImageRenderer(new RendererStyle($size, 1), new SvgImageBackEnd)))->writeString($text, 'UTF-8', ErrorCorrectionLevel::H());
     }
 
     /** Currencies the merchant accepts and can receive now (enabled + wallet registered). */
-    private function coins(PaymentLink $link): array
+    private function coins(Merchant $merchant): array
     {
-        $enabled = $link->merchant->enabled_currencies ?? [];
+        $enabled = $merchant->enabled_currencies ?? [];
 
         return Currency::where('enabled', true)->whereIn('code', $enabled)->orderBy('sort')->get()
-            ->filter(fn (Currency $c) => MerchantWallet::activeFor($link->merchant_id, $c->code) !== null)
+            ->filter(fn (Currency $c) => MerchantWallet::activeFor($merchant->id, $c->code) !== null)
             ->pluck('code')->all();
     }
 }
