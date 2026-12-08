@@ -104,6 +104,7 @@ class PaymentButtonTest extends TestCase
         $this->actingAs($this->user, 'merchant')->post('/merchant/buttons/'.$b->number.'/toggle');
         // a currency without a fresh rate: the message is shown and no payment is left behind
         RateSnapshot::where('currency', 'BTC')->delete();
+        Http::fake(['*' => Http::response('', 500)]);   // rate sources down (CI can reach the real ones)
         $this->post('/b/'.$b->number, ['currency' => 'BTC'])->assertOk()->assertSee('為替レートを取得できませんでした');
         $this->assertSame(0, Payment::count());
         $this->assertNull($b->fresh()->disabled_at);
