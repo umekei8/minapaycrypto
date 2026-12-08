@@ -14,11 +14,14 @@
       <a class="btn" href="{{ route('admin.agents.edit', $a) }}">編集・ランク変更</a>
       @if ($a->status === 'active')
         <form method="post" action="{{ route('admin.agents.suspend', $a) }}" data-confirm="{{ $a->company }} の利用を停止する" data-danger data-reason>@csrf<button class="btn o" type="submit">利用停止</button></form>
+      @elseif ($a->status === 'awaiting_fee')
+        <form method="post" action="{{ route('admin.agents.resume', $a) }}" data-confirm="{{ $a->company }} を加盟金の入金前に利用開始する（パスワード設定の案内メールを送ります）" data-reason>@csrf<button class="btn" type="submit">入金前に利用開始</button></form>
       @else
         <form method="post" action="{{ route('admin.agents.resume', $a) }}" data-confirm="{{ $a->company }} の利用を再開する" data-reason>@csrf<button class="btn" type="submit">利用再開</button></form>
       @endif
     @endif
   </div>
+  @if ($a->status === 'awaiting_fee')<div class="alert w">加盟金の入金待ちです。入金を確認（加盟金の請求書 →「入金を記録」）すると利用可能になり、オーナーにパスワード設定の案内メールを送ります。それまで代理店管理画面にはログインできず、月額費用もかかりません。</div>@endif
   @if ($a->status === 'suspended')<div class="alert r">利用停止中：{{ $a->suspend_reason }}（代理店管理画面にログインできません）</div>@endif
   @error('reason')<div class="alert err">{{ $message }}</div>@enderror
 

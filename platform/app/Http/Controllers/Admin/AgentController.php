@@ -63,8 +63,11 @@ class AgentController extends Controller
         $this->normalize($request);
         $data = $request->validate($this->rules(true), [], self::LABELS);
         [$agent, $owner, $sent] = $onboarding->create($this->attributes($data), $data['representative'], $request->user('admin'), ['terms_consent' => 'proxy']);
-        $msg = $sent ? "{$agent->code} {$agent->company} を登録し、{$owner->email} にパスワード設定の案内メールを送りました。"
-            : "{$agent->code} {$agent->company} を登録しましたが、案内メールを送れませんでした。詳細画面から再送してください。";
+        $msg = match (true) {
+            $agent->status === 'awaiting_fee' => "{$agent->code} {$agent->company} を登録しました。加盟金の入金を確認すると利用可能になり、パスワード設定の案内メールを送ります。",
+            $sent => "{$agent->code} {$agent->company} を登録し、{$owner->email} にパスワード設定の案内メールを送りました。",
+            default => "{$agent->code} {$agent->company} を登録しましたが、案内メールを送れませんでした。詳細画面から再送してください。",
+        };
 
         return redirect()->route('admin.agents.show', $agent)->with('status', $msg);
     }
@@ -127,6 +130,7 @@ class AgentController extends Controller
     public function resendInvitation(Request $request, Agent $agent, AgentUser $user): RedirectResponse
     {
         abort_unless((int) $user->agent_id === (int) $agent->id, 404);
+        abort_if($agent->status === 'awaiting_fee', 409, '加盟金の入金確認後に案内メールを送ります。');
         $this->invitations->send($user);
         AuditLog::record('agent.invitation_resent', $request->user('admin'), $agent, null, ['email' => $user->email]);
 
@@ -138,6 +142,13 @@ class AgentController extends Controller
         $data = $request->validate(['reason' => ['required', 'string', 'max:255']], [], ['reason' => '理由']);
         if ($agent->status === $status) {
             return back();
+        }
+        if ($agent->status === 'awaiting_fee') {
+            // Started before the join fee is paid (operator's decision, with the reason logged).
+            abort_unless($status === 'active', 409);
+            $sent = app(JoinFees::class)->activate($agent, $request->user('admin'), $data['reason']);
+
+            return back()->with('status', '利用を開始しました。'.($sent ? 'パスワード設定の案内メールを送りました。' : '案内メールを送れませんでした。ユーザー欄から再送してください。'));
         }
         $agent->update(['status' => $status, 'suspend_reason' => $status === 'suspended' ? $data['reason'] : null]);
         AuditLog::record($status === 'suspended' ? 'agent.suspended' : 'agent.resumed', $request->user('admin'), $agent,

@@ -77,7 +77,11 @@ class AgentReviewController extends Controller
         [$agent, $sent] = $result;
 
         return redirect()->route('admin.agents.show', $agent)->with('status', "{$agent->code} を発行しました。"
-            .($sent ? 'パスワード設定のメールを送りました。' : '案内メールを送れませんでした。代理店詳細から再送してください。'));
+            .match (true) {
+                $agent->status === 'awaiting_fee' => '加盟金の請求書を送りました。入金を確認すると利用可能になり、パスワード設定のメールを送ります。',
+                $sent => 'パスワード設定のメールを送りました。',
+                default => '案内メールを送れませんでした。代理店詳細から再送してください。',
+            });
     }
 
     public function reject(Request $request, AgentApplication $application): RedirectResponse

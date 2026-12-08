@@ -32,4 +32,12 @@ class ReferralController extends Controller
 
         return view('agent.join-fee', ['portal' => Portal::Agent, 'f' => $fee->load('agent')]);
     }
+
+    /** The invoice for an agent that cannot log in yet (waiting for this payment): reached by the signed link in the mail. */
+    public function signedJoinFee(AgentJoinFee $fee): View
+    {
+        abort_if($fee->status === 'void', 404);
+
+        return view('agent.join-fee-public', ['portal' => Portal::Agent, 'f' => $fee->load('agent')]);
+    }
 }

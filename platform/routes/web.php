@@ -81,6 +81,7 @@ foreach (Portal::cases() as $portal) {
                 Route::post('/', 'store')->middleware('throttle:10,10,agent-apply-store')->name('store');
                 Route::get('done', 'done')->name('done');
             });
+            Route::get('join-fee-invoice/{fee}', [AgentReferrals::class, 'signedJoinFee'])->middleware(['signed', 'throttle:30,1'])->name('join-fees.signed');
         }
 
         if ($portal === Portal::Merchant) {

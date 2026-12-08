@@ -48,13 +48,13 @@ class Settlements
         return $out;
     }
 
-    /** Agents to settle: registered before the end of the period, not settled yet, with rewards or a monthly fee. */
+    /** Agents to settle: registered before the end of the period, started (not waiting for the join fee), not settled yet, with rewards or a monthly fee. */
     public function pending(string $period)
     {
         [, $end] = MonthClose::range($period);
         $done = AgentSettlement::where('period', $period)->pluck('agent_id');
 
-        return Agent::with('rank')->where('created_at', '<', $end)->whereNotIn('id', $done)->orderBy('code')->get()
+        return Agent::with('rank')->where('created_at', '<', $end)->where('status', '!=', 'awaiting_fee')->whereNotIn('id', $done)->orderBy('code')->get()
             ->map(fn (Agent $a) => ['agent' => $a, 'r' => $this->rewards->forMonth($a, $period)])
             ->filter(fn ($x) => $x['r']['total'] !== 0 || $x['r']['monthly_fee'] !== 0)->values();
     }

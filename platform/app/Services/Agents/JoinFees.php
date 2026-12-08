@@ -7,6 +7,7 @@ use App\Models\Agent;
 use App\Models\AgentJoinFee;
 use App\Models\AuditLog;
 use App\Models\TaxRate;
+use App\Services\Auth\Invitations;
 use App\Services\Billing\FeeBilling;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
@@ -22,7 +23,7 @@ class JoinFees
 {
     public const DUE_DAYS = 14;
 
-    public function __construct(private FeeBilling $billing) {}
+    public function __construct(private FeeBilling $billing, private Invitations $invitations) {}
 
     /** What prevents issuing an invoice for the agent now. */
     public function blockers(Agent $agent): array
@@ -71,7 +72,10 @@ class JoinFees
         return $fee;
     }
 
-    /** Records the payment and fixes the referral reward at the referrer's rank rate on that day. */
+    /**
+     * Records the payment and fixes the referral reward at the referrer's rank rate on that day. An agent
+     * waiting for this payment becomes active and its owner gets the password-setup e-mail.
+     */
     public function markPaid(AgentJoinFee $fee, string $paidOn, ?string $note, object $by): void
     {
         DB::transaction(function () use ($fee, $paidOn, $note, $by) {
@@ -82,6 +86,30 @@ class JoinFees
                 'referral_amount' => $rate === null ? null : (int) (string) BigDecimal::of($fee->amount_jpy)->multipliedBy($rate)->toScale(0, RoundingMode::Down)]);
             AuditLog::record('agent_join_fee.paid', $by, $fee, ['status' => 'unpaid'], ['status' => 'paid', 'paid_on' => $paidOn, 'referral_amount' => $fee->referral_amount]);
         });
+        $this->activate($fee->agent()->first(), $by, '加盟金の入金確認');
+    }
+
+    /** Starts an agent that waits for its join fee: active status and the owner's invitation. Returns whether the mail went out. */
+    public function activate(Agent $agent, object $by, string $reason): bool
+    {
+        if ($agent->status !== 'awaiting_fee') {
+            return false;
+        }
+        $agent->update(['status' => 'active']);
+        AuditLog::record('agent.activated', $by, $agent, ['status' => 'awaiting_fee'], ['status' => 'active'], $reason);
+        $owner = $agent->users()->where('role', 'owner')->orderBy('id')->first();
+        if (! $owner) {
+            return false;
+        }
+        try {
+            $this->invitations->send($owner);
+
+            return true;
+        } catch (Throwable $e) {
+            report($e);
+
+            return false;
+        }
     }
 
     public function mail(AgentJoinFee $fee): bool

@@ -27,7 +27,7 @@ class Agent extends Model
 
     public const BUSINESS_TYPES = Merchant::BUSINESS_TYPES;
 
-    public const STATUS = ['active' => ['稼働中', 'ok'], 'suspended' => ['停止中', 'r']];
+    public const STATUS = ['active' => ['稼働中', 'ok'], 'awaiting_fee' => ['加盟金入金待ち', 'w'], 'suspended' => ['停止中', 'r']];
 
     public function referrer(): BelongsTo
     {

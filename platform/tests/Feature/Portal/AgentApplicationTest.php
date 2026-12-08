@@ -14,7 +14,9 @@ use App\Models\AuditLog;
 use App\Models\Setting;
 use App\Models\TermsVersion;
 use App\Notifications\InvitationNotification;
+use App\Services\Agents\Onboarding;
 use App\Services\Agents\Rewards;
+use App\Services\Agents\Settlements;
 use Database\Seeders\MasterSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -108,9 +110,21 @@ class AgentApplicationTest extends TestCase
         $this->actingAs($admin, 'admin')->get('/admin/join-fees/JF-0001')->assertOk()->assertSee('¥398,000')->assertSee('入金確認後に紹介報酬を計上');
         $this->actingAs($admin, 'admin')->post('/admin/join-fees/issue/'.$fee->agent_id)->assertSessionHas('error');   // already issued
 
-        // the new agent sees its invoice; another agent cannot
+        // the new agent waits for the payment: no login, no invitation; the invoice is reached by the signed link in the mail
+        $this->assertSame('awaiting_fee', $fee->agent->status);
+        Notification::assertNothingSent();
         $newUser = AgentUser::where('agent_id', $fee->agent_id)->firstOrFail();
-        $this->actingAs($newUser, 'agent')->get('/agent/join-fees/JF-0001')->assertOk()->assertSee('JF0001');
+        $this->actingAs($newUser, 'agent')->get('/agent/join-fees/JF-0001')->assertRedirect('/agent/login');
+        $link = null;
+        Mail::assertSent(AgentJoinFeeMail::class, function ($m) use (&$link) {
+            preg_match('#href="([^"]*join-fee-invoice[^"]*)"#', $m->render(), $x);
+            $link = html_entity_decode($x[1] ?? '');
+
+            return $link !== '';
+        });
+        $this->get($link)->assertOk()->assertSee('JF0001')->assertSee('パスワード設定のご案内');
+        $this->get('/agent/join-fee-invoice/JF-0001')->assertForbidden();
+        $this->assertSame(0, app(Settlements::class)->pending(now()->format('Y-m'))->where('agent.id', $fee->agent_id)->count());
         $refUser = AgentUser::create(['agent_id' => $ref->id, 'name' => 'r', 'email' => 'ref@example.com', 'password' => 'correct-horse-42']);
         $this->actingAs($refUser, 'agent')->get('/agent/join-fees/JF-0001')->assertNotFound();
         $this->actingAs($refUser, 'agent')->get('/agent/referrals')->assertOk()->assertSee('株式会社モック販売')->assertSee('加盟金入金待ち');
@@ -118,11 +132,32 @@ class AgentApplicationTest extends TestCase
         // paid: L1 refers at 5% → ¥19,900 in that month's rewards
         $this->actingAs($admin, 'admin')->post('/admin/join-fees/JF-0001/paid', ['paid_on' => today()->toDateString()])->assertSessionHas('status');
         $this->assertSame([19900, '0.050000'], [$fee->fresh()->referral_amount, (string) $fee->fresh()->referral_rate]);
+        // the payment starts the agent and sends the owner's invitation
+        $this->assertSame('active', $fee->agent->fresh()->status);
+        Notification::assertSentTo($newUser, InvitationNotification::class);
+        $this->actingAs($newUser->fresh(), 'agent')->get('/agent/join-fees/JF-0001')->assertOk()->assertSee('JF0001');
         $r = app(Rewards::class)->forMonth($ref->fresh(), now()->format('Y-m'));
         $this->assertSame(19900, $r['referral']['amount']);
         $this->assertSame(19900 - $r['monthly_fee'] + $r['terminal']['amount'] + $r['continuing']['amount'], $r['net']);
         $this->actingAs($refUser, 'agent')->get('/agent/referrals')->assertSee('¥19,900')->assertSee('加盟金入金済');
         $this->actingAs($refUser, 'agent')->get('/agent/rewards')->assertSee('株式会社モック販売');
         $this->actingAs($admin, 'admin')->post('/admin/join-fees/JF-0001/paid', ['paid_on' => today()->toDateString()])->assertStatus(409);
+    }
+
+    public function test_operator_can_start_an_agent_before_the_join_fee(): void
+    {
+        $this->seed(MasterSeeder::class);
+        Mail::fake();
+        Notification::fake();
+        $admin = AdminUser::create(['name' => 'a', 'email' => 'a@example.com', 'password' => 'correct-horse-42', 'role' => 'admin']);
+        [$agent, $owner, $sent] = app(Onboarding::class)->create(['agent_rank_id' => AgentRank::where('code', 'L2')->value('id'),
+            'business_type' => 'corp', 'company' => '株式会社先行', 'representative' => 'x', 'email' => 'early@example.com', 'phone' => '03-0000-0000'], 'x', $admin);
+        $this->assertSame(['awaiting_fee', false], [$agent->status, $sent]);
+        $this->actingAs($admin, 'admin')->get('/admin/agents/'.$agent->id)->assertOk()->assertSee('加盟金の入金待ちです')->assertSee('入金前に利用開始');
+        $this->actingAs($admin, 'admin')->post('/admin/agents/'.$agent->id.'/users/'.$owner->id.'/invitation')->assertStatus(409);
+        $this->actingAs($admin, 'admin')->post('/admin/agents/'.$agent->id.'/resume', ['reason' => '契約上の特例'])->assertSessionHas('status');
+        $this->assertSame('active', $agent->fresh()->status);
+        Notification::assertSentTo($owner, InvitationNotification::class);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'agent.activated', 'reason' => '契約上の特例']);
     }
 }
