@@ -188,3 +188,14 @@ document.addEventListener('input', e => {
   const q = e.target.value.trim();
   document.querySelectorAll('.msec').forEach(s => { s.hidden = !!q && !s.textContent.includes(q); });
 });
+
+/* <div data-reload-every="60">: reload the page every N seconds while it is visible (Live MAP). */
+(() => {
+  document.addEventListener('DOMContentLoaded', () => {
+    const el = document.querySelector('[data-reload-every]');
+    if (!el) return;
+    const ms = Math.max(15, Number(el.dataset.reloadEvery) || 60) * 1000;
+    const tick = () => { if (document.visibilityState === 'visible') location.reload(); else setTimeout(tick, ms); };
+    setTimeout(tick, ms);
+  });
+})();

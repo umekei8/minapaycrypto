@@ -221,7 +221,7 @@ class LoginFlowTest extends TestCase
         $user = AgentUser::create(['agent_id' => $agent->id, 'name' => 'Partner', 'email' => 'partner@example.com', 'password' => self::PW]);
         $this->actingAs($user, 'agent')->get('/agent')->assertOk()->assertSee('セキュリティ')->assertSee('代理店紹介')->assertDontSee('準備中');
         // Admin still has screens waiting for external input (Live MAP, 入金消込).
-        $admin = \App\Models\AdminUser::create(['name' => 'a', 'email' => 'adm@example.com', 'password' => self::PW, 'role' => 'super']);
+        $admin = AdminUser::create(['name' => 'a', 'email' => 'adm@example.com', 'password' => self::PW, 'role' => 'super']);
         $this->actingAs($admin, 'admin')->get('/admin')->assertOk()->assertSee('準備中');
     }
 

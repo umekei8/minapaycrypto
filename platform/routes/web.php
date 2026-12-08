@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\CashbackController as AdminCashback;
 use App\Http\Controllers\Admin\ChangeRequestController;
 use App\Http\Controllers\Admin\FeeInvoiceController as AdminFeeInvoices;
 use App\Http\Controllers\Admin\JoinFeeController;
+use App\Http\Controllers\Admin\MapController;
 use App\Http\Controllers\Admin\MasterController;
 use App\Http\Controllers\Admin\MerchantController;
 use App\Http\Controllers\Admin\PaymentController as AdminPayments;
@@ -198,6 +199,8 @@ foreach (Portal::cases() as $portal) {
                     Route::post('{settlement}/paid', 'paid')->name('paid');
                     Route::post('{settlement}/resend', 'resend')->middleware('throttle:10,1,settlement-resend')->name('resend');
                 });
+                Route::get('map', [MapController::class, 'index'])->name('map');
+                Route::get('map/csv', [MapController::class, 'csv'])->middleware('throttle:20,1')->name('map.csv');
                 Route::get('system', [SystemController::class, 'index'])->middleware('admin.role:super,admin')->name('system');
                 Route::put('system/maintenance', [SystemController::class, 'maintenance'])->middleware('admin.role:super')->name('system.maintenance');
                 Route::get('revenue', [RevenueController::class, 'index'])->middleware('admin.role:super,admin,accounting')->name('revenue');

@@ -11,6 +11,7 @@ use App\Models\AgentJoinFee;
 use App\Models\AgentRank;
 use App\Models\AgentUser;
 use App\Models\AuditLog;
+use App\Models\Setting;
 use App\Models\TermsVersion;
 use App\Notifications\InvitationNotification;
 use App\Services\Agents\Rewards;
@@ -91,7 +92,7 @@ class AgentApplicationTest extends TestCase
         Storage::fake('local');
         Mail::fake();
         Notification::fake();
-        \App\Models\Setting::updateOrCreate(['key' => 'invoice_issuer'], ['value' => ['company' => '株式会社ガネッチ', 'postal' => '100-0001', 'address' => '東京都千代田区1-1',
+        Setting::updateOrCreate(['key' => 'invoice_issuer'], ['value' => ['company' => '株式会社ガネッチ', 'postal' => '100-0001', 'address' => '東京都千代田区1-1',
             'registration_number' => 'T1234567890123', 'bank' => 'みなと銀行 本店 普通 7654321']]);
         $terms = TermsVersion::create(['kind' => 'agent', 'version' => '第1.0版', 'body' => '本文', 'effective_at' => now()->subDay()]);
         $ref = Agent::create(['code' => 'A-001', 'agent_rank_id' => AgentRank::where('code', 'L1')->value('id'), 'business_type' => 'corp', 'company' => '紹介元',
