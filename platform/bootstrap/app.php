@@ -25,6 +25,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(fn (Request $request) => (Portal::tryFromRequest($request) ?? Portal::Merchant)->route('login'));
         $middleware->alias(['account.active' => EnsureAccountActive::class, 'admin.role' => EnsureAdminRole::class,
             'terminal' => AuthenticateTerminal::class]);
+        // Customer pages can run inside the merchant's site (HTMLタグ決済 modal, an iframe), where the
+        // browser sends no session cookie. These POSTs need no login and act only on random ids.
+        $middleware->validateCsrfTokens(except: ['b/*', 'pay/*/cancel', 'pay/*/receipt']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $isApi = fn (Request $request) => $request->is('api/*', 'terminal/*') || $request->expectsJson();

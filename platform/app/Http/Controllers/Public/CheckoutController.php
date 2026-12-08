@@ -9,6 +9,7 @@ use App\Models\Merchant;
 use App\Models\MerchantInvoice;
 use App\Models\MerchantWallet;
 use App\Models\Payment;
+use App\Models\PaymentButton;
 use App\Models\PaymentLink;
 use App\Services\Payments\MerchantInvoices;
 use App\Services\Payments\PaymentException;
@@ -23,6 +24,9 @@ use BaconQrCode\Writer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 
 /**
@@ -87,6 +91,51 @@ class CheckoutController extends Controller
         return redirect()->route('pay.show', $payment);
     }
 
+    /** HTMLタグ決済: the page the button opens (in a modal iframe or as a page). Every visit is a new purchase. */
+    public function button(PaymentButton $button, ?string $error = null): View
+    {
+        return view('pay.button', [
+            'button' => $button, 'merchant' => $button->merchant, 'error' => $error,
+            'quote' => PaymentService::quote($button->amount_jpy, $button->merchant->fee_payer),
+            'coins' => $this->coins($button->merchant),
+        ]);
+    }
+
+    public function buttonStart(Request $request, PaymentButton $button, PaymentService $payments): View|RedirectResponse
+    {
+        $data = $request->validate(['currency' => ['required', 'string', 'max:10']]);
+        if (! $button->acceptsPayments()) {
+            return $this->button($button, 'このボタンでは現在お支払いいただけません。');
+        }
+        try {
+            // One transaction: a currency that cannot be priced leaves no half-made payment behind.
+            $payment = DB::transaction(fn () => $payments->create($button->merchant, [
+                'amount_jpy' => $button->amount_jpy, 'currency' => $data['currency'], 'description' => $button->title,
+                'payment_button_id' => $button->id,
+            ], 'tag'));
+        } catch (PaymentException $e) {
+            // Rendered, not flashed: inside the merchant's site there is no session to carry a message.
+            return $this->button($button, $e->getMessage());
+        }
+
+        return redirect()->route('pay.show', $payment);
+    }
+
+    /** What button.js needs to open a button: read from the merchant's site (any origin). */
+    public function buttonConfig(PaymentButton $button): JsonResponse
+    {
+        return response()->json(['display' => $button->display, 'url' => $button->url(), 'active' => $button->acceptsPayments()])
+            ->header('Access-Control-Allow-Origin', '*')->header('Cache-Control', 'no-store');
+    }
+
+    public function buttonJs(): Response
+    {
+        return response(view('pay.button-js')->render(), 200, [
+            'Content-Type' => 'application/javascript; charset=utf-8', 'Cache-Control' => 'public, max-age=300',
+            'Access-Control-Allow-Origin' => '*',
+        ]);
+    }
+
     public function show(Payment $payment): View
     {
         $this->publicOnly($payment);
@@ -126,6 +175,7 @@ class CheckoutController extends Controller
         return match (true) {
             $payment->link !== null => redirect()->route('pay.link', $payment->link->token),
             $payment->invoice !== null => redirect()->route('pay.invoice', $payment->invoice->token),
+            $payment->button !== null => redirect()->route('pay.button', $payment->button),
             default => back(),
         };
     }
@@ -135,17 +185,22 @@ class CheckoutController extends Controller
     {
         $this->publicOnly($payment);
         abort_unless(in_array($payment->status, PaymentLink::COMPLETED, true) && ! $payment->receipt_sent_at, 409);
-        $data = $request->validate(['email' => ['required', 'email:rfc', 'max:254']], [], ['email' => 'メールアドレス']);
+        // Back to the payment page explicitly: inside an iframe there is neither a referrer nor a session.
+        $v = Validator::make($request->all(), ['email' => ['required', 'email:rfc', 'max:254']], [], ['email' => 'メールアドレス']);
+        if ($v->fails()) {
+            return redirect()->route('pay.show', $payment)->withErrors($v)->withInput();
+        }
+        $data = $v->validated();
         $payment->forceFill(['customer_email' => $data['email']])->save();
         $links->sendReceipt($payment);
 
-        return back()->with('status', '領収のメールを送信しました。');
+        return redirect()->route('pay.show', $payment)->with('status', '領収のメールを送信しました。');
     }
 
     /** Only payments made on a public page are shown here (terminal payments are not). */
     private function publicOnly(Payment $payment): void
     {
-        abort_unless(in_array($payment->channel, ['link', 'invoice'], true), 404);
+        abort_unless(in_array($payment->channel, ['link', 'invoice', 'tag'], true), 404);
     }
 
     /** Where the customer can choose a currency again, while the link / invoice still takes payments. */
@@ -154,6 +209,7 @@ class CheckoutController extends Controller
         return match (true) {
             $payment->link !== null => $payment->link->acceptsPayments() ? route('pay.link', $payment->link->token) : null,
             $payment->invoice !== null => $payment->invoice->acceptsPayments() ? route('pay.invoice', $payment->invoice->token) : null,
+            $payment->button !== null => $payment->button->acceptsPayments() ? route('pay.button', $payment->button) : null,
             default => null,
         };
     }

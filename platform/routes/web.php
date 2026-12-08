@@ -27,6 +27,7 @@ use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Merchant\FeeInvoiceController as MerchantFeeInvoices;
 use App\Http\Controllers\Merchant\InvoiceController as MerchantInvoices;
+use App\Http\Controllers\Merchant\PaymentButtonController as MerchantButtons;
 use App\Http\Controllers\Merchant\PaymentController as MerchantPayments;
 use App\Http\Controllers\Merchant\PaymentLinkController as MerchantLinks;
 use App\Http\Controllers\Merchant\ProfileController;
@@ -252,6 +253,13 @@ foreach (Portal::cases() as $portal) {
                     Route::post('{link}/extend', 'extend')->name('extend');
                     Route::post('{link}/disable', 'disable')->name('disable');
                 });
+                Route::prefix('buttons')->name('buttons.')->controller(MerchantButtons::class)->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::post('/', 'store')->middleware('throttle:20,1,buttons-store')->name('store');
+                    Route::get('{button}', 'show')->name('show');
+                    Route::put('{button}', 'update')->name('update');
+                    Route::post('{button}/toggle', 'toggle')->name('toggle');
+                });
                 Route::prefix('invoices')->name('invoices.')->controller(MerchantInvoices::class)->group(function () {
                     Route::get('/', 'index')->name('index');
                     Route::get('create', 'create')->name('create');
@@ -318,6 +326,10 @@ $pay->group(function () {
     Route::post('l/{token}', 'start')->middleware('throttle:20,1,pay-start')->name('start');
     Route::get('i/{token}', 'invoice')->middleware('throttle:60,1,pay-invoice')->name('invoice');
     Route::post('i/{token}', 'invoiceStart')->middleware('throttle:20,1,pay-invoice-start')->name('invoice.start');
+    Route::get('b/{button}', 'button')->middleware('throttle:60,1,pay-button')->name('button');
+    Route::post('b/{button}', 'buttonStart')->middleware('throttle:20,1,pay-button-start')->name('button.start');
+    Route::get('b/{button}/config', 'buttonConfig')->middleware('throttle:120,1,pay-button-config')->name('button.config');
+    Route::get('v1/button.js', 'buttonJs')->name('button-js');
     Route::get('pay/{payment}', 'show')->middleware('throttle:60,1,pay-show')->name('show');
     Route::get('pay/{payment}/status', 'status')->middleware('throttle:120,1,pay-status')->name('status');
     Route::post('pay/{payment}/cancel', 'cancel')->middleware('throttle:20,1,pay-cancel')->name('cancel');

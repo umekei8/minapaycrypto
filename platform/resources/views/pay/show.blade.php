@@ -53,6 +53,8 @@
             <button class="btn" type="submit">メールを送る</button>
           </form>
         @endif
+        <span data-paid="{{ $p->public_id }}" hidden></span>
+        @if ($p->button?->return_url)<a class="btn p w" style="margin-top:12px" href="{{ $p->button->return_url }}" target="_top" rel="noopener">{{ $merchant->store_name }} に戻る</a>@endif
         @break
       @case('expired')
         <h3 style="text-align:center">お支払いの有効期限が切れました</h3>

@@ -168,3 +168,13 @@
     recalc(form);
   });
 })();
+
+/*
+ * Payment page inside the merchant's site (HTMLタグ決済 modal): tell the host page when the payment completed.
+ */
+(() => {
+  document.addEventListener('DOMContentLoaded', () => {
+    const el = document.querySelector('[data-paid]');
+    if (el && window.parent !== window) window.parent.postMessage({type: 'minapay.paid', payment: el.dataset.paid}, '*');
+  });
+})();

@@ -38,7 +38,7 @@ class PaymentService
 
     /**
      * @param  array{amount_jpy:int, currency?:?string, mode?:?string, fee_payer?:?string, description?:?string,
-     *     order_id?:?string, payment_link_id?:?int, merchant_invoice_id?:?int, customer_email?:?string, success_url?:?string, cancel_url?:?string,
+     *     order_id?:?string, payment_link_id?:?int, merchant_invoice_id?:?int, payment_button_id?:?int, customer_email?:?string, success_url?:?string, cancel_url?:?string,
      *     expires_in?:?int, metadata?:?array}  $input
      */
     public function create(Merchant $merchant, array $input, string $channel, ?int $terminalId = null): Payment
@@ -67,6 +67,7 @@ class PaymentService
                 'merchant_id' => $merchant->id, 'channel' => $channel, 'terminal_id' => $terminalId,
                 'payment_link_id' => $input['payment_link_id'] ?? null,
                 'merchant_invoice_id' => $input['merchant_invoice_id'] ?? null,
+                'payment_button_id' => $input['payment_button_id'] ?? null,
                 'amount_jpy' => $amount, 'fee_payer' => $feePayer, 'fee_rate' => $feeRate, 'tax_rate' => $taxRate,
                 'fee_jpy' => $feeJpy, 'total_jpy' => $amount + $feeJpy, 'mode' => $mode,
                 'status' => 'requires_currency', 'expires_at' => now()->addSeconds($expiresIn),

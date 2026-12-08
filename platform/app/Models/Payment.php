@@ -62,6 +62,11 @@ class Payment extends Model
         return $this->belongsTo(MerchantInvoice::class, 'merchant_invoice_id');
     }
 
+    public function button(): BelongsTo
+    {
+        return $this->belongsTo(PaymentButton::class, 'payment_button_id');
+    }
+
     public function transactions(): HasMany
     {
         return $this->hasMany(PaymentTransaction::class);
