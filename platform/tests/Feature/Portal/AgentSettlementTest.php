@@ -1,0 +1,129 @@
+<?php
+
+namespace Tests\Feature\Portal;
+
+use App\Mail\AgentSettlementMail;
+use App\Models\AdminUser;
+use App\Models\Agent;
+use App\Models\AgentRank;
+use App\Models\AgentRankTerm;
+use App\Models\AgentSettlement;
+use App\Models\AgentUser;
+use App\Models\Setting;
+use App\Models\TerminalShipment;
+use App\Services\Agents\Settlements;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Mail;
+use Tests\Feature\Payments\PaymentFixtures;
+use Tests\TestCase;
+
+class AgentSettlementTest extends TestCase
+{
+    use PaymentFixtures, RefreshDatabase;
+
+    private Agent $agent;
+
+    private Agent $idle;
+
+    private AdminUser $admin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->travelTo(Carbon::parse('2026-12-01 09:00:00'));
+        $this->setUpMerchant();
+        $rank = AgentRank::orderBy('sort')->firstOrFail();   // L1: ¥20,000 per terminal, 0.2%, ¥3,000 a month (tax-inclusive)
+        $make = fn ($code, $email) => Agent::create(['code' => $code, 'agent_rank_id' => $rank->id, 'business_type' => 'corp', 'company' => "代理店{$code}",
+            'representative' => 'x', 'email' => $email, 'phone' => '03-0000-0000']);
+        $this->agent = $make('A-001', 'a1@example.com');
+        $this->agent->update(['bank_account' => ['bank' => 'みなと銀行', 'branch' => '本店', 'type' => 'ordinary', 'number' => '1234567', 'holder' => 'カ）リンク']]);
+        $this->idle = $make('A-002', 'a2@example.com');
+        $this->merchant->update(['agent_id' => $this->agent->id]);
+        TerminalShipment::create(['number' => 'S-0001', 'merchant_id' => $this->merchant->id, 'agent_id' => $this->agent->id, 'quantity' => 1,
+            'ship_to' => [], 'due_on' => '2026-12-05', 'status' => 'shipped', 'source' => 'admin', 'shipped_on' => '2026-12-03']);
+        $p = $this->pay(['amount_jpy' => 1000, 'currency' => 'BTC']);
+        $p->forceFill(['status' => 'confirmed', 'received_amount' => '0.001', 'rate_jpy' => '15000000', 'confirmed_at' => Carbon::parse('2026-12-10')])->save();
+        $this->admin = AdminUser::create(['name' => 'k', 'email' => 'k@example.com', 'password' => 'correct-horse-42', 'role' => 'accounting']);
+        Setting::updateOrCreate(['key' => 'invoice_issuer'], ['value' => ['company' => '株式会社ガネッチ', 'postal' => '100-0001', 'address' => '東京都千代田区1-1',
+            'registration_number' => 'T1234567890123', 'bank' => 'みなと銀行 本店 普通 7654321']]);
+    }
+
+    public function test_a_month_is_confirmed_once_after_it_ends(): void
+    {
+        Mail::fake();
+        $this->travelTo(Carbon::parse('2026-12-31 12:00:00'));
+        $this->assertNotEmpty(app(Settlements::class)->blockers('2026-12'));
+        $this->actingAs($this->admin, 'admin')->post('/admin/agent-settlements/confirm', ['period' => '2026-12'])->assertSessionHas('error');
+
+        $this->travelTo(Carbon::parse('2027-01-05 10:00:00'));
+        Agent::create(['code' => 'A-003', 'agent_rank_id' => $this->agent->agent_rank_id, 'business_type' => 'corp', 'company' => '新規',
+            'representative' => 'x', 'email' => 'a3@example.com', 'phone' => '03-0000-0000']);   // registered after the month: not settled
+        $this->actingAs($this->admin, 'admin')->get('/admin/agent-rewards?period=2026-12')->assertOk()->assertSee('2026年12月分を確定する');
+        $this->actingAs($this->admin, 'admin')->post('/admin/agent-settlements/confirm', ['period' => '2026-12'])->assertSessionHas('status');
+
+        $s = AgentSettlement::where('agent_id', $this->agent->id)->firstOrFail();
+        // ¥20,000 + ¥15,000 × 0.2% = ¥20,030, − ¥3,000 = ¥17,030, paid at the end of January
+        $this->assertSame(['PN-2612-0001', 'payout', 20000, 30, 3000, 17030, '2027-01-31', 'unpaid'],
+            [$s->number, $s->kind, $s->terminal_amount, $s->continuing_amount, $s->monthly_fee, $s->net, $s->due_on->toDateString(), $s->status]);
+        $this->assertSame('1234567', $s->bank['number']);
+        $i = AgentSettlement::where('agent_id', $this->idle->id)->firstOrFail();
+        $this->assertSame(['PN-2612-0002', 'invoice', -3000, 3000], [$i->number, $i->kind, $i->net, $i->amount()]);
+        $this->assertSame(2, AgentSettlement::count());
+        Mail::assertSent(AgentSettlementMail::class, 2);
+        Mail::assertSent(AgentSettlementMail::class, fn ($m) => $m->hasTo('a2@example.com') && str_contains($m->envelope()->subject, '月額費用のご請求'));
+
+        // nothing left to confirm; the figures stay even if data changes later
+        $this->assertCount(0, app(Settlements::class)->confirm('2026-12', $this->admin));
+        AgentRankTerm::query()->update(['monthly_fee' => 9999]);
+        $this->assertSame(17030, $s->fresh()->net);
+
+        $this->actingAs($this->admin, 'admin')->get('/admin/agent-settlements/PN-2612-0001')->assertOk()->assertSee('支払通知書')->assertSee('¥17,030')
+            ->assertSee('内消費税10% ¥272');   // 3,000 × 10/110 = 272.7
+        $this->actingAs($this->admin, 'admin')->get('/admin/agent-settlements/PN-2612-0002')->assertOk()->assertSee('請求書')->assertSee('T1234567890123');
+        $this->actingAs($this->admin, 'admin')->post('/admin/agent-settlements/PN-2612-0001/paid', ['paid_on' => '2027-01-29'])->assertSessionHasErrors('paid_on');   // future
+        $this->travelTo(Carbon::parse('2027-01-29 15:00:00'));
+        $this->actingAs($this->admin, 'admin')->post('/admin/agent-settlements/PN-2612-0001/paid', ['paid_on' => '2027-01-29', 'payment_note' => '振込'])->assertSessionHas('status');
+        $this->assertSame(['paid', '2027-01-29'], [$s->fresh()->status, $s->fresh()->paid_on->toDateString()]);
+        $this->actingAs($this->admin, 'admin')->post('/admin/agent-settlements/PN-2612-0001/paid', ['paid_on' => '2027-01-29'])->assertStatus(409);
+
+        $support = AdminUser::create(['name' => 's', 'email' => 's@example.com', 'password' => 'correct-horse-42', 'role' => 'support']);
+        $this->actingAs($support, 'admin')->post('/admin/agent-settlements/PN-2612-0002/paid', ['paid_on' => '2027-01-29'])->assertForbidden();
+    }
+
+    public function test_agents_see_only_their_own_statements(): void
+    {
+        Mail::fake();
+        $this->travelTo(Carbon::parse('2027-01-05 10:00:00'));
+        app(Settlements::class)->confirm('2026-12', $this->admin);
+        $user = AgentUser::create(['agent_id' => $this->agent->id, 'name' => 'x', 'email' => 'a1@example.com', 'password' => 'correct-horse-42']);
+        $this->actingAs($user, 'agent')->get('/agent/rewards?period=2026-12')->assertOk()->assertSee('確定済み')->assertSee('PN-2612-0001');
+        $this->actingAs($user, 'agent')->get('/agent/rewards/settlements/PN-2612-0001')->assertOk()->assertSee('¥17,030')->assertSee('2027-01-31');
+        $this->actingAs($user, 'agent')->get('/agent/rewards/settlements/PN-2612-0002')->assertNotFound();
+    }
+
+    public function test_monthly_fee_is_entered_tax_inclusive_in_the_rank_master(): void
+    {
+        $super = AdminUser::create(['name' => 'a', 'email' => 'a@example.com', 'password' => 'correct-horse-42', 'role' => 'admin']);
+        $this->actingAs($super, 'admin')->get('/admin/masters')->assertOk()->assertSee('月額費用（円・税込）');
+        $rank = AgentRank::orderBy('sort')->firstOrFail();
+        $this->actingAs($super, 'admin')->post('/admin/masters/rank', ['agent_rank_id' => $rank->id, 'effective_from' => '2027-01-01', 'join_fee' => 0,
+            'monthly_fee' => 3300, 'terminal_reward' => 20000, 'continuing_percent' => '0.25', 'referral_percent' => '5'])->assertSessionHasNoErrors();
+        $t = AgentRankTerm::where('agent_rank_id', $rank->id)->whereDate('effective_from', '2027-01-01')->firstOrFail();
+        $this->assertSame([3300, '0.002500'], [$t->monthly_fee, (string) $t->continuing_rate]);
+        $this->actingAs($this->admin, 'admin')->post('/admin/masters/rank', ['agent_rank_id' => $rank->id])->assertForbidden();   // accounting
+    }
+
+    public function test_payout_account_is_saved_encrypted_and_normalized(): void
+    {
+        $admin = AdminUser::create(['name' => 'a', 'email' => 'a@example.com', 'password' => 'correct-horse-42', 'role' => 'admin']);
+        $form = ['agent_rank_id' => $this->idle->agent_rank_id, 'business_type' => 'corp', 'company' => '代理店A-002', 'representative' => 'x',
+            'email' => 'a2@example.com', 'phone' => '03-0000-0000', 'address' => '東京'];
+        $this->actingAs($admin, 'admin')->put("/admin/agents/{$this->idle->id}", $form + ['bank_name' => 'みなと銀行'])->assertSessionHasErrors(['bank_branch', 'bank_number']);
+        $this->actingAs($admin, 'admin')->put("/admin/agents/{$this->idle->id}", $form + ['bank_name' => 'みなと銀行', 'bank_branch' => '本店',
+            'bank_type' => 'ordinary', 'bank_number' => '7654321', 'bank_holder' => 'ｶ)ﾘﾝｸ'])->assertSessionHasNoErrors();
+        $this->assertSame('カ)リンク', $this->idle->fresh()->bank_account['holder']);
+        $this->assertStringNotContainsString('7654321', (string) \DB::table('agents')->where('id', $this->idle->id)->value('bank_account'));
+        $this->actingAs($admin, 'admin')->get("/admin/agents/{$this->idle->id}")->assertSee('みなと銀行 本店 普通 7654321');
+    }
+}

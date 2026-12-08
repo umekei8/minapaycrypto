@@ -29,9 +29,10 @@
       <dt>連絡先メール</dt><dd>{{ $a->email }}</dd>
       <dt>電話番号</dt><dd>{{ $a->phone }}</dd>
       <dt>住所</dt><dd>@if ($a->postal_code)〒{{ $a->postal_code }} @endif{{ $a->address }}</dd>
+      <dt>報酬の振込先</dt><dd>{!! $a->bankText() ? e($a->bankText()) : '<span class="b w">未登録</span>' !!}</dd>
     </dl></div>
     <div class="card"><h3>ランクの条件（現在）</h3>
-      @if ($term)<dl class="kv"><dt>加盟金</dt><dd>{{ PV::yen($term->join_fee) }}</dd><dt>月額費用</dt><dd>{{ PV::yen($term->monthly_fee) }}</dd><dt>端末販売報酬</dt><dd>{{ PV::yen($term->terminal_reward) }}／台</dd><dt>継続報酬</dt><dd>{{ $pct($term->continuing_rate) }}</dd><dt>紹介報酬</dt><dd>{{ $pct($term->referral_rate) }}</dd></dl>
+      @if ($term)<dl class="kv"><dt>加盟金</dt><dd>{{ PV::yen($term->join_fee) }}</dd><dt>月額費用</dt><dd>{{ PV::yen($term->monthly_fee) }}（税込）</dd><dt>端末販売報酬</dt><dd>{{ PV::yen($term->terminal_reward) }}／台</dd><dt>継続報酬</dt><dd>{{ $pct($term->continuing_rate) }}</dd><dt>紹介報酬</dt><dd>{{ $pct($term->referral_rate) }}</dd></dl>
       @else<p class="hint">このランクの条件が未設定です。</p>@endif
       <p class="hint" style="margin-bottom:0">報酬の計算・精算は、代理店精算の機能で行います（準備中）。</p>
     </div>

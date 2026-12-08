@@ -13,7 +13,17 @@ class Agent extends Model
     /** Same defaults as the migration. */
     protected $attributes = ['status' => 'active'];
 
+    public const BANK_TYPES = ['ordinary' => '普通', 'current' => '当座'];
+
     protected $casts = ['bank_account' => 'encrypted:array'];
+
+    /** "みなと銀行 本店 普通 1234567 カ）リンク" or null. */
+    public function bankText(): ?string
+    {
+        $b = $this->bank_account;
+
+        return $b ? "{$b['bank']} {$b['branch']} ".(self::BANK_TYPES[$b['type']] ?? $b['type'])." {$b['number']} {$b['holder']}" : null;
+    }
 
     public const BUSINESS_TYPES = Merchant::BUSINESS_TYPES;
 

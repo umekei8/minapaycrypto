@@ -16,8 +16,8 @@ use Carbon\Carbon;
  *  - continuing: referred merchants' completed payments of the month (refunded ones included), each converted
  *    to yen at its own payment rate (received qty × applied rate, yen truncated), × the rank's rate, truncated per merchant;
  *  - referral: agent join fees (not handled by the system yet: always 0);
- *  - the monthly fee (tax-exclusive) of the month is shown as a deduction.
- * The rank's terms in force on each event's date apply. These are estimates; settlement is not implemented.
+ *  - the month's monthly fee (tax-inclusive) is deducted.
+ * The rank's terms in force on each event's date apply. Settlements (Settlements) freeze these figures at the close.
  */
 class Rewards
 {

@@ -19,6 +19,13 @@
       <div class="card form"><h3>契約</h3>
         <x-select name="agent_rank_id" label="ランク" :options="$ranks->mapWithKeys(fn ($r) => [$r->id => $r->code.' '.$r->name])->all()" :value="$a->agent_rank_id" :required="true" hint="報酬の料率・月額費用は「料率・ランクマスタ」のランクの値を使います。" />
         <x-field name="referrer_code" label="紹介元の代理店コード" :value="old('referrer_code', $a->referrer?->code)" placeholder="例：A-001" hint="この代理店を紹介した代理店がいれば入力します（紹介報酬の対象）。" />
+        <h3 style="margin-top:8px">報酬の振込先口座</h3>
+        @php($bank = $a->bank_account ?? [])
+        <x-field name="bank_name" label="金融機関名" :value="$bank['bank'] ?? null" maxlength="50" placeholder="例：みなと銀行" hint="報酬の振込に使います。未登録の代理店には報酬を振り込めません。" />
+        <x-field name="bank_branch" label="支店名" :value="$bank['branch'] ?? null" maxlength="50" />
+        <x-select name="bank_type" label="口座種別" :options="A::BANK_TYPES" :value="$bank['type'] ?? null" />
+        <x-field name="bank_number" label="口座番号（7桁）" :value="$bank['number'] ?? null" inputmode="numeric" maxlength="7" />
+        <x-field name="bank_holder" label="口座名義（カナ）" :value="$bank['holder'] ?? null" maxlength="60" placeholder="例：カ）リンクパートナーズ" />
       </div>
     </div>
     <div class="card form" style="margin-top:16px">

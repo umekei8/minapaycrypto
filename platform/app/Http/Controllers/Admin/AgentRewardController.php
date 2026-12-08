@@ -4,19 +4,24 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Agent;
+use App\Models\AgentSettlement;
 use App\Services\Agents\Rewards;
+use App\Services\Agents\Settlements;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
-/** 代理店精算 (estimates for now): every agent's rewards of a month. */
+/** 代理店精算: every agent's rewards of a month (estimates), and the confirmed statements. */
 class AgentRewardController extends Controller
 {
-    public function index(Request $request, Rewards $rewards): View
+    public function index(Request $request, Rewards $rewards, Settlements $settlements): View
     {
         [$periods, $period] = $this->period($request);
         $rows = Agent::with('rank')->orderBy('code')->get()->map(fn ($a) => ['agent' => $a] + $rewards->forMonth($a, $period));
 
-        return view('admin.agent-rewards.index', ['periods' => $periods, 'period' => $period, 'rows' => $rows]);
+        return view('admin.agent-rewards.index', ['periods' => $periods, 'period' => $period, 'rows' => $rows,
+            'settled' => AgentSettlement::where('period', $period)->get()->keyBy('agent_id'),
+            'pending' => $settlements->pending($period)->count(), 'blockers' => $settlements->blockers($period),
+            'dueOn' => Settlements::dueOn($period), 'canConfirm' => $request->user('admin')->hasRole('super', 'admin', 'accounting')]);
     }
 
     public function show(Request $request, Agent $agent, Rewards $rewards): View

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AgentController;
 use App\Http\Controllers\Admin\AgentRewardController;
+use App\Http\Controllers\Admin\AgentSettlementController;
 use App\Http\Controllers\Admin\AlertController;
 use App\Http\Controllers\Admin\ChangeRequestController;
 use App\Http\Controllers\Admin\FeeInvoiceController as AdminFeeInvoices;
@@ -161,6 +162,12 @@ foreach (Portal::cases() as $portal) {
                 });
                 Route::get('agent-rewards', [AgentRewardController::class, 'index'])->middleware('admin.role:super,admin,accounting')->name('agent-rewards.index');
                 Route::get('agent-rewards/{agent}', [AgentRewardController::class, 'show'])->middleware('admin.role:super,admin,accounting')->name('agent-rewards.show');
+                Route::middleware('admin.role:super,admin,accounting')->prefix('agent-settlements')->name('agent-settlements.')->controller(AgentSettlementController::class)->group(function () {
+                    Route::post('confirm', 'confirm')->name('confirm');
+                    Route::get('{settlement}', 'show')->name('show');
+                    Route::post('{settlement}/paid', 'paid')->name('paid');
+                    Route::post('{settlement}/resend', 'resend')->middleware('throttle:10,1,settlement-resend')->name('resend');
+                });
                 Route::prefix('agents')->name('agents.')->controller(AgentController::class)->group(function () {
                     Route::get('/', 'index')->name('index');
                     Route::middleware('admin.role:super,admin')->group(function () {
@@ -200,8 +207,8 @@ foreach (Portal::cases() as $portal) {
                 Route::put('rates', [RateController::class, 'update'])->middleware('admin.role:super,admin')->name('rates.update');
                 Route::get('masters', [MasterController::class, 'index'])->name('masters.index');
                 Route::middleware('admin.role:super,admin')->group(function () {
-                    Route::post('masters/{kind}', [MasterController::class, 'store'])->whereIn('kind', ['fee', 'tax', 'price'])->name('masters.store');
-                    Route::delete('masters/{kind}/{id}', [MasterController::class, 'destroy'])->whereIn('kind', ['fee', 'tax', 'price'])->whereNumber('id')->name('masters.destroy');
+                    Route::post('masters/{kind}', [MasterController::class, 'store'])->whereIn('kind', ['fee', 'tax', 'price', 'rank'])->name('masters.store');
+                    Route::delete('masters/{kind}/{id}', [MasterController::class, 'destroy'])->whereIn('kind', ['fee', 'tax', 'price', 'rank'])->whereNumber('id')->name('masters.destroy');
                 });
                 Route::middleware('admin.role:super')->prefix('staff')->name('staff.')->controller(StaffController::class)->group(function () {
                     Route::get('/', 'index')->name('index');
@@ -271,6 +278,7 @@ foreach (Portal::cases() as $portal) {
                 Route::post('orders/{order}/delivered', [AgentTerminalOrders::class, 'delivered'])->name('orders.delivered');
                 Route::get('stock', [AgentTerminalOrders::class, 'stock'])->name('stock.index');
                 Route::get('rewards', [AgentRewards::class, 'index'])->name('rewards.index');
+                Route::get('rewards/settlements/{settlement}', [AgentRewards::class, 'settlement'])->name('rewards.settlement');
                 Route::get('shipments/{shipment}', [AgentShipments::class, 'show'])->name('shipments.show');
                 Route::post('shipments/{shipment}/ship', [AgentShipments::class, 'ship'])->name('shipments.ship');
             }

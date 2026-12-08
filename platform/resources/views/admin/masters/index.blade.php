@@ -67,13 +67,30 @@
     @endif
   </div>
 
-  <h2>代理店ランク（参照のみ）</h2>
-  <div class="tw"><table><thead><tr><th>ランク</th><th class="n">加盟金</th><th class="n">月額費用</th><th class="n">端末販売報酬</th><th class="n">継続報酬</th><th class="n">紹介報酬</th></tr></thead><tbody>
-    @foreach ($ranks as $rank)
-      @php($t = $rank->termsOn())
-      <tr><td>{{ $rank->code }} {{ $rank->name }}</td><td class="n">{{ $t ? PV::yen($t->join_fee) : '—' }}</td><td class="n">{{ $t ? PV::yen($t->monthly_fee) : '—' }}</td><td class="n">{{ $t ? PV::yen($t->terminal_reward) : '—' }}</td><td class="n">{{ $t ? $pct($t->continuing_rate) : '—' }}</td><td class="n">{{ $t ? $pct($t->referral_rate) : '—' }}</td></tr>
-    @endforeach
-  </tbody></table></div>
+  <h2>代理店ランク</h2>
+  <div>
+    <div class="tw"><table><thead><tr><th>ランク・適用開始日</th><th class="n">加盟金</th><th class="n">月額費用<br><span class="hint">税込</span></th><th class="n">端末販売報酬<br><span class="hint">1台</span></th><th class="n">継続報酬</th><th class="n">紹介報酬</th><th>状態</th><th></th></tr></thead><tbody>
+      @foreach ($ranks as $rank)
+        @php($now = $rank->termsOn())
+        @foreach ($rankTerms[$rank->id] ?? [] as $t)
+          <tr><td>{{ $rank->code }} {{ $rank->name }}<br><span class="hint">{{ $t->effective_from->toDateString() }}〜</span></td><td class="n">{{ PV::yen($t->join_fee) }}</td><td class="n">{{ PV::yen($t->monthly_fee) }}</td>
+            <td class="n">{{ PV::yen($t->terminal_reward) }}</td><td class="n">{{ $pct($t->continuing_rate, 4) }}</td><td class="n">{{ $pct($t->referral_rate, 4) }}</td><td>{!! $state($t, $now) !!}</td><td class="act">{!! $del('rank', $t) !!}</td></tr>
+        @endforeach
+      @endforeach
+    </tbody></table></div>
+    @if ($canEdit)
+      <form class="card form" method="post" action="{{ route('admin.masters.store', 'rank') }}" style="margin-top:16px;max-width:560px">@csrf
+        <h3 style="margin:0">ランクの条件を変更する</h3>
+        <x-select name="agent_rank_id" label="ランク" :options="$ranks->mapWithKeys(fn ($r) => [$r->id => $r->code.' '.$r->name])->all()" :required="true" />
+        <div class="f"><label for="rank-from">適用開始日 <span class="req">*</span></label><input id="rank-from" type="date" name="effective_from" min="{{ $tomorrow }}" value="{{ old('effective_from', $tomorrow) }}" required>@error('effective_from', 'rank')<div class="err">{{ $message }}</div>@enderror</div>
+        @foreach ([['join_fee', '加盟金（円）', null], ['monthly_fee', '月額費用（円・税込）', '消費税込みの金額を入力してください。報酬から差し引く額・請求する額はこの金額です。'], ['terminal_reward', '端末販売報酬（円／台）', null], ['continuing_percent', '継続報酬（%）', '例：0.2'], ['referral_percent', '紹介報酬（%）', '例：5']] as [$n, $l, $h])
+          <div class="f"><label for="rank-{{ $n }}">{{ $l }} <span class="req">*</span></label><input id="rank-{{ $n }}" name="{{ $n }}" inputmode="decimal" value="{{ old($n) }}" required>@error($n, 'rank')<div class="err">{{ $message }}</div>@enderror @if ($h)<div class="hint">{{ $h }}</div>@endif</div>
+        @endforeach
+        <p class="hint" style="margin:0">変更しない項目も、現在の値を入力してください。月額費用は各月の1日時点の値、報酬は出荷日・決済完了日時点の値を使います。</p>
+        <div><button class="btn p" type="submit">登録する</button></div>
+      </form>
+    @endif
+  </div>
   <h2>加盟店キャッシュバック（参照のみ）</h2>
   <div class="tw"><table><thead><tr><th>月内の決済回数目</th><th class="n">料率</th></tr></thead><tbody>
     @foreach ($tiers as $t)<tr><td>{{ $t->nth }}回目{{ $loop->last ? '以降' : '' }}</td><td class="n">{{ $pct($t->rate) }}</td></tr>@endforeach
