@@ -23,6 +23,7 @@ use App\Http\Controllers\Admin\SystemController;
 use App\Http\Controllers\Admin\TerminalController as AdminTerminals;
 use App\Http\Controllers\Admin\TerminalOrderController as AdminTerminalOrders;
 use App\Http\Controllers\Admin\TermsController;
+use App\Http\Controllers\Admin\UpdateController;
 use App\Http\Controllers\Agent\AgentPagesController;
 use App\Http\Controllers\Agent\PaymentController as AgentPayments;
 use App\Http\Controllers\Agent\ReferralController as AgentReferrals;
@@ -201,6 +202,7 @@ foreach (Portal::cases() as $portal) {
                 });
                 Route::get('map', [MapController::class, 'index'])->name('map');
                 Route::get('map/csv', [MapController::class, 'csv'])->middleware('throttle:20,1')->name('map.csv');
+                Route::get('updates', [UpdateController::class, 'index'])->middleware('admin.role:super,admin')->name('updates.index');
                 Route::get('system', [SystemController::class, 'index'])->middleware('admin.role:super,admin')->name('system');
                 Route::put('system/maintenance', [SystemController::class, 'maintenance'])->middleware('admin.role:super')->name('system.maintenance');
                 Route::get('revenue', [RevenueController::class, 'index'])->middleware('admin.role:super,admin,accounting')->name('revenue');

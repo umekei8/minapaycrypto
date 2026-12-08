@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Portal;
 
+use App\Http\Controllers\Admin\UpdateController;
 use App\Models\AdminUser;
 use App\Models\ApiKey;
 use App\Models\AuditLog;
@@ -37,5 +38,16 @@ class SystemTest extends TestCase
         $this->actingAs($user, 'merchant')->get('/merchant/payments')->assertOk();
         $this->assertSame(2, AuditLog::where('action', 'settings.maintenance')->count());
         $this->actingAs($admin, 'admin')->get('/admin/system?actor=merchant')->assertOk()->assertDontSee('settings.maintenance');
+    }
+
+    public function test_updates_page_shows_release_and_migrations(): void
+    {
+        $this->assertSame('1863bc8', UpdateController::release('20261207122559-1863bc8')['sha']);
+        $this->assertSame('2026-12-07 21:25', UpdateController::release('20261207122559-1863bc8')['at']->format('Y-m-d H:i'));
+        $this->assertNull(UpdateController::release('platform')['at']);
+        $admin = AdminUser::create(['name' => 'a', 'email' => 'a@example.com', 'password' => 'correct-horse-42', 'role' => 'admin']);
+        $viewer = AdminUser::create(['name' => 'v', 'email' => 'v@example.com', 'password' => 'correct-horse-42', 'role' => 'viewer']);
+        $this->actingAs($admin, 'admin')->get('/admin/updates')->assertOk()->assertSee('DBマイグレーション')->assertSee(\DB::table('migrations')->count().'件適用済');
+        $this->actingAs($viewer, 'admin')->get('/admin/updates')->assertForbidden();
     }
 }
