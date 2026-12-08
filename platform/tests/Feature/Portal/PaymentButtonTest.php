@@ -11,6 +11,7 @@ use App\Models\PaymentButton;
 use App\Models\RateSnapshot;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
 use Tests\Feature\Payments\PaymentFixtures;
 use Tests\TestCase;
 
