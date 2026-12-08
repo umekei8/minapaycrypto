@@ -1,0 +1,26 @@
+@php
+    use App\Support\PaymentView as PV;
+    $portal = \App\Support\Portal::Agent;
+@endphp
+<x-app :portal="$portal" title="端末購入（仕入れ）">
+  <div class="steps"><div class="cur">1. 台数とお届け先</div><div>2. 注文内容の確認</div><div>3. 注文完了（請求書発行）</div></div>
+  @if ($blocked)
+    <div class="alert i">ただいま端末のご注文を受け付けていません（価格・請求書の準備中）。準備ができしだい、この画面から注文できるようになります。</div>
+  @else
+    <div class="sec">
+      <div class="card"><h3>MinaPay 決済端末（ZCS Z108）</h3>
+        <dl class="kv">@foreach ($unit['lines'] as $l)<dt>{{ $loop->first ? '端末本体' : $l['label'] }}（1台あたり・税抜）</dt><dd>{{ PV::yen($l['unit']) }}</dd>@endforeach
+          <dt>1台あたり（税込）</dt><dd><b>{{ PV::yen($unit['total']) }}</b></dd></dl>
+        <ul class="hint" style="padding-left:18px;margin-top:12px"><li>レシートプリンター内蔵・お客様側ディスプレイ付き</li><li>みなペイ Crypto アプリ導入済みで出荷します</li><li>お支払いは銀行振込です（注文後に請求書を発行）。ご入金の確認後に出荷します</li></ul></div>
+      <form class="card form" method="post" action="{{ route('agent.shop.confirm') }}">@csrf<h3>ご注文</h3>
+        <x-field name="quantity" label="台数" type="number" :value="1" :required="true" min="1" max="{{ \App\Services\Terminals\TerminalOrders::MAX_QUANTITY }}" />
+        <div class="f"><label>お届け先 <span class="req">*</span></label>
+          <label style="font-weight:400"><input type="radio" name="ship" value="registered" @checked(old('ship', 'registered') === 'registered')> 登録住所（{{ $a->company }}　〒{{ $a->postal_code }} {{ $a->address }}）</label>
+          <label style="font-weight:400"><input type="radio" name="ship" value="other" @checked(old('ship') === 'other')> 別の住所を指定</label>
+          @error('ship')<div class="err">{{ $message }}</div>@enderror</div>
+        <fieldset style="border:1px solid var(--line);border-radius:12px;padding:12px"><legend class="hint">別の住所を指定する場合</legend>
+          <x-field name="ship_name" label="宛名" /><x-field name="ship_postal" label="郵便番号" placeholder="100-0001" /><x-field name="ship_address" label="住所" /><x-field name="ship_phone" label="電話番号" /></fieldset>
+        <div class="row"><button class="btn p" type="submit">注文内容の確認へ</button></div></form>
+    </div>
+  @endif
+</x-app>

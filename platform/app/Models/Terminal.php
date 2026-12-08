@@ -18,6 +18,16 @@ class Terminal extends Model
         return $this->belongsTo(Merchant::class);
     }
 
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(Agent::class, 'owner_agent_id');
+    }
+
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(TerminalOrder::class, 'terminal_order_id');
+    }
+
     public const STATUS = ['stock' => ['在庫', ''], 'shipped' => ['出荷済', 'i'], 'active' => ['稼働中', 'ok'], 'stopped' => ['停止中', 'r'], 'retired' => ['廃棄', '']];
 
     public function statusBadge(): string

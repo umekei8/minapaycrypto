@@ -90,6 +90,7 @@ class AgentController extends Controller
             'applications' => MerchantApplication::where('agent_id', $agent->id)->whereIn('status', MerchantApplication::OPEN)->orderByDesc('id')->get(),
             'referred' => Agent::where('referrer_agent_id', $agent->id)->orderBy('code')->get(),
             'users' => $agent->users()->orderBy('id')->get(),
+            'orders' => $agent->terminalOrders()->orderByDesc('id')->limit(20)->get(), 'terminalCount' => $agent->terminals()->count(),
             'logs' => AuditLog::where('subject_type', 'Agent')->where('subject_id', $agent->id)->latest('id')->limit(30)->get(),
             'admins' => AdminUser::pluck('name', 'id'),
             'canEdit' => $request->user('admin')->hasRole('super', 'admin'),

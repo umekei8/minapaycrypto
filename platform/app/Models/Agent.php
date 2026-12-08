@@ -49,6 +49,16 @@ class Agent extends Model
         return $this->hasMany(Merchant::class);
     }
 
+    public function terminals(): HasMany
+    {
+        return $this->hasMany(Terminal::class, 'owner_agent_id');
+    }
+
+    public function terminalOrders(): HasMany
+    {
+        return $this->hasMany(TerminalOrder::class);
+    }
+
     public function users(): HasMany
     {
         return $this->hasMany(AgentUser::class);

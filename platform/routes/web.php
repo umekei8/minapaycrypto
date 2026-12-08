@@ -12,8 +12,10 @@ use App\Http\Controllers\Admin\RefundController as AdminRefunds;
 use App\Http\Controllers\Admin\ReviewController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Admin\TerminalController as AdminTerminals;
+use App\Http\Controllers\Admin\TerminalOrderController as AdminTerminalOrders;
 use App\Http\Controllers\Admin\TermsController;
 use App\Http\Controllers\Agent\AgentPagesController;
+use App\Http\Controllers\Agent\TerminalOrderController as AgentTerminalOrders;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\TwoFactorController;
@@ -119,6 +121,18 @@ foreach (Portal::cases() as $portal) {
                     });
                     Route::get('{terms}', 'show')->whereNumber('terms')->name('show');
                 });
+                Route::prefix('terminal-orders')->name('terminal-orders.')->controller(AdminTerminalOrders::class)->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::get('{order}', 'show')->name('show');
+                    Route::post('{order}/paid', 'markPaid')->middleware('admin.role:super,admin,accounting')->name('paid');
+                    Route::middleware('admin.role:super,admin')->group(function () {
+                        Route::post('{order}/assign', 'assign')->name('assign');
+                        Route::post('{order}/ship', 'ship')->name('ship');
+                        Route::post('{order}/delivered', 'delivered')->name('delivered');
+                        Route::post('{order}/cancel', 'cancel')->name('cancel');
+                        Route::post('{order}/resend', 'resend')->name('resend');
+                    });
+                });
                 Route::prefix('agents')->name('agents.')->controller(AgentController::class)->group(function () {
                     Route::get('/', 'index')->name('index');
                     Route::middleware('admin.role:super,admin')->group(function () {
@@ -215,6 +229,14 @@ foreach (Portal::cases() as $portal) {
                 Route::get('urls', [AgentPagesController::class, 'urls'])->name('urls');
                 Route::get('merchants', [AgentPagesController::class, 'merchants'])->name('merchants.index');
                 Route::get('profile', [AgentPagesController::class, 'profile'])->name('profile');
+                Route::get('shop', [AgentTerminalOrders::class, 'shop'])->name('shop');
+                Route::post('shop/confirm', [AgentTerminalOrders::class, 'confirm'])->name('shop.confirm');
+                Route::post('orders', [AgentTerminalOrders::class, 'store'])->middleware('throttle:10,1')->name('orders.store');
+                Route::get('orders', [AgentTerminalOrders::class, 'index'])->name('orders.index');
+                Route::get('orders/{order}', [AgentTerminalOrders::class, 'show'])->name('orders.show');
+                Route::post('orders/{order}/cancel', [AgentTerminalOrders::class, 'cancel'])->name('orders.cancel');
+                Route::post('orders/{order}/delivered', [AgentTerminalOrders::class, 'delivered'])->name('orders.delivered');
+                Route::get('stock', [AgentTerminalOrders::class, 'stock'])->name('stock.index');
             }
         });
     });

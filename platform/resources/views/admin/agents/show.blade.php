@@ -64,6 +64,12 @@
     </div>
   </div>
 
+  <h2>端末の注文・保有端末（{{ $terminalCount }}台）</h2>
+  <div class="tw"><table><thead><tr><th>注文日</th><th>注文番号</th><th class="n">台数</th><th class="n">金額（税込）</th><th>状態</th></tr></thead><tbody>
+    @forelse ($orders as $o)<tr><td>{{ $o->created_at->format('Y-m-d') }}</td><td><a href="{{ route('admin.terminal-orders.show', $o) }}"><code>{{ $o->number }}</code></a></td>
+      <td class="n">{{ $o->quantity }}</td><td class="n">{{ PV::yen($o->total_jpy) }}</td><td>{!! $o->badge() !!}</td></tr>
+    @empty<tr><td colspan="5" class="hint" style="text-align:center;padding:16px">端末の注文はありません。</td></tr>@endforelse
+  </tbody></table></div>
   <h2>履歴</h2>
   <ul class="tl">
     @forelse ($logs as $l)
