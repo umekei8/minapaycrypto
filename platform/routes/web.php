@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AgentController;
+use App\Http\Controllers\Admin\AgentRewardController;
 use App\Http\Controllers\Admin\AlertController;
 use App\Http\Controllers\Admin\ChangeRequestController;
 use App\Http\Controllers\Admin\FeeInvoiceController as AdminFeeInvoices;
@@ -16,6 +17,7 @@ use App\Http\Controllers\Admin\TerminalController as AdminTerminals;
 use App\Http\Controllers\Admin\TerminalOrderController as AdminTerminalOrders;
 use App\Http\Controllers\Admin\TermsController;
 use App\Http\Controllers\Agent\AgentPagesController;
+use App\Http\Controllers\Agent\RewardController as AgentRewards;
 use App\Http\Controllers\Agent\ShipmentController as AgentShipments;
 use App\Http\Controllers\Agent\TerminalOrderController as AgentTerminalOrders;
 use App\Http\Controllers\Auth\LoginController;
@@ -155,6 +157,8 @@ foreach (Portal::cases() as $portal) {
                         Route::post('{order}/resend', 'resend')->name('resend');
                     });
                 });
+                Route::get('agent-rewards', [AgentRewardController::class, 'index'])->middleware('admin.role:super,admin,accounting')->name('agent-rewards.index');
+                Route::get('agent-rewards/{agent}', [AgentRewardController::class, 'show'])->middleware('admin.role:super,admin,accounting')->name('agent-rewards.show');
                 Route::prefix('agents')->name('agents.')->controller(AgentController::class)->group(function () {
                     Route::get('/', 'index')->name('index');
                     Route::middleware('admin.role:super,admin')->group(function () {
@@ -256,6 +260,7 @@ foreach (Portal::cases() as $portal) {
                 Route::post('orders/{order}/cancel', [AgentTerminalOrders::class, 'cancel'])->name('orders.cancel');
                 Route::post('orders/{order}/delivered', [AgentTerminalOrders::class, 'delivered'])->name('orders.delivered');
                 Route::get('stock', [AgentTerminalOrders::class, 'stock'])->name('stock.index');
+                Route::get('rewards', [AgentRewards::class, 'index'])->name('rewards.index');
                 Route::get('shipments/{shipment}', [AgentShipments::class, 'show'])->name('shipments.show');
                 Route::post('shipments/{shipment}/ship', [AgentShipments::class, 'ship'])->name('shipments.ship');
             }

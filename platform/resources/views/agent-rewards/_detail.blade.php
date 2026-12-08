@@ -1,0 +1,33 @@
+{{-- One month of an agent's rewards ($r from Rewards::forMonth). $merchantLink(m) gives a URL or null. --}}
+@php
+    use App\Models\MonthClose;
+    use App\Support\PaymentView as PV;
+    $pct = fn ($v) => rtrim(rtrim(number_format((float) $v * 100, 3), '0'), '.').'%';
+@endphp
+<div class="grid g4" style="margin-bottom:16px">
+  <div class="card kpi" style="margin:0"><div class="l">端末販売報酬</div><div class="v">{{ PV::yen($r['terminal']['amount']) }}</div><div class="d">{{ $r['terminal']['units'] }}台</div></div>
+  <div class="card kpi" style="margin:0"><div class="l">継続報酬</div><div class="v">{{ PV::yen($r['continuing']['amount']) }}</div><div class="d">{{ $r['continuing']['rows']->pluck('merchant.id')->unique()->count() }}店・{{ number_format($r['continuing']['count']) }}件</div></div>
+  <div class="card kpi" style="margin:0"><div class="l">月額費用（税抜）</div><div class="v">−{{ PV::yen($r['monthly_fee']) }}</div><div class="d">{{ $r['rank']->code }} {{ $r['rank']->name }}</div></div>
+  <div class="card kpi" style="margin:0"><div class="l">差引（見込）</div><div class="v">{{ $r['net'] < 0 ? '−' : '' }}{{ PV::yen(abs($r['net'])) }}</div><div class="d">報酬合計 {{ PV::yen($r['total']) }}</div></div>
+</div>
+<h2>端末販売報酬</h2>
+<div class="tw"><table><thead><tr><th>出荷日</th><th>出荷先加盟店</th><th>指示番号</th><th class="n">台数</th><th class="n">1台あたり</th><th class="n">報酬</th></tr></thead><tbody>
+  @forelse ($r['terminal']['rows'] as $row)
+    <tr><td>{{ $row['shipment']->shipped_on->format('Y-m-d') }}</td><td>{{ $row['shipment']->merchant->store_name }}</td><td>{{ $row['shipment']->number }}</td>
+      <td class="n">{{ $row['units'] }}</td><td class="n">{{ PV::yen($row['unit']) }}</td><td class="n">{{ PV::yen($row['amount']) }}</td></tr>
+  @empty<tr><td colspan="6" class="hint" style="text-align:center;padding:14px">この月に出荷登録した端末はありません。</td></tr>@endforelse
+</tbody></table></div>
+<h2>継続報酬</h2>
+<div class="tw"><table><thead><tr><th>加盟店</th><th class="n">完了件数</th><th class="n">受取（決済時の円換算）</th><th class="n">料率</th><th class="n">報酬</th></tr></thead><tbody>
+  @forelse ($r['continuing']['rows'] as $row)
+    @php($url = $merchantLink($row['merchant']))
+    <tr><td>@if ($url)<a href="{{ $url }}">{{ $row['merchant']->store_name }}</a>@else{{ $row['merchant']->store_name }}@endif <span class="hint">{{ $row['merchant']->code }}</span></td>
+      <td class="n">{{ number_format($row['count']) }}</td><td class="n">{{ PV::yen($row['yen']) }}</td><td class="n">{{ $pct($row['rate']) }}</td><td class="n">{{ PV::yen($row['amount']) }}</td></tr>
+  @empty<tr><td colspan="5" class="hint" style="text-align:center;padding:14px">この月に完了した紹介加盟店の決済はありません。</td></tr>@endforelse
+</tbody></table></div>
+<h2>紹介報酬・月額費用</h2>
+<div class="tw"><table><tbody>
+  <tr><td>代理店紹介報酬</td><td class="hint">紹介した代理店の加盟金の入金確認後に計上します（代理店の申込・加盟金の機能は準備中）</td><td class="n">{{ PV::yen($r['referral']['amount']) }}</td></tr>
+  <tr><td>月額費用（{{ MonthClose::label($r['period']) }}分・税抜）</td><td class="hint">{{ $r['rank']->code }} {{ $r['rank']->name }}</td><td class="n">−{{ PV::yen($r['monthly_fee']) }}</td></tr>
+</tbody></table></div>
+<p class="hint">金額は見込みです。端末販売報酬は出荷登録した月に、継続報酬は加盟店の決済が完了した月に計上します（返金した決済も対象）。継続報酬の円換算は各決済の決済時レートです。料率は各日に適用されていたランク条件によります。確定・支払いの手続き（支払通知書）は準備中です。</p>
