@@ -23,7 +23,8 @@ class Stats
 
     public function __construct(private RateService $rates) {}
 
-    public function for(?int $merchantId): array
+    /** @param int|list<int>|null $merchantId one merchant, an agent's merchants, or all (null) */
+    public function for(int|array|null $merchantId): array
     {
         $now = now();
         $monthStart = $now->copy()->startOfMonth();
@@ -80,7 +81,7 @@ class Stats
             'daily' => $daily,
             'hours' => $hours,
             'channels' => $month->countBy('channel')->sortDesc()->all(),
-            'detected' => Payment::where('status', 'detected')->when($merchantId, fn ($q) => $q->where('merchant_id', $merchantId))->count(),
+            'detected' => $this->scope(Payment::where('status', 'detected'), $merchantId)->count(),
         ];
     }
 
@@ -95,12 +96,21 @@ class Stats
         return ($pct >= 0 ? '+' : '−').number_format(abs($pct), 1).'%';
     }
 
-    private function query(?int $merchantId)
+    private function query(int|array|null $merchantId)
     {
-        return Payment::whereIn('status', self::COMPLETED)->when($merchantId, fn ($q) => $q->where('merchant_id', $merchantId));
+        return $this->scope(Payment::whereIn('status', self::COMPLETED), $merchantId);
     }
 
-    private function completed(?int $merchantId, Carbon $from): Collection
+    private function scope($query, int|array|null $merchantId)
+    {
+        return match (true) {
+            $merchantId === null => $query,
+            is_array($merchantId) => $query->whereIn('merchant_id', $merchantId ?: [0]),
+            default => $query->where('merchant_id', $merchantId),
+        };
+    }
+
+    private function completed(int|array|null $merchantId, Carbon $from): Collection
     {
         return $this->query($merchantId)->where('confirmed_at', '>=', $from)
             ->get(['id', 'currency', 'received_amount', 'channel', 'confirmed_at']);

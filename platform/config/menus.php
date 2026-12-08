@@ -10,7 +10,7 @@ return [
         ['加盟店', [['審査・変更申請', 'admin.reviews.index', 'check'], ['加盟店管理', 'admin.merchants.index', 'store'], ['加盟店の代理登録', 'admin.merchants.create', 'userplus', ['super', 'admin', 'reviewer']]]],
         ['取引', [['取引管理', 'admin.payments.index', 'list'], ['返金記録', 'admin.refunds.index', 'receipt'], ['承認アラート', 'admin.alerts.index', 'alert']]],
         ['精算', [['収益管理', 'admin.revenue', 'chart'], ['利用料の月次請求', 'admin.fee-invoices.index', 'yen'], ['入金消込', 'admin.bank-imports.index', 'bank'], ['キャッシュバック', 'admin.cashback.index', 'gift']]],
-        ['代理店', [['代理店管理', 'admin.agents.index', 'users'], ['代理店審査', 'admin.agent-reviews.index', 'badge'], ['代理店の代理登録', 'admin.agents.create', 'userplus'], ['代理店精算', 'admin.agent-rewards.index', 'receipt']]],
+        ['代理店', [['代理店管理', 'admin.agents.index', 'users'], ['代理店審査', 'admin.agent-reviews.index', 'badge'], ['代理店の代理登録', 'admin.agents.create', 'userplus', ['super', 'admin']], ['代理店精算', 'admin.agent-rewards.index', 'receipt']]],
         ['端末', [['端末の受注管理', 'admin.terminal-orders.index', 'cart'], ['出荷指示', 'admin.shipping.index', 'truck'], ['端末管理', 'admin.terminals.index', 'device']]],
         ['システム', [['為替レート管理', 'admin.rates.index', 'rate'], ['料率・ランクマスタ', 'admin.masters.index', 'sliders'], ['担当者管理', 'admin.staff.index', 'users', ['super']], ['セキュリティ', 'admin.security', 'shield'], ['システム管理', 'admin.system', 'gear'], ['アップデート', 'admin.updates.index', 'upload']]],
         ['サポート', [['マニュアル', 'admin.manual', 'help'], ['規約の管理', 'admin.terms.index', 'file']]],

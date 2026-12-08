@@ -1,0 +1,192 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Mail\AgentStatusMail;
+use App\Models\AdminUser;
+use App\Models\Agent;
+use App\Models\AgentRank;
+use App\Models\AgentUser;
+use App\Models\AuditLog;
+use App\Models\MerchantApplication;
+use App\Models\Payment;
+use App\Services\Auth\Invitations;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+use Throwable;
+
+/**
+ * 代理店管理 and 代理店の代理登録. Until the agent application flow exists, the operator
+ * registers an agent here after the contract; the owner gets the password-setup e-mail.
+ */
+class AgentController extends Controller
+{
+    private const LABELS = [
+        'agent_rank_id' => 'ランク', 'referrer_code' => '紹介元の代理店コード', 'business_type' => '法人／個人', 'company' => '会社名・屋号',
+        'representative' => '代表者名', 'email' => 'メールアドレス', 'phone' => '電話番号', 'postal_code' => '郵便番号', 'address' => '住所',
+        'consent' => '規約への同意',
+    ];
+
+    public function __construct(private Invitations $invitations) {}
+
+    public function index(Request $request): View
+    {
+        $status = array_key_exists((string) $request->query('status'), Agent::STATUS) ? $request->query('status') : null;
+        $rank = $request->integer('rank') ?: null;
+        $agents = Agent::with('rank')->withCount('merchants')
+            ->when($status, fn ($q) => $q->where('status', $status))->when($rank, fn ($q) => $q->where('agent_rank_id', $rank))
+            ->orderBy('code')->simplePaginate(50)->withQueryString();
+
+        return view('admin.agents.index', [
+            'agents' => $agents, 'status' => $status, 'rank' => $rank, 'ranks' => AgentRank::orderBy('sort')->get(),
+            'counts' => Agent::toBase()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status'),
+            'canEdit' => $request->user('admin')->hasRole('super', 'admin'),
+        ]);
+    }
+
+    public function create(): View
+    {
+        return view('admin.agents.form', ['a' => new Agent(['agent_rank_id' => AgentRank::orderBy('sort')->value('id')]), 'ranks' => AgentRank::orderBy('sort')->get()]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $this->normalize($request);
+        $data = $request->validate($this->rules(true), [], self::LABELS);
+        $admin = $request->user('admin');
+        [$agent, $owner] = DB::transaction(function () use ($data, $admin) {
+            $agent = Agent::create($this->attributes($data) + ['code' => Agent::nextCode()]);
+            $owner = AgentUser::create(['agent_id' => $agent->id, 'name' => $data['representative'], 'email' => $agent->email,
+                'password' => Invitations::randomPassword(), 'role' => 'owner']);
+            AuditLog::record('agent.created', $admin, $agent, null, ['code' => $agent->code, 'rank' => $agent->rank->code, 'owner_email' => $owner->email, 'terms_consent' => 'proxy']);
+
+            return [$agent, $owner];
+        });
+        try {
+            $this->invitations->send($owner);
+            $msg = "{$agent->code} {$agent->company} を登録し、{$owner->email} にパスワード設定の案内メールを送りました。";
+        } catch (Throwable $e) {
+            report($e);
+            $msg = "{$agent->code} {$agent->company} を登録しましたが、案内メールを送れませんでした。詳細画面から再送してください。";
+        }
+
+        return redirect()->route('admin.agents.show', $agent)->with('status', $msg);
+    }
+
+    public function show(Request $request, Agent $agent): View
+    {
+        $merchants = $agent->merchants()->orderBy('code')->get();
+        $month = Payment::whereIn('merchant_id', $merchants->pluck('id')->all() ?: [0])->whereIn('status', ['confirmed', 'overpaid'])
+            ->where('confirmed_at', '>=', now()->startOfMonth())->toBase()
+            ->selectRaw('merchant_id, count(*) as n, sum(total_jpy) as yen')->groupBy('merchant_id')->get()->keyBy('merchant_id');
+
+        return view('admin.agents.show', [
+            'a' => $agent->load('rank', 'referrer'), 'term' => $agent->rank->termsOn(), 'merchants' => $merchants, 'month' => $month,
+            'applications' => MerchantApplication::where('agent_id', $agent->id)->whereIn('status', MerchantApplication::OPEN)->orderByDesc('id')->get(),
+            'referred' => Agent::where('referrer_agent_id', $agent->id)->orderBy('code')->get(),
+            'users' => $agent->users()->orderBy('id')->get(),
+            'logs' => AuditLog::where('subject_type', 'Agent')->where('subject_id', $agent->id)->latest('id')->limit(30)->get(),
+            'admins' => AdminUser::pluck('name', 'id'),
+            'canEdit' => $request->user('admin')->hasRole('super', 'admin'),
+        ]);
+    }
+
+    public function edit(Agent $agent): View
+    {
+        return view('admin.agents.form', ['a' => $agent, 'ranks' => AgentRank::orderBy('sort')->get()]);
+    }
+
+    public function update(Request $request, Agent $agent): RedirectResponse
+    {
+        $this->normalize($request);
+        $data = $request->validate($this->rules(false, $agent), [], self::LABELS);
+        $new = $this->attributes($data);
+        $before = $agent->only(array_keys($new));
+        $agent->update($new);
+        $after = $agent->fresh()->only(array_keys($new));
+        $changed = array_keys(array_filter($after, fn ($v, $k) => $v != $before[$k], ARRAY_FILTER_USE_BOTH));
+        if ($changed) {
+            AuditLog::record('agent.updated', $request->user('admin'), $agent, array_intersect_key($before, array_flip($changed)), array_intersect_key($after, array_flip($changed)));
+        }
+
+        return redirect()->route('admin.agents.show', $agent)->with('status', $changed ? '代理店情報を更新しました。' : '変更はありませんでした。');
+    }
+
+    public function suspend(Request $request, Agent $agent): RedirectResponse
+    {
+        return $this->setStatus($request, $agent, 'suspended');
+    }
+
+    public function resume(Request $request, Agent $agent): RedirectResponse
+    {
+        return $this->setStatus($request, $agent, 'active');
+    }
+
+    public function resendInvitation(Request $request, Agent $agent, AgentUser $user): RedirectResponse
+    {
+        abort_unless((int) $user->agent_id === (int) $agent->id, 404);
+        $this->invitations->send($user);
+        AuditLog::record('agent.invitation_resent', $request->user('admin'), $agent, null, ['email' => $user->email]);
+
+        return back()->with('status', $user->email.' にパスワード設定の案内メールを再送しました。');
+    }
+
+    private function setStatus(Request $request, Agent $agent, string $status): RedirectResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'max:255']], [], ['reason' => '理由']);
+        if ($agent->status === $status) {
+            return back();
+        }
+        $agent->update(['status' => $status, 'suspend_reason' => $status === 'suspended' ? $data['reason'] : null]);
+        AuditLog::record($status === 'suspended' ? 'agent.suspended' : 'agent.resumed', $request->user('admin'), $agent,
+            ['status' => $status === 'suspended' ? 'active' : 'suspended'], ['status' => $status], $data['reason']);
+        try {
+            Mail::to($agent->email)->send(new AgentStatusMail($agent, $status === 'suspended', $data['reason']));
+        } catch (Throwable $e) {
+            report($e);
+        }
+
+        return back()->with('status', $status === 'suspended' ? '利用を停止しました。代理店管理画面にはログインできなくなります（紹介済みの加盟店の決済は止まりません）。' : '利用を再開しました。');
+    }
+
+    private function normalize(Request $request): void
+    {
+        $request->merge(['referrer_code' => $request->filled('referrer_code') ? strtoupper(trim((string) $request->input('referrer_code'))) : null]);
+    }
+
+    private function rules(bool $creating, ?Agent $agent = null): array
+    {
+        return [
+            'agent_rank_id' => ['required', Rule::exists('agent_ranks', 'id')],
+            'referrer_code' => ['nullable', 'string', Rule::exists('agents', 'code'), Rule::notIn([$agent?->code])],
+            'business_type' => ['required', Rule::in(array_keys(Agent::BUSINESS_TYPES))],
+            'company' => ['required', 'string', 'max:255'],
+            'representative' => ['required', 'string', 'max:100'],
+            'email' => $creating
+                ? ['required', 'email', 'max:255', function ($a, $v, $fail) {
+                    if (AgentUser::where('email', mb_strtolower(trim($v)))->exists()) {
+                        $fail('このメールアドレスは、すでに代理店のログインに使われています。');
+                    }
+                }]
+                : ['required', 'email', 'max:255'],
+            'phone' => ['required', 'string', 'max:32', 'regex:/^[0-9+\-() ]{8,}$/'],
+            'postal_code' => ['nullable', 'string', 'regex:/^\d{3}-?\d{4}$/'],
+            'address' => ['required', 'string', 'max:255'],
+        ] + ($creating ? ['consent' => ['accepted']] : []);
+    }
+
+    private function attributes(array $data): array
+    {
+        $out = collect($data)->only(['agent_rank_id', 'business_type', 'company', 'representative', 'phone', 'address'])->all();
+        $out['email'] = mb_strtolower(trim($data['email']));
+        $out['postal_code'] = isset($data['postal_code']) ? preg_replace('/^(\d{3})-?(\d{4})$/', '$1-$2', $data['postal_code']) : null;
+        $out['referrer_agent_id'] = ! empty($data['referrer_code']) ? Agent::where('code', strtoupper($data['referrer_code']))->value('id') : null;
+
+        return $out;
+    }
+}

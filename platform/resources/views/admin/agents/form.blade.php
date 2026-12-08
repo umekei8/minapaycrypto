@@ -1,0 +1,33 @@
+@php
+    use App\Models\Agent as A;
+    $portal = \App\Support\Portal::Admin;
+    $new = ! $a->exists;
+@endphp
+<x-app :portal="$portal" :title="$new ? '代理店の代理登録' : '代理店情報の編集：'.$a->code" :crumbs="$new ? [['代理店管理', route('admin.agents.index')]] : [['代理店管理', route('admin.agents.index')], [$a->code, route('admin.agents.show', $a)]]">
+  @if ($new)<div class="alert i">契約済みの代理店を、運営が代わりに登録します。登録するとすぐに利用できる状態になり、入力したメールアドレスにパスワード設定の案内メールが届きます。</div>@endif
+  <form method="post" action="{{ $new ? route('admin.agents.store') : route('admin.agents.update', $a) }}">@csrf @unless ($new) @method('PUT') @endunless
+    <div class="sec">
+      <div class="card form"><h3>事業者</h3>
+        <x-select name="business_type" label="法人／個人" :options="A::BUSINESS_TYPES" :value="$a->business_type" :required="true" />
+        <x-field name="company" label="会社名・屋号" :value="$a->company" :required="true" maxlength="255" />
+        <x-field name="representative" label="代表者名" :value="$a->representative" :required="true" maxlength="100" :hint="$new ? '最初のログインユーザー（オーナー）の名前になります。' : null" />
+        <x-field name="email" label="メールアドレス" type="email" :value="$a->email" :required="true" maxlength="255" :hint="$new ? 'オーナーのログインIDになり、パスワード設定の案内を送ります。' : '代理店への連絡先です（ログインIDは変わりません）。'" />
+        <x-field name="phone" label="電話番号" type="tel" :value="$a->phone" :required="true" maxlength="32" />
+        <x-field name="postal_code" label="郵便番号" :value="$a->postal_code" placeholder="例：100-0001" maxlength="8" />
+        <x-field name="address" label="住所" :value="$a->address" :required="true" maxlength="255" />
+      </div>
+      <div class="card form"><h3>契約</h3>
+        <x-select name="agent_rank_id" label="ランク" :options="$ranks->mapWithKeys(fn ($r) => [$r->id => $r->code.' '.$r->name])->all()" :value="$a->agent_rank_id" :required="true" hint="報酬の料率・月額費用は「料率・ランクマスタ」のランクの値を使います。" />
+        <x-field name="referrer_code" label="紹介元の代理店コード" :value="old('referrer_code', $a->referrer?->code)" placeholder="例：A-001" hint="この代理店を紹介した代理店がいれば入力します（紹介報酬の対象）。" />
+      </div>
+    </div>
+    <div class="card form" style="margin-top:16px">
+      @if ($new)
+        <label class="chk"><input type="checkbox" name="consent" value="1" @checked(old('consent'))> 代理店から代理店規約・契約への同意を取得済みです（契約書等の記録を保管してください） <span class="req">*</span></label>
+        @error('consent')<div class="err">{{ $message }}</div>@enderror
+      @endif
+      <div class="row"><button class="btn p" type="submit">{{ $new ? '代理登録する' : '保存する' }}</button>
+        <a class="btn" href="{{ $new ? route('admin.agents.index') : route('admin.agents.show', $a) }}">キャンセル</a></div>
+    </div>
+  </form>
+</x-app>

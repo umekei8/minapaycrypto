@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AgentController;
 use App\Http\Controllers\Admin\AlertController;
 use App\Http\Controllers\Admin\ChangeRequestController;
 use App\Http\Controllers\Admin\FeeInvoiceController as AdminFeeInvoices;
@@ -12,6 +13,7 @@ use App\Http\Controllers\Admin\ReviewController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Admin\TerminalController as AdminTerminals;
 use App\Http\Controllers\Admin\TermsController;
+use App\Http\Controllers\Agent\AgentPagesController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\TwoFactorController;
@@ -117,6 +119,19 @@ foreach (Portal::cases() as $portal) {
                     });
                     Route::get('{terms}', 'show')->whereNumber('terms')->name('show');
                 });
+                Route::prefix('agents')->name('agents.')->controller(AgentController::class)->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::middleware('admin.role:super,admin')->group(function () {
+                        Route::get('create', 'create')->name('create');
+                        Route::post('/', 'store')->name('store');
+                        Route::get('{agent}/edit', 'edit')->name('edit');
+                        Route::put('{agent}', 'update')->name('update');
+                        Route::post('{agent}/suspend', 'suspend')->name('suspend');
+                        Route::post('{agent}/resume', 'resume')->name('resume');
+                        Route::post('{agent}/users/{user}/invitation', 'resendInvitation')->name('invitation');
+                    });
+                    Route::get('{agent}', 'show')->name('show');
+                });
                 Route::get('payments', [AdminPayments::class, 'index'])->name('payments.index');
                 Route::get('payments/{payment}', [AdminPayments::class, 'show'])->name('payments.show');
                 Route::get('refunds', [AdminRefunds::class, 'index'])->name('refunds.index');
@@ -194,6 +209,12 @@ foreach (Portal::cases() as $portal) {
                     Route::get('{currency}/confirm', 'confirm')->name('confirm');
                     Route::post('{currency}', 'store')->middleware('throttle:10,1')->name('store');
                 });
+            }
+
+            if ($portal === Portal::Agent) {
+                Route::get('urls', [AgentPagesController::class, 'urls'])->name('urls');
+                Route::get('merchants', [AgentPagesController::class, 'merchants'])->name('merchants.index');
+                Route::get('profile', [AgentPagesController::class, 'profile'])->name('profile');
             }
         });
     });
