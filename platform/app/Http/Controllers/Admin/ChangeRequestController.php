@@ -57,10 +57,17 @@ class ChangeRequestController extends Controller
             $change = Change::lockForUpdate()->findOrFail($change->id);
             abort_unless($change->status === 'pending', 409);
             $merchant = $change->merchant;
-            $before = $merchant->only(array_keys($change->fields));
-            $merchant->update(array_map(fn ($pair) => $pair[1], $change->fields));
+            $plain = array_diff_key($change->fields, ['bank_account' => 1]);
+            $before = $merchant->only(array_keys($plain));
+            $values = array_map(fn ($pair) => $pair[1], $plain);
+            if (isset($change->fields['bank_account'])) {
+                $values['bank_account'] = $change->bank_account;
+            }
+            $merchant->update($values);
             $change->update(['status' => 'approved', 'comment' => $data['comment'] ?? null, 'decided_by' => $request->user('admin')->id, 'decided_at' => now()]);
-            AuditLog::record('merchant.change_approved', $request->user('admin'), $merchant, $before, $merchant->only(array_keys($change->fields)));
+            // The payout account is logged by name only, never its details.
+            $mark = isset($change->fields['bank_account']) ? ['bank_account' => '（変更あり）'] : [];
+            AuditLog::record('merchant.change_approved', $request->user('admin'), $merchant, $before + $mark, $merchant->only(array_keys($plain)) + $mark);
         });
         $this->mail($change->fresh());
 

@@ -52,7 +52,7 @@
 })();
 
 /*
- * Show a block only for some values of a select:
+ * Show a block only for some values of a select (or a checked checkbox, value "1"):
  *   <div data-show-when="method:crypto_same,crypto_other"> … </div>
  * Hidden blocks keep their inputs (the server ignores them for other values).
  */
@@ -60,10 +60,11 @@
   const sync = () => document.querySelectorAll('[data-show-when]').forEach(el => {
     const [name, values] = el.dataset.showWhen.split(':');
     const field = document.querySelector(`[name="${name}"]`);
-    if (field) el.hidden = !values.split(',').includes(field.value);
+    const value = field && field.type === 'checkbox' ? (field.checked ? field.value : '') : field?.value;
+    if (field) el.hidden = !values.split(',').includes(value);
   });
   document.addEventListener('DOMContentLoaded', sync);
-  document.addEventListener('change', e => { if (e.target.matches('select')) sync(); });
+  document.addEventListener('change', e => { if (e.target.matches('select, input[type=checkbox]')) sync(); });
 })();
 
 /*

@@ -13,8 +13,12 @@
     <x-field name="company" label="会社名・屋号" :value="$m->company" :required="true" maxlength="255" />
     <x-field name="representative" label="代表者" :value="$m->representative" :required="true" maxlength="100" />
     <x-field name="email" label="連絡先メール" type="email" :value="$m->email" :required="true" maxlength="255" hint="請求書・お知らせの送信先です。ログインに使うメールアドレスは変わりません。" />
+    <h3 style="margin:8px 0 0">キャッシュバックの振込先口座</h3>
+    <p class="hint" style="margin:0">現在：{{ \App\Support\BankAccount::masked($m->bank_account) ?? '未登録' }}</p>
+    <label class="chk"><input type="checkbox" name="change_bank" value="1" @checked(old('change_bank'))> 振込先口座を登録・変更する</label>
+    <div data-show-when="change_bank:1">@include('partials.bank-fields', ['bank' => []])</div>
     <div class="f"><label for="f-reason">変更の理由</label><textarea id="f-reason" name="reason" rows="3" maxlength="500" style="height:auto;padding:12px 16px">{{ old('reason') }}</textarea></div>
-    <x-field name="document" label="確認書類" type="file" accept=".pdf,.jpg,.jpeg,.png" hint="会社名・屋号または代表者を変更するときは必須です（登記事項証明書・本人確認書類など）。PDF・JPG・PNG、10MBまで。" />
+    <x-field name="document" label="確認書類" type="file" accept=".pdf,.jpg,.jpeg,.png" hint="会社名・屋号・代表者・振込先口座を変更するときは必須です（登記事項証明書・本人確認書類、口座は通帳またはキャッシュカードの写しなど）。PDF・JPG・PNG、10MBまで。" />
     <div class="row"><button class="btn p" type="submit">申請する</button><a class="btn" href="{{ route('merchant.profile') }}">キャンセル</a></div>
   </form>
 </x-app>

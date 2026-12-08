@@ -22,6 +22,7 @@
       <dt>連絡先メール</dt><dd>{{ $m->email }}{!! $tag('email') !!}<br><span class="hint">請求書・お知らせの送信先です（ログインIDとは別です）。</span></dd>
       <dt>契約開始日</dt><dd>{{ $m->created_at->format('Y-m-d') }}</dd>
       <dt>紹介代理店</dt><dd>{{ $m->agent?->code ?? 'なし' }}</dd>
+      <dt>振込先口座</dt><dd>{{ \App\Support\BankAccount::masked($m->bank_account) ?? '未登録' }}{!! $tag('bank_account') !!}<br><span class="hint">キャッシュバックの振込先です。</span></dd>
     </dl></div>
     <div class="card"><h3>店舗情報</h3><dl class="kv">
       <dt>店舗名</dt><dd>{{ $m->store_name }}{!! $tag('store_name') !!}</dd>

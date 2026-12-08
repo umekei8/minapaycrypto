@@ -107,4 +107,26 @@ class MerchantProfileTest extends TestCase
         $this->assertSame(['security', 'customer', ['BTC', 'XRP']], [$m->payment_mode, $m->fee_payer, $m->enabled_currencies]);
         $this->assertSame(['payment_mode', 'fee_payer', 'enabled_currencies'], array_keys(AuditLog::where('action', 'merchant.settings_updated')->first()->after));
     }
+
+    public function test_payout_account_change_is_stored_encrypted_and_applied_on_approval(): void
+    {
+        $bank = ['change_bank' => '1', 'bank_name' => 'みなと銀行', 'bank_code' => '0001', 'bank_branch' => '本店', 'branch_code' => '001',
+            'bank_type' => 'ordinary', 'bank_number' => '7654321', 'bank_holder' => 'カ）テスト'];
+        $this->actingAs($this->owner, 'merchant')->post('/merchant/profile/change', $this->form($bank))->assertSessionHasErrors('document');
+        $this->actingAs($this->owner, 'merchant')->post('/merchant/profile/change', $this->form(['bank_number' => '12'] + $bank))->assertSessionHasErrors('bank_number');
+        $doc = UploadedFile::fake()->create('tsucho.pdf', 100, 'application/pdf');
+        $this->actingAs($this->owner, 'merchant')->post('/merchant/profile/change', $this->form($bank + ['document' => $doc]))->assertSessionHasNoErrors();
+        $c = MerchantChangeRequest::firstOrFail();
+        $this->assertSame(['bank_account' => [null, 'みなと銀行 本店 普通 ****321']], $c->fields);
+        $this->assertStringNotContainsString('7654321', (string) \DB::table('merchant_change_requests')->value('bank_account'));
+        $this->actingAs($this->owner, 'merchant')->get('/merchant/profile')->assertSee('申請中')->assertDontSee('7654321');
+
+        $admin = AdminUser::create(['name' => '佐藤', 'email' => 'a@example.com', 'password' => 'correct-horse-42', 'role' => 'reviewer']);
+        $this->actingAs($admin, 'admin')->get("/admin/reviews/changes/{$c->id}")->assertOk()->assertSee('7654321');
+        $this->actingAs($admin, 'admin')->post("/admin/reviews/changes/{$c->id}/approve")->assertRedirect();
+        $this->assertSame('7654321', $this->merchant->fresh()->bank_account['number']);
+        $log = AuditLog::where('action', 'merchant.change_approved')->firstOrFail();
+        $this->assertStringNotContainsString('7654321', json_encode([$log->before, $log->after]));
+        Mail::assertSent(ChangeRequestMail::class, fn ($mail) => ! str_contains($mail->render(), '7654321'));
+    }
 }

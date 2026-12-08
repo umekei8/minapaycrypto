@@ -32,16 +32,8 @@
       </div>
     </div>
     <div class="card form" style="margin-top:16px"><h3>キャッシュバックの振込先口座</h3>
-      @php($bank = $m->bank_account ?? [])
-      <div class="sec">
-        <x-field name="bank_name" label="金融機関名" :value="$bank['bank'] ?? null" maxlength="50" placeholder="例：みなと銀行" hint="キャッシュバックの振込に使います。未登録の加盟店には振り込めません（繰り越しのまま）。" />
-        <x-field name="bank_code" label="金融機関コード（4桁）" :value="$bank['bank_code'] ?? null" inputmode="numeric" maxlength="4" />
-        <x-field name="bank_branch" label="支店名" :value="$bank['branch'] ?? null" maxlength="50" />
-        <x-field name="branch_code" label="支店コード（3桁）" :value="$bank['branch_code'] ?? null" inputmode="numeric" maxlength="3" />
-        <x-select name="bank_type" label="口座種別" :options="\App\Models\Agent::BANK_TYPES" :value="$bank['type'] ?? null" />
-        <x-field name="bank_number" label="口座番号（7桁）" :value="$bank['number'] ?? null" inputmode="numeric" maxlength="7" />
-        <x-field name="bank_holder" label="口座名義（カナ）" :value="$bank['holder'] ?? null" maxlength="60" placeholder="例：カ）ミナトコーヒー" />
-      </div>
+      <p class="hint" style="margin-top:0">キャッシュバックの振込に使います。未登録の加盟店には振り込めません（振込データに入りません）。</p>
+      @include('partials.bank-fields', ['bank' => $m->bank_account])
     </div>
     <div class="card form" style="margin-top:16px">
       @if ($new)

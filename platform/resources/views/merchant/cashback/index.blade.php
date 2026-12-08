@@ -22,7 +22,7 @@
   @endif
   <div class="card" style="margin-top:16px"><h3>振込先口座</h3>
     <p style="margin:0">{{ \App\Support\BankAccount::masked($merchant->bank_account) ?? '未登録です。' }}</p>
-    <p class="hint" style="margin:6px 0 0">振込先の登録・変更は運営事務局にご連絡ください（本人確認のうえ変更します）。</p>
+    <p class="hint" style="margin:6px 0 0">振込先の登録・変更は、加盟店情報の「変更を申請」から行えます（通帳の写しなどを添付・運営の確認後に反映）。</p>
   </div>
   <h2>月ごとの明細</h2>
   <div class="tw"><table>

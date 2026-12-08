@@ -9,9 +9,14 @@
   <div class="card"><h3>申請内容 {!! $c->badge() !!}</h3>
     <div class="tw"><table><thead><tr><th>項目</th><th>申請時の値</th><th>申請された値</th></tr></thead><tbody>
       @foreach ($c->fields as $f => [$old, $new])
+        @if ($f === 'bank_account')
+          <tr><td>{{ C::FIELDS[$f] }}</td><td>{{ $old ?? '（なし）' }}</td>
+            <td><b>{{ $c->status === 'pending' ? \App\Support\BankAccount::text($c->bank_account) : $new }}</b>@if ($c->status === 'pending')<br><span class="hint">確認書類（通帳の写しなど）と名義・番号が一致するか確かめてください。</span>@endif</td></tr>
+        @else
         <tr><td>{{ C::FIELDS[$f] ?? $f }}</td><td>{{ $old ?? '（なし）' }}
           @if ($c->status === 'pending' && $m->{$f} !== $old)<br><span class="b w">現在の値：{{ $m->{$f} ?? '（なし）' }}</span>@endif</td>
           <td><b>{{ $new ?? '（削除）' }}</b></td></tr>
+        @endif
       @endforeach
     </tbody></table></div>
     @if ($c->reason)<p><span class="hint">変更の理由：</span>{{ $c->reason }}</p>@endif

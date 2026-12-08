@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Public\MerchantApplicationController;
 use App\Models\AuditLog;
 use App\Models\MerchantChangeRequest as Change;
+use App\Support\BankAccount;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -57,27 +58,34 @@ class ProfileController extends Controller
             'representative' => ['required', 'string', 'max:100'],
             'reason' => ['nullable', 'string', 'max:500'],
             'document' => ['nullable', ...MerchantApplicationController::FILE_RULE],
+            'change_bank' => ['nullable', 'boolean'],
+            ...($request->boolean('change_bank') ? ['bank_name' => ['required', 'string', 'max:50']] + BankAccount::rules() : []),
         ], ['phone.regex' => '電話番号は数字とハイフンで入力してください。', 'postal_code.regex' => '郵便番号は 123-4567 の形式で入力してください。'],
-            Change::FIELDS + ['reason' => '変更の理由', 'document' => '確認書類']);
+            Change::FIELDS + BankAccount::LABELS + ['reason' => '変更の理由', 'document' => '確認書類']);
         $data['email'] = mb_strtolower(trim($data['email']));
         $data['postal_code'] = isset($data['postal_code']) ? preg_replace('/^(\d{3})-?(\d{4})$/', '$1-$2', $data['postal_code']) : null;
 
         $changes = [];
-        foreach (array_keys(Change::FIELDS) as $f) {
+        foreach (array_diff(array_keys(Change::FIELDS), ['bank_account']) as $f) {
             $new = blank($data[$f] ?? null) ? null : trim((string) $data[$f]);
             if ($new !== $merchant->{$f}) {
                 $changes[$f] = [$merchant->{$f}, $new];
             }
         }
+        // The account itself is stored encrypted; the request's fields keep masked values for display and mails.
+        $bank = $request->boolean('change_bank') ? BankAccount::fromInput($data) : null;
+        if ($bank && $bank != $merchant->bank_account) {
+            $changes['bank_account'] = [BankAccount::masked($merchant->bank_account), BankAccount::masked($bank)];
+        }
         if (! $changes) {
             return back()->withInput()->withErrors(['change' => '変更された項目がありません。']);
         }
         if (array_intersect(array_keys($changes), Change::NEEDS_DOCUMENT) && ! $request->hasFile('document')) {
-            return back()->withInput()->withErrors(['document' => '会社名・屋号または代表者を変更するときは、確認書類（登記事項証明書・本人確認書類など）を添付してください。']);
+            return back()->withInput()->withErrors(['document' => '会社名・屋号・代表者・振込先口座を変更するときは、確認書類（登記事項証明書・本人確認書類・通帳の写しなど）を添付してください。']);
         }
         $file = $request->file('document');
         $change = Change::create([
-            'merchant_id' => $merchant->id, 'requested_by' => $user->id, 'fields' => $changes, 'reason' => $data['reason'] ?? null,
+            'merchant_id' => $merchant->id, 'requested_by' => $user->id, 'fields' => $changes, 'bank_account' => isset($changes['bank_account']) ? $bank : null, 'reason' => $data['reason'] ?? null,
             'document_path' => $file?->store("change-requests/{$merchant->code}", 'local'),
             'document_name' => $file ? mb_substr($file->getClientOriginalName(), 0, 200) : null,
             'document_mime' => $file ? ($file->getMimeType() ?? 'application/octet-stream') : null,
