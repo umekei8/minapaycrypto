@@ -178,6 +178,9 @@ class AgentSettlementTest extends TestCase
         $this->assertSame('カ)リンク', $this->idle->fresh()->bank_account['holder']);
         $this->assertStringNotContainsString('7654321', (string) \DB::table('agents')->where('id', $this->idle->id)->value('bank_account'));
         $this->actingAs($admin, 'admin')->get("/admin/agents/{$this->idle->id}")->assertSee('みなと銀行 本店 普通 7654321');
+        $log = \App\Models\AuditLog::where('action', 'agent.updated')->latest('id')->firstOrFail();
+        $this->assertSame('（変更あり）', $log->after['bank_account']);
+        $this->assertStringNotContainsString('7654321', json_encode([$log->before, $log->after]));
     }
 
     public function test_agent_sees_referred_payments_and_continuing_reward(): void

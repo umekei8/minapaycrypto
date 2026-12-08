@@ -114,7 +114,10 @@ class AgentController extends Controller
         $after = $agent->fresh()->only(array_keys($new));
         $changed = array_keys(array_filter($after, fn ($v, $k) => $v != $before[$k], ARRAY_FILTER_USE_BOTH));
         if ($changed) {
-            AuditLog::record('agent.updated', $request->user('admin'), $agent, array_intersect_key($before, array_flip($changed)), array_intersect_key($after, array_flip($changed)));
+            // The payout account is logged by name only, never its details.
+            $values = fn (array $a) => array_intersect_key(array_diff_key($a, ['bank_account' => 1]), array_flip($changed))
+                + (in_array('bank_account', $changed, true) ? ['bank_account' => '（変更あり）'] : []);
+            AuditLog::record('agent.updated', $request->user('admin'), $agent, $values($before), $values($after));
         }
 
         return redirect()->route('admin.agents.show', $agent)->with('status', $changed ? '代理店情報を更新しました。' : '変更はありませんでした。');
