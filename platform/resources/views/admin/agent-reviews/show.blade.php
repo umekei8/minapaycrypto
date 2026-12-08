@@ -32,7 +32,7 @@
         <x-select name="agent_rank_id" label="ランク" :options="$ranks->mapWithKeys(fn ($r) => [$r->id => $r->code.' '.$r->name])->all()" :value="$a->agent_rank_id" :required="true" />
         <div class="f"><label for="f-memo">審査メモ（社内用）</label><textarea id="f-memo" name="review_memo" maxlength="2000" rows="3" style="height:auto">{{ old('review_memo', $a->review_memo) }}</textarea></div>
         <button class="btn p" type="submit">承認して発行</button>
-        <p class="hint" style="margin:0">承認すると代理店は稼働中になります。加盟金の請求は、現時点ではシステム外で行ってください。</p>
+        <p class="hint" style="margin:0">承認すると代理店は稼働中になります。加盟金のあるランクは請求書を発行してメールします（紹介元への紹介報酬は入金確認後に計上）。</p>
       </form>
       <form class="card form" method="post" action="{{ route('admin.agent-reviews.reject', $a) }}" data-confirm="却下して申込者にお知らせのメールを送りますか？">@csrf
         <h3 style="margin:0">却下</h3>

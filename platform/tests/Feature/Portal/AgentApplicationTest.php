@@ -3,13 +3,17 @@
 namespace Tests\Feature\Portal;
 
 use App\Mail\AgentApplicationMail;
+use App\Mail\AgentJoinFeeMail;
 use App\Models\AdminUser;
 use App\Models\Agent;
 use App\Models\AgentApplication;
+use App\Models\AgentJoinFee;
 use App\Models\AgentRank;
+use App\Models\AgentUser;
 use App\Models\AuditLog;
 use App\Models\TermsVersion;
 use App\Notifications\InvitationNotification;
+use App\Services\Agents\Rewards;
 use Database\Seeders\MasterSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -79,5 +83,45 @@ class AgentApplicationTest extends TestCase
         $this->actingAs($admin, 'admin')->post('/admin/agent-reviews/AR-1001/reject', ['reason' => '反社チェック'])->assertSessionHas('status');
         $this->assertSame('rejected', AgentApplication::firstOrFail()->status);
         Mail::assertSent(AgentApplicationMail::class, fn ($m) => $m->kind === 'rejected' && ! str_contains($m->render(), '反社チェック'));
+    }
+
+    public function test_join_fee_invoice_and_referral_reward(): void
+    {
+        $this->seed(MasterSeeder::class);
+        Storage::fake('local');
+        Mail::fake();
+        Notification::fake();
+        \App\Models\Setting::updateOrCreate(['key' => 'invoice_issuer'], ['value' => ['company' => '株式会社ガネッチ', 'postal' => '100-0001', 'address' => '東京都千代田区1-1',
+            'registration_number' => 'T1234567890123', 'bank' => 'みなと銀行 本店 普通 7654321']]);
+        $terms = TermsVersion::create(['kind' => 'agent', 'version' => '第1.0版', 'body' => '本文', 'effective_at' => now()->subDay()]);
+        $ref = Agent::create(['code' => 'A-001', 'agent_rank_id' => AgentRank::where('code', 'L1')->value('id'), 'business_type' => 'corp', 'company' => '紹介元',
+            'representative' => 'x', 'email' => 'ref@example.com', 'phone' => '03-0000-0000']);
+        $this->post('/agent/apply', $this->form(['terms_version' => $terms->id, 'referrer_code' => 'A-001']))->assertRedirect('/agent/apply/done');
+        $admin = AdminUser::create(['name' => 'a', 'email' => 'a@example.com', 'password' => 'correct-horse-42', 'role' => 'admin']);
+        $this->actingAs($admin, 'admin')->post('/admin/agent-reviews/AR-1001/approve', ['agent_rank_id' => AgentRank::where('code', 'L2')->value('id')])->assertRedirect();
+
+        // L2: ¥398,000 (tax-inclusive), invoiced on approval
+        $fee = AgentJoinFee::firstOrFail();
+        $this->assertSame(['JF-0001', 398000, 36181, 'unpaid', $ref->id], [$fee->number, $fee->amount_jpy, $fee->tax_jpy, $fee->status, $fee->referrer_agent_id]);
+        Mail::assertSent(AgentJoinFeeMail::class, fn ($m) => $m->hasTo('agent@example.com'));
+        $this->actingAs($admin, 'admin')->get('/admin/join-fees/JF-0001')->assertOk()->assertSee('¥398,000')->assertSee('入金確認後に紹介報酬を計上');
+        $this->actingAs($admin, 'admin')->post('/admin/join-fees/issue/'.$fee->agent_id)->assertSessionHas('error');   // already issued
+
+        // the new agent sees its invoice; another agent cannot
+        $newUser = AgentUser::where('agent_id', $fee->agent_id)->firstOrFail();
+        $this->actingAs($newUser, 'agent')->get('/agent/join-fees/JF-0001')->assertOk()->assertSee('JF0001');
+        $refUser = AgentUser::create(['agent_id' => $ref->id, 'name' => 'r', 'email' => 'ref@example.com', 'password' => 'correct-horse-42']);
+        $this->actingAs($refUser, 'agent')->get('/agent/join-fees/JF-0001')->assertNotFound();
+        $this->actingAs($refUser, 'agent')->get('/agent/referrals')->assertOk()->assertSee('株式会社モック販売')->assertSee('加盟金入金待ち');
+
+        // paid: L1 refers at 5% → ¥19,900 in that month's rewards
+        $this->actingAs($admin, 'admin')->post('/admin/join-fees/JF-0001/paid', ['paid_on' => today()->toDateString()])->assertSessionHas('status');
+        $this->assertSame([19900, '0.050000'], [$fee->fresh()->referral_amount, (string) $fee->fresh()->referral_rate]);
+        $r = app(Rewards::class)->forMonth($ref->fresh(), now()->format('Y-m'));
+        $this->assertSame(19900, $r['referral']['amount']);
+        $this->assertSame(19900 - $r['monthly_fee'] + $r['terminal']['amount'] + $r['continuing']['amount'], $r['net']);
+        $this->actingAs($refUser, 'agent')->get('/agent/referrals')->assertSee('¥19,900')->assertSee('加盟金入金済');
+        $this->actingAs($refUser, 'agent')->get('/agent/rewards')->assertSee('株式会社モック販売');
+        $this->actingAs($admin, 'admin')->post('/admin/join-fees/JF-0001/paid', ['paid_on' => today()->toDateString()])->assertStatus(409);
     }
 }

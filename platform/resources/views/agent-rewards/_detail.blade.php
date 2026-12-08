@@ -27,7 +27,11 @@
 </tbody></table></div>
 <h2>紹介報酬・月額費用</h2>
 <div class="tw"><table><tbody>
-  <tr><td>代理店紹介報酬</td><td class="hint">紹介した代理店の加盟金の入金確認後に計上します（代理店の申込・加盟金の機能は準備中）</td><td class="n">{{ PV::yen($r['referral']['amount']) }}</td></tr>
+  @forelse ($r['referral']['rows'] as $f)
+    <tr><td>代理店紹介報酬</td><td>{{ $f['fee']->agent->company }} <span class="hint">{{ $f['fee']->agent->code }}・加盟金 {{ PV::yen($f['fee']->amount_jpy) }} × {{ $pct($f['fee']->referral_rate) }}（{{ $f['fee']->paid_on->format('m/d') }} 入金）</span></td><td class="n">{{ PV::yen($f['amount']) }}</td></tr>
+  @empty
+    <tr><td>代理店紹介報酬</td><td class="hint">紹介した代理店の加盟金の入金確認後、その月に計上します。</td><td class="n">{{ PV::yen(0) }}</td></tr>
+  @endforelse
   <tr><td>月額費用（{{ MonthClose::label($r['period']) }}分・税込）</td><td class="hint">{{ $r['rank']->code }} {{ $r['rank']->name }}</td><td class="n">−{{ PV::yen($r['monthly_fee']) }}</td></tr>
 </tbody></table></div>
 <p class="hint">金額はすべて税込です。月末締め・翌月末払いです。確定するまでの金額は見込みです。端末販売報酬は出荷登録した月に、継続報酬は加盟店の決済が完了した月に計上します（返金した決済も対象）。継続報酬の円換算は各決済の決済時レートです。料率は各日に適用されていたランク条件によります。当月の月額費用（税込）を当月の報酬から差し引き、引き切れない場合は差額を請求します。源泉徴収はしていません。</p>

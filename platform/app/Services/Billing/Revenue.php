@@ -2,6 +2,7 @@
 
 namespace App\Services\Billing;
 
+use App\Models\AgentJoinFee;
 use App\Models\AgentSettlement;
 use App\Models\FeeInvoice;
 use App\Models\MerchantCashback;
@@ -28,6 +29,7 @@ class Revenue
             ->where('status', '!=', 'canceled')->get(['quantity', 'total_jpy', 'status', 'issued_on']);
         $agents = AgentSettlement::where('period', $period)->get();
         $cashbacks = MerchantCashback::where('period', $period)->get(['amount_jpy']);
+        $joinFees = AgentJoinFee::where('issued_on', '>=', $from->toDateString())->where('issued_on', '<', $to->toDateString())->where('status', '!=', 'void')->get(['amount_jpy', 'status']);
 
         // The monthly fee is collected by offsetting the rewards; what the rewards did not cover is invoiced.
         $feeBilled = (int) $agents->sum('monthly_fee');
@@ -38,6 +40,8 @@ class Revenue
                 'collected' => (int) $fees->where('status', 'paid')->sum('total_jpy')],
             ['key' => 'terminal', 'label' => '端末販売（代理店への卸）', 'count' => $orders->sum('quantity').'台', 'billed' => (int) $orders->sum('total_jpy'),
                 'collected' => (int) $orders->whereIn('status', self::PAID_ORDERS)->sum('total_jpy')],
+            ['key' => 'join', 'label' => '代理店加盟金', 'count' => $joinFees->count().'件', 'billed' => (int) $joinFees->sum('amount_jpy'),
+                'collected' => (int) $joinFees->where('status', 'paid')->sum('amount_jpy')],
             ['key' => 'monthly', 'label' => '代理店月額費用', 'count' => $agents->where('monthly_fee', '>', 0)->count().'社', 'billed' => $feeBilled,
                 'collected' => $feeBilled - $feeOpen],
         ];

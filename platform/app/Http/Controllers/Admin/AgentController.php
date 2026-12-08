@@ -6,11 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Mail\AgentStatusMail;
 use App\Models\AdminUser;
 use App\Models\Agent;
+use App\Models\AgentJoinFee;
 use App\Models\AgentRank;
 use App\Models\AgentUser;
 use App\Models\AuditLog;
 use App\Models\MerchantApplication;
 use App\Models\Payment;
+use App\Services\Agents\JoinFees;
 use App\Services\Agents\Onboarding;
 use App\Services\Auth\Invitations;
 use App\Support\Zengin;
@@ -67,7 +69,7 @@ class AgentController extends Controller
         return redirect()->route('admin.agents.show', $agent)->with('status', $msg);
     }
 
-    public function show(Request $request, Agent $agent): View
+    public function show(Request $request, Agent $agent, JoinFees $joinFees): View
     {
         $merchants = $agent->merchants()->orderBy('code')->get();
         $month = Payment::whereIn('merchant_id', $merchants->pluck('id')->all() ?: [0])->whereIn('status', ['confirmed', 'overpaid'])
@@ -83,6 +85,8 @@ class AgentController extends Controller
             'logs' => AuditLog::where('subject_type', 'Agent')->where('subject_id', $agent->id)->latest('id')->limit(30)->get(),
             'admins' => AdminUser::pluck('name', 'id'),
             'canEdit' => $request->user('admin')->hasRole('super', 'admin'),
+            'joinFees' => AgentJoinFee::where('agent_id', $agent->id)->orderByDesc('id')->get(),
+            'canIssueJoinFee' => $request->user('admin')->hasRole('super', 'admin', 'accounting') && ! $joinFees->blockers($agent),
         ]);
     }
 

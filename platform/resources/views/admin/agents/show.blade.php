@@ -65,6 +65,18 @@
     </div>
   </div>
 
+  <h2>加盟金</h2>
+  <div class="card">
+    @forelse ($joinFees as $f)
+      <p style="margin:4px 0"><a href="{{ route('admin.join-fees.show', $f) }}"><code>{{ $f->number }}</code></a> {{ PV::yen($f->amount_jpy) }}（{{ $f->rank['code'] }}・支払期限 {{ $f->due_on->format('Y-m-d') }}） {!! $f->badge() !!}</p>
+    @empty
+      <p class="hint" style="margin:0">加盟金の請求書はありません（現在のランクの加盟金 {{ PV::yen($term?->join_fee ?? 0) }}）。</p>
+    @endforelse
+    @if ($canIssueJoinFee)
+      <form method="post" action="{{ route('admin.join-fees.issue', $a) }}" data-confirm="加盟金の請求書を発行して代理店にメールしますか？" style="margin-top:8px">@csrf<button class="btn s" type="submit">加盟金の請求書を発行</button></form>
+    @endif
+  </div>
+
   <h2>端末の注文・保有端末（{{ $terminalCount }}台）</h2>
   <div class="tw"><table><thead><tr><th>注文日</th><th>注文番号</th><th class="n">台数</th><th class="n">金額（税込）</th><th>状態</th></tr></thead><tbody>
     @forelse ($orders as $o)<tr><td>{{ $o->created_at->format('Y-m-d') }}</td><td><a href="{{ route('admin.terminal-orders.show', $o) }}"><code>{{ $o->number }}</code></a></td>

@@ -129,6 +129,10 @@ class Settlements
                 'merchant' => $c['merchant']->code.' '.$c['merchant']->store_name, 'count' => $c['count'],
                 'yen' => $c['yen'], 'rate' => $c['rate'], 'amount' => $c['amount'],
             ])->values()->all(),
+            'referral' => $r['referral']['rows']->map(fn ($f) => [
+                'join_fee' => $f['fee']->number, 'paid_on' => $f['fee']->paid_on->toDateString(), 'agent' => $f['fee']->agent->code.' '.$f['fee']->agent->company,
+                'base' => $f['fee']->amount_jpy, 'rate' => (string) $f['fee']->referral_rate, 'amount' => $f['amount'],
+            ])->values()->all(),
         ];
     }
 }

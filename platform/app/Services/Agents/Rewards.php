@@ -3,6 +3,7 @@
 namespace App\Services\Agents;
 
 use App\Models\Agent;
+use App\Models\AgentJoinFee;
 use App\Models\MonthClose;
 use App\Models\Payment;
 use App\Models\TerminalShipment;
@@ -15,7 +16,7 @@ use Carbon\Carbon;
  *  - terminal sales: terminals shipped to merchants (shipment registered) in the month × the rank's reward per unit;
  *  - continuing: referred merchants' completed payments of the month (refunded ones included), each converted
  *    to yen at its own payment rate (received qty × applied rate, yen truncated), × the rank's rate, truncated per merchant;
- *  - referral: agent join fees (not handled by the system yet: always 0);
+ *  - referral: join fees of referred agents paid in the month, at the reward fixed on payment (JoinFees::markPaid);
  *  - the month's monthly fee (tax-inclusive) is deducted.
  * The rank's terms in force on each event's date apply. Settlements (Settlements) freeze these figures at the close.
  */
@@ -50,18 +51,23 @@ class Rewards
             'amount' => (int) (string) BigDecimal::of($g['yen'])->multipliedBy($g['rate'])->toScale(0, RoundingMode::Down),
         ])->sortBy(fn ($g) => $g['merchant']->code)->values();
 
+        $referralRows = AgentJoinFee::with('agent:id,code,company')->where('referrer_agent_id', $agent->id)->where('status', 'paid')
+            ->where('paid_on', '>=', $from->toDateString())->where('paid_on', '<', $to->toDateString())->orderBy('paid_on')->orderBy('id')->get()
+            ->map(fn (AgentJoinFee $f) => ['fee' => $f, 'amount' => (int) $f->referral_amount]);
+
         $monthTerms = $termsOn($from->toDateString());
         $terminal = (int) $terminalRows->sum('amount');
         $continuing = (int) $continuingRows->sum('amount');
+        $referral = (int) $referralRows->sum('amount');
         // No fee for months that ended before the agent was registered.
         $monthlyFee = $agent->created_at && $agent->created_at->gte($to) ? 0 : (int) ($monthTerms?->monthly_fee ?? 0);
-        $total = $terminal + $continuing;
+        $total = $terminal + $continuing + $referral;
 
         return [
             'period' => $period, 'rank' => $rank, 'terms' => $monthTerms,
             'terminal' => ['rows' => $terminalRows, 'units' => (int) $terminalRows->sum('units'), 'amount' => $terminal],
             'continuing' => ['rows' => $continuingRows, 'count' => (int) $continuingRows->sum('count'), 'yen' => (int) $continuingRows->sum('yen'), 'amount' => $continuing],
-            'referral' => ['amount' => 0],
+            'referral' => ['rows' => $referralRows, 'amount' => $referral],
             'monthly_fee' => $monthlyFee, 'total' => $total, 'net' => $total - $monthlyFee,
         ];
     }

@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\AlertController;
 use App\Http\Controllers\Admin\CashbackController as AdminCashback;
 use App\Http\Controllers\Admin\ChangeRequestController;
 use App\Http\Controllers\Admin\FeeInvoiceController as AdminFeeInvoices;
+use App\Http\Controllers\Admin\JoinFeeController;
 use App\Http\Controllers\Admin\MasterController;
 use App\Http\Controllers\Admin\MerchantController;
 use App\Http\Controllers\Admin\PaymentController as AdminPayments;
@@ -23,6 +24,7 @@ use App\Http\Controllers\Admin\TerminalOrderController as AdminTerminalOrders;
 use App\Http\Controllers\Admin\TermsController;
 use App\Http\Controllers\Agent\AgentPagesController;
 use App\Http\Controllers\Agent\PaymentController as AgentPayments;
+use App\Http\Controllers\Agent\ReferralController as AgentReferrals;
 use App\Http\Controllers\Agent\RewardController as AgentRewards;
 use App\Http\Controllers\Agent\ShipmentController as AgentShipments;
 use App\Http\Controllers\Agent\TerminalOrderController as AgentTerminalOrders;
@@ -208,6 +210,15 @@ foreach (Portal::cases() as $portal) {
                     Route::get('{cashback}', 'show')->name('show');
                     Route::post('{cashback}/resend', 'resend')->middleware('throttle:10,1,cashback-resend')->name('resend');
                 });
+                Route::prefix('join-fees')->name('join-fees.')->controller(JoinFeeController::class)->group(function () {
+                    Route::get('{fee}', 'show')->name('show');
+                    Route::middleware('admin.role:super,admin,accounting')->group(function () {
+                        Route::post('issue/{agent}', 'issue')->name('issue');
+                        Route::post('{fee}/paid', 'paid')->name('paid');
+                        Route::post('{fee}/void', 'void')->name('void');
+                        Route::post('{fee}/resend', 'resend')->middleware('throttle:10,1,join-fee-resend')->name('resend');
+                    });
+                });
                 Route::prefix('agent-reviews')->name('agent-reviews.')->controller(AgentReviewController::class)->group(function () {
                     Route::get('/', 'index')->name('index');
                     Route::get('{application}', 'show')->name('show');
@@ -355,6 +366,8 @@ foreach (Portal::cases() as $portal) {
                 Route::get('urls', [AgentPagesController::class, 'urls'])->name('urls');
                 Route::get('merchants', [AgentPagesController::class, 'merchants'])->name('merchants.index');
                 Route::get('payments', [AgentPayments::class, 'index'])->name('payments.index');
+                Route::get('referrals', [AgentReferrals::class, 'index'])->name('referrals.index');
+                Route::get('join-fees/{fee}', [AgentReferrals::class, 'joinFee'])->name('join-fees.show');
                 Route::get('profile', [AgentPagesController::class, 'profile'])->name('profile');
                 Route::get('shop', [AgentTerminalOrders::class, 'shop'])->name('shop');
                 Route::post('shop/confirm', [AgentTerminalOrders::class, 'confirm'])->name('shop.confirm');

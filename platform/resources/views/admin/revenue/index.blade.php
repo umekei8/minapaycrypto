@@ -10,7 +10,7 @@
     <noscript><button class="btn" type="submit">表示</button></noscript><span class="sp"></span>
     <a class="btn" href="{{ route('admin.revenue.csv', ['period' => $period]) }}">CSV</a></form>
   <div class="grid g4">
-    <div class="card kpi" style="margin:0"><div class="l">{{ $label }}の売上（税込）</div><div class="v">{{ PV::yen($r['sales_total']) }}</div><div class="d">利用料・端末・代理店月額</div></div>
+    <div class="card kpi" style="margin:0"><div class="l">{{ $label }}の売上（税込）</div><div class="v">{{ PV::yen($r['sales_total']) }}</div><div class="d">利用料・端末・加盟金・月額費用</div></div>
     <div class="card kpi" style="margin:0"><div class="l">支払・原価（税込）</div><div class="v">{{ PV::yen($r['costs_total']) }}</div><div class="d">報酬・CB・端末仕入原価</div></div>
     <div class="card kpi" style="margin:0"><div class="l">差引（粗利・税込）</div><div class="v">{{ $r['gross'] < 0 ? '−' : '' }}{{ PV::yen(abs($r['gross'])) }}</div><div class="d">売上 − 支払・原価</div></div>
     <div class="card kpi" style="margin:0"><div class="l">未回収</div><div class="v" style="{{ $r['unpaid'] ? 'color:var(--red)' : '' }}">{{ PV::yen($r['unpaid']) }}</div><div class="d">請求済・未入金</div></div>
@@ -26,7 +26,7 @@
       @endforeach
       <tr><td><b>合計</b></td><td></td><td class="n"><b>{{ PV::yen($r['sales_total']) }}</b></td><td class="n"><b>{{ PV::yen($r['collected']) }}</b></td><td class="n"><b>{{ PV::yen($r['unpaid']) }}</b></td></tr>
     </tbody></table></div>
-    <p class="hint" style="margin:8px 0 0">利用料は対象月の請求書、端末販売はその月に発行した注文の請求書、代理店月額費用はその月の精算書で集計します。月額費用は報酬との相殺分を入金済として扱います。代理店の加盟金はまだ請求の仕組みがないため含みません。</p>
+    <p class="hint" style="margin:8px 0 0">利用料は対象月の請求書、端末販売はその月に発行した注文の請求書、代理店月額費用はその月の精算書で集計します。加盟金はその月に発行した請求書、月額費用は報酬との相殺分を入金済として扱います。</p>
   </div>
   <div class="card" style="margin-top:16px"><h3>支払・原価の内訳（{{ $label }}・税込）</h3>
     <div class="tw"><table><thead><tr><th>種類</th><th class="n">金額</th></tr></thead><tbody>

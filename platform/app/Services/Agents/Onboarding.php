@@ -9,10 +9,10 @@ use App\Services\Auth\Invitations;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
-/** Creates an active agent with its owner account and sends the password-setup e-mail (proxy registration and approved applications). */
+/** Creates an active agent with its owner account, issues the join fee invoice and sends the password-setup e-mail (proxy registration and approved applications). */
 class Onboarding
 {
-    public function __construct(private Invitations $invitations) {}
+    public function __construct(private Invitations $invitations, private JoinFees $joinFees) {}
 
     /** @return array{0: Agent, 1: AgentUser, 2: bool} agent, owner, whether the mail was sent */
     public function create(array $attributes, string $ownerName, object $actor, array $audit = []): array
@@ -25,6 +25,10 @@ class Onboarding
 
             return [$agent, $owner];
         });
+        // A rank with a join fee gets its invoice now when it can be issued (else from the agent's page later).
+        if ($this->joinFees->amountFor($agent) > 0) {
+            $this->joinFees->issue($agent, $actor);
+        }
         try {
             $this->invitations->send($owner);
             $sent = true;
