@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\MerchantController;
 use App\Http\Controllers\Admin\PaymentController as AdminPayments;
 use App\Http\Controllers\Admin\RateController;
 use App\Http\Controllers\Admin\RefundController as AdminRefunds;
+use App\Http\Controllers\Admin\RevenueController;
 use App\Http\Controllers\Admin\ReviewController;
 use App\Http\Controllers\Admin\ShipmentController as AdminShipments;
 use App\Http\Controllers\Admin\StaffController;
@@ -180,6 +181,8 @@ foreach (Portal::cases() as $portal) {
                     Route::post('{settlement}/paid', 'paid')->name('paid');
                     Route::post('{settlement}/resend', 'resend')->middleware('throttle:10,1,settlement-resend')->name('resend');
                 });
+                Route::get('revenue', [RevenueController::class, 'index'])->middleware('admin.role:super,admin,accounting')->name('revenue');
+                Route::get('revenue/csv', [RevenueController::class, 'csv'])->middleware('admin.role:super,admin,accounting')->name('revenue.csv');
                 Route::middleware('admin.role:super,admin,accounting')->prefix('cashback')->name('cashback.')->controller(AdminCashback::class)->group(function () {
                     Route::get('/', 'index')->name('index');
                     Route::post('confirm', 'confirm')->name('confirm');
