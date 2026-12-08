@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Api;
 
+use App\Mail\RefundNoticeMail;
 use App\Models\ApiKey;
 use App\Models\AuditLog;
 use App\Models\MerchantUser;
@@ -149,5 +150,27 @@ class RefundApiTest extends TestCase
             ['scope' => 'partial', 'amount_jpy' => 1000, 'reason' => 'customer', 'method' => 'cash', 'status' => 'done'])
             ->assertSessionHasErrors('amount_jpy');
         $this->assertSame(1, Refund::count());
+    }
+
+    public function test_refund_notice_goes_to_the_customer_once(): void
+    {
+        $key = ApiKey::issue($this->merchant, null)[1];
+        $p = $this->pay(['amount_jpy' => 5000, 'currency' => 'BTC', 'customer_email' => 'buyer@example.com']);
+        $p->moveTo('confirmed', 'test', ['received_amount' => $p->crypto_amount, 'confirmed_at' => now()]);
+
+        $this->api($key)->postJson("/api/v1/payments/{$p->public_id}/refunds", ['amount_jpy' => 1000, 'method' => 'crypto', 'status' => 'pending', 'notify_customer' => true,
+            'crypto' => ['currency' => 'BTC', 'amount' => '0.0001', 'to_address' => self::ADDR]])->assertCreated()->assertJson(['notify_customer' => true, 'customer_notified_at' => null]);
+        Mail::assertNothingSent();   // not done yet
+        $this->api($key)->postJson('/api/v1/refunds/RF-0001', ['status' => 'succeeded'])->assertOk()->assertJsonPath('customer_notified_at', '2026-12-10T12:00:00+09:00');
+        Mail::assertSent(RefundNoticeMail::class, fn ($m) => $m->hasTo('buyer@example.com') && ! str_contains($m->render(), self::ADDR));
+        $this->api($key)->postJson('/api/v1/refunds/RF-0001', ['memo' => 'x'])->assertOk();
+        Mail::assertSent(RefundNoticeMail::class, 1);
+
+        // Without the flag, or in test mode: no mail.
+        $this->api($key)->postJson("/api/v1/payments/{$p->public_id}/refunds", ['amount_jpy' => 1000, 'method' => 'cash'])->assertCreated();
+        $id = $this->paid();
+        $this->api()->postJson("/api/v1/payments/{$id}/refunds", ['amount_jpy' => 1000, 'method' => 'cash', 'notify_customer' => true])->assertCreated();
+        Mail::assertSent(RefundNoticeMail::class, 1);
+        $this->actingAs($this->owner, 'merchant')->get('/merchant/refunds/RF-0001')->assertSee('お客様への通知');
     }
 }

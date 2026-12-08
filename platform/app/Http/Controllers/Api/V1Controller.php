@@ -190,7 +190,7 @@ class V1Controller
         return $e ? response()->json($e->body()) : ApiError::make('resource_missing', "イベント {$id} は見つかりません。", 404, 'id');
     }
 
-    /** Test mode only: POST /v1/test/payments/{id}/detect|confirm|expire. */
+    /** Test mode only: POST /v1/test/payments/{id}/detect|confirm|expire|delay. */
     public function testPayment(Request $request, string $id, string $action, TestPayments $tests): JsonResponse
     {
         if ($this->livemode($request)) {
@@ -209,6 +209,7 @@ class V1Controller
                 'detect' => $tests->detect($p, $amount === null ? null : (string) $amount, 'api'),
                 'confirm' => $tests->confirm($p, 'api'),
                 'expire' => $tests->expire($p, 'api'),
+                'delay' => $tests->delay($p),
             };
         } catch (PaymentException $e) {
             return ApiError::payment($e);

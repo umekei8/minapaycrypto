@@ -129,6 +129,7 @@ class RefundController extends Controller
             'status' => ['required', Rule::in(['pending', 'done'])],
             'refunded_at' => ['nullable', 'date', 'before_or_equal:today'],
             'memo' => ['nullable', 'string', 'max:2000'],
+            'notify_customer' => ['nullable', 'boolean'],
         ], ['tx_hash.regex' => '英数字だけで入力してください（0x は付けたままで構いません）。'], self::LABELS);
 
         $crypto = in_array($data['method'], ['crypto_same', 'crypto_other'], true);
@@ -142,6 +143,7 @@ class RefundController extends Controller
             $data['to_address'] = isset($data['to_address']) ? trim($data['to_address']) : null;
         }
         $data['refunded_at'] = $data['status'] === 'done' ? ($data['refunded_at'] ?? now()->toDateString()) : null;
+        $data['notify_customer'] = $request->boolean('notify_customer');
 
         return $data;
     }

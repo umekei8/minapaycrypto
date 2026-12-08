@@ -2,7 +2,7 @@
 @php
     $actions = match ($p->status) {
         'awaiting_payment' => ['confirm' => '送金して確定', 'detect' => '送金を検知（未確定）', 'underpay' => '半額だけ送金（不足入金）', 'expire' => '期限切れにする'],
-        'detected' => ['confirm' => '確定する'],
+        'detected' => ['confirm' => '確定する', 'delay' => '承認の遅延を通知'],
         'underpaid' => ['detect' => '不足分を送金', 'expire' => '期限切れにする'],
         default => [],
     };

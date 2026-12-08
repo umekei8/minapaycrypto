@@ -26,7 +26,7 @@ class Refund extends Model
     protected $guarded = [];
 
     protected $casts = ['crypto_amount' => 'decimal:18', 'refunded_at' => 'datetime', 'livemode' => 'boolean', 'metadata' => 'array',
-        'chain_issues' => 'array', 'chain_checked_at' => 'datetime', 'chain_since' => 'datetime', 'chain_next_check_at' => 'datetime'];
+        'chain_issues' => 'array', 'chain_checked_at' => 'datetime', 'customer_notified_at' => 'datetime', 'notify_customer' => 'boolean', 'chain_since' => 'datetime', 'chain_next_check_at' => 'datetime'];
 
     public const CHAIN = [
         'pending' => ['照合中', 'w'], 'matched' => ['一致', 'ok'], 'mismatch' => ['不一致', 'err'], 'not_found' => ['見つかりません', 'err'],

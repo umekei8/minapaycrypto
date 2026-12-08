@@ -6,6 +6,8 @@ use App\Mail\PaymentAlertMail;
 use App\Models\Currency;
 use App\Models\Payment;
 use App\Models\PaymentAlert;
+use App\Models\WebhookEvent;
+use App\Services\Webhooks\Events;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -58,11 +60,20 @@ class Alerts
                 $minutes = (int) $p->detected_at->diffInMinutes(now());
                 if ($minutes >= ($limits[$p->currency] ?? 120)) {
                     $this->raise('delay', $p, "受付から{$minutes}分経過（{$p->current_confirmations} / {$p->required_confirmations} 承認）");
+                    $this->delayed($p);
                     $raised++;
                 }
             });
 
         return $raised;
+    }
+
+    /** payment.confirmation_delayed, once per payment. */
+    public function delayed(Payment $p): void
+    {
+        if (! WebhookEvent::where('payment_id', $p->id)->where('type', 'payment.confirmation_delayed')->exists()) {
+            app(Events::class)->payment($p, 'payment.confirmation_delayed');
+        }
     }
 
     public function chainFailed(string $currency): void

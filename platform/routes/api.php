@@ -71,5 +71,5 @@ $v1->group(function () {
     Route::delete('webhook_endpoints/{id}', [V1Webhooks::class, 'destroy'])->name('webhook_endpoints.destroy');
     Route::get('events', [V1::class, 'events'])->name('events.index');
     Route::get('events/{id}', [V1::class, 'event'])->name('events.show');
-    Route::post('test/payments/{id}/{action}', [V1::class, 'testPayment'])->whereIn('action', ['detect', 'confirm', 'expire'])->name('test.payments');
+    Route::post('test/payments/{id}/{action}', [V1::class, 'testPayment'])->whereIn('action', ['detect', 'confirm', 'expire', 'delay'])->name('test.payments');
 });

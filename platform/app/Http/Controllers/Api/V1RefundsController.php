@@ -52,6 +52,7 @@ class V1RefundsController extends V1Controller
                     : array_search($method, RefundPresenter::METHOD, true),
                 'status' => array_flip(RefundPresenter::STATUS)[$data['status'] ?? 'succeeded'],
                 'memo' => $data['memo'] ?? null, 'metadata' => $data['metadata'] ?? null,
+                'notify_customer' => (bool) ($data['notify_customer'] ?? false),
             ] + $this->crypto($method === 'crypto' ? ($data['crypto'] ?? []) : null);
             if ($error = $this->cryptoError($columns, $addresses)) {
                 return $error;
@@ -147,6 +148,9 @@ class V1RefundsController extends V1Controller
             if (isset($data['reason'])) {
                 $columns['reason'] = array_flip(RefundPresenter::REASON)[$data['reason']];
             }
+            if (isset($data['notify_customer'])) {
+                $columns['notify_customer'] = (bool) $data['notify_customer'];
+            }
             foreach (['memo', 'metadata'] as $k) {
                 if (array_key_exists($k, $data)) {
                     $columns[$k] = $data[$k];
@@ -205,6 +209,7 @@ class V1RefundsController extends V1Controller
             'status' => ['nullable', Rule::in(['pending', 'succeeded'])],
             'reason' => ['nullable', Rule::in(array_values(RefundPresenter::REASON))],
             'memo' => ['nullable', 'string', 'max:2000'],
+            'notify_customer' => ['nullable', 'boolean'],
             'refunded_at' => ['nullable', 'date', 'before_or_equal:today'],
             'metadata' => ['nullable', 'array', 'max:50'], 'metadata.*' => ['nullable', 'string', 'max:500'],
             'crypto' => ['nullable', 'array'],

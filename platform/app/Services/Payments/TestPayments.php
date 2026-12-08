@@ -66,6 +66,15 @@ class TestPayments
         return (string) BigDecimal::of($payment->crypto_amount ?? '0')->dividedBy(2, $decimals, RoundingMode::Down);
     }
 
+    /** Confirmations take longer than usual: sends payment.confirmation_delayed (the payment stays detected). */
+    public function delay(Payment $payment): Payment
+    {
+        $p = $this->lock($payment, ['detected'], '承認の遅延を再現できるのは、検知済み（承認待ち）の決済です。');
+        app(Alerts::class)->delayed($p);
+
+        return $p;
+    }
+
     /** The payment runs out of time now. */
     public function expire(Payment $payment, string $source): Payment
     {

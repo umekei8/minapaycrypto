@@ -21,6 +21,7 @@ class WebhookEndpoint extends Model
         'payment.expired' => '期限切れ',
         'payment.canceled' => '取消',
         'payment.failed' => 'チェーン上で無効化',
+        'payment.confirmation_delayed' => '承認が遅れている（BTC 120分、その他30分）',
         'refund.created' => '返金記録の登録',
         'refund.updated' => '返金記録の更新',
         'refund.canceled' => '返金記録の取消',

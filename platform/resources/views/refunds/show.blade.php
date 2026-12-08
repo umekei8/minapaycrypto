@@ -38,6 +38,7 @@
         @endif
       @endif
       <dt>返金日</dt><dd>{{ $r->refunded_at?->format('Y-m-d') ?? '—' }}</dd>
+      @if ($r->customer_notified_at)<dt>お客様への通知</dt><dd>{{ $r->customer_notified_at->format('Y-m-d H:i') }} にメール送信</dd>@endif
       @if ($r->memo)<dt>メモ</dt><dd style="white-space:pre-wrap">{{ $r->memo }}</dd>@endif
     </dl></div>
     <div class="card"><h3>履歴（変更・取消もすべて残ります）</h3><ul class="tl">

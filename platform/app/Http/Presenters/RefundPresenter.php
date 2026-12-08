@@ -35,6 +35,8 @@ class RefundPresenter
             ] : null,
             'reason' => self::REASON[$r->reason] ?? $r->reason,
             'memo' => $r->memo,
+            'notify_customer' => (bool) $r->notify_customer,
+            'customer_notified_at' => self::time($r->customer_notified_at),
             'metadata' => $r->metadata ?: (object) [],
             'created_by' => $r->api_key_id ? 'api' : 'dashboard',
             'livemode' => (bool) $r->livemode,

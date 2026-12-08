@@ -2,6 +2,7 @@
 
 namespace App\Services\Payments;
 
+use App\Mail\RefundNoticeMail;
 use App\Models\ApiKey;
 use App\Models\AuditLog;
 use App\Models\MerchantUser;
@@ -11,6 +12,7 @@ use App\Services\Webhooks\Events;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 
 /**
  * Refund records, from the portal or the API: created, edited (changes logged) and canceled
@@ -65,6 +67,7 @@ class RefundRecords
             Refund::syncPaymentStatus($payment);
             AuditLog::record('refund.created', $actor, $refund, null, ['status' => $refund->status, 'amount_jpy' => $refund->amount_jpy]);
             $this->events->refund($refund, 'refund.created');
+            $this->notifyCustomer($refund);
 
             return $refund;
         });
@@ -92,8 +95,26 @@ class RefundRecords
                 $this->events->refund($refund, 'refund.updated');
             }
             Refund::syncPaymentStatus($payment);
+            $this->notifyCustomer($refund);
 
             return $refund;
+        });
+    }
+
+    /** The refund notice, once, when a live record is done and asks for it and the customer's address is known. */
+    private function notifyCustomer(Refund $refund): void
+    {
+        $email = $refund->payment->customer_email;
+        if (! $refund->notify_customer || $refund->status !== 'done' || $refund->customer_notified_at || ! $refund->livemode || ! $email) {
+            return;
+        }
+        $refund->forceFill(['customer_notified_at' => now()])->saveQuietly();
+        DB::afterCommit(function () use ($refund, $email) {
+            try {
+                Mail::to($email)->send(new RefundNoticeMail($refund));
+            } catch (\Throwable $e) {
+                report($e);
+            }
         });
     }
 

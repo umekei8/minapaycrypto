@@ -35,6 +35,11 @@
         <x-select name="status" label="状態" :options="['done' => '返金済', 'pending' => '対応中（これから返金する）']" :value="$r->status" :required="true" />
         <x-field name="refunded_at" label="返金日" type="date" :value="$r->refunded_at?->toDateString() ?? now()->toDateString()" hint="返金済のときに記録します。" />
       </div>
+      @if ($p->customer_email)
+        <div class="f"><label><input type="checkbox" name="notify_customer" value="1" @checked(old('notify_customer', $r->notify_customer)) @disabled($r->customer_notified_at)>
+          返金済にしたとき、お客様に返金のお知らせメールを送る</label>
+          <div class="hint">@if ($r->customer_notified_at){{ $r->customer_notified_at->format('Y-m-d H:i') }} に送信済みです（1回だけ送ります）。@else送り先は決済時のメールアドレスです。アドレスやトランザクションIDはメールに載せません。@endif</div></div>
+      @endif
       <div class="f"><label for="f-memo">メモ（社内用）</label><textarea id="f-memo" name="memo" maxlength="2000">{{ old('memo', $r->memo) }}</textarea>@error('memo')<div class="err">{{ $message }}</div>@enderror</div>
       <div class="row"><button class="btn p" type="submit">{{ $new ? '返金を記録する' : '保存する' }}</button><a class="btn" href="{{ $new ? route('merchant.payments.show', $p) : route('merchant.refunds.show', $r) }}">戻る</a></div>
       <p class="hint" style="margin:0">記録は削除できません。誤りは編集するか「記録を取消」で無効にします（履歴はすべて残ります）。返金した決済も、プラットフォーム利用料・キャッシュバックの対象のままです。</p>

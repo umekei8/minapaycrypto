@@ -208,6 +208,7 @@ class CheckoutController extends Controller
                 'underpay' => $tests->detect($payment, $tests->half($payment), 'checkout'),
                 'confirm' => $tests->confirm($payment, 'checkout'),
                 'expire' => $tests->expire($payment, 'checkout'),
+                'delay' => $tests->delay($payment),
             };
         } catch (PaymentException $e) {
             return redirect()->route('pay.show', $payment)->with('error', $e->getMessage());
