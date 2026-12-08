@@ -11,19 +11,19 @@ use App\Models\AgentUser;
 use App\Models\AuditLog;
 use App\Models\MerchantApplication;
 use App\Models\Payment;
+use App\Services\Agents\Onboarding;
 use App\Services\Auth\Invitations;
 use App\Support\Zengin;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Throwable;
 
 /**
- * 代理店管理 and 代理店の代理登録. Until the agent application flow exists, the operator
- * registers an agent here after the contract; the owner gets the password-setup e-mail.
+ * 代理店管理 and 代理店の代理登録 (applications from the web form are approved in 代理店審査).
+ * The owner gets the password-setup e-mail.
  */
 class AgentController extends Controller
 {
@@ -56,26 +56,13 @@ class AgentController extends Controller
         return view('admin.agents.form', ['a' => new Agent(['agent_rank_id' => AgentRank::orderBy('sort')->value('id')]), 'ranks' => AgentRank::orderBy('sort')->get()]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, Onboarding $onboarding): RedirectResponse
     {
         $this->normalize($request);
         $data = $request->validate($this->rules(true), [], self::LABELS);
-        $admin = $request->user('admin');
-        [$agent, $owner] = DB::transaction(function () use ($data, $admin) {
-            $agent = Agent::create($this->attributes($data) + ['code' => Agent::nextCode()]);
-            $owner = AgentUser::create(['agent_id' => $agent->id, 'name' => $data['representative'], 'email' => $agent->email,
-                'password' => Invitations::randomPassword(), 'role' => 'owner']);
-            AuditLog::record('agent.created', $admin, $agent, null, ['code' => $agent->code, 'rank' => $agent->rank->code, 'owner_email' => $owner->email, 'terms_consent' => 'proxy']);
-
-            return [$agent, $owner];
-        });
-        try {
-            $this->invitations->send($owner);
-            $msg = "{$agent->code} {$agent->company} を登録し、{$owner->email} にパスワード設定の案内メールを送りました。";
-        } catch (Throwable $e) {
-            report($e);
-            $msg = "{$agent->code} {$agent->company} を登録しましたが、案内メールを送れませんでした。詳細画面から再送してください。";
-        }
+        [$agent, $owner, $sent] = $onboarding->create($this->attributes($data), $data['representative'], $request->user('admin'), ['terms_consent' => 'proxy']);
+        $msg = $sent ? "{$agent->code} {$agent->company} を登録し、{$owner->email} にパスワード設定の案内メールを送りました。"
+            : "{$agent->code} {$agent->company} を登録しましたが、案内メールを送れませんでした。詳細画面から再送してください。";
 
         return redirect()->route('admin.agents.show', $agent)->with('status', $msg);
     }

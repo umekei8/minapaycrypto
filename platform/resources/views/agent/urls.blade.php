@@ -1,6 +1,6 @@
 @php($portal = \App\Support\Portal::Agent)
 <x-app :portal="$portal" title="紹介URL">
-  <p>この URL から申し込んだ加盟店は、自動で {{ $code }} の紹介として登録されます。</p>
+  <p>この URL から申し込んだ加盟店・代理店は、自動で {{ $code }} の紹介として登録されます。</p>
   <div class="tw"><table><thead><tr><th>種類</th><th>URL</th><th></th></tr></thead><tbody>
     @foreach ($urls as $label => $url)
       <tr><td>{{ $label }}</td><td><code style="word-break:break-all">{{ $url }}</code></td>

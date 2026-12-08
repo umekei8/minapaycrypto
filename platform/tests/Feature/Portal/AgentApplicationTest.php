@@ -1,0 +1,83 @@
+<?php
+
+namespace Tests\Feature\Portal;
+
+use App\Mail\AgentApplicationMail;
+use App\Models\AdminUser;
+use App\Models\Agent;
+use App\Models\AgentApplication;
+use App\Models\AgentRank;
+use App\Models\AuditLog;
+use App\Models\TermsVersion;
+use App\Notifications\InvitationNotification;
+use Database\Seeders\MasterSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class AgentApplicationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function form(array $over = []): array
+    {
+        return $over + ['agent_rank_id' => AgentRank::orderBy('sort')->skip(1)->value('id'), 'business_type' => 'corp', 'company' => '株式会社モック販売',
+            'representative' => '山田 太郎', 'email' => 'Agent@Example.com', 'phone' => '03-1234-5678', 'address' => '東京都千代田区1-1', 'consent' => '1',
+            'identity' => UploadedFile::fake()->create('id.pdf', 100, 'application/pdf'), 'registration' => UploadedFile::fake()->create('touki.pdf', 100, 'application/pdf')];
+    }
+
+    public function test_apply_review_and_approve(): void
+    {
+        $this->seed(MasterSeeder::class);
+        Storage::fake('local');
+        Mail::fake();
+        Notification::fake();
+        $this->get('/agent/apply')->assertOk()->assertSee('準備中');
+        $terms = TermsVersion::create(['kind' => 'agent', 'version' => '第1.0版', 'body' => '本文', 'effective_at' => now()->subDay()]);
+        $ref = Agent::create(['code' => 'A-001', 'agent_rank_id' => AgentRank::orderBy('sort')->value('id'), 'business_type' => 'corp', 'company' => '紹介元',
+            'representative' => 'x', 'email' => 'ref@example.com', 'phone' => '03-0000-0000']);
+        $this->get('/agent/apply?ref=A-001')->assertOk()->assertSee('A-001')->assertSee('加盟金');
+
+        $this->post('/agent/apply', $this->form(['terms_version' => $terms->id, 'registration' => null]))->assertSessionHasErrors('registration');   // corp
+        $this->post('/agent/apply', $this->form(['terms_version' => $terms->id, 'referrer_code' => 'A-999']))->assertSessionHasErrors('referrer_code');
+        $this->post('/agent/apply', $this->form(['terms_version' => $terms->id, 'referrer_code' => 'a-001']))->assertRedirect('/agent/apply/done');
+        $app = AgentApplication::firstOrFail();
+        $this->assertSame(['AR-1001', 'review', 'agent@example.com', $ref->id, 2], [$app->public_id, $app->status, $app->email, $app->referrer_agent_id, count($app->documents)]);
+        Storage::disk('local')->assertExists($app->documents[0]['path']);
+        Mail::assertSent(AgentApplicationMail::class, fn ($m) => $m->hasTo('agent@example.com') && $m->kind === 'received');
+
+        $viewer = AdminUser::create(['name' => 'v', 'email' => 'v@example.com', 'password' => 'correct-horse-42', 'role' => 'viewer']);
+        $this->actingAs($viewer, 'admin')->get('/admin/agent-reviews')->assertOk()->assertSee('AR-1001')->assertSee('株式会社モック販売');
+        $this->actingAs($viewer, 'admin')->post('/admin/agent-reviews/AR-1001/approve', ['agent_rank_id' => $app->agent_rank_id])->assertForbidden();
+        $reviewer = AdminUser::create(['name' => '佐藤', 'email' => 'r@example.com', 'password' => 'correct-horse-42', 'role' => 'reviewer']);
+        $this->actingAs($reviewer, 'admin')->get('/admin/agent-reviews/AR-1001')->assertOk()->assertSee('承認して発行');
+        $this->actingAs($reviewer, 'admin')->get('/admin/agent-reviews/AR-1001/documents/identity')->assertOk();
+        $this->assertTrue(AuditLog::where('action', 'agent_application.document_viewed')->exists());
+
+        $rank = AgentRank::orderBy('sort')->value('id');   // decided lower than applied
+        $this->actingAs($reviewer, 'admin')->post('/admin/agent-reviews/AR-1001/approve', ['agent_rank_id' => $rank])->assertRedirect();
+        $agent = Agent::where('email', 'agent@example.com')->firstOrFail();
+        $this->assertSame(['A-002', $rank, $ref->id, 'active'], [$agent->code, $agent->agent_rank_id, $agent->referrer_agent_id, $agent->status]);
+        $this->assertSame(['approved', $agent->id], [$app->fresh()->status, $app->fresh()->agent_id]);
+        Notification::assertSentTo($agent->users()->firstOrFail(), InvitationNotification::class);
+        $this->actingAs($reviewer, 'admin')->post('/admin/agent-reviews/AR-1001/approve', ['agent_rank_id' => $rank])->assertStatus(409);
+        $this->actingAs($reviewer, 'admin')->post('/admin/agent-reviews/AR-1001/reject', ['reason' => 'x'])->assertStatus(409);
+    }
+
+    public function test_rejection_mails_the_applicant(): void
+    {
+        $this->seed(MasterSeeder::class);
+        Storage::fake('local');
+        Mail::fake();
+        $terms = TermsVersion::create(['kind' => 'agent', 'version' => '第1.0版', 'body' => '本文', 'effective_at' => now()->subDay()]);
+        $this->post('/agent/apply', $this->form(['terms_version' => $terms->id, 'business_type' => 'sole', 'registration' => null]))->assertRedirect('/agent/apply/done');
+        $admin = AdminUser::create(['name' => 'a', 'email' => 'a@example.com', 'password' => 'correct-horse-42', 'role' => 'admin']);
+        $this->actingAs($admin, 'admin')->post('/admin/agent-reviews/AR-1001/reject')->assertSessionHasErrors('reason');
+        $this->actingAs($admin, 'admin')->post('/admin/agent-reviews/AR-1001/reject', ['reason' => '反社チェック'])->assertSessionHas('status');
+        $this->assertSame('rejected', AgentApplication::firstOrFail()->status);
+        Mail::assertSent(AgentApplicationMail::class, fn ($m) => $m->kind === 'rejected' && ! str_contains($m->render(), '反社チェック'));
+    }
+}

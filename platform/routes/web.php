@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AgentController;
+use App\Http\Controllers\Admin\AgentReviewController;
 use App\Http\Controllers\Admin\AgentRewardController;
 use App\Http\Controllers\Admin\AgentSettlementController;
 use App\Http\Controllers\Admin\AlertController;
@@ -43,6 +44,7 @@ use App\Http\Controllers\Merchant\SettingsController;
 use App\Http\Controllers\Merchant\TerminalController as MerchantTerminals;
 use App\Http\Controllers\Merchant\WalletController;
 use App\Http\Controllers\Merchant\WebhookEndpointController;
+use App\Http\Controllers\Public\AgentApplicationController;
 use App\Http\Controllers\Public\CheckoutController;
 use App\Http\Controllers\Public\MerchantApplicationController;
 use App\Http\Controllers\Public\TermsPageController;
@@ -67,6 +69,15 @@ foreach (Portal::cases() as $portal) {
         Route::post('forgot-password', [PasswordResetController::class, 'email'])->middleware('throttle:5,1,password-email')->name('password.email');
         Route::get('reset-password/{token}', [PasswordResetController::class, 'edit'])->name('password.reset');
         Route::post('reset-password', [PasswordResetController::class, 'update'])->name('password.update');
+
+        if ($portal === Portal::Agent) {
+            // Public agent application form (no login).
+            Route::prefix('apply')->name('apply.')->controller(AgentApplicationController::class)->group(function () {
+                Route::get('/', 'create')->name('create');
+                Route::post('/', 'store')->middleware('throttle:10,10,agent-apply-store')->name('store');
+                Route::get('done', 'done')->name('done');
+            });
+        }
 
         if ($portal === Portal::Merchant) {
             // Public application form (no login).
@@ -196,6 +207,15 @@ foreach (Portal::cases() as $portal) {
                     Route::post('paid-bulk', 'paidBulk')->name('paid-bulk');
                     Route::get('{cashback}', 'show')->name('show');
                     Route::post('{cashback}/resend', 'resend')->middleware('throttle:10,1,cashback-resend')->name('resend');
+                });
+                Route::prefix('agent-reviews')->name('agent-reviews.')->controller(AgentReviewController::class)->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::get('{application}', 'show')->name('show');
+                    Route::get('{application}/documents/{kind}', 'document')->whereIn('kind', ['identity', 'registration'])->name('document');
+                    Route::middleware('admin.role:super,admin,reviewer')->group(function () {
+                        Route::post('{application}/approve', 'approve')->name('approve');
+                        Route::post('{application}/reject', 'reject')->name('reject');
+                    });
                 });
                 Route::prefix('agents')->name('agents.')->controller(AgentController::class)->group(function () {
                     Route::get('/', 'index')->name('index');

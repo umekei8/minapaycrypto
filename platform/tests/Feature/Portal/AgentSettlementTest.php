@@ -9,6 +9,7 @@ use App\Models\AgentRank;
 use App\Models\AgentRankTerm;
 use App\Models\AgentSettlement;
 use App\Models\AgentUser;
+use App\Models\AuditLog;
 use App\Models\Setting;
 use App\Models\TerminalShipment;
 use App\Services\Agents\Settlements;
@@ -178,7 +179,7 @@ class AgentSettlementTest extends TestCase
         $this->assertSame('カ)リンク', $this->idle->fresh()->bank_account['holder']);
         $this->assertStringNotContainsString('7654321', (string) \DB::table('agents')->where('id', $this->idle->id)->value('bank_account'));
         $this->actingAs($admin, 'admin')->get("/admin/agents/{$this->idle->id}")->assertSee('みなと銀行 本店 普通 7654321');
-        $log = \App\Models\AuditLog::where('action', 'agent.updated')->latest('id')->firstOrFail();
+        $log = AuditLog::where('action', 'agent.updated')->latest('id')->firstOrFail();
         $this->assertSame('（変更あり）', $log->after['bank_account']);
         $this->assertStringNotContainsString('7654321', json_encode([$log->before, $log->after]));
     }

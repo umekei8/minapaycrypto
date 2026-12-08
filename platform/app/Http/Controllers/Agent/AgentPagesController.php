@@ -23,6 +23,7 @@ class AgentPagesController extends Controller
             '加盟店申込：端末あり' => $apply.'?ref='.$code.'&type=terminal',
             '加盟店申込：オンラインのみ' => $apply.'?ref='.$code.'&type=online',
             '加盟店申込：お店が選ぶ' => $apply.'?ref='.$code,
+            '代理店申込' => route('agent.apply.create').'?ref='.$code,
         ], 'counts' => MerchantApplication::where('agent_id', $request->user('agent')->agent_id)->toBase()
             ->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status')]);
     }
