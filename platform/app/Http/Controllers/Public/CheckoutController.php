@@ -144,8 +144,23 @@ class CheckoutController extends Controller
 
         return view('pay.show', [
             'p' => $payment, 'merchant' => $payment->merchant, 'data' => $data, 'again' => $this->againUrl($payment),
+            'coins' => $payment->status === 'requires_currency' ? $this->coins($payment->merchant) : [],
             'qr' => $uri && $payment->status === 'awaiting_payment' ? self::qr($uri, 220) : null,
         ]);
+    }
+
+    /** API payments: the customer picks the currency on the checkout page. */
+    public function currency(Request $request, Payment $payment, PaymentService $payments): RedirectResponse
+    {
+        $this->publicOnly($payment);
+        $data = $request->validate(['currency' => ['required', 'string', 'max:10']]);
+        try {
+            $payments->selectCurrency($payment, $data['currency'], 'checkout');
+        } catch (PaymentException $e) {
+            return redirect()->route('pay.show', $payment)->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('pay.show', $payment);
     }
 
     /** Polled by the payment page: checks the chain (at most every few seconds) and returns the status. */
@@ -176,7 +191,8 @@ class CheckoutController extends Controller
             $payment->link !== null => redirect()->route('pay.link', $payment->link->token),
             $payment->invoice !== null => redirect()->route('pay.invoice', $payment->invoice->token),
             $payment->button !== null => redirect()->route('pay.button', $payment->button),
-            default => back(),
+            $payment->cancel_url !== null => redirect()->away($payment->cancel_url),
+            default => redirect()->route('pay.show', $payment),
         };
     }
 
@@ -200,7 +216,7 @@ class CheckoutController extends Controller
     /** Only payments made on a public page are shown here (terminal payments are not). */
     private function publicOnly(Payment $payment): void
     {
-        abort_unless(in_array($payment->channel, ['link', 'invoice', 'tag'], true), 404);
+        abort_unless(in_array($payment->channel, ['link', 'invoice', 'tag', 'api'], true), 404);
     }
 
     /** Where the customer can choose a currency again, while the link / invoice still takes payments. */

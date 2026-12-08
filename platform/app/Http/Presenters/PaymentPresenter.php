@@ -33,7 +33,7 @@ class PaymentPresenter
                 'reference' => $p->sol_reference,
             ], fn ($v) => $v !== null) : null,
             'payment_uri' => self::uri($p, $decimals),
-            'received_amount' => self::trim($p->received_amount),
+            'received_amount' => $p->received_amount !== null ? self::trim($p->received_amount) : null,
             'confirmations' => ['current' => $p->current_confirmations, 'required' => $p->required_confirmations],
             'mode' => $p->mode,
             'platform_fee' => ['payer' => $p->fee_payer, 'amount_jpy' => $p->fee_jpy],

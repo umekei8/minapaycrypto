@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AuthenticateApiKey;
 use App\Http\Middleware\AuthenticateTerminal;
 use App\Http\Middleware\EnsureAccountActive;
 use App\Http\Middleware\EnsureAdminRole;
@@ -24,17 +25,17 @@ return Application::configure(basePath: dirname(__DIR__))
         // Send a guest to the login page of the portal they tried to open.
         $middleware->redirectGuestsTo(fn (Request $request) => (Portal::tryFromRequest($request) ?? Portal::Merchant)->route('login'));
         $middleware->alias(['account.active' => EnsureAccountActive::class, 'admin.role' => EnsureAdminRole::class,
-            'terminal' => AuthenticateTerminal::class]);
+            'terminal' => AuthenticateTerminal::class, 'api.key' => AuthenticateApiKey::class]);
         // Customer pages can run inside the merchant's site (HTMLタグ決済 modal, an iframe), where the
         // browser sends no session cookie. These POSTs need no login and act only on random ids.
-        $middleware->validateCsrfTokens(except: ['b/*', 'pay/*/cancel', 'pay/*/receipt']);
+        $middleware->validateCsrfTokens(except: ['b/*', 'pay/*/currency', 'pay/*/cancel', 'pay/*/receipt']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $isApi = fn (Request $request) => $request->is('api/*', 'terminal/*') || $request->expectsJson();
+        $isApi = fn (Request $request) => $request->is('api/*', 'terminal/*', 'v1/*') || $request->expectsJson();
         $exceptions->shouldRenderJsonWhen($isApi);
         // API errors: {"error": {"code", "message"}} with a Japanese message for the screen.
         $exceptions->render(fn (PaymentException $e, Request $request) => $isApi($request)
             ? response()->json(['error' => ['code' => $e->errorCode, 'message' => $e->getMessage()]], $e->status) : null);
-        $exceptions->render(fn (ModelNotFoundException|NotFoundHttpException $e, Request $request) => $request->is('api/*', 'terminal/*')
+        $exceptions->render(fn (ModelNotFoundException|NotFoundHttpException $e, Request $request) => $request->is('api/*', 'terminal/*', 'v1/*')
             ? response()->json(['error' => ['code' => 'not_found', 'message' => '見つかりません。']], 404) : null);
     })->create();

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1Controller as V1;
 use App\Http\Controllers\Terminal\TerminalApiController as T;
 use Illuminate\Support\Facades\Route;
 
@@ -23,4 +24,21 @@ $group->group(function () {
         Route::post('heartbeat', [T::class, 'heartbeat'])->name('heartbeat');
         Route::post('logout', [T::class, 'logout'])->name('logout');
     });
+});
+
+/*
+ * Merchant API (secret key). Production: https://api.minapay-crypto.com/v1/…
+ * Without API_DOMAIN (staging, local): /api/v1/… on the same host.
+ */
+$v1 = Route::prefix((config('portals.domains.api') ? '' : 'api/').'v1')->name('api.v1.')->middleware('api.key');
+if ($domain = config('portals.domains.api')) {
+    $v1->domain($domain);
+}
+$v1->group(function () {
+    Route::post('payments', [V1::class, 'createPayment'])->name('payments.store');
+    Route::get('payments', [V1::class, 'payments'])->name('payments.index');
+    Route::get('payments/{id}', [V1::class, 'payment'])->name('payments.show');
+    Route::post('payments/{id}/cancel', [V1::class, 'cancelPayment'])->name('payments.cancel');
+    Route::get('rates', [V1::class, 'rates'])->name('rates');
+    Route::get('account', [V1::class, 'account'])->name('account');
 });

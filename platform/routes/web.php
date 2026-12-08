@@ -25,6 +25,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Merchant\ApiKeyController;
 use App\Http\Controllers\Merchant\FeeInvoiceController as MerchantFeeInvoices;
 use App\Http\Controllers\Merchant\InvoiceController as MerchantInvoices;
 use App\Http\Controllers\Merchant\PaymentButtonController as MerchantButtons;
@@ -253,6 +254,9 @@ foreach (Portal::cases() as $portal) {
                     Route::post('{link}/extend', 'extend')->name('extend');
                     Route::post('{link}/disable', 'disable')->name('disable');
                 });
+                Route::get('api', [ApiKeyController::class, 'index'])->name('api');
+                Route::post('api/keys', [ApiKeyController::class, 'store'])->middleware('throttle:5,1,api-keys')->name('api.keys.store');
+                Route::post('api/keys/{key}/revoke', [ApiKeyController::class, 'revoke'])->whereNumber('key')->name('api.keys.revoke');
                 Route::prefix('buttons')->name('buttons.')->controller(MerchantButtons::class)->group(function () {
                     Route::get('/', 'index')->name('index');
                     Route::post('/', 'store')->middleware('throttle:20,1,buttons-store')->name('store');
@@ -332,6 +336,7 @@ $pay->group(function () {
     Route::get('v1/button.js', 'buttonJs')->name('button-js');
     Route::get('pay/{payment}', 'show')->middleware('throttle:60,1,pay-show')->name('show');
     Route::get('pay/{payment}/status', 'status')->middleware('throttle:120,1,pay-status')->name('status');
+    Route::post('pay/{payment}/currency', 'currency')->middleware('throttle:20,1,pay-currency')->name('currency');
     Route::post('pay/{payment}/cancel', 'cancel')->middleware('throttle:20,1,pay-cancel')->name('cancel');
     Route::post('pay/{payment}/receipt', 'receipt')->middleware('throttle:5,10,pay-receipt')->name('receipt');
 });

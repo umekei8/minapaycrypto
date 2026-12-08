@@ -15,6 +15,40 @@
     @endif
 
     @switch($p->status)
+      @case('requires_currency')
+        @if ($p->expires_at->isPast())
+          <h3 style="text-align:center">お支払いの有効期限が切れました</h3>
+          <p>お手数ですが、{{ $merchant->store_name }} のサイトからもう一度お手続きください。</p>
+        @else
+          @if ($p->fee_jpy > 0)
+            <dl class="kv" style="grid-template-columns:1fr auto;font-size:14px;margin:8px 0">
+              <dt>商品代金</dt><dd style="text-align:right">{{ PV::yen($p->amount_jpy) }}</dd>
+              <dt>プラットフォーム利用料（税込）</dt><dd style="text-align:right">{{ PV::yen($p->fee_jpy) }}</dd>
+              <dt><b>お支払い合計</b></dt><dd style="text-align:right"><b>{{ PV::yen($p->total_jpy) }}</b></dd>
+            </dl>
+          @else
+            <p style="text-align:center;margin:14px 0 4px"><span class="hint">お支払い金額</span><br><b style="font-size:32px">{{ PV::yen($p->total_jpy) }}</b></p>
+          @endif
+          @if ($coins)
+            <h3 style="margin-top:14px">支払う暗号資産を選択</h3>
+            <form method="post" action="{{ route('pay.currency', $p) }}">
+              <div class="coins">
+                @foreach ($coins as $code)
+                  <button class="coin" type="submit" name="currency" value="{{ $code }}"><img src="{{ asset('img/coins/'.strtolower($code).'.png') }}" alt=""><b>{{ $code }}</b></button>
+                @endforeach
+              </div>
+            </form>
+            <p class="hint" style="margin-top:10px">通貨を選ぶと、その時点のレートで送金数量を計算し、15分間固定します。</p>
+            <p class="hint" style="text-align:center;margin:6px 0 0;font-size:11px">通貨を選んでお支払いを進めると、<a href="{{ route('terms.user') }}" target="_blank" rel="noopener">決済サービス利用規約</a>に同意したものとみなします。暗号資産の送金は取り消せません。商品・返金についてのお問い合わせは {{ $merchant->store_name }} へお願いします。</p>
+          @else
+            <div class="alert w" style="margin-top:12px">現在お支払いを受け付けられません。{{ $merchant->store_name }} にお問い合わせください。</div>
+          @endif
+          @if ($p->cancel_url)
+            <form method="post" action="{{ route('pay.cancel', $p) }}" style="margin-top:12px">
+              <button class="btn w" type="submit">お支払いをやめて {{ $merchant->store_name }} に戻る</button></form>
+          @endif
+        @endif
+        @break
       @case('awaiting_payment')
         <div class="qrbox">{!! $qr !!}{!! PV::coinIcon($c, 44) !!}</div>
         <dl class="kv" style="grid-template-columns:96px minmax(0,1fr);font-size:13px">
@@ -25,8 +59,14 @@
           <dt>残り時間</dt><dd><span data-until="{{ $p->expires_at->toIso8601String() }}">{{ max(0, (int) now()->diffInMinutes($p->expires_at)) }}分</span></dd>
         </dl>
         <p class="hint">数量は1桁でも違うと自動で確認できません。表示どおりの数量を送ってください。取引所から送る場合は、手数料が差し引かれない設定かご確認ください。</p>
-        <form method="post" action="{{ route('pay.cancel', $p) }}" data-confirm="通貨を選び直しますか？すでに送金した場合は押さないでください。">@csrf
-          <button class="btn w" type="submit">通貨を変える</button></form>
+        @if ($p->channel === 'api')
+          {{-- An API payment is one order of the merchant's site: canceling ends it (the site makes a new one). --}}
+          <form method="post" action="{{ route('pay.cancel', $p) }}" data-confirm="このお支払いを取り消しますか？すでに送金した場合は押さないでください。" data-danger>
+            <button class="btn w" type="submit">このお支払いを取り消す</button></form>
+        @else
+          <form method="post" action="{{ route('pay.cancel', $p) }}" data-confirm="通貨を選び直しますか？すでに送金した場合は押さないでください。">@csrf
+            <button class="btn w" type="submit">通貨を変える</button></form>
+        @endif
         @break
       @case('detected')
         <h3 style="text-align:center">送金を受け付けました</h3>
@@ -54,6 +94,7 @@
           </form>
         @endif
         <span data-paid="{{ $p->public_id }}" hidden></span>
+        @if ($p->success_url)<a class="btn p w" style="margin-top:12px" href="{{ $p->success_url }}" target="_top" rel="noopener">{{ $merchant->store_name }} に戻る</a>@endif
         @if ($p->button?->return_url)<a class="btn p w" style="margin-top:12px" href="{{ $p->button->return_url }}" target="_top" rel="noopener">{{ $merchant->store_name }} に戻る</a>@endif
         @break
       @case('expired')

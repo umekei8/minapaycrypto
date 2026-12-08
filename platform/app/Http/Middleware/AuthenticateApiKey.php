@@ -1,0 +1,60 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use App\Http\Api\ApiError;
+use App\Models\ApiKey;
+use App\Models\ApiRequest;
+use Closure;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * Merchant API: Bearer secret key. Adds Request-Id to every response, limits requests per
+ * merchant and keeps a log (method, path, status; never bodies) for the merchant's API page.
+ */
+class AuthenticateApiKey
+{
+    public const PER_SECOND = 100;
+
+    public function handle(Request $request, Closure $next): Response
+    {
+        $requestId = 'req_'.Str::random(20);
+        $key = $request->bearerToken() ? ApiKey::findUsable($request->bearerToken()) : null;
+        if (! $key) {
+            return $this->tag(ApiError::make('invalid_api_key', 'APIキーがない、または無効です。Authorization: Bearer sk_live_… を付けてください。', 401), $requestId);
+        }
+        $merchant = $key->merchant;
+        $limiter = 'api:'.$merchant->id;
+        if (RateLimiter::tooManyAttempts($limiter, self::PER_SECOND)) {
+            $response = ApiError::make('rate_limited', '回数制限を超えました。少し待ってから再試行してください。', 429);
+        } elseif (! $merchant->isActive()) {
+            $response = ApiError::make('merchant_suspended', 'この加盟店は現在停止中のため、APIを利用できません。', 403);
+        } else {
+            RateLimiter::hit($limiter, 1);
+            if (! $key->last_used_at || $key->last_used_at->lt(now()->subMinute())) {
+                $key->forceFill(['last_used_at' => now()])->save();
+            }
+            $request->attributes->set('merchant', $merchant);
+            $request->attributes->set('api_key', $key);
+            $response = $next($request);
+        }
+        $error = $response->getStatusCode() >= 400 ? (json_decode((string) $response->getContent(), true)['error']['code'] ?? null) : null;
+        ApiRequest::create([
+            'merchant_id' => $merchant->id, 'api_key_id' => $key->id, 'request_id' => $requestId, 'method' => $request->method(),
+            'path' => mb_substr('/'.ltrim($request->path(), '/'), 0, 255), 'status' => $response->getStatusCode(),
+            'error_code' => is_string($error) ? mb_substr($error, 0, 64) : null, 'ip' => $request->ip(), 'created_at' => now(),
+        ]);
+
+        return $this->tag($response, $requestId);
+    }
+
+    private function tag(Response $response, string $requestId): Response
+    {
+        $response->headers->set('Request-Id', $requestId);
+
+        return $response;
+    }
+}
