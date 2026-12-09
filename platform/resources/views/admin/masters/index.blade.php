@@ -106,9 +106,44 @@
       </form>
     @endif
   </div>
-  <h2>加盟店キャッシュバック（参照のみ）</h2>
-  <div class="tw"><table><thead><tr><th>月内の決済回数目</th><th class="n">料率</th></tr></thead><tbody>
-    @foreach ($tiers as $t)<tr><td>{{ $t->nth }}回目{{ $loop->last ? '以降' : '' }}</td><td class="n">{{ $pct($t->rate) }}</td></tr>@endforeach
-  </tbody></table></div>
-  <p class="hint">キャッシュバックの最低支払額：{{ PV::yen($minPayout) }}。代理店ランクとキャッシュバックは、代理店・キャッシュバックの機能と合わせて編集できるようにします。</p>
+  <h2>加盟店キャッシュバック</h2>
+  <div class="sec">
+    <div class="tw"><table><thead><tr><th>適用開始日</th><th>料率（月内の決済回数目）</th><th>状態</th><th></th></tr></thead><tbody>
+      @forelse ($tierSets as $date => $set)
+        @php($future = $set->first()->effective_from->isFuture())
+        <tr><td>{{ $date }}</td>
+          <td>@foreach ($set as $t){{ $t->nth }}回目{{ $loop->last ? '以降' : '' }}：{{ $pct($t->rate, 4) }}@if (! $loop->last)<br>@endif @endforeach</td>
+          <td>{!! $date === $tierNow ? '<span class="b ok">適用中</span>' : ($future ? '<span class="b i">適用前</span>' : '<span class="b">過去</span>') !!}</td>
+          <td class="act">@if ($canEdit && $future)<form method="post" action="{{ route('admin.masters.cashback.destroy', $date) }}" data-confirm="この適用前の料率を削除する">@csrf @method('DELETE')<button class="btn s" type="submit">削除</button></form>@endif</td></tr>
+      @empty
+        <tr><td colspan="4" class="hint">未設定（キャッシュバックは発生しません）</td></tr>
+      @endforelse
+    </tbody></table></div>
+    @if ($canEdit)
+      @php($firstOfNext = today()->addMonthNoOverflow()->startOfMonth()->toDateString())
+      @php($base = $tierSets->first() ?? collect())
+      <form class="card form" method="post" action="{{ route('admin.masters.cashback') }}">@csrf
+        <h3 style="margin:0">料率を変更する</h3>
+        <div class="f"><label for="cb-from">適用開始日（月の1日） <span class="req">*</span></label><input id="cb-from" type="date" name="effective_from" min="{{ $tomorrow }}" value="{{ old('effective_from', $firstOfNext) }}" required>@error('effective_from', 'cashback')<div class="err">{{ $message }}</div>@enderror</div>
+        <table style="max-width:360px"><thead><tr><th>決済回数目</th><th>料率（%）</th></tr></thead><tbody>
+          @for ($i = 0; $i < 6; $i++)
+            <tr><td><input name="tiers[{{ $i }}][nth]" type="number" min="1" max="255" value="{{ old("tiers.$i.nth", $base[$i]->nth ?? ($i === 0 ? 1 : '')) }}" aria-label="{{ $i + 1 }}段目の決済回数目" style="width:90px"></td>
+              <td><input name="tiers[{{ $i }}][percent]" inputmode="decimal" value="{{ old("tiers.$i.percent", isset($base[$i]) ? rtrim(rtrim(number_format((float) $base[$i]->rate * 100, 4), '0'), '.') : '') }}" aria-label="{{ $i + 1 }}段目の料率" style="width:90px"></td></tr>
+          @endfor
+        </tbody></table>
+        @error('tiers', 'cashback')<div class="err">{{ $message }}</div>@enderror
+        @foreach (['tiers.*.nth', 'tiers.*.percent'] as $k)@error($k, 'cashback')<div class="err">{{ $message }}</div>@enderror @endforeach
+        <p class="hint" style="margin:0">月内で n 回目の完了決済にその段の料率、最後の段の料率をそれ以降のすべての決済に使います。使わない段は空欄にしてください。料率は決済完了日時点の値を使うため、適用開始日は月の初日にします。</p>
+        <div><button class="btn p" type="submit">登録する</button></div>
+      </form>
+    @endif
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">最低振込額</h3>
+    <form class="row" method="post" action="{{ route('admin.masters.cashback.min') }}" style="align-items:flex-end;gap:10px">@csrf @method('PUT')
+      <div class="f" style="margin:0"><label for="cb-min">金額（円）</label><input id="cb-min" name="min_payout" type="number" min="0" step="1" value="{{ old('min_payout', $minPayout) }}" @disabled(! $canEdit) style="width:160px">@error('min_payout', 'minpay')<div class="err">{{ $message }}</div>@enderror</div>
+      @if ($canEdit)<button class="btn p" type="submit">保存する</button>@endif
+    </form>
+    <p class="hint" style="margin:8px 0 0">月の合計（繰越分を含む）がこの金額に満たない場合は、翌月に繰り越します。0 円なら毎月振り込みます。保存すると、次に確定する月から使います（確定済みの明細は変わりません）。</p>
+  </div>
 </x-app>

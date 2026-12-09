@@ -17,13 +17,15 @@ use Brick\Math\BigDecimal;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
  * 料率・ランクマスタ. Values are effective-dated: a change is a new row that starts on a
  * future date, so payments, invoices and rewards already calculated never change.
- * Only rows not yet in force can be deleted. Cashback is shown only for now.
+ * Only rows not yet in force can be deleted. Cashback tiers are a set per start date, which must be the 1st of a
+ * month because the tiers count the payments of a month.
  * Agent amounts (join fee, monthly fee, terminal reward) are all entered tax-inclusive (owner, 2026-12).
  */
 class MasterController extends Controller
@@ -37,7 +39,8 @@ class MasterController extends Controller
             'taxes' => TaxRate::orderByDesc('effective_from')->get(), 'taxNow' => TaxRate::inForce(),
             'prices' => ProductPrice::orderBy('item')->orderByDesc('effective_from')->get()->groupBy('item'),
             'ranks' => AgentRank::orderBy('sort')->get(),
-            'rankTerms' => AgentRankTerm::orderByDesc('effective_from')->get()->groupBy('agent_rank_id'), 'tiers' => CashbackTier::query()->inForceOn()->get()->unique('nth')->sortBy('nth'),
+            'rankTerms' => AgentRankTerm::orderByDesc('effective_from')->get()->groupBy('agent_rank_id'), 'tierSets' => CashbackTier::orderByDesc('effective_from')->orderBy('nth')->get()->groupBy(fn ($t) => $t->effective_from->toDateString()),
+            'tierNow' => CashbackTier::whereDate('effective_from', '<=', today())->max('effective_from'),
             'minPayout' => (int) Setting::get('cashback_min_payout', 0),
             'shipBase' => ProductPrice::for('shipping'), 'shipOwn' => app(Shipping::class)->overrides(),
             'canEdit' => $request->user('admin')->hasRole('super', 'admin'),
@@ -84,6 +87,60 @@ class MasterController extends Controller
         AuditLog::record("master.{$kind}_saved", $request->user('admin'), $row, $before, $values + ['effective_from' => $data['effective_from']]);
 
         return redirect()->route('admin.masters.index')->with('status', "{$data['effective_from']} から適用する値を保存しました。");
+    }
+
+    /** A new set of cashback tiers from the 1st of a future month; saving the same date again replaces that set. */
+    public function cashbackTiers(Request $request): RedirectResponse
+    {
+        $data = $request->validateWithBag('cashback', [
+            'effective_from' => ['required', 'date', 'after_or_equal:'.today()->addDay()->toDateString(), function ($attr, $v, $fail) {
+                if (strtotime($v) !== false && date('j', strtotime($v)) !== '1') {
+                    $fail('適用開始日は月の初日（1日）にしてください（キャッシュバックは月内の決済回数で計算するため）。');
+                }
+            }],
+            'tiers' => ['required', 'array', 'max:10'],
+            'tiers.*.nth' => ['nullable', 'integer', 'min:1', 'max:255', 'distinct'],
+            'tiers.*.percent' => ['nullable', 'required_with:tiers.*.nth', 'decimal:0,4', 'min:0', 'max:10'],
+        ], ['effective_from.after_or_equal' => '適用開始日は明日以降の日付にしてください（すでに計算したキャッシュバックを変えないため）。'],
+            ['effective_from' => '適用開始日', 'tiers.*.nth' => '決済回数目', 'tiers.*.percent' => '料率']);
+        $tiers = collect($data['tiers'])->filter(fn ($t) => ($t['nth'] ?? '') !== '' && $t['nth'] !== null)
+            ->map(fn ($t) => ['nth' => (int) $t['nth'], 'rate' => $this->ratio((string) $t['percent'])])->sortBy('nth')->values();
+        if (($tiers->first()['nth'] ?? null) !== 1) {
+            return back()->withInput()->withErrors(['tiers' => '1回目の料率を入力してください。'], 'cashback');
+        }
+        $date = $data['effective_from'];
+        $before = CashbackTier::whereDate('effective_from', $date)->orderBy('nth')->get(['nth', 'rate'])->toArray();
+        DB::transaction(function () use ($date, $tiers) {
+            CashbackTier::whereDate('effective_from', $date)->delete();
+            foreach ($tiers as $t) {
+                CashbackTier::create($t + ['effective_from' => $date]);
+            }
+        });
+        AuditLog::record('master.cashback_saved', $request->user('admin'), null, $before ?: null, ['effective_from' => $date, 'tiers' => $tiers->all()]);
+
+        return redirect()->route('admin.masters.index')->with('status', "{$date} から適用するキャッシュバックの料率を保存しました。");
+    }
+
+    public function destroyCashbackTiers(Request $request, string $date): RedirectResponse
+    {
+        $rows = CashbackTier::whereDate('effective_from', $date)->get();
+        abort_if($rows->isEmpty(), 404);
+        abort_unless($rows->first()->effective_from->isFuture(), 409, 'A value in force cannot be deleted.');
+        CashbackTier::whereDate('effective_from', $date)->delete();
+        AuditLog::record('master.cashback_deleted', $request->user('admin'), null, ['effective_from' => $date, 'tiers' => $rows->map->only(['nth', 'rate'])->all()]);
+
+        return redirect()->route('admin.masters.index')->with('status', '適用前のキャッシュバックの料率を削除しました。');
+    }
+
+    /** Minimum payout: a month's total under it is carried over. Used from the next month confirmed. */
+    public function cashbackMinPayout(Request $request): RedirectResponse
+    {
+        $data = $request->validateWithBag('minpay', ['min_payout' => ['required', 'integer', 'min:0', 'max:1000000']], [], ['min_payout' => '最低振込額']);
+        $before = (int) Setting::get('cashback_min_payout', 0);
+        Setting::updateOrCreate(['key' => 'cashback_min_payout'], ['value' => (int) $data['min_payout']]);
+        AuditLog::record('master.cashback_min_payout_saved', $request->user('admin'), null, ['min_payout' => $before], ['min_payout' => (int) $data['min_payout']]);
+
+        return redirect()->route('admin.masters.index')->with('status', 'キャッシュバックの最低振込額を保存しました（次に確定する月から使います）。');
     }
 
     /** 送料の地域設定: a tax-exclusive amount per prefecture (blank = the nationwide rate). Applies to orders placed from now on. */

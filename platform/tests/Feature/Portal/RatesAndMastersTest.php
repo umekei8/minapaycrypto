@@ -4,12 +4,14 @@ namespace Tests\Feature\Portal;
 
 use App\Models\AdminUser;
 use App\Models\AuditLog;
+use App\Models\CashbackTier;
 use App\Models\FeeRate;
 use App\Models\PaymentAlert;
 use App\Models\ProductPrice;
 use App\Models\RateSnapshot;
 use App\Models\Setting;
 use App\Models\TaxRate;
+use App\Services\Billing\Cashbacks;
 use App\Services\Payments\Alerts;
 use App\Services\Rates\RateService;
 use Database\Seeders\MasterSeeder;
@@ -92,5 +94,36 @@ class RatesAndMastersTest extends TestCase
         $future = FeeRate::inForce($from);
         $this->actingAs($admin, 'admin')->delete("/admin/masters/fee/{$future->id}")->assertRedirect();
         $this->assertSame(1, FeeRate::count());
+    }
+
+    public function test_cashback_tiers_and_minimum_payout_are_editable(): void
+    {
+        $admin = $this->admin();
+        $next = today()->addMonthNoOverflow()->startOfMonth();
+        $this->actingAs($this->admin('reviewer'), 'admin')->post('/admin/masters/cashback', ['effective_from' => $next->toDateString(), 'tiers' => [['nth' => 1, 'percent' => '1']]])->assertForbidden();
+        $this->actingAs($admin, 'admin')->get('/admin/masters')->assertOk()->assertSee('5回目以降：0.5%', false);
+
+        $this->actingAs($admin, 'admin')->post('/admin/masters/cashback', ['effective_from' => $next->copy()->addDays(1)->toDateString(), 'tiers' => [['nth' => 1, 'percent' => '1']]])
+            ->assertSessionHasErrors('effective_from', null, 'cashback');
+        $this->actingAs($admin, 'admin')->post('/admin/masters/cashback', ['effective_from' => $next->toDateString(), 'tiers' => [['nth' => 2, 'percent' => '1']]])
+            ->assertSessionHasErrors('tiers', null, 'cashback');
+        $this->actingAs($admin, 'admin')->post('/admin/masters/cashback', ['effective_from' => $next->toDateString(),
+            'tiers' => [['nth' => 3, 'percent' => '0.3'], ['nth' => 1, 'percent' => '0.15'], ['nth' => '', 'percent' => '']]])->assertRedirect('/admin/masters');
+        $this->assertSame('0.001000', CashbackTier::rateFor(1));
+        $this->assertSame('0.001500', CashbackTier::rateFor(2, $next));
+        $this->assertSame('0.003000', CashbackTier::rateFor(9, $next));
+        $this->actingAs($admin, 'admin')->post('/admin/masters/cashback', ['effective_from' => $next->toDateString(), 'tiers' => [['nth' => 1, 'percent' => '0.2']]])->assertRedirect();
+        $this->assertSame(1, CashbackTier::whereDate('effective_from', $next)->count());
+        $this->assertDatabaseHas('audit_logs', ['action' => 'master.cashback_saved']);
+
+        $now = CashbackTier::whereDate('effective_from', '<=', today())->max('effective_from');
+        $this->actingAs($admin, 'admin')->delete('/admin/masters/cashback/'.substr($now, 0, 10))->assertStatus(409);
+        $this->actingAs($admin, 'admin')->delete('/admin/masters/cashback/'.$next->toDateString())->assertRedirect();
+        $this->assertSame(0, CashbackTier::whereDate('effective_from', $next)->count());
+
+        $this->actingAs($admin, 'admin')->put('/admin/masters/cashback-min-payout', ['min_payout' => '-1'])->assertSessionHasErrors('min_payout', null, 'minpay');
+        $this->actingAs($admin, 'admin')->put('/admin/masters/cashback-min-payout', ['min_payout' => '1000'])->assertRedirect('/admin/masters');
+        $this->assertSame(1000, Cashbacks::minPayout());
+        $this->assertDatabaseHas('audit_logs', ['action' => 'master.cashback_min_payout_saved']);
     }
 }
