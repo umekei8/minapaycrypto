@@ -7,14 +7,24 @@ use App\Models\MonthClose;
 use App\Support\PaymentView;
 use App\Support\Portal;
 
-/** Fee invoice notice. The bank account is shown only in the portal, not in the mail. */
+/**
+ * Fee invoice notice, and the payment reminders (kind: due_soon, overdue, final; see Services\Billing\Dunning).
+ * The bank account is shown only in the portal, not in the mail.
+ */
 class FeeInvoiceMail extends SystemMail
 {
-    public function __construct(public FeeInvoice $invoice) {}
+    public function __construct(public FeeInvoice $invoice, public string $kind = 'issued') {}
 
     protected function subjectLine(): string
     {
-        return '【みなペイ Crypto】'.MonthClose::label($this->invoice->period).'分 プラットフォーム利用料のご請求（'.$this->invoice->number.'）';
+        $month = MonthClose::label($this->invoice->period);
+
+        return '【みなペイ Crypto】'.match ($this->kind) {
+            'due_soon' => $month.'分 プラットフォーム利用料のお支払期限が近づいています',
+            'overdue' => 'お支払期限を過ぎています（'.$month.'分 プラットフォーム利用料）',
+            'final' => '【再送】お支払いのお願い（'.$month.'分 プラットフォーム利用料）',
+            default => $month.'分 プラットフォーム利用料のご請求',
+        }.'（'.$this->invoice->number.'）';
     }
 
     protected function greeting(): string
@@ -24,7 +34,15 @@ class FeeInvoiceMail extends SystemMail
 
     protected function intro(): array
     {
-        return [MonthClose::label($this->invoice->period).'分のプラットフォーム利用料の請求書を発行しました。'];
+        $month = MonthClose::label($this->invoice->period);
+
+        return match ($this->kind) {
+            'due_soon' => [$month.'分のプラットフォーム利用料のお支払期限が近づいています。お支払いがまだの場合は、期限までにお振込みください。'],
+            'overdue' => ['下記のご請求について、お支払期限までにご入金を確認できておりません。お手数ですが、お振込みをお願いいたします。'],
+            'final' => ['下記のご請求について、お支払期限を過ぎてもご入金を確認できておりません。至急お振込みをお願いいたします。',
+                'お支払いの確認ができない状態が続く場合、サービスのご利用を停止させていただくことがあります。'],
+            default => [$month.'分のプラットフォーム利用料の請求書を発行しました。'],
+        };
     }
 
     protected function rows(): array
@@ -40,6 +58,7 @@ class FeeInvoiceMail extends SystemMail
 
     protected function outro(): array
     {
-        return ['お振込先と明細は、加盟店管理画面の請求書でご確認ください。'];
+        return array_merge(['お振込先と明細は、加盟店管理画面の請求書でご確認ください。'],
+            $this->kind === 'issued' ? [] : ['行き違いでお支払い済みの場合は、ご容赦ください。']);
     }
 }

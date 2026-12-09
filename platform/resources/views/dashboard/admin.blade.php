@@ -20,10 +20,20 @@
     <div class="card"><h3>対応が必要なもの</h3><ul style="margin:0;padding-left:18px;line-height:2">
       <li><a href="{{ route('admin.alerts.index') }}">承認アラート（未処理） {{ $openAlerts }}件</a></li>
       <li><a href="{{ route('admin.payments.index', ['tab' => 'detected']) }}">承認待ちの決済 {{ $s['detected'] }}件</a></li>
-    </ul><p class="hint" style="margin:8px 0 0">審査・端末の受注・利用料の請求は、それぞれの機能の公開後にここへ表示します。</p></div>
+      @foreach ($todo as [$label, $url, $n])
+        <li @if (! $n) class="hint" @endif><a href="{{ $url }}">{{ $label }}</a>@if (! str_contains($label, '月末レート')) {{ $n }}件@endif</li>
+      @endforeach
+    </ul></div>
   </div>
-  <h2>収益サマリー（運営）</h2>
-  <div class="card"><p class="hint" style="margin:0">利用料・端末売上・代理店報酬の集計は、月次請求（利用料の月末レート確定）の機能と合わせて追加します。</p></div>
+  @if (auth('admin')->user()->hasRole('super', 'admin', 'accounting'))
+    <h2>収益サマリー（運営・{{ \App\Models\MonthClose::label($revenue['period']) }}分）</h2>
+    <div class="grid g4">
+      <div class="card kpi" style="margin:0"><div class="l">売上（税込）</div><div class="v">{{ \App\Support\PaymentView::yen($revenue['sales_total']) }}</div><div class="d">利用料・端末・加盟金{{ $revenue['confirmed']['fee'] ? '' : '（利用料は未確定）' }}</div></div>
+      <div class="card kpi" style="margin:0"><div class="l">支払・原価</div><div class="v">{{ \App\Support\PaymentView::yen($revenue['costs_total']) }}</div><div class="d">代理店報酬・キャッシュバック</div></div>
+      <div class="card kpi" style="margin:0"><div class="l">差引（粗利）</div><div class="v">{{ \App\Support\PaymentView::yen($revenue['gross']) }}</div><div class="d">&nbsp;</div></div>
+      <div class="card kpi" style="margin:0"><div class="l">未回収</div><div class="v" @if ($revenue['unpaid'] > 0) style="color:var(--red)" @endif>{{ \App\Support\PaymentView::yen($revenue['unpaid']) }}</div><div class="d"><a href="{{ route('admin.revenue') }}">収益管理へ</a></div></div>
+    </div>
+  @endif
   <h2>最新の取引</h2>
   @include('payments._table', ['payments' => $latest])
   <p class="hint">決済件数・受取数量は完了した決済（完了・過剰入金）を、完了した日時（日本時間）で数えています。円は暗号資産からの換算額（概算）です。</p>

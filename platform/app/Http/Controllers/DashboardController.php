@@ -3,13 +3,19 @@
 namespace App\Http\Controllers;
 
 use App\Models\Agent;
+use App\Models\AgentApplication;
+use App\Models\FeeInvoice;
 use App\Models\Merchant;
 use App\Models\MerchantApplication;
+use App\Models\MerchantChangeRequest;
+use App\Models\MonthClose;
 use App\Models\Payment;
 use App\Models\PaymentAlert;
 use App\Models\Refund;
 use App\Models\Terminal;
+use App\Models\TerminalOrder;
 use App\Models\TerminalShipment;
+use App\Services\Billing\Revenue;
 use App\Services\Dashboard\Stats;
 use App\Support\Portal;
 use Illuminate\Http\Request;
@@ -23,13 +29,31 @@ class DashboardController extends Controller
         $user = $request->user($portal->guard());
 
         return match ($portal) {
-            Portal::Admin => $this->admin($stats),
+            Portal::Admin => $this->admin($stats, app(Revenue::class)),
             Portal::Merchant => $this->merchant($stats, $user->merchant_id),
             default => $this->agent($stats, $user->agent),
         };
     }
 
-    private function admin(Stats $stats): View
+    /** "対応が必要なもの": [label, url, count]; an item with nothing to do shows 0. */
+    private function adminTodo(): array
+    {
+        $last = now()->subMonthNoOverflow()->format('Y-m');
+        $close = MonthClose::where('period', $last)->first();
+
+        return [
+            ['加盟店審査（未完了）', route('admin.reviews.index'), MerchantApplication::whereIn('status', MerchantApplication::OPEN)->count()],
+            ['加盟店の変更申請', route('admin.reviews.changes.index'), MerchantChangeRequest::where('status', 'pending')->count()],
+            ['代理店審査（未完了）', route('admin.agent-reviews.index'), AgentApplication::whereIn('status', AgentApplication::OPEN)->count()],
+            ['端末の受注（入金確認済・出荷前）', route('admin.terminal-orders.index'), TerminalOrder::whereIn('status', ['paid', 'preparing'])->count()],
+            ['出荷指示（代理店の出荷待ち）', route('admin.shipping.index'), TerminalShipment::where('status', 'requested')->count()],
+            ['プラットフォーム利用料の未入金', route('admin.fee-invoices.index', ['status' => 'overdue']), FeeInvoice::where('status', 'unpaid')->where('due_on', '<', today())->count()],
+            ['利用料 期限+30日（利用停止の判断）', route('admin.fee-invoices.index', ['status' => 'suspend']), FeeInvoice::filterSuspensionReview(FeeInvoice::query())->count()],
+            [MonthClose::label($last).'分の月末レート確定'.($close?->isConfirmed() ? '' : '：未実行'), route('admin.fee-invoices.index'), $close?->isConfirmed() ? 0 : 1],
+        ];
+    }
+
+    private function admin(Stats $stats, Revenue $revenue): View
     {
         $latest = Payment::whereNotNull('currency')->latest('id')->limit(6)->get();
 
@@ -40,6 +64,8 @@ class DashboardController extends Controller
             'merchantCounts' => Merchant::toBase()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status'),
             'alerts' => PaymentAlert::open()->toBase()->selectRaw('type, count(*) as n')->groupBy('type')->pluck('n', 'type'),
             'activeTerminals' => Terminal::where('status', 'active')->count(),
+            'todo' => $this->adminTodo(),
+            'revenue' => $revenue->forMonth($last = now()->subMonthNoOverflow()->format('Y-m')) + ['period' => $last],
         ]);
     }
 

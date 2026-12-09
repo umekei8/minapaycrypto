@@ -8,6 +8,7 @@ use App\Models\RateSnapshot;
 use App\Models\TerminalActivationKey;
 use App\Models\TrustedBrowser;
 use App\Models\WebhookEvent;
+use App\Services\Billing\Dunning;
 use App\Services\Billing\FeeBilling;
 use App\Services\Payments\Alerts;
 use App\Services\Payments\PaymentMonitor;
@@ -98,6 +99,8 @@ Schedule::call(fn (Alerts $alerts) => $alerts->scanDelays())->everyFiveMinutes()
 // month as a draft; an operator confirms them in the admin portal, which issues the invoices.
 Schedule::call(fn (FeeBilling $billing) => $billing->prepare(now()->format('Y-m')))
     ->lastDayOfMonth('23:59')->name('month-end-rates')->withoutOverlapping();
+// Payment reminders for unpaid fee invoices (7 days before / day after / +7 days), once a day in the morning.
+Schedule::call(fn (Dunning $dunning) => $dunning->run())->dailyAt('10:17')->name('fee-invoice-reminders')->withoutOverlapping();
 
 // Deploy check: can this server reach each chain data source? (no addresses or keys printed)
 Artisan::command('mp:chains-check', function () {

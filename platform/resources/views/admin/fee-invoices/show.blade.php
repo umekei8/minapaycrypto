@@ -1,5 +1,5 @@
 @php
-    $ACT = ['fee_invoice.paid' => '入金済にした', 'fee_invoice.unpaid' => '未入金に戻した', 'fee_invoice.mailed' => 'メールを再送'];
+    $ACT = ['fee_invoice.paid' => '入金済にした', 'fee_invoice.unpaid' => '未入金に戻した', 'fee_invoice.mailed' => 'メールを再送', 'fee_invoice.reminded' => '入金のお願いを自動送信'];
     $admins = \App\Models\AdminUser::whereIn('id', $logs->pluck('actor_id'))->pluck('name', 'id');
 @endphp
 <x-app :portal="$portal" :title="'請求書：'.$inv->number" :crumbs="[['利用料の月次請求', route('admin.fee-invoices.index')]]">
@@ -19,6 +19,6 @@
   @endif
   @include('fee-invoices._paper')
   @if ($logs->isNotEmpty())
-    <div class="card"><h3>履歴</h3><ul class="tl">@foreach ($logs as $l)<li><time>{{ $l->created_at->format('Y-m-d H:i') }}</time>{{ $admins[$l->actor_id] ?? '' }}：{{ $ACT[$l->action] ?? $l->action }}@if ($l->reason) <span class="hint">（{{ $l->reason }}）</span>@endif</li>@endforeach</ul></div>
+    <div class="card"><h3>履歴</h3><ul class="tl">@foreach ($logs as $l)<li><time>{{ $l->created_at->format('Y-m-d H:i') }}</time>{{ $l->actor_id ? ($admins[$l->actor_id] ?? '') : 'システム' }}：{{ $l->action === 'fee_invoice.reminded' ? ((['due_soon' => '支払期限7日前のお知らせ', 'overdue' => '未入金のお知らせ（1回目）', 'final' => '督促（2回目）'][$l->after['step'] ?? ''] ?? '入金のお願い').'を自動送信') : ($ACT[$l->action] ?? $l->action) }}@if ($l->reason) <span class="hint">（{{ $l->reason }}）</span>@endif</li>@endforeach</ul></div>
   @endif
 </x-app>

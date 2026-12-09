@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Billing\Dunning;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -12,7 +13,7 @@ class FeeInvoice extends Model
     protected $guarded = [];
 
     protected $casts = ['lines' => 'array', 'issuer' => 'array', 'tax_rate' => 'decimal:4', 'issued_on' => 'date', 'due_on' => 'date',
-        'paid_on' => 'date', 'mailed_at' => 'datetime'];
+        'paid_on' => 'date', 'mailed_at' => 'datetime', 'reminders' => 'array'];
 
     public function getRouteKeyName(): string
     {
@@ -34,8 +35,36 @@ class FeeInvoice extends Model
         return $this->status === 'unpaid' && $this->due_on->lt(today());
     }
 
+    /** The second reminder went out (due date + 7 days): shown to the operator as 督促中. */
+    public function isDunning(): bool
+    {
+        return $this->status === 'unpaid' && isset(($this->reminders ?? [])['final']);
+    }
+
+    /** Due date + 30 days and still unpaid: the operator decides whether to suspend (never automatic). */
+    public function needsSuspensionReview(): bool
+    {
+        return $this->status === 'unpaid' && $this->due_on->copy()->addDays(Dunning::SUSPEND_REVIEW_DAYS)->lte(today());
+    }
+
+    public static function filterDunning($q)
+    {
+        return $q->where('status', 'unpaid')->whereNotNull('reminders->final');
+    }
+
+    public static function filterSuspensionReview($q)
+    {
+        return $q->where('status', 'unpaid')->where('due_on', '<=', today()->subDays(Dunning::SUSPEND_REVIEW_DAYS));
+    }
+
     public function badge(): string
     {
+        if ($this->needsSuspensionReview()) {
+            return '<span class="b r">期限+30日・利用停止の判断</span>';
+        }
+        if ($this->isDunning()) {
+            return '<span class="b r">督促中</span>';
+        }
         if ($this->isOverdue()) {
             return '<span class="b r">期限超過</span>';
         }

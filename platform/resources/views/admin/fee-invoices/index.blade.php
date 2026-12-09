@@ -48,8 +48,9 @@
   </div>
 
   <h2>請求書</h2>
+  <p class="hint">未入金の請求には自動で入金のお願いを送ります：支払期限の7日前（お知らせ）・期限の翌日（未入金のお知らせ）・期限+7日（督促、ここに「督促中」と表示）。期限+30日を過ぎたものは「利用停止の判断」に表示します（自動では停止しません。停止は加盟店詳細から行います）。</p>
   <div class="stat">
-    @foreach ([null => ['すべて', 'all'], 'unpaid' => ['未入金', 'unpaid'], 'overdue' => ['期限超過', 'overdue'], 'paid' => ['入金済', 'paid']] as $k => [$l, $ck])
+    @foreach ([null => ['すべて', 'all'], 'unpaid' => ['未入金', 'unpaid'], 'overdue' => ['期限超過', 'overdue'], 'dunning' => ['督促中', 'dunning'], 'suspend' => ['利用停止の判断', 'suspend'], 'paid' => ['入金済', 'paid']] as $k => [$l, $ck])
       <a href="{{ $tab($k ?: null) }}" @class(['on' => $status === ($k ?: null)])><b>{{ $counts[$ck] }}</b><span>{{ $l }}</span></a>
     @endforeach
   </div>

@@ -23,10 +23,11 @@ class FeeInvoiceController extends Controller
     {
         $last = now()->subMonthNoOverflow()->format('Y-m');
         $close = MonthClose::where('period', $last)->first();
-        $status = in_array($request->query('status'), ['unpaid', 'overdue', 'paid', 'void'], true) ? $request->query('status') : null;
+        $status = in_array($request->query('status'), ['unpaid', 'overdue', 'dunning', 'suspend', 'paid', 'void'], true) ? $request->query('status') : null;
         $merchant = trim((string) $request->query('merchant')) ?: null;
         $base = FeeInvoice::query()->when($merchant, fn ($q, $v) => $q->whereIn('merchant_id', Merchant::where('code', $v)->select('id')));
         $overdue = fn ($q) => $q->where('status', 'unpaid')->where('due_on', '<', today());
+        $filters = ['overdue' => $overdue, 'dunning' => fn ($q) => FeeInvoice::filterDunning($q), 'suspend' => fn ($q) => FeeInvoice::filterSuspensionReview($q)];
 
         return view('admin.fee-invoices.index', [
             'portal' => Portal::Admin, 'period' => $last, 'close' => $close,
@@ -38,11 +39,12 @@ class FeeInvoiceController extends Controller
             'status' => $status, 'merchant' => $merchant,
             'counts' => [
                 'all' => (clone $base)->count(), 'unpaid' => (clone $base)->where('status', 'unpaid')->count(),
-                'overdue' => $overdue(clone $base)->count(), 'paid' => (clone $base)->where('status', 'paid')->count(),
+                'overdue' => $overdue(clone $base)->count(), 'dunning' => $filters['dunning'](clone $base)->count(),
+                'suspend' => $filters['suspend'](clone $base)->count(), 'paid' => (clone $base)->where('status', 'paid')->count(),
                 'void' => (clone $base)->where('status', 'void')->count(),
             ],
             'invoices' => (clone $base)->with('merchant')
-                ->when($status === 'overdue', $overdue, fn ($q) => $q->when($status, fn ($q, $s) => $q->where('status', $s)))
+                ->when(isset($filters[$status]), fn ($q) => $filters[$status]($q), fn ($q) => $q->when($status, fn ($q, $s) => $q->where('status', $s)))
                 ->orderByDesc('period')->orderBy('number')->simplePaginate(50)->withQueryString(),
             'closes' => MonthClose::where('status', 'confirmed')->orderByDesc('period')->limit(12)->get(),
         ]);
