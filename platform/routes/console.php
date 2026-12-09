@@ -15,6 +15,7 @@ use App\Services\Payments\PaymentMonitor;
 use App\Services\Payments\RefundVerifier;
 use App\Services\Rates\RateService;
 use App\Services\Webhooks\Deliverer;
+use App\Support\Chains;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
@@ -105,6 +106,7 @@ Schedule::call(fn (Dunning $dunning) => $dunning->run())->dailyAt('10:17')->name
 // Deploy check: can this server reach each chain data source? (no addresses or keys printed)
 Artisan::command('mp:chains-check', function () {
     $t = config('chains.timeout');
+    $this->line('  network  '.config('chains.network'));
     $probe = function (string $name, callable $fn) {
         try {
             $this->line(sprintf('  %-8s %s', $name, $fn() ? 'ok' : 'unexpected answer'));
@@ -120,7 +122,12 @@ Artisan::command('mp:chains-check', function () {
     if (config('chains.ethereum.url')) {
         $probe('ETH/JPYC', fn () => is_string(Http::timeout($t)->post(config('chains.ethereum.url'), ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'eth_blockNumber', 'params' => []])->throw()->json('result')));
         // The QR code for JPYC assumes 18 token decimals: confirm it on chain (decimals()).
-        $contract = Currency::where('code', 'JPYC')->value('contract_address');
+        $contract = Chains::contract('JPYC');
+        if (! $contract) {
+            $this->line('  JPYC not monitored on this network (no test token contract set)');
+
+            return;
+        }
         $dec = hexdec(substr((string) Http::timeout($t)->post(config('chains.ethereum.url'), ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'eth_call',
             'params' => [['to' => $contract, 'data' => '0x313ce567'], 'latest']])->json('result'), 2));
         $this->line('  JPYC decimals on chain: '.$dec.($dec === 18 ? ' (as expected)' : ' (UNEXPECTED: QR amounts would be wrong)'));

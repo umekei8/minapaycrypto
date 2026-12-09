@@ -91,6 +91,11 @@ jobs:
       docroots: /home/mpcrypto/minapay-crypto.com/public_html/staging.minapay-crypto.com
       app_url: https://staging.minapay-crypto.com
       health_url: https://staging.minapay-crypto.com/up
+      # Staging watches the public test networks (BTC testnet4, ETH/JPYC Sepolia, SOL devnet, XRP Testnet).
+      # JPYC on Sepolia: set the repository variable JPYC_TESTNET_CONTRACT (not a secret); without it JPYC is not watched.
+      extra_env: |
+        CHAIN_NETWORK=testnet
+        JPYC_TESTNET_CONTRACT=${{ vars.JPYC_TESTNET_CONTRACT }}
     secrets:
       ssh_key: ${{ secrets.XSERVER_SSH_KEY || secrets.SSH_PRIVATE_KEY || secrets.DEPLOY_SSH_KEY || secrets.SSH_KEY }}
       ssh_passphrase: ${{ secrets.XSERVER_SSH_PASSPHRASE }}
@@ -100,8 +105,9 @@ jobs:
       db_password: ${{ secrets.STG_DB_PASSWORD }}
       mail_username: ${{ secrets.MAIL_USERNAME }}
       mail_password: ${{ secrets.MAIL_PASSWORD }}
-      # Same provider keys as production (read-only chain/rate lookups): staging can watch ETH/JPYC too.
-      alchemy_api_key: ${{ secrets.ALCHEMY_API_KEY }}
-      solana_rpc_url: ${{ secrets.SOLANA_RPC_URL }}
+      # Alchemy: a staging-only key if set, else the production one (its app must have Ethereum Sepolia enabled).
+      # Solana: the public devnet RPC unless STG_SOLANA_RPC_URL is set (the production URL is for mainnet).
+      alchemy_api_key: ${{ secrets.STG_ALCHEMY_API_KEY || secrets.ALCHEMY_API_KEY }}
+      solana_rpc_url: ${{ secrets.STG_SOLANA_RPC_URL }}
       coingecko_api_key: ${{ secrets.COINGECKO_API_KEY }}
       coinmarketcap_api_key: ${{ secrets.COINMARKETCAP_API_KEY }}

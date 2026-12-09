@@ -3,6 +3,7 @@
 namespace App\Services\Wallets;
 
 use App\Support\Base58;
+use App\Support\Chains;
 use kornrunner\Keccak;
 
 /**
@@ -30,6 +31,9 @@ class AddressValidator
 
     private function bitcoin(string $a): ?string
     {
+        if (Chains::testnet()) {
+            return $this->bitcoinTestnet($a);
+        }
         if (preg_match('/^(bc1|BC1)/', $a)) {
             return $this->segwit($a) ? null : 'Bitcoin のアドレスとして正しくありません（bc1… の形式・チェックサムを確認してください）。';
         }
@@ -43,15 +47,31 @@ class AddressValidator
         return 'Bitcoin のメインネットのアドレス（bc1… / 1… / 3… で始まる）を入力してください。';
     }
 
-    /** BIP-173 / BIP-350 segwit address on mainnet (hrp "bc"). */
-    private function segwit(string $a): bool
+    /** Test network (staging): tb1… / m… / n… / 2… only, so a mainnet address is never used there by mistake. */
+    private function bitcoinTestnet(string $a): ?string
+    {
+        if (preg_match('/^(tb1|TB1)/', $a)) {
+            return $this->segwit($a, 'tb') ? null : 'Bitcoin テストネットのアドレスとして正しくありません（tb1… の形式・チェックサムを確認してください）。';
+        }
+        if (preg_match('/^[mn2]/', $a)) {
+            $p = Base58::decodeCheck($a);
+
+            return $p !== null && strlen($p) === 21 && in_array(ord($p[0]), [0x6F, 0xC4], true)
+                ? null : 'Bitcoin テストネットのアドレスとして正しくありません（文字の誤りがないか確認してください）。';
+        }
+
+        return '検証環境はテストネットに接続しています。Bitcoin テストネットのアドレス（tb1… / m… / n… / 2… で始まる）を入力してください。';
+    }
+
+    /** BIP-173 / BIP-350 segwit address (hrp "bc" on mainnet, "tb" on the test networks). */
+    private function segwit(string $a, string $hrp = 'bc'): bool
     {
         if (strtolower($a) !== $a && strtoupper($a) !== $a) {
             return false;   // mixed case is invalid
         }
         $a = strtolower($a);
         $pos = strrpos($a, '1');
-        if ($pos === false || substr($a, 0, $pos) !== 'bc' || strlen($a) > 90 || strlen($a) - $pos - 1 < 7) {
+        if ($pos === false || substr($a, 0, $pos) !== $hrp || strlen($a) > 90 || strlen($a) - $pos - 1 < 7) {
             return false;
         }
         $charset = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
@@ -63,7 +83,8 @@ class AddressValidator
             }
             $data[] = $v;
         }
-        $const = $this->polymod(array_merge([3, 3, 0, 2, 3], $data));   // hrp "bc" expanded
+        $expanded = array_merge(array_map(fn ($c) => ord($c) >> 5, str_split($hrp)), [0], array_map(fn ($c) => ord($c) & 31, str_split($hrp)));
+        $const = $this->polymod(array_merge($expanded, $data));
         $version = $data[0];
         if ($version > 16 || $const !== ($version === 0 ? self::BECH32 : self::BECH32M)) {
             return false;

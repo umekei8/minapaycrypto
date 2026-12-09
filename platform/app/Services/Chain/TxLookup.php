@@ -3,6 +3,7 @@
 namespace App\Services\Chain;
 
 use App\Models\Currency;
+use App\Support\Chains;
 use Brick\Math\BigDecimal;
 use Brick\Math\BigInteger;
 use Illuminate\Support\Facades\Http as Client;
@@ -146,7 +147,7 @@ class TxLookup
 
             return new SentTx(SentTx::FINAL, isset($tx['to']) && $wei->isPositive() ? [[$tx['to'], (string) BigDecimal::ofUnscaledValue($wei, 18)]] : []);
         }
-        $contract = Currency::where('code', $currency)->value('contract_address')
+        $contract = Chains::contract($currency)
             ?? throw new ChainUnavailable("{$currency}: contract address is not configured");
         $decimals = null;
         $outputs = [];

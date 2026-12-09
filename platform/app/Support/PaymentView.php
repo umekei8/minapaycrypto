@@ -38,6 +38,15 @@ final class PaymentView
         'XRP' => 'https://livenet.xrpl.org/transactions/',
     ];
 
+    /** Test-network explorers ({h}: the transaction id). */
+    private const TESTNET_EXPLORER = [
+        'BTC' => 'https://mempool.space/testnet4/tx/{h}',
+        'ETH' => 'https://sepolia.etherscan.io/tx/{h}',
+        'JPYC' => 'https://sepolia.etherscan.io/tx/{h}',
+        'SOL' => 'https://solscan.io/tx/{h}?cluster=devnet',
+        'XRP' => 'https://testnet.xrpl.org/transactions/{h}',
+    ];
+
     public const NETWORK = ['bitcoin' => 'Bitcoin', 'ethereum' => 'Ethereum', 'solana' => 'Solana', 'xrpl' => 'XRP Ledger'];
 
     public const COINS = ['BTC', 'ETH', 'SOL', 'XRP', 'JPYC'];
@@ -84,6 +93,10 @@ final class PaymentView
 
     public static function explorer(?string $currency, string $hash): ?string
     {
+        if (Chains::testnet()) {
+            return isset(self::TESTNET_EXPLORER[$currency]) ? str_replace('{h}', rawurlencode($hash), self::TESTNET_EXPLORER[$currency]) : null;
+        }
+
         return isset(self::EXPLORER[$currency]) ? self::EXPLORER[$currency].rawurlencode($hash) : null;
     }
 

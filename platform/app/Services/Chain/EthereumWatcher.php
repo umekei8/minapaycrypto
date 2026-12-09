@@ -4,6 +4,7 @@ namespace App\Services\Chain;
 
 use App\Models\Currency;
 use App\Models\Payment;
+use App\Support\Chains;
 use Brick\Math\BigDecimal;
 use Brick\Math\BigInteger;
 use Illuminate\Support\Carbon;
@@ -27,7 +28,7 @@ class EthereumWatcher implements ChainWatcher
         if ($payment->currency === 'ETH') {
             $filter['category'] = ['external', 'internal'];
         } else {
-            $contract = Currency::where('code', $payment->currency)->value('contract_address')
+            $contract = Chains::contract($payment->currency)
                 ?? throw new ChainUnavailable("{$payment->currency}: contract address is not configured");
             $filter['category'] = ['erc20'];
             $filter['contractAddresses'] = [$contract];

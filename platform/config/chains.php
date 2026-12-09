@@ -4,7 +4,12 @@
  * Where incoming transfers are read from. Providers can be swapped here without code
  * changes. A chain whose key is missing is skipped (its payments wait, nothing breaks).
  */
+// Staging can watch the public test networks (CHAIN_NETWORK=testnet); production is always mainnet.
+$testnet = env('APP_ENV') !== 'production' && env('CHAIN_NETWORK') === 'testnet';
+
 return [
+    'network' => $testnet ? 'testnet' : 'mainnet',
+
     'timeout' => 8,
 
     // How long a chain check is skipped after the previous one (per payment).
@@ -12,21 +17,26 @@ return [
     'cron_interval' => 30,
 
     'bitcoin' => [
-        'base_url' => env('BTC_API_URL', 'https://mempool.space/api'),
+        'base_url' => env('BTC_API_URL', $testnet ? 'https://mempool.space/testnet4/api' : 'https://mempool.space/api'),
     ],
 
     'xrpl' => [
         // JSON-RPC servers, tried in order.
-        'urls' => array_filter(explode(',', env('XRPL_RPC_URLS', 'https://xrplcluster.com,https://s1.ripple.com:51234,https://s2.ripple.com:51234'))),
+        'urls' => array_filter(explode(',', env('XRPL_RPC_URLS', $testnet ? 'https://s.altnet.rippletest.net:51234'
+            : 'https://xrplcluster.com,https://s1.ripple.com:51234,https://s2.ripple.com:51234'))),
     ],
 
     'ethereum' => [
         // Alchemy (alchemy_getAssetTransfers). Without a key ETH / JPYC are not monitored.
-        'url' => env('ALCHEMY_API_KEY') ? 'https://eth-mainnet.g.alchemy.com/v2/'.env('ALCHEMY_API_KEY') : null,
+        // Testnet: Sepolia (the Alchemy app must have Ethereum Sepolia enabled).
+        'url' => env('ALCHEMY_API_KEY') ? 'https://eth-'.($testnet ? 'sepolia' : 'mainnet').'.g.alchemy.com/v2/'.env('ALCHEMY_API_KEY') : null,
+        // Token contracts on the test network (the currency master holds the mainnet ones).
+        // Without one, that token is simply not watched on the test network.
+        'testnet_contracts' => ['JPYC' => env('JPYC_TESTNET_CONTRACT')],
     ],
 
     'solana' => [
         // Any Solana JSON-RPC endpoint; a Helius URL with its key for production volume.
-        'url' => env('SOLANA_RPC_URL', 'https://api.mainnet-beta.solana.com'),
+        'url' => env('SOLANA_RPC_URL') ?: ($testnet ? 'https://api.devnet.solana.com' : 'https://api.mainnet-beta.solana.com'),
     ],
 ];
