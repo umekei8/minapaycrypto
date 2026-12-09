@@ -10,8 +10,11 @@ use App\Models\AdminUser;
 use App\Models\Agent;
 use App\Models\AuditLog;
 use App\Models\Currency;
+use App\Models\FeeInvoice;
 use App\Models\Merchant;
 use App\Models\MerchantApplication;
+use App\Models\MerchantCashback;
+use App\Models\MerchantChangeRequest;
 use App\Models\MerchantUser;
 use App\Models\MerchantWallet;
 use App\Models\Payment;
@@ -186,6 +189,9 @@ class MerchantController extends Controller
                 ->flatMap(fn ($app) => $app->documents->map(fn ($d) => ['label' => $d->label(), 'name' => $d->original_name,
                     'url' => route('admin.reviews.document', [$app, $d]), 'source' => $app->public_id])),
             'canSuspend' => $request->user('admin')->hasRole('super', 'admin'),
+            'feeInvoices' => FeeInvoice::where('merchant_id', $merchant->id)->orderByDesc('period')->limit(24)->get(),
+            'cashbacks' => MerchantCashback::where('merchant_id', $merchant->id)->orderByDesc('period')->limit(24)->get(),
+            'changes' => MerchantChangeRequest::where('merchant_id', $merchant->id)->orderByDesc('id')->limit(50)->get(),
         ]);
     }
 

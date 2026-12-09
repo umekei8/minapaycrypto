@@ -9,8 +9,10 @@ use App\Mail\AgentStatusMail;
 use App\Models\AdminUser;
 use App\Models\Agent;
 use App\Models\AgentApplication;
+use App\Models\AgentChangeRequest;
 use App\Models\AgentJoinFee;
 use App\Models\AgentRank;
+use App\Models\AgentSettlement;
 use App\Models\AgentUser;
 use App\Models\AuditLog;
 use App\Models\Merchant;
@@ -18,6 +20,7 @@ use App\Models\MerchantApplication;
 use App\Models\MerchantUser;
 use App\Models\Payment;
 use App\Models\RegistrationDocument;
+use App\Models\TerminalShipment;
 use App\Models\TermsVersion;
 use App\Services\Agents\JoinFees;
 use App\Services\Agents\Onboarding;
@@ -182,6 +185,9 @@ class AgentController extends Controller
             'canViewDocs' => $request->user('admin')->hasRole('super', 'admin', 'reviewer'),
             'joinFees' => AgentJoinFee::where('agent_id', $agent->id)->orderByDesc('id')->get(),
             'canIssueJoinFee' => $request->user('admin')->hasRole('super', 'admin', 'accounting') && ! $joinFees->blockers($agent),
+            'shipments' => TerminalShipment::with('merchant:id,code,store_name')->where('agent_id', $agent->id)->orderByDesc('id')->limit(30)->get(),
+            'settlements' => AgentSettlement::where('agent_id', $agent->id)->orderByDesc('period')->limit(24)->get(),
+            'changes' => AgentChangeRequest::where('agent_id', $agent->id)->orderByDesc('id')->limit(50)->get(),
         ]);
     }
 

@@ -7,10 +7,13 @@ use App\Mail\MerchantStatusMail;
 use App\Models\AdminUser;
 use App\Models\Agent;
 use App\Models\AgentRank;
+use App\Models\AgentSettlement;
 use App\Models\AuditLog;
+use App\Models\FeeInvoice;
 use App\Models\Merchant;
 use App\Models\MerchantApplication;
 use App\Models\MerchantUser;
+use App\Models\MonthClose;
 use App\Models\RegistrationDocument;
 use App\Models\Terminal;
 use App\Models\TerminalToken;
@@ -226,5 +229,24 @@ class MerchantManagementTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'agents.exported']);
         $this->assertSame($agent->id, $m->agent_id);
         $this->assertNotNull($other->id);
+    }
+
+    public function test_detail_pages_have_tabs_for_invoices_settlements_and_changes(): void
+    {
+        Notification::fake();
+        $rank = AgentRank::firstOrFail();
+        $agent = Agent::create(['code' => 'A-001', 'agent_rank_id' => $rank->id, 'business_type' => 'corp', 'company' => '代理店', 'representative' => 'x', 'email' => 'a@example.com', 'phone' => '03-0000-0000']);
+        $this->actingAs($this->admin(), 'admin')->post('/admin/merchants', $this->form(['agent_code' => 'A-001']));
+        $m = $this->approveLatest();
+        $close = MonthClose::create(['period' => '2026-11', 'status' => 'confirmed', 'rates' => [], 'rates_fetched_at' => now()]);
+        FeeInvoice::create(['number' => 'INV-2611-0009', 'merchant_id' => $m->id, 'month_close_id' => $close->id, 'period' => '2026-11', 'lines' => [], 'issuer' => [],
+            'subtotal_jpy' => 1000, 'tax_rate' => '0.1', 'tax_jpy' => 100, 'total_jpy' => 1100, 'issued_on' => today(), 'due_on' => today()->addMonth(), 'status' => 'unpaid']);
+        AgentSettlement::create(['number' => 'PN-2611-0009', 'agent_id' => $agent->id, 'period' => '2026-11', 'rank' => [], 'terminal_amount' => 0, 'continuing_amount' => 500,
+            'referral_amount' => 0, 'monthly_fee' => 0, 'net' => 500, 'kind' => 'payout', 'details' => [], 'issuer' => [], 'issued_on' => today(), 'due_on' => today()->addMonth(), 'status' => 'unpaid']);
+
+        $viewer = $this->admin('viewer');
+        $this->actingAs($viewer, 'admin')->get("/admin/merchants/{$m->id}")->assertOk()->assertSee('利用料・請求')->assertSee('INV-2611-0009')->assertSee('変更申請はありません。');
+        $this->actingAs($viewer, 'admin')->get("/admin/agents/{$agent->id}")->assertOk()->assertSee('報酬・精算')->assertSee('PN-2611-0009')
+            ->assertSee($m->code)->assertDontSee('準備中');
     }
 }

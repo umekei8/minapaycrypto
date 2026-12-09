@@ -24,6 +24,14 @@
   @if ($m->status === 'suspended')<div class="alert r">利用停止中：{{ $m->suspend_reason }}（ログイン・決済・端末は使えません）</div>@endif
   @error('reason')<div class="alert err">{{ $message }}</div>@enderror
 
+  @php($pendingChanges = $changes->where('status', 'pending')->count())
+  <div data-tabs>
+  <nav class="tabs" role="tablist" aria-label="加盟店詳細">
+    <a class="on" href="#t-overview" role="tab">概要</a><a href="#t-payments" role="tab">取引</a><a href="#t-terminals" role="tab">端末・ウォレット</a>
+    <a href="#t-invoices" role="tab">利用料・請求<span class="cnt">{{ $feeInvoices->count() }}</span></a><a href="#t-cashback" role="tab">キャッシュバック</a>
+    <a href="#t-changes" role="tab">変更申請@if ($pendingChanges)<span class="cnt">{{ $pendingChanges }}</span>@endif</a><a href="#t-logs" role="tab">操作ログ</a>
+  </nav>
+  <section class="pane on" id="t-overview" role="tabpanel">
   <div class="sec">
     <div class="card"><h3>基本情報</h3><dl class="kv">
       <dt>店舗名</dt><dd>{{ $m->store_name }}</dd>
@@ -57,8 +65,10 @@
     </div>
   </div>
 
+  @include('partials.registration-documents', ['canView' => $canEdit, 'uploadUrl' => $canEdit ? route('admin.merchants.documents.store', $m) : null])
+  </section>
+  <section class="pane" id="t-terminals" role="tabpanel">
   <div class="sec">
-    @include('partials.registration-documents', ['canView' => $canEdit, 'uploadUrl' => $canEdit ? route('admin.merchants.documents.store', $m) : null])
     <div class="card"><h3>受取ウォレット</h3>
       <div class="tw"><table><thead><tr><th>通貨</th><th>アドレス</th></tr></thead><tbody>
         @foreach ((array) $m->enabled_currencies as $c)
@@ -81,7 +91,9 @@
     </div>
   </div>
 
-  <h2>最近の取引 <a class="btn s" href="{{ route('admin.payments.index', ['merchant' => $m->code]) }}" style="margin-left:8px">すべて見る</a></h2>
+  </section>
+  <section class="pane" id="t-payments" role="tabpanel">
+  <div class="row" style="margin-bottom:8px"><span class="hint">最近の10件</span><span class="sp" style="flex:1"></span><a class="btn s" href="{{ route('admin.payments.index', ['merchant' => $m->code]) }}">すべて見る</a></div>
   <div class="tw"><table><thead><tr><th>日時</th><th>決済ID</th><th class="n">請求額</th><th>受取数量</th><th>状態</th></tr></thead><tbody>
     @forelse ($payments as $p)
       <tr><td>{{ $p->created_at->format('Y-m-d H:i') }}</td><td><a href="{{ route('admin.payments.show', $p) }}"><code>{{ $p->public_id }}</code></a></td><td class="n">{{ PV::yen($p->total_jpy) }}</td>
@@ -89,7 +101,32 @@
     @empty<tr><td colspan="5" class="hint" style="text-align:center;padding:16px">まだ取引はありません。</td></tr>@endforelse
   </tbody></table></div>
 
-  <h2>操作ログ</h2>
+  </section>
+  <section class="pane" id="t-invoices" role="tabpanel">
+  <div class="tw"><table><thead><tr><th>請求番号</th><th>対象月</th><th class="n">請求額（税込）</th><th>支払期限</th><th>入金日</th><th>状態</th></tr></thead><tbody>
+    @forelse ($feeInvoices as $i)
+      <tr><td><a href="{{ route('admin.fee-invoices.show', $i) }}">{{ $i->number }}</a></td><td>{{ \App\Models\MonthClose::label($i->period) }}</td><td class="n">{{ PV::yen($i->total_jpy) }}</td>
+        <td>{{ $i->due_on?->format('Y-m-d') }}</td><td>{{ $i->paid_on?->format('Y-m-d') ?? '—' }}</td><td>{!! $i->badge() !!}</td></tr>
+    @empty<tr><td colspan="6" class="hint" style="text-align:center;padding:16px">利用料の請求書はまだありません。</td></tr>@endforelse
+  </tbody></table></div>
+  </section>
+  <section class="pane" id="t-cashback" role="tabpanel">
+  <div class="tw"><table><thead><tr><th>明細番号</th><th>対象月</th><th class="n">決済回数</th><th class="n">当月分</th><th class="n">繰越分</th><th class="n">支払額</th><th>状態</th></tr></thead><tbody>
+    @forelse ($cashbacks as $c)
+      <tr><td><a href="{{ route('admin.cashback.show', $c) }}">{{ $c->number }}</a></td><td>{{ \App\Models\MonthClose::label($c->period) }}</td><td class="n">{{ number_format($c->payment_count) }}</td>
+        <td class="n">{{ PV::yen($c->amount_jpy) }}</td><td class="n">{{ PV::yen($c->carried_in_jpy) }}</td><td class="n">{{ $c->status === 'paid' || $c->status === 'unpaid' ? PV::yen($c->total_jpy) : '—' }}</td><td>{!! $c->badge() !!}</td></tr>
+    @empty<tr><td colspan="7" class="hint" style="text-align:center;padding:16px">キャッシュバックの明細はまだありません。</td></tr>@endforelse
+  </tbody></table></div>
+  </section>
+  <section class="pane" id="t-changes" role="tabpanel">
+  <div class="tw"><table><thead><tr><th>申請日</th><th>項目</th><th>状態</th><th>処理日</th></tr></thead><tbody>
+    @forelse ($changes as $ch)
+      <tr><td><a href="{{ route('admin.reviews.changes.show', $ch) }}">{{ $ch->created_at->format('Y-m-d H:i') }}</a></td><td>{{ $ch->summary() }}</td><td>{!! $ch->badge() !!}</td><td>{{ $ch->decided_at?->format('Y-m-d') ?? '—' }}</td></tr>
+    @empty<tr><td colspan="4" class="hint" style="text-align:center;padding:16px">変更申請はありません。</td></tr>@endforelse
+  </tbody></table></div>
+  <p class="hint">変更後の値は申請の詳細で確認できます（振込口座は伏せ字で表示します）。</p>
+  </section>
+  <section class="pane" id="t-logs" role="tabpanel">
   <div class="tw"><table><thead><tr><th>日時</th><th>操作者</th><th>内容</th></tr></thead><tbody>
     @forelse ($logs as $l)
       <tr><td>{{ $l->created_at->format('Y-m-d H:i') }}</td>
@@ -97,4 +134,6 @@
         <td>{{ $ACTIONS[$l->action] ?? $l->action }}@if ($l->action === 'merchant.updated' && is_array($l->after))（{{ implode('・', array_map(fn ($k) => $FIELD[$k] ?? $k, array_keys($l->after))) }}）@endif @if ($l->reason)<span class="hint">理由：{{ $l->reason }}</span>@endif</td></tr>
     @empty<tr><td colspan="3" class="hint" style="text-align:center">記録はありません。</td></tr>@endforelse
   </tbody></table></div>
+  </section>
+  </div>
 </x-app>

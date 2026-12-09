@@ -355,3 +355,22 @@ document.addEventListener('input', e => {
     });
   });
 })();
+
+/* Tabs on detail pages: <div data-tabs><nav class="tabs"><a href="#id">…</a></nav><section class="pane" id="id">…</section></div>.
+ * The server marks the first tab and pane "on"; the URL hash opens another one (also after reload). */
+(function () {
+  document.querySelectorAll('[data-tabs]').forEach(set => {
+    const links = [...set.querySelectorAll(':scope > .tabs a[href^="#"]')];
+    const panes = [...set.querySelectorAll(':scope > .pane')];
+    const show = id => {
+      if (!panes.some(p => p.id === id)) return false;
+      links.forEach(a => { const on = a.hash === '#' + id; a.classList.toggle('on', on); a.setAttribute('aria-selected', on); });
+      panes.forEach(p => p.classList.toggle('on', p.id === id));
+      return true;
+    };
+    links.forEach(a => a.addEventListener('click', e => { e.preventDefault(); if (show(a.hash.slice(1))) history.replaceState(null, '', a.hash); }));
+    // A pane holding a form error opens first; otherwise the one in the URL.
+    const err = panes.find(p => p.querySelector('.err, .alert.err, .alert.r'));
+    show(err ? err.id : decodeURIComponent(location.hash.slice(1)));
+  });
+})();
