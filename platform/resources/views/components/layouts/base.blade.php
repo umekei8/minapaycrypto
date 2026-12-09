@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="{{ asset('css/mp.css') }}?v={{ filemtime(public_path('css/mp.css')) }}">
 </head>
 <body>
+@if (app()->environment('staging'))<div role="note" style="background:#b45309;color:#fff;text-align:center;font-size:13px;font-weight:700;padding:4px 8px">検証環境（staging）です。本番のデータではありません。</div>@endif
 <header class="top">
   @if ($public)
     <span class="logo"><img src="{{ asset('img/logo.png') }}" alt="みなペイ Crypto"></span>
