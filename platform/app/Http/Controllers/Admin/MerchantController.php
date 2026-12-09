@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Public\MerchantApplicationController;
+use App\Mail\ApplicationMail;
 use App\Mail\MerchantStatusMail;
 use App\Models\AdminUser;
 use App\Models\Agent;
@@ -15,13 +17,16 @@ use App\Models\MerchantWallet;
 use App\Models\Payment;
 use App\Models\RegistrationDocument;
 use App\Models\TerminalShipment;
+use App\Models\TermsVersion;
 use App\Services\Auth\Invitations;
 use App\Services\Merchants\Onboarding;
 use App\Support\BankAccount;
 use App\Support\IdentityDocuments;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Throwable;
@@ -68,16 +73,49 @@ class MerchantController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $data = $request->validate($this->rules(true) + IdentityDocuments::rules(), [], self::LABELS + IdentityDocuments::LABELS);
+        $data = $request->validate($this->rules(true) + IdentityDocuments::rules() + [
+            'terminal_count' => ['nullable', 'integer', 'min:1', 'max:50'],
+            'monthly_volume' => ['nullable', Rule::in(array_keys(MerchantApplication::VOLUMES))],
+        ], [], self::LABELS + IdentityDocuments::LABELS + ['terminal_count' => '端末の台数', 'monthly_volume' => '月間の想定決済額']);
+        $terms = TermsVersion::current('merchant');
+        if (! $terms) {
+            return back()->withInput()->withErrors(['consent' => '加盟店規約が登録されていないため、代理入力できません。先に「規約の管理」で登録してください。']);
+        }
         $admin = $request->user('admin');
+        $attrs = $this->attributes($data);
+        $stored = [];
+        try {
+            $app = DB::transaction(function () use ($attrs, $data, $terms, $admin, $request, &$stored) {
+                $app = MerchantApplication::create(collect($attrs)->only(['business_type', 'company', 'store_name', 'industry', 'usage',
+                    'representative', 'email', 'phone', 'postal_code', 'address', 'website', 'agent_id'])->all() + [
+                        'public_id' => MerchantApplication::nextId(), 'source' => 'proxy', 'created_by' => $admin->id,
+                        'monthly_volume' => $data['monthly_volume'] ?? null,
+                        'terminal_count' => $attrs['usage'] === 'online' ? null : (int) ($data['terminal_count'] ?? 1),
+                        'proxy_settings' => collect($attrs)->only(['payment_mode', 'fee_payer', 'enabled_currencies', 'bank_account'])->all(),
+                        'terms_version_id' => $terms->id, 'terms_agreed_at' => now(), 'ip' => $request->ip(), 'submitted_at' => now(),
+                    ]);
+                foreach (array_keys(IdentityDocuments::KINDS) as $kind) {
+                    if ($file = $request->file($kind)) {
+                        $stored[] = MerchantApplicationController::storeDocument($app, $kind, $file, $kind === 'registration' ? null : $data['id_type']);
+                    }
+                }
+                AuditLog::record('application.proxy_submitted', $admin, $app, null, ['terms_version' => $terms->version]);
 
-        [$merchant, $owner, $sent] = $this->onboarding->create($this->attributes($data), $data['representative'], $data['email'], $admin,
-            ['terms_consent' => 'proxy']);
-        RegistrationDocument::storeFrom($merchant, $request->allFiles(), $data['id_type'], $admin);
-        $msg = $sent ? "{$merchant->code} {$merchant->store_name} を登録し、{$owner->email} にパスワード設定の案内メールを送りました。"
-            : "{$merchant->code} {$merchant->store_name} を登録しましたが、案内メールを送れませんでした。詳細画面から再送してください。";
+                return $app;
+            });
+        } catch (Throwable $e) {
+            foreach ($stored as $path) {
+                Storage::disk('local')->delete($path);
+            }
+            throw $e;
+        }
+        try {
+            Mail::to($app->email)->send(new ApplicationMail($app, 'received'));
+        } catch (Throwable $e) {
+            report($e);
+        }
 
-        return redirect()->route('admin.merchants.show', $merchant)->with('status', $msg);
+        return redirect()->route('admin.reviews.show', $app)->with('status', "申込 {$app->public_id} として受け付けました。書類確認・審査を経て、承認時にアカウントを発行します。");
     }
 
     public function show(Request $request, Merchant $merchant): View
@@ -179,6 +217,8 @@ class MerchantController extends Controller
                 ? ['required', 'email', 'max:255', function ($a, $v, $fail) {
                     if (MerchantUser::where('email', mb_strtolower(trim($v)))->exists()) {
                         $fail('このメールアドレスは、すでに加盟店のログインに使われています。');
+                    } elseif (MerchantApplication::where('email', mb_strtolower(trim($v)))->whereIn('status', MerchantApplication::OPEN)->exists()) {
+                        $fail('このメールアドレスの申込が審査中です。「審査・変更申請」から確認してください。');
                     }
                 }]
                 : ['required', 'email', 'max:255'],

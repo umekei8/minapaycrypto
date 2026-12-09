@@ -4,7 +4,7 @@
     use App\Models\Merchant as M;
     $portal = \App\Support\Portal::Admin;
     $step = A::STATUS[$a->status][2] ?? 0;
-    $ACTIONS = ['application.submitted' => 'Web フォームから申込', 'application.assigned' => '担当者になった', 'application.document_viewed' => '書類を表示',
+    $ACTIONS = ['application.submitted' => 'Web フォームから申込', 'application.proxy_submitted' => '管理画面で代理入力', 'application.assigned' => '担当者になった', 'application.document_viewed' => '書類を表示',
         'application.documents_ok' => '書類確認 完了 → ステップ2へ', 'application.documents_returned' => '書類の再提出を依頼（メール）', 'application.resubmitted' => '申込者が書類を再提出',
         'application.screening_saved' => '審査結果を保存', 'application.screened' => '審査 完了 → ステップ3へ', 'application.approved' => '加盟店コード発行・アカウント通知', 'application.rejected' => '却下（メール）'];
 @endphp
@@ -27,7 +27,8 @@
 
   <div class="sec">
     <div class="card"><h3>申込内容</h3><dl class="kv">
-      <dt>申込経路</dt><dd>Webフォーム{{ $a->agent ? '（紹介者コード）' : '' }}</dd>
+      <dt>申込経路</dt><dd>@if ($a->source === 'proxy')管理画面で代理入力（{{ $admins[$a->created_by] ?? '—' }}）@else Webフォーム{{ $a->agent ? '（紹介者コード）' : '' }}@endif</dd>
+      @if ($ps = $a->proxy_settings)<dt>代理入力の設定</dt><dd>{{ M::PAYMENT_MODES[$ps['payment_mode'] ?? ''] ?? '' }}モード ／ 利用料 {{ M::FEE_PAYERS[$ps['fee_payer'] ?? ''] ?? '' }} ／ 通貨 {{ implode('・', $ps['enabled_currencies'] ?? []) }}<br><span class="hint">キャッシュバック口座：{{ ! empty($ps['bank_account']) ? '登録あり（発行後に加盟店詳細で確認）' : 'なし' }}</span></dd>@endif
       <dt>ご利用方法</dt><dd>{{ M::USAGES[$a->usage] ?? $a->usage }}@if ($a->terminal_count)（端末 {{ $a->terminal_count }}台）@endif</dd>
       <dt>{{ M::BUSINESS_TYPES[$a->business_type] ?? '' }}</dt><dd>{{ $a->company }}</dd>
       <dt>店舗名</dt><dd>{{ $a->store_name }}</dd>

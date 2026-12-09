@@ -15,6 +15,8 @@
       <dt>電話番号</dt><dd>{{ $a->phone }}</dd>
       <dt>住所</dt><dd>@if ($a->postal_code)〒{{ $a->postal_code }} @endif{{ $a->address }}</dd>
       <dt>紹介者</dt><dd>@if ($a->referrer)<a href="{{ route('admin.agents.show', $a->referrer) }}">{{ $a->referrer->code }} {{ $a->referrer->company }}</a>@else—@endif</dd>
+      <dt>申込経路</dt><dd>@if ($a->source === 'proxy')管理画面で代理入力（{{ $admins[$a->created_by] ?? '—' }}）@else Webフォーム@endif</dd>
+      @if ($ps = $a->proxy_settings)<dt>代理入力の設定</dt><dd>登録番号 {{ $ps['invoice_registration_number'] ?? 'なし' }}<br><span class="hint">報酬の振込口座：{{ ! empty($ps['bank_account']) ? '登録あり（発行後に代理店詳細で確認）' : 'なし' }}</span></dd>@endif
       <dt>規約への同意</dt><dd>{{ $a->termsVersion?->version }}（{{ $a->terms_agreed_at->format('Y-m-d H:i') }}・{{ $a->ip }}）</dd>
       @if ($a->agent)<dt>発行した代理店</dt><dd><a href="{{ route('admin.agents.show', $a->agent) }}">{{ $a->agent->code }}</a></dd>@endif
     </dl></div>

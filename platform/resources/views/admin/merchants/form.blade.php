@@ -21,6 +21,10 @@
         <x-field name="store_name" label="店舗名" :value="$m->store_name" :required="true" maxlength="255" hint="管理画面・端末・お客様向けの画面に表示されます。" />
         <x-select name="industry" label="業種" :options="M::INDUSTRIES" :value="$m->industry" :required="true" />
         <x-select name="usage" label="ご利用方法" :options="M::USAGES" :value="$m->usage ?? 'both'" :required="true" />
+        @if ($new)
+          <x-field name="terminal_count" label="端末の台数" type="number" :value="1" min="1" max="50" hint="端末を使う場合。承認時に出荷指示を出します。" />
+          <x-select name="monthly_volume" label="月間の想定決済額" :options="\App\Models\MerchantApplication::VOLUMES" />
+        @endif
         <x-field name="website" label="WebサイトURL" type="url" :value="$m->website" maxlength="255" />
         <x-field name="agent_code" label="紹介代理店コード" :value="old('agent_code', $m->agent?->code)" placeholder="例：A-001" hint="紹介した代理店がいれば入力します。" />
         <x-select name="payment_mode" label="決済モード" :options="M::PAYMENT_MODES" :value="$m->payment_mode ?? 'normal'" :required="true" hint="完了とみなす承認数の基準です（スピード：検知で完了／ノーマル／セキュリティ：承認数が多い）。" />
@@ -37,6 +41,7 @@
     </div>
     @if ($new)
       <div class="card form" style="margin-top:16px"><h3>本人確認・登記書類</h3>
+        <p class="hint" style="margin-top:0">代理入力した内容は、Webからの申込と同じく審査（書類確認・審査・承認）に回ります。アカウントは承認時に発行されます。</p>
         @include('partials.identity-fields')
       </div>
     @endif
@@ -45,7 +50,7 @@
         <label class="chk"><input type="checkbox" name="consent" value="1" @checked(old('consent'))> 申込者から加盟店規約への同意を取得済みです（同意書・メール等の記録を保管してください） <span class="req">*</span></label>
         @error('consent')<div class="err">{{ $message }}</div>@enderror
       @endif
-      <div class="row"><button class="btn p" type="submit">{{ $new ? '代理登録する' : '保存する' }}</button>
+      <div class="row"><button class="btn p" type="submit">{{ $new ? '代理入力して審査へ回す' : '保存する' }}</button>
         <a class="btn" href="{{ $new ? route('admin.merchants.index') : route('admin.merchants.show', $m) }}">キャンセル</a></div>
     </div>
   </form>

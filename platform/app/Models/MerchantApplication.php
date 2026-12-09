@@ -24,7 +24,7 @@ class MerchantApplication extends Model
 
     protected $guarded = [];
 
-    protected $casts = ['terms_agreed_at' => 'datetime', 'submitted_at' => 'datetime', 'decided_at' => 'datetime'];
+    protected $casts = ['proxy_settings' => 'encrypted:array', 'terms_agreed_at' => 'datetime', 'submitted_at' => 'datetime', 'decided_at' => 'datetime'];
 
     public function getRouteKeyName(): string
     {

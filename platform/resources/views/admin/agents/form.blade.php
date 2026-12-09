@@ -33,6 +33,7 @@
     </div>
     @if ($new)
       <div class="card form" style="margin-top:16px"><h3>本人確認・登記書類</h3>
+        <p class="hint" style="margin-top:0">代理入力した内容は、Webからの申込と同じく審査（書類確認・審査・承認）に回ります。アカウントは承認時に発行されます。</p>
         @include('partials.identity-fields')
       </div>
     @endif
@@ -41,7 +42,7 @@
         <label class="chk"><input type="checkbox" name="consent" value="1" @checked(old('consent'))> 代理店から代理店規約・契約への同意を取得済みです（契約書等の記録を保管してください） <span class="req">*</span></label>
         @error('consent')<div class="err">{{ $message }}</div>@enderror
       @endif
-      <div class="row"><button class="btn p" type="submit">{{ $new ? '代理登録する' : '保存する' }}</button>
+      <div class="row"><button class="btn p" type="submit">{{ $new ? '代理入力して審査へ回す' : '保存する' }}</button>
         <a class="btn" href="{{ $new ? route('admin.agents.index') : route('admin.agents.show', $a) }}">キャンセル</a></div>
     </div>
   </form>

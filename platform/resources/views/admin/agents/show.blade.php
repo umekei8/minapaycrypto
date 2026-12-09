@@ -4,7 +4,7 @@
     use App\Support\PaymentView as PV;
     $portal = \App\Support\Portal::Admin;
     $pct = fn ($r) => rtrim(rtrim(number_format((float) $r * 100, 2), '0'), '.').'%';
-    $ACTIONS = ['agent.created' => '代理登録', 'agent.updated' => '情報を変更', 'agent.suspended' => '利用停止', 'agent.resumed' => '利用再開', 'agent.invitation_resent' => '案内メールを再送'];
+    $ACTIONS = ['agent.created' => 'アカウント発行', 'agent.updated' => '情報を変更', 'agent.suspended' => '利用停止', 'agent.resumed' => '利用再開', 'agent.invitation_resent' => '案内メールを再送'];
 @endphp
 <x-app :portal="$portal" :title="'代理店詳細：'.$a->company" :crumbs="[['代理店管理', route('admin.agents.index')]]">
   <div class="row" style="margin-bottom:14px;align-items:center;flex-wrap:wrap">

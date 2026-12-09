@@ -127,9 +127,11 @@ class ReviewController extends Controller
             'postal_code', 'address', 'website', 'agent_id']) + [
                 'enabled_currencies' => Currency::where('enabled', true)->orderBy('sort')->pluck('code')->all(),
             ];
+        // Proxy entries carry the settings only the admin form asks for (fee payer, currencies, payout account).
+        $attrs = array_merge($attrs, array_filter((array) $application->proxy_settings, fn ($v) => $v !== null));
         [$merchant, , $sent] = $onboarding->create($attrs, $application->representative, $application->email, $request->user('admin'),
             ['terms_consent' => ['application' => $application->public_id, 'terms_version_id' => $application->terms_version_id,
-                'agreed_at' => $application->terms_agreed_at->toIso8601String()]]);
+                'agreed_at' => $application->terms_agreed_at->toIso8601String()] + ($application->source === 'proxy' ? ['proxy' => true] : [])]);
         $application->update(['status' => 'approved', 'merchant_id' => $merchant->id, 'decided_at' => now()]);
         AuditLog::record('application.approved', $request->user('admin'), $application, null, ['merchant' => $merchant->code]);
         // Terminal users: the referring agent (or the operator) is asked to ship the terminals.

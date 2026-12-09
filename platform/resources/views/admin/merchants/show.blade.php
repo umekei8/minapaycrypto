@@ -2,7 +2,7 @@
     use App\Models\Merchant as M;
     use App\Support\PaymentView as PV;
     $portal = \App\Support\Portal::Admin;
-    $ACTIONS = ['merchant.created' => '代理登録', 'merchant.updated' => '情報を変更', 'merchant.suspended' => '利用停止', 'merchant.resumed' => '利用再開', 'merchant.invitation_resent' => '案内メールを再送', 'terminal.key_issued' => 'アクティベートキーを発行'];
+    $ACTIONS = ['merchant.created' => 'アカウント発行', 'merchant.updated' => '情報を変更', 'merchant.suspended' => '利用停止', 'merchant.resumed' => '利用再開', 'merchant.invitation_resent' => '案内メールを再送', 'terminal.key_issued' => 'アクティベートキーを発行'];
     $FIELD = ['business_type' => '法人／個人', 'company' => '会社名', 'store_name' => '店舗名', 'industry' => '業種', 'usage' => 'ご利用方法', 'representative' => '代表者', 'email' => 'メール', 'phone' => '電話', 'postal_code' => '郵便番号', 'address' => '住所', 'website' => 'Web', 'agent_id' => '紹介代理店', 'payment_mode' => '決済モード', 'fee_payer' => '利用料負担', 'enabled_currencies' => '通貨'];
 @endphp
 <x-app :portal="$portal" :title="'加盟店詳細：'.$m->store_name" :crumbs="[['加盟店管理', route('admin.merchants.index')]]">

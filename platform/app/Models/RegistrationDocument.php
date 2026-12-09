@@ -11,16 +11,6 @@ class RegistrationDocument extends Model
 {
     protected $guarded = [];
 
-    /** Stores every document of the request (identity required, the others optional). */
-    public static function storeFrom(Merchant|Agent $owner, array $files, string $idType, ?object $by): void
-    {
-        foreach (array_keys(IdentityDocuments::KINDS) as $kind) {
-            if (($file = $files[$kind] ?? null) instanceof UploadedFile) {
-                self::storeOne($owner, $kind, $file, $kind === 'registration' ? null : $idType, $by);
-            }
-        }
-    }
-
     public static function storeOne(Merchant|Agent $owner, string $kind, UploadedFile $file, ?string $idType, ?object $by): self
     {
         $isMerchant = $owner instanceof Merchant;

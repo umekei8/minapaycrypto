@@ -5,10 +5,12 @@ namespace Tests\Feature\Portal;
 use App\Mail\AgentStatusMail;
 use App\Models\AdminUser;
 use App\Models\Agent;
+use App\Models\AgentApplication;
 use App\Models\AgentRank;
 use App\Models\AgentUser;
 use App\Models\AuditLog;
 use App\Models\Merchant;
+use App\Models\TermsVersion;
 use App\Notifications\InvitationNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -29,6 +31,17 @@ class AgentManagementTest extends TestCase
         Storage::fake('local');
         $this->travelTo(Carbon::parse('2026-12-10 12:00:00'));
         $this->setUpMerchant();
+        TermsVersion::create(['kind' => 'agent', 'version' => '第1.0版', 'body' => "第1条\n本文", 'effective_at' => now()->subDay()]);
+    }
+
+    /** Approves the latest agent application (rank as applied) and returns the agent it issued. */
+    private function approveLatest(): Agent
+    {
+        $app = AgentApplication::latest('id')->firstOrFail();
+        $super = AdminUser::firstOrCreate(['email' => 'super@example.com'], ['name' => 's', 'password' => 'correct-horse-42', 'role' => 'super']);
+        $this->actingAs($super, 'admin')->post("/admin/agent-reviews/{$app->public_id}/approve", ['agent_rank_id' => $app->agent_rank_id])->assertRedirect();
+
+        return Agent::latest('id')->firstOrFail();
     }
 
     private function admin(string $role = 'admin'): AdminUser
@@ -60,19 +73,24 @@ class AgentManagementTest extends TestCase
         $this->actingAs($admin, 'admin')->post('/admin/agents', $this->form(['identity' => null]))->assertSessionHasErrors('identity');
         $this->actingAs($admin, 'admin')->post('/admin/agents', $this->form(['referrer_code' => 'A-999']))->assertSessionHasErrors('referrer_code');
 
-        $res = $this->actingAs($admin, 'admin')->post('/admin/agents', $this->form());
-        $a = Agent::firstOrFail();
-        $res->assertRedirect('/admin/agents/'.$a->id);
+        $this->actingAs($admin, 'admin')->post('/admin/agents', $this->form(['invoice_registration_number' => 'T1234567890123']))->assertRedirect('/admin/agent-reviews/AR-1001');
+        $this->assertSame(0, Agent::count());   // nothing is issued before the review
+        $app = AgentApplication::firstOrFail();
+        $this->assertSame(['proxy', 'review', [['identity', 'mynumber']]], [$app->source, $app->status, collect($app->documents)->map(fn ($d) => [$d['kind'], $d['id_type']])->all()]);
+        $this->actingAs($admin, 'admin')->get('/admin/agent-reviews/AR-1001')->assertOk()->assertSee('管理画面で代理入力')->assertSee('本人確認書類（代表者）：マイナンバーカード');
+        $this->actingAs($admin, 'admin')->post('/admin/agents', $this->form())->assertSessionHasErrors('email');   // already under review
+        $a = $this->approveLatest();
+        $this->assertSame('T1234567890123', $a->invoice_registration_number);
         $this->assertSame(['A-001', 'agent@example.com', '150-0001', 'active'], [$a->code, $a->email, $a->postal_code, $a->status]);
         $owner = AgentUser::firstOrFail();
         $this->assertSame(['agent@example.com', 'owner', $a->id], [$owner->email, $owner->role, $owner->agent_id]);
         Notification::assertSentTo($owner, InvitationNotification::class);
-        $this->assertSame('proxy', AuditLog::where('action', 'agent.created')->first()->after['terms_consent']);
+        $this->assertTrue(AuditLog::where('action', 'agent.created')->first()->after['terms_consent']['proxy']);
 
         // the login e-mail must be unique; the referrer code is case-insensitive
         $this->actingAs($admin, 'admin')->post('/admin/agents', $this->form(['email' => 'agent@example.com']))->assertSessionHasErrors('email');
         $this->actingAs($admin, 'admin')->post('/admin/agents', $this->form(['email' => 'second@example.com', 'company' => '二次代理店', 'referrer_code' => 'a-001']));
-        $second = Agent::where('company', '二次代理店')->firstOrFail();
+        $second = $this->approveLatest();
         $this->assertSame(['A-002', $a->id], [$second->code, $second->referrer_agent_id]);
 
         // an agent cannot refer itself

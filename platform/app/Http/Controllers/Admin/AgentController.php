@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Mail\AgentApplicationMail;
 use App\Mail\AgentStatusMail;
 use App\Models\AdminUser;
 use App\Models\Agent;
@@ -14,6 +15,7 @@ use App\Models\AuditLog;
 use App\Models\MerchantApplication;
 use App\Models\Payment;
 use App\Models\RegistrationDocument;
+use App\Models\TermsVersion;
 use App\Services\Agents\JoinFees;
 use App\Services\Agents\Onboarding;
 use App\Services\Auth\Invitations;
@@ -21,7 +23,9 @@ use App\Support\IdentityDocuments;
 use App\Support\Zengin;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Throwable;
@@ -65,15 +69,47 @@ class AgentController extends Controller
     {
         $this->normalize($request);
         $data = $request->validate($this->rules(true) + IdentityDocuments::rules(), [], self::LABELS + IdentityDocuments::LABELS);
-        [$agent, $owner, $sent] = $onboarding->create($this->attributes($data), $data['representative'], $request->user('admin'), ['terms_consent' => 'proxy']);
-        RegistrationDocument::storeFrom($agent, $request->allFiles(), $data['id_type'], $request->user('admin'));
-        $msg = match (true) {
-            $agent->status === 'awaiting_fee' => "{$agent->code} {$agent->company} を登録しました。加盟金の入金を確認すると利用可能になり、パスワード設定の案内メールを送ります。",
-            $sent => "{$agent->code} {$agent->company} を登録し、{$owner->email} にパスワード設定の案内メールを送りました。",
-            default => "{$agent->code} {$agent->company} を登録しましたが、案内メールを送れませんでした。詳細画面から再送してください。",
-        };
+        $terms = TermsVersion::current('agent');
+        if (! $terms) {
+            return back()->withInput()->withErrors(['consent' => '代理店規約が登録されていないため、代理入力できません。先に「規約の管理」で登録してください。']);
+        }
+        $admin = $request->user('admin');
+        $attrs = $this->attributes($data);
+        $stored = [];
+        try {
+            $app = DB::transaction(function () use ($attrs, $data, $terms, $admin, $request, &$stored) {
+                $publicId = AgentApplication::nextId();
+                $docs = [];
+                foreach (array_keys(IdentityDocuments::KINDS) as $kind) {
+                    if ($file = $request->file($kind)) {
+                        $stored[] = $path = $file->store("agent-applications/{$publicId}", 'local');
+                        $docs[] = ['kind' => $kind, 'path' => $path, 'name' => mb_substr($file->getClientOriginalName(), 0, 200),
+                            'mime' => $file->getMimeType() ?? 'application/octet-stream', 'size' => $file->getSize(),
+                            'id_type' => $kind === 'registration' ? null : $data['id_type']];
+                    }
+                }
+                $app = AgentApplication::create(collect($attrs)->only(['agent_rank_id', 'business_type', 'company', 'representative', 'email', 'phone', 'postal_code', 'address'])->all() + [
+                    'public_id' => $publicId, 'source' => 'proxy', 'created_by' => $admin->id, 'referrer_agent_id' => $attrs['referrer_agent_id'],
+                    'proxy_settings' => collect($attrs)->only(['invoice_registration_number', 'bank_account'])->all(),
+                    'documents' => $docs, 'terms_version_id' => $terms->id, 'terms_agreed_at' => now(), 'ip' => $request->ip(), 'submitted_at' => now(),
+                ]);
+                AuditLog::record('agent_application.proxy_submitted', $admin, $app, null, ['terms_version' => $terms->version]);
 
-        return redirect()->route('admin.agents.show', $agent)->with('status', $msg);
+                return $app;
+            });
+        } catch (Throwable $e) {
+            foreach ($stored as $path) {
+                Storage::disk('local')->delete($path);
+            }
+            throw $e;
+        }
+        try {
+            Mail::to($app->email)->send(new AgentApplicationMail($app, 'received'));
+        } catch (Throwable $e) {
+            report($e);
+        }
+
+        return redirect()->route('admin.agent-reviews.show', $app)->with('status', "申込 {$app->public_id} として受け付けました。審査で承認するとアカウントを発行します。");
     }
 
     public function show(Request $request, Agent $agent, JoinFees $joinFees): View
@@ -195,6 +231,8 @@ class AgentController extends Controller
                 ? ['required', 'email', 'max:255', function ($a, $v, $fail) {
                     if (AgentUser::where('email', mb_strtolower(trim($v)))->exists()) {
                         $fail('このメールアドレスは、すでに代理店のログインに使われています。');
+                    } elseif (AgentApplication::where('email', mb_strtolower(trim($v)))->where('status', 'review')->exists()) {
+                        $fail('このメールアドレスの申込が審査中です。「代理店審査」から確認してください。');
                     }
                 }]
                 : ['required', 'email', 'max:255'],

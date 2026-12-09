@@ -14,7 +14,7 @@ class AgentApplication extends Model
 
     protected $guarded = [];
 
-    protected $casts = ['documents' => 'array', 'terms_agreed_at' => 'datetime', 'submitted_at' => 'datetime', 'decided_at' => 'datetime'];
+    protected $casts = ['documents' => 'array', 'proxy_settings' => 'encrypted:array', 'terms_agreed_at' => 'datetime', 'submitted_at' => 'datetime', 'decided_at' => 'datetime'];
 
     public function getRouteKeyName(): string
     {

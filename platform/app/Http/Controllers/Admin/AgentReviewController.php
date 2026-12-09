@@ -66,8 +66,11 @@ class AgentReviewController extends Controller
             $application = AgentApplication::lockForUpdate()->findOrFail($application->id);
             abort_unless($application->status === 'review', 409);
             [$agent, , $sent] = $onboarding->create($application->only(['business_type', 'company', 'representative', 'email', 'phone', 'postal_code', 'address'])
-                + ['agent_rank_id' => $data['agent_rank_id'], 'referrer_agent_id' => $application->referrer_agent_id], $application->representative, $request->user('admin'),
-                ['terms_consent' => ['application' => $application->public_id, 'terms_version_id' => $application->terms_version_id, 'agreed_at' => $application->terms_agreed_at->toIso8601String()]]);
+                + ['agent_rank_id' => $data['agent_rank_id'], 'referrer_agent_id' => $application->referrer_agent_id]
+                // Proxy entries carry what only the admin form asks for (registration number, payout account).
+                + array_filter((array) $application->proxy_settings, fn ($v) => $v !== null), $application->representative, $request->user('admin'),
+                ['terms_consent' => ['application' => $application->public_id, 'terms_version_id' => $application->terms_version_id, 'agreed_at' => $application->terms_agreed_at->toIso8601String()]
+                    + ($application->source === 'proxy' ? ['proxy' => true] : [])]);
             $application->update(['status' => 'approved', 'agent_id' => $agent->id, 'review_memo' => $data['review_memo'] ?? $application->review_memo,
                 'decided_by' => $request->user('admin')->id, 'decided_at' => now()]);
             AuditLog::record('agent_application.approved', $request->user('admin'), $application, null, ['agent' => $agent->code, 'rank' => $agent->rank->code]);
