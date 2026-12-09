@@ -100,3 +100,8 @@ jobs:
       db_password: ${{ secrets.STG_DB_PASSWORD }}
       mail_username: ${{ secrets.MAIL_USERNAME }}
       mail_password: ${{ secrets.MAIL_PASSWORD }}
+      # Same provider keys as production (read-only chain/rate lookups): staging can watch ETH/JPYC too.
+      alchemy_api_key: ${{ secrets.ALCHEMY_API_KEY }}
+      solana_rpc_url: ${{ secrets.SOLANA_RPC_URL }}
+      coingecko_api_key: ${{ secrets.COINGECKO_API_KEY }}
+      coinmarketcap_api_key: ${{ secrets.COINMARKETCAP_API_KEY }}
