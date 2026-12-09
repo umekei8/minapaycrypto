@@ -12,6 +12,7 @@
 </head>
 <body>
 @if (app()->environment('staging'))<div role="note" style="background:#ff1493;color:#fff;letter-spacing:.04em;text-align:center;font-size:13px;font-weight:700;padding:4px 8px">検証環境（staging）です。本番のデータではありません。@if (\App\Support\Chains::testnet())<br>テストネット接続中（{{ \App\Support\Chains::testnetLabel() }}）：テスト用のコインだけを送ってください。@endif</div>@endif
+@if (($view = session('admin_view')) && \App\Support\Portal::tryFromRequest(request()) === \App\Support\Portal::Merchant)<div role="note" style="background:#1f5fa8;color:#fff;text-align:center;font-size:13px;font-weight:700;padding:6px 8px;display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap">運営の閲覧専用モード（{{ $view['admin_name'] }}）：表示のみで、操作はできません（{{ date('H:i', $view['until']) }}まで）。<form method="post" action="{{ route('merchant.view-as.end') }}" data-native style="margin:0">@csrf<button class="btn s" type="submit">閲覧を終了</button></form></div>@endif
 <header class="top">
   @if ($public)
     <span class="logo"><img src="{{ asset('img/logo.png') }}" alt="みなペイ Crypto"></span>

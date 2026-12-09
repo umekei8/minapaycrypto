@@ -34,6 +34,7 @@ use App\Http\Controllers\Agent\ReferralController as AgentReferrals;
 use App\Http\Controllers\Agent\RewardController as AgentRewards;
 use App\Http\Controllers\Agent\ShipmentController as AgentShipments;
 use App\Http\Controllers\Agent\TerminalOrderController as AgentTerminalOrders;
+use App\Http\Controllers\Auth\AdminViewController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\MerchantSsoController;
 use App\Http\Controllers\Auth\PasswordResetController;
@@ -98,6 +99,9 @@ foreach (Portal::cases() as $portal) {
         }
 
         if ($portal === Portal::Merchant) {
+            // An operator's read-only view of this portal (one-time token from the admin portal).
+            Route::get('view-as/{token}', [AdminViewController::class, 'start'])->where('token', '[A-Za-z0-9]{48}')->middleware('throttle:20,1,admin-view')->name('view-as');
+            Route::post('view-as/end', [AdminViewController::class, 'end'])->middleware('auth:merchant')->name('view-as.end');
             // Public application form (no login).
             Route::prefix('apply')->name('apply.')->controller(MerchantApplicationController::class)->group(function () {
                 Route::get('/', 'create')->name('create');
@@ -132,6 +136,7 @@ foreach (Portal::cases() as $portal) {
                         Route::put('{merchant}', 'update')->name('update');
                         Route::post('{merchant}/users/{user}/invitation', 'resendInvitation')->name('invitation');
                         Route::post('{merchant}/documents', [RegistrationDocumentController::class, 'storeForMerchant'])->name('documents.store');
+                        Route::post('{merchant}/view-as', [AdminViewController::class, 'open'])->middleware('throttle:20,1,admin-view-open')->name('view-as');
                     });
                     Route::middleware('admin.role:super,admin')->group(function () {
                         Route::post('{merchant}/suspend', 'suspend')->name('suspend');

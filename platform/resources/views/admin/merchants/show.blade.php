@@ -10,7 +10,8 @@
     @if ($m->status === 'active')<span class="b ok">稼働中</span>@else<span class="b r">停止中</span>@endif
     <span class="hint">{{ $m->code }} ／ 紹介代理店 {{ $m->agent?->code ?? 'なし' }} ／ 登録 {{ $m->created_at->format('Y-m-d') }}</span>
     <span class="sp" style="flex:1"></span>
-    @if ($canEdit)<a class="btn" href="{{ route('admin.merchants.edit', $m) }}">編集</a>@endif
+    @if ($canEdit)<a class="btn" href="{{ route('admin.merchants.edit', $m) }}">編集</a>
+      <form method="post" action="{{ route('admin.merchants.view-as', $m) }}" target="_blank" data-native title="加盟店のオーナーとして閲覧専用で表示します（{{ \App\Http\Controllers\Auth\AdminViewController::MINUTES }}分・操作ログに記録）">@csrf<button class="btn" type="submit">加盟店画面を確認</button></form>@endif
     @if ($canSuspend)
       @if ($m->status === 'active')
         <form method="post" action="{{ route('admin.merchants.suspend', $m) }}" data-confirm="{{ $m->store_name }} の利用を停止する" data-danger data-reason>@csrf<button class="btn o" type="submit">利用停止</button></form>
@@ -19,6 +20,7 @@
       @endif
     @endif
   </div>
+  @error('view')<div class="alert r">{{ $message }}</div>@enderror
   @if ($m->status === 'suspended')<div class="alert r">利用停止中：{{ $m->suspend_reason }}（ログイン・決済・端末は使えません）</div>@endif
   @error('reason')<div class="alert err">{{ $message }}</div>@enderror
 

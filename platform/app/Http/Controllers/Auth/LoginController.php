@@ -85,7 +85,7 @@ class LoginController extends Controller
     public function complete(Request $request, User $user, string $method, bool $trustBrowser = false): RedirectResponse
     {
         $portal = $user->portal();
-        $request->session()->forget('login.pending');
+        $request->session()->forget(['login.pending', 'admin_view']);
         Auth::guard($portal->guard())->login($user);
         $request->session()->regenerate();
         $user->forceFill(['last_login_at' => now()])->save();
