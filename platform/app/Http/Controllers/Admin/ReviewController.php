@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Mail\ApplicationMail;
 use App\Models\AdminUser;
+use App\Models\AgentApplication;
 use App\Models\ApplicationDocument;
 use App\Models\AuditLog;
 use App\Models\Currency;
@@ -51,6 +52,7 @@ class ReviewController extends Controller
             'admins' => AdminUser::pluck('name', 'id'),
             'canAct' => $request->user('admin')->hasRole('super', 'admin', 'reviewer'),
             'emailTaken' => MerchantUser::where('email', $application->email)->exists(),
+            'agentApp' => AgentApplication::where('merchant_application_id', $application->id)->latest('id')->first(),
         ]);
     }
 
@@ -134,6 +136,7 @@ class ReviewController extends Controller
                 'agreed_at' => $application->terms_agreed_at->toIso8601String()] + ($application->source === 'proxy' ? ['proxy' => true] : [])]);
         $application->update(['status' => 'approved', 'merchant_id' => $merchant->id, 'decided_at' => now()]);
         AuditLog::record('application.approved', $request->user('admin'), $application, null, ['merchant' => $merchant->code]);
+        $this->advanceAgentApplications($application, $merchant->id, $request->user('admin'));
         // Terminal users: the referring agent (or the operator) is asked to ship the terminals.
         $shipment = in_array($merchant->usage, ['terminal', 'both'], true)
             ? $shipments->request($merchant, max(1, (int) $application->terminal_count), 'application', $request->user('admin')) : null;
@@ -149,6 +152,7 @@ class ReviewController extends Controller
         $data = $request->validate(['reason' => ['required', 'string', 'max:255']], [], ['reason' => '却下の理由（社内用）']);
         $application->update(['status' => 'rejected', 'decided_at' => now()]);
         AuditLog::record('application.rejected', $request->user('admin'), $application, null, null, $data['reason']);
+        $this->advanceAgentApplications($application, null, $request->user('admin'));
         $this->mail($application, 'rejected');
 
         return back()->with('status', '申込を却下し、申込者にお知らせのメールを送りました。');
@@ -160,6 +164,20 @@ class ReviewController extends Controller
         AuditLog::record('application.assigned', $request->user('admin'), $application);
 
         return back()->with('status', '担当者になりました。');
+    }
+
+    /**
+     * An agent application waiting on this merchant review moves on: approved, it goes to step 3 (contract)
+     * with the new merchant; rejected, it is rejected as well (the applicant already got the rejection mail).
+     */
+    private function advanceAgentApplications(MerchantApplication $application, ?int $merchantId, object $actor): void
+    {
+        AgentApplication::where('merchant_application_id', $application->id)->where('status', AgentApplication::MERCHANT_REVIEW)->get()
+            ->each(function (AgentApplication $agentApp) use ($merchantId, $actor, $application) {
+                $agentApp->update($merchantId ? ['status' => 'contract', 'merchant_id' => $merchantId] : ['status' => 'rejected', 'decided_by' => $actor->id, 'decided_at' => now()]);
+                AuditLog::record($merchantId ? 'agent_application.merchant_approved' : 'agent_application.rejected', $actor, $agentApp, null,
+                    ['merchant_application' => $application->public_id], $merchantId ? null : '加盟店審査で却下');
+            });
     }
 
     private function mail(MerchantApplication $application, string $kind, ?string $url = null): void

@@ -7,7 +7,6 @@ use App\Models\Agent;
 use App\Models\AgentJoinFee;
 use App\Models\AuditLog;
 use App\Models\TaxRate;
-use App\Services\Auth\Invitations;
 use App\Services\Billing\FeeBilling;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
@@ -23,7 +22,7 @@ class JoinFees
 {
     public const DUE_DAYS = 14;
 
-    public function __construct(private FeeBilling $billing, private Invitations $invitations) {}
+    public function __construct(private FeeBilling $billing) {}
 
     /** What prevents issuing an invoice for the agent now. */
     public function blockers(Agent $agent): array
@@ -101,15 +100,8 @@ class JoinFees
         if (! $owner) {
             return false;
         }
-        try {
-            $this->invitations->send($owner);
 
-            return true;
-        } catch (Throwable $e) {
-            report($e);
-
-            return false;
-        }
+        return app(Welcome::class)->send($agent, $owner);
     }
 
     public function mail(AgentJoinFee $fee): bool

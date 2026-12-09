@@ -35,10 +35,12 @@ use App\Http\Controllers\Agent\RewardController as AgentRewards;
 use App\Http\Controllers\Agent\ShipmentController as AgentShipments;
 use App\Http\Controllers\Agent\TerminalOrderController as AgentTerminalOrders;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\MerchantSsoController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ManualController;
+use App\Http\Controllers\Merchant\AgentController as MerchantAgentController;
 use App\Http\Controllers\Merchant\ApiKeyController;
 use App\Http\Controllers\Merchant\CashbackController as MerchantCashback;
 use App\Http\Controllers\Merchant\FeeInvoiceController as MerchantFeeInvoices;
@@ -91,6 +93,8 @@ foreach (Portal::cases() as $portal) {
                 });
             });
             Route::get('join-fee-invoice/{fee}', [AgentReferrals::class, 'signedJoinFee'])->middleware(['signed', 'throttle:30,1'])->name('join-fees.signed');
+            // Hand-over from the merchant portal for an agent that is also a merchant (one-time token).
+            Route::get('sso/{token}', MerchantSsoController::class)->where('token', '[A-Za-z0-9]{48}')->middleware('throttle:20,1,agent-sso')->name('sso');
         }
 
         if ($portal === Portal::Merchant) {
@@ -321,6 +325,9 @@ foreach (Portal::cases() as $portal) {
             }
 
             if ($portal === Portal::Merchant) {
+                Route::get('agent', [MerchantAgentController::class, 'show'])->name('agent.show');
+                Route::post('agent', [MerchantAgentController::class, 'store'])->middleware('throttle:10,10,merchant-agent-apply')->name('agent.store');
+                Route::get('agent/open', [MerchantAgentController::class, 'open'])->middleware('throttle:60,1,merchant-agent-open')->name('agent.open');
                 Route::get('payments', [MerchantPayments::class, 'index'])->name('payments.index');
                 Route::get('payments/{payment}', [MerchantPayments::class, 'show'])->name('payments.show');
                 Route::post('payments/{payment}/cancel', [MerchantPayments::class, 'cancel'])->name('payments.cancel');

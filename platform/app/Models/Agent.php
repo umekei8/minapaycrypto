@@ -54,6 +54,12 @@ class Agent extends Model
         return $this->belongsTo(AgentRank::class, 'agent_rank_id');
     }
 
+    /** The agent's own merchant account (an agent is also a merchant); null for agents registered before that rule. */
+    public function merchant(): BelongsTo
+    {
+        return $this->belongsTo(Merchant::class);
+    }
+
     public function merchants(): HasMany
     {
         return $this->hasMany(Merchant::class);

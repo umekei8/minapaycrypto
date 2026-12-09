@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Public\MerchantApplicationController;
 use App\Mail\AgentApplicationMail;
 use App\Mail\AgentStatusMail;
 use App\Models\AdminUser;
@@ -12,7 +13,9 @@ use App\Models\AgentJoinFee;
 use App\Models\AgentRank;
 use App\Models\AgentUser;
 use App\Models\AuditLog;
+use App\Models\Merchant;
 use App\Models\MerchantApplication;
+use App\Models\MerchantUser;
 use App\Models\Payment;
 use App\Models\RegistrationDocument;
 use App\Models\TermsVersion;
@@ -68,30 +71,45 @@ class AgentController extends Controller
     public function store(Request $request, Onboarding $onboarding): RedirectResponse
     {
         $this->normalize($request);
-        $data = $request->validate($this->rules(true) + IdentityDocuments::rules(), [], self::LABELS + IdentityDocuments::LABELS);
+        $data = $request->validate($this->rules(true) + IdentityDocuments::rules() + [
+            // The store for the merchant review that goes with the agent registration.
+            'usage' => ['required', Rule::in(['both', 'online'])],
+            'store_name' => ['required', 'string', 'max:100'],
+            'industry' => ['required', Rule::in(array_keys(Merchant::INDUSTRIES))],
+            'website' => ['nullable', 'url:http,https', 'max:255'],
+            'monthly_volume' => ['nullable', Rule::in(array_keys(MerchantApplication::VOLUMES))],
+            'terminal_count' => ['nullable', 'required_if:usage,both', 'integer', 'min:1', 'max:50'],
+        ], [], self::LABELS + IdentityDocuments::LABELS + ['usage' => 'ご利用方法', 'store_name' => '店舗名', 'industry' => '業種', 'website' => 'ウェブサイト',
+            'monthly_volume' => '月間の想定決済額', 'terminal_count' => '端末の台数']);
         $terms = TermsVersion::current('agent');
-        if (! $terms) {
-            return back()->withInput()->withErrors(['consent' => '代理店規約が登録されていないため、代理入力できません。先に「規約の管理」で登録してください。']);
+        $merchantTerms = TermsVersion::current('merchant');
+        if (! $terms || ! $merchantTerms) {
+            return back()->withInput()->withErrors(['consent' => '代理店規約・加盟店規約が登録されていないため、代理入力できません。先に「規約の管理」で登録してください。']);
+        }
+        if (MerchantUser::where('email', mb_strtolower(trim($data['email'])))->exists()) {
+            return back()->withInput()->withErrors(['email' => 'このメールアドレスは加盟店として登録済みです。既存の加盟店は、加盟店管理画面の「代理店に申し込む」から申し込みます。']);
         }
         $admin = $request->user('admin');
         $attrs = $this->attributes($data);
         $stored = [];
         try {
-            $app = DB::transaction(function () use ($attrs, $data, $terms, $admin, $request, &$stored) {
-                $publicId = AgentApplication::nextId();
-                $docs = [];
+            $app = DB::transaction(function () use ($attrs, $data, $terms, $merchantTerms, $admin, $request, &$stored) {
+                $merchantApp = MerchantApplication::create(collect($attrs)->only(['business_type', 'company', 'representative', 'email', 'phone', 'postal_code', 'address'])->all()
+                    + collect($data)->only(['usage', 'store_name', 'industry', 'website', 'monthly_volume'])->all() + [
+                        'public_id' => MerchantApplication::nextId(), 'source' => 'agent', 'created_by' => $admin->id, 'agent_id' => $attrs['referrer_agent_id'],
+                        'terminal_count' => $data['usage'] === 'both' ? (int) $data['terminal_count'] : null, 'status' => 'documents',
+                        'terms_version_id' => $merchantTerms->id, 'terms_agreed_at' => now(), 'ip' => $request->ip(), 'submitted_at' => now(),
+                    ]);
                 foreach (array_keys(IdentityDocuments::KINDS) as $kind) {
                     if ($file = $request->file($kind)) {
-                        $stored[] = $path = $file->store("agent-applications/{$publicId}", 'local');
-                        $docs[] = ['kind' => $kind, 'path' => $path, 'name' => mb_substr($file->getClientOriginalName(), 0, 200),
-                            'mime' => $file->getMimeType() ?? 'application/octet-stream', 'size' => $file->getSize(),
-                            'id_type' => $kind === 'registration' ? null : $data['id_type'], 'status' => 'pending'];
+                        $stored[] = MerchantApplicationController::storeDocument($merchantApp, $kind, $file, $kind === 'registration' ? null : $data['id_type']);
                     }
                 }
+                AuditLog::record('application.proxy_submitted', $admin, $merchantApp, null, ['terms_version' => $merchantTerms->version, 'via' => 'agent_application']);
                 $app = AgentApplication::create(collect($attrs)->only(['agent_rank_id', 'business_type', 'company', 'representative', 'email', 'phone', 'postal_code', 'address'])->all() + [
-                    'public_id' => $publicId, 'source' => 'proxy', 'created_by' => $admin->id, 'referrer_agent_id' => $attrs['referrer_agent_id'],
+                    'public_id' => AgentApplication::nextId(), 'source' => 'proxy', 'created_by' => $admin->id, 'referrer_agent_id' => $attrs['referrer_agent_id'],
                     'proxy_settings' => collect($attrs)->only(['invoice_registration_number', 'bank_account'])->all(),
-                    'status' => 'documents', 'documents' => $docs, 'terms_version_id' => $terms->id, 'terms_agreed_at' => now(), 'merchant_review_agreed_at' => now(), 'ip' => $request->ip(), 'submitted_at' => now(),
+                    'merchant_application_id' => $merchantApp->id, 'status' => AgentApplication::MERCHANT_REVIEW, 'documents' => [], 'terms_version_id' => $terms->id, 'terms_agreed_at' => now(), 'merchant_review_agreed_at' => now(), 'ip' => $request->ip(), 'submitted_at' => now(),
                 ]);
                 AuditLog::record('agent_application.proxy_submitted', $admin, $app, null, ['terms_version' => $terms->version]);
 
@@ -109,7 +127,7 @@ class AgentController extends Controller
             report($e);
         }
 
-        return redirect()->route('admin.agent-reviews.show', $app)->with('status', "申込 {$app->public_id} として受け付けました。書類確認・審査（加盟店審査）を経て、承認時にアカウントを発行します。");
+        return redirect()->route('admin.agent-reviews.show', $app)->with('status', "申込 {$app->public_id} として受け付け、加盟店審査 {$app->merchantApplication->public_id} もあわせて作成しました。加盟店審査（書類確認・審査）の承認後、ステップ3で代理店コードを発行します。");
     }
 
     public function show(Request $request, Agent $agent, JoinFees $joinFees): View

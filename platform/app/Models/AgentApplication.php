@@ -9,14 +9,17 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class AgentApplication extends Model
 {
     /** Same three steps as the merchant review. status => [label, badge, step (1-3, 0 = finished)] */
-    public const STATUS = MerchantApplication::STATUS;
+    public const STATUS = ['merchant_review' => ['加盟店審査中', 'i', 1]] + MerchantApplication::STATUS;
 
-    public const OPEN = MerchantApplication::OPEN;
+    public const OPEN = ['merchant_review', ...MerchantApplication::OPEN];
 
     public const SCREENING = MerchantApplication::SCREENING;
 
     /** Step 2 for agents checks the business instead of the store's industry. */
     public const INDUSTRY_CHECK = MerchantApplication::INDUSTRY_CHECK;
+
+    /** Before the agent steps: the linked merchant application is in the merchant review. */
+    public const MERCHANT_REVIEW = 'merchant_review';
 
     public const DOC_STATUS = ['pending' => ['未確認', 'w'], 'accepted' => ['確認済', 'ok'], 'returned' => ['再提出依頼', 'r']];
 
@@ -39,6 +42,16 @@ class AgentApplication extends Model
     public function referrer(): BelongsTo
     {
         return $this->belongsTo(Agent::class, 'referrer_agent_id');
+    }
+
+    public function merchantApplication(): BelongsTo
+    {
+        return $this->belongsTo(MerchantApplication::class);
+    }
+
+    public function merchant(): BelongsTo
+    {
+        return $this->belongsTo(Merchant::class);
     }
 
     public function agent(): BelongsTo

@@ -23,6 +23,13 @@
         @endforeach
       </div>
     @endforeach
+    @if ($portal === \App\Support\Portal::Merchant && ($agentMenu = \App\Support\MerchantAgent::menu($user)))
+      <div class="grp"><h4>代理店</h4>
+        @foreach ($agentMenu as [$label, $url, $ic, $active])
+          <a href="{{ $url }}" title="{{ $label }}" @class(['on' => $active && request()->routeIs($active)])>{!! $icon($ic) !!}<span>{{ $label }}</span></a>
+        @endforeach
+      </div>
+    @endif
     <div class="sidefoot">
       <form method="post" action="{{ $portal->route('logout') }}">@csrf<button class="btn w" type="submit">{!! $icon('logout') !!}ログアウト</button></form>
     </div>

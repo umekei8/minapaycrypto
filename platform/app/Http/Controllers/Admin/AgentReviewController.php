@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Mail\AgentApplicationMail;
 use App\Models\AdminUser;
+use App\Models\Agent;
 use App\Models\AgentApplication;
 use App\Models\AgentRank;
 use App\Models\AgentUser;
@@ -68,11 +69,14 @@ class AgentReviewController extends Controller
         if (AgentUser::where('email', $application->email)->exists()) {
             return back()->withErrors(['approve' => 'このメールアドレスは別の代理店のユーザーで使われています。申込者に別のアドレスを確認してください。']);
         }
+        if ($application->merchant_id && Agent::where('merchant_id', $application->merchant_id)->exists()) {
+            return back()->withErrors(['approve' => 'この加盟店はすでに代理店として登録されています。']);
+        }
         $result = DB::transaction(function () use ($application, $data, $onboarding, $request) {
             $application = AgentApplication::lockForUpdate()->findOrFail($application->id);
             abort_unless($application->status === 'contract', 409);
             [$agent, , $sent] = $onboarding->create($application->only(['business_type', 'company', 'representative', 'email', 'phone', 'postal_code', 'address'])
-                + ['agent_rank_id' => $data['agent_rank_id'], 'referrer_agent_id' => $application->referrer_agent_id]
+                + ['agent_rank_id' => $data['agent_rank_id'], 'referrer_agent_id' => $application->referrer_agent_id, 'merchant_id' => $application->merchant_id]
                 // Proxy entries carry what only the admin form asks for (registration number, payout account).
                 + array_filter((array) $application->proxy_settings, fn ($v) => $v !== null), $application->representative, $request->user('admin'),
                 ['terms_consent' => ['application' => $application->public_id, 'terms_version_id' => $application->terms_version_id, 'agreed_at' => $application->terms_agreed_at->toIso8601String()]
@@ -87,8 +91,8 @@ class AgentReviewController extends Controller
 
         return redirect()->route('admin.agents.show', $agent)->with('status', "{$agent->code} を発行しました。"
             .match (true) {
-                $agent->status === 'awaiting_fee' => '加盟金の請求書を送りました。入金を確認すると利用可能になり、パスワード設定のメールを送ります。',
-                $sent => 'パスワード設定のメールを送りました。',
+                $agent->status === 'awaiting_fee' => '加盟金の請求書を送りました。入金を確認すると利用可能になり、'.($agent->merchant_id ? '利用開始' : 'パスワード設定').'のメールを送ります。',
+                $sent => $agent->merchant_id ? '加盟店管理画面で代理店機能が使えることをメールで知らせました。' : 'パスワード設定のメールを送りました。',
                 default => '案内メールを送れませんでした。代理店詳細から再送してください。',
             });
     }

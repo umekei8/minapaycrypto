@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Portal;
 
+use App\Mail\AgentEnabledMail;
 use App\Mail\AgentStatusMail;
 use App\Models\AdminUser;
 use App\Models\Agent;
@@ -11,7 +12,6 @@ use App\Models\AgentUser;
 use App\Models\AuditLog;
 use App\Models\Merchant;
 use App\Models\TermsVersion;
-use App\Notifications\InvitationNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
@@ -29,6 +29,7 @@ class AgentManagementTest extends TestCase
     {
         parent::setUp();
         Storage::fake('local');
+        Mail::fake();
         $this->travelTo(Carbon::parse('2026-12-10 12:00:00'));
         $this->setUpMerchant();
         TermsVersion::create(['kind' => 'agent', 'version' => '第1.0版', 'body' => "第1条\n本文", 'effective_at' => now()->subDay()]);
@@ -39,8 +40,11 @@ class AgentManagementTest extends TestCase
     {
         $app = AgentApplication::latest('id')->firstOrFail();
         $super = AdminUser::firstOrCreate(['email' => 'super@example.com'], ['name' => 's', 'password' => 'correct-horse-42', 'role' => 'super']);
-        $this->actingAs($super, 'admin')->post("/admin/agent-reviews/{$app->public_id}/documents", ['doc' => collect($app->documents)->mapWithKeys(fn ($d) => [$d['kind'] => 'accepted'])->all()]);
-        $this->actingAs($super, 'admin')->post("/admin/agent-reviews/{$app->public_id}/screen", ['screening' => 'ok', 'industry_check' => 'ok']);
+        // the linked merchant review first; its approval moves the agent application to step 3
+        $r = $app->merchantApplication;
+        $this->actingAs($super, 'admin')->post("/admin/reviews/{$r->public_id}/documents", ['doc' => $r->documents->mapWithKeys(fn ($d) => [$d->id => 'accepted'])->all()]);
+        $this->actingAs($super, 'admin')->post("/admin/reviews/{$r->public_id}/screen", ['screening' => 'ok', 'industry_check' => 'ok']);
+        $this->actingAs($super, 'admin')->post("/admin/reviews/{$r->public_id}/approve")->assertRedirect();
         $this->actingAs($super, 'admin')->post("/admin/agent-reviews/{$app->public_id}/approve", ['agent_rank_id' => $app->agent_rank_id])->assertRedirect();
 
         return Agent::latest('id')->firstOrFail();
@@ -58,6 +62,7 @@ class AgentManagementTest extends TestCase
             'representative' => '佐藤 一郎', 'email' => 'Agent@Example.com', 'phone' => '03-2222-3333', 'postal_code' => '1500001',
             'address' => '東京都渋谷区1-1', 'consent' => '1', 'merchant_review' => '1', 'id_type' => 'mynumber',
             'identity' => UploadedFile::fake()->create('id.pdf', 100, 'application/pdf'),
+            'usage' => 'online', 'store_name' => '本店', 'industry' => 'service',
         ];
     }
 
@@ -79,16 +84,20 @@ class AgentManagementTest extends TestCase
         $this->actingAs($admin, 'admin')->post('/admin/agents', $this->form(['invoice_registration_number' => 'T1234567890123']))->assertRedirect('/admin/agent-reviews/AR-1001');
         $this->assertSame(0, Agent::count());   // nothing is issued before the review
         $app = AgentApplication::firstOrFail();
-        $this->assertSame(['proxy', 'documents', [['identity', 'mynumber']]], [$app->source, $app->status, collect($app->documents)->map(fn ($d) => [$d['kind'], $d['id_type']])->all()]);
+        $this->assertSame(['proxy', 'merchant_review', []], [$app->source, $app->status, $app->documents]);
+        $r = $app->merchantApplication;
+        $this->assertSame(['agent', $admin->id, '本店', [['identity', 'mynumber']]], [$r->source, $r->created_by, $r->store_name, $r->documents->map(fn ($d) => [$d->kind, $d->id_type])->all()]);
         $this->assertNotNull($app->merchant_review_agreed_at);
-        $this->actingAs($admin, 'admin')->get('/admin/agent-reviews/AR-1001')->assertOk()->assertSee('管理画面で代理入力')->assertSee('本人確認書類（代表者）：マイナンバーカード');
+        $this->actingAs($admin, 'admin')->get('/admin/agent-reviews/AR-1001')->assertOk()->assertSee('管理画面で代理入力')->assertSee($r->public_id);
+        $this->actingAs($admin, 'admin')->get('/admin/reviews/'.$r->public_id)->assertOk()->assertSee('管理画面で代理入力：admin')->assertSee('本人確認書類（代表者）：マイナンバーカード');
         $this->actingAs($admin, 'admin')->post('/admin/agents', $this->form())->assertSessionHasErrors('email');   // already under review
         $a = $this->approveLatest();
         $this->assertSame('T1234567890123', $a->invoice_registration_number);
         $this->assertSame(['A-001', 'agent@example.com', '150-0001', 'active'], [$a->code, $a->email, $a->postal_code, $a->status]);
         $owner = AgentUser::firstOrFail();
         $this->assertSame(['agent@example.com', 'owner', $a->id], [$owner->email, $owner->role, $owner->agent_id]);
-        Notification::assertSentTo($owner, InvitationNotification::class);
+        Mail::assertSent(AgentEnabledMail::class, fn ($m) => $m->hasTo('agent@example.com'));
+        $this->assertSame($a->merchant_id, Merchant::where('email', 'agent@example.com')->value('id'));
         $this->assertTrue(AuditLog::where('action', 'agent.created')->first()->after['terms_consent']['proxy']);
 
         // the login e-mail must be unique; the referrer code is case-insensitive

@@ -3,14 +3,17 @@
 namespace Tests\Feature\Portal;
 
 use App\Mail\AgentApplicationMail;
+use App\Mail\AgentEnabledMail;
 use App\Mail\AgentJoinFeeMail;
+use App\Mail\ApplicationMail;
 use App\Models\AdminUser;
 use App\Models\Agent;
 use App\Models\AgentApplication;
 use App\Models\AgentJoinFee;
 use App\Models\AgentRank;
 use App\Models\AgentUser;
-use App\Models\AuditLog;
+use App\Models\Merchant;
+use App\Models\MerchantUser;
 use App\Models\Setting;
 use App\Models\TermsVersion;
 use App\Notifications\InvitationNotification;
@@ -33,16 +36,17 @@ class AgentApplicationTest extends TestCase
     {
         return $over + ['agent_rank_id' => AgentRank::orderBy('sort')->skip(1)->value('id'), 'business_type' => 'corp', 'company' => '株式会社モック販売',
             'representative' => '山田 太郎', 'email' => 'Agent@Example.com', 'phone' => '03-1234-5678', 'address' => '東京都千代田区1-1', 'consent' => '1', 'merchant_review' => '1', 'id_type' => 'license',
-            'identity' => UploadedFile::fake()->create('id.pdf', 100, 'application/pdf'), 'registration' => UploadedFile::fake()->create('touki.pdf', 100, 'application/pdf')];
+            'identity' => UploadedFile::fake()->create('id.pdf', 100, 'application/pdf'), 'registration' => UploadedFile::fake()->create('touki.pdf', 100, 'application/pdf'),
+            'usage' => 'online', 'store_name' => 'モック販売 本店', 'industry' => 'retail', 'merchant_terms_version' => TermsVersion::current('merchant')->id];
     }
 
-    /** Steps 1 and 2 of the review, both passed. */
+    /** The merchant review linked to the agent application, passed and approved: the agent application moves to step 3. */
     private function passSteps(AdminUser $by, string $id = 'AR-1001'): void
     {
-        $app = AgentApplication::where('public_id', $id)->firstOrFail();
-        $this->actingAs($by, 'admin')->post("/admin/agent-reviews/{$id}/documents", ['doc' => collect($app->documents)->mapWithKeys(fn ($d) => [$d['kind'] => 'accepted'])->all()])
-            ->assertSessionHas('status');
-        $this->actingAs($by, 'admin')->post("/admin/agent-reviews/{$id}/screen", ['screening' => 'ok', 'industry_check' => 'ok'])->assertSessionHas('status');
+        $r = AgentApplication::where('public_id', $id)->firstOrFail()->merchantApplication;
+        $this->actingAs($by, 'admin')->post("/admin/reviews/{$r->public_id}/documents", ['doc' => $r->documents->mapWithKeys(fn ($d) => [$d->id => 'accepted'])->all()])->assertSessionHas('status');
+        $this->actingAs($by, 'admin')->post("/admin/reviews/{$r->public_id}/screen", ['screening' => 'ok', 'industry_check' => 'ok'])->assertSessionHas('status');
+        $this->actingAs($by, 'admin')->post("/admin/reviews/{$r->public_id}/approve")->assertRedirect();
     }
 
     public function test_apply_review_and_approve(): void
@@ -63,57 +67,47 @@ class AgentApplicationTest extends TestCase
         $this->post('/agent/apply', $this->form(['terms_version' => $terms->id, 'identity' => null]))->assertSessionHasErrors('identity');
         $this->post('/agent/apply', $this->form(['terms_version' => $terms->id, 'id_type' => 'other']))->assertSessionHasErrors('id_type');
         $this->post('/agent/apply', $this->form(['terms_version' => $terms->id, 'merchant_review' => null]))->assertSessionHasErrors('merchant_review');
-        $this->get('/agent/apply')->assertSee('履歴事項全部証明書（任意）')->assertSee('マイナンバーカード')->assertSee('加盟店審査をあわせて受けることに同意します');
+        $this->get('/agent/apply')->assertSee('履歴事項全部証明書（任意）')->assertSee('マイナンバーカード')->assertSee('加盟店審査をあわせて受けること')->assertSee('加盟店としての情報');
         $this->post('/agent/apply', $this->form(['terms_version' => $terms->id, 'referrer_code' => 'A-999']))->assertSessionHasErrors('referrer_code');
         $this->post('/agent/apply', $this->form(['terms_version' => $terms->id, 'referrer_code' => 'a-001']))->assertRedirect('/agent/apply/done');
         $app = AgentApplication::firstOrFail();
-        $this->assertSame(['AR-1001', 'documents', 'agent@example.com', $ref->id, 2], [$app->public_id, $app->status, $app->email, $app->referrer_agent_id, count($app->documents)]);
+        $this->assertSame(['AR-1001', 'merchant_review', 'agent@example.com', $ref->id, []], [$app->public_id, $app->status, $app->email, $app->referrer_agent_id, $app->documents]);
         $this->assertNotNull($app->merchant_review_agreed_at);
-        Storage::disk('local')->assertExists($app->documents[0]['path']);
-        Mail::assertSent(AgentApplicationMail::class, fn ($m) => $m->hasTo('agent@example.com') && $m->kind === 'received');
+        // the merchant review is created with the documents
+        $r = $app->merchantApplication;
+        $this->assertSame(['agent', 'documents', 'モック販売 本店', 'agent@example.com', $ref->id, 2], [$r->source, $r->status, $r->store_name, $r->email, $r->agent_id, $r->documents->count()]);
+        $this->assertSame(TermsVersion::current('merchant')->id, $r->terms_version_id);
+        Storage::disk('local')->assertExists($r->documents->first()->path);
+        Mail::assertSent(AgentApplicationMail::class, fn ($m) => $m->hasTo('agent@example.com') && $m->kind === 'received' && str_contains($m->render(), '加盟店管理画面'));
+        Mail::assertNotSent(ApplicationMail::class);
 
         $viewer = AdminUser::create(['name' => 'v', 'email' => 'v@example.com', 'password' => 'correct-horse-42', 'role' => 'viewer']);
         $this->actingAs($viewer, 'admin')->get('/admin/agent-reviews')->assertOk()->assertSee('AR-1001')->assertSee('株式会社モック販売');
         $this->actingAs($viewer, 'admin')->post('/admin/agent-reviews/AR-1001/approve', ['agent_rank_id' => $app->agent_rank_id])->assertForbidden();
         $reviewer = AdminUser::create(['name' => '佐藤', 'email' => 'r@example.com', 'password' => 'correct-horse-42', 'role' => 'reviewer']);
-        $this->actingAs($reviewer, 'admin')->get('/admin/agent-reviews/AR-1001')->assertOk()->assertSee('ステップ1を確定')->assertSee('加盟店審査への同意');
-        // no skipping: approval and screening wait for their step
+        $this->actingAs($reviewer, 'admin')->get('/admin/agent-reviews/AR-1001')->assertOk()->assertSee('加盟店審査中')->assertSee($r->public_id)->assertSee('書類は加盟店審査で確認します')
+            ->assertDontSee('ステップ1を確定');
+        $this->actingAs($reviewer, 'admin')->get('/admin/reviews/'.$r->public_id)->assertOk()->assertSee('代理店のお申込み')->assertSee('AR-1001');
+        // no skipping: the agent steps wait for the merchant review
         $this->actingAs($reviewer, 'admin')->post('/admin/agent-reviews/AR-1001/approve', ['agent_rank_id' => $app->agent_rank_id])->assertStatus(409);
         $this->actingAs($reviewer, 'admin')->post('/admin/agent-reviews/AR-1001/screen', ['screening' => 'ok', 'industry_check' => 'ok'])->assertStatus(409);
-        $this->actingAs($reviewer, 'admin')->get('/admin/agent-reviews/AR-1001/documents/identity')->assertOk();
-        $this->assertTrue(AuditLog::where('action', 'agent_application.document_viewed')->exists());
+        $this->actingAs($reviewer, 'admin')->post('/admin/agent-reviews/AR-1001/documents', ['doc' => ['identity' => 'accepted']])->assertStatus(409);
 
-        // step 1: a returned document is re-submitted through the signed link, then accepted
-        $this->actingAs($reviewer, 'admin')->post('/admin/agent-reviews/AR-1001/documents', ['doc' => ['identity' => 'accepted', 'registration' => 'returned']])
-            ->assertSessionHasErrors('reason');
-        $this->actingAs($reviewer, 'admin')->post('/admin/agent-reviews/AR-1001/documents', ['doc' => ['identity' => 'accepted', 'registration' => 'returned'], 'reason' => '文字が読めません']);
-        $this->assertSame('incomplete', $app->fresh()->status);
-        $url = null;
-        Mail::assertSent(AgentApplicationMail::class, function ($m) use (&$url) {
-            $url = $m->url;
-
-            return $m->kind === 'documents' && str_contains($m->render(), '文字が読めません');
-        });
-        auth('admin')->logout();
-        $this->get('/agent/apply/AR-1001/documents')->assertForbidden();   // unsigned
-        $this->get($url)->assertOk()->assertSee('履歴事項全部証明書')->assertDontSee('本人確認書類（代表者）');
-        $old = collect($app->fresh()->documents)->firstWhere('kind', 'registration')['path'];
-        $this->post(\URL::temporarySignedRoute('agent.apply.resubmit', now()->addHour(), ['application' => $app]),
-            ['doc_registration' => UploadedFile::fake()->create('new.pdf', 100, 'application/pdf')])->assertRedirect('/agent/apply/done');
-        Storage::disk('local')->assertMissing($old);
-        $this->assertSame('documents', $app->fresh()->status);
-        $this->assertSame(['accepted', 'pending'], collect($app->fresh()->documents)->pluck('status')->all());
-        $this->get($url)->assertStatus(410);
         $this->passSteps($reviewer);
+        $merchant = Merchant::where('email', 'agent@example.com')->firstOrFail();
+        $this->assertSame($merchant->id, $app->fresh()->merchant_id);
+        Notification::assertSentTo(MerchantUser::where('merchant_id', $merchant->id)->firstOrFail(), InvitationNotification::class);
         $this->assertSame('contract', $app->fresh()->status);
         $this->actingAs($reviewer, 'admin')->get('/admin/agent-reviews/AR-1001')->assertOk()->assertSee('代理店コードを発行する');
 
         $rank = AgentRank::orderBy('sort')->value('id');   // decided lower than applied
         $this->actingAs($reviewer, 'admin')->post('/admin/agent-reviews/AR-1001/approve', ['agent_rank_id' => $rank])->assertRedirect();
         $agent = Agent::where('email', 'agent@example.com')->firstOrFail();
-        $this->assertSame(['A-002', $rank, $ref->id, 'active'], [$agent->code, $agent->agent_rank_id, $agent->referrer_agent_id, $agent->status]);
+        $this->assertSame(['A-002', $rank, $ref->id, 'active', $merchant->id], [$agent->code, $agent->agent_rank_id, $agent->referrer_agent_id, $agent->status, $agent->merchant_id]);
         $this->assertSame(['approved', $agent->id], [$app->fresh()->status, $app->fresh()->agent_id]);
-        Notification::assertSentTo($agent->users()->firstOrFail(), InvitationNotification::class);
+        // the agent features are reached from the merchant portal: no agent password invitation
+        Mail::assertSent(AgentEnabledMail::class, fn ($m) => $m->hasTo('agent@example.com') && str_contains($m->render(), 'A-002'));
+        Notification::assertNotSentTo($agent->users()->firstOrFail(), InvitationNotification::class);
         $this->actingAs($reviewer, 'admin')->post('/admin/agent-reviews/AR-1001/approve', ['agent_rank_id' => $rank])->assertStatus(409);
         $this->actingAs($reviewer, 'admin')->post('/admin/agent-reviews/AR-1001/reject', ['reason' => 'x'])->assertStatus(409);
     }
@@ -131,6 +125,68 @@ class AgentApplicationTest extends TestCase
         $this->actingAs($admin, 'admin')->post('/admin/agent-reviews/AR-1001/reject', ['reason' => '反社チェック'])->assertSessionHas('status');
         $this->assertSame('rejected', AgentApplication::firstOrFail()->status);
         Mail::assertSent(AgentApplicationMail::class, fn ($m) => $m->kind === 'rejected' && ! str_contains($m->render(), '反社チェック'));
+
+        // rejecting the merchant review rejects the agent application waiting on it
+        $this->post('/agent/apply', $this->form(['terms_version' => $terms->id, 'email' => 'second@example.com']))->assertRedirect('/agent/apply/done');
+        $second = AgentApplication::where('email', 'second@example.com')->firstOrFail();
+        $this->actingAs($admin, 'admin')->post('/admin/reviews/'.$second->merchantApplication->public_id.'/reject', ['reason' => '業種'])->assertSessionHas('status');
+        $this->assertSame(['rejected', 'rejected'], [$second->fresh()->status, $second->merchantApplication->fresh()->status]);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'agent_application.rejected', 'subject_id' => $second->id, 'reason' => '加盟店審査で却下']);
+    }
+
+    public function test_existing_merchant_applies_from_the_merchant_portal_and_opens_the_agent_screens(): void
+    {
+        $this->seed(MasterSeeder::class);
+        Mail::fake();
+        Notification::fake();
+        $merchant = Merchant::create(['code' => 'M-0001', 'business_type' => 'corp', 'company' => '株式会社喫茶', 'store_name' => '喫茶みなと', 'industry' => 'food',
+            'usage' => 'online', 'enabled_currencies' => ['BTC'], 'representative' => '港 花子', 'email' => 'cafe@example.com', 'phone' => '03-1111-2222', 'address' => '東京都港区1-1']);
+        $owner = MerchantUser::create(['merchant_id' => $merchant->id, 'name' => '港 花子', 'email' => 'cafe@example.com', 'password' => 'correct-horse-42']);
+        $staff = MerchantUser::create(['merchant_id' => $merchant->id, 'name' => 's', 'email' => 'staff@example.com', 'password' => 'correct-horse-42', 'role' => 'staff']);
+        $terms = TermsVersion::current('agent');
+
+        // the public form sends registered merchants to the merchant portal
+        $this->post('/agent/apply', $this->form(['terms_version' => $terms->id, 'email' => 'cafe@example.com']))->assertSessionHasErrors('email');
+        $this->get('/agent/apply')->assertSee('すでに加盟店の方は');
+
+        $this->actingAs($staff, 'merchant')->get('/merchant/agent')->assertForbidden();
+        $this->actingAs($owner, 'merchant')->get('/merchant')->assertOk()->assertSee('代理店に申し込む');
+        $this->actingAs($owner, 'merchant')->get('/merchant/agent')->assertOk()->assertSee('再提出は不要')->assertSee($terms->version);
+        $this->actingAs($owner, 'merchant')->post('/merchant/agent', ['agent_rank_id' => AgentRank::orderBy('sort')->value('id'), 'terms_version' => $terms->id])
+            ->assertSessionHasErrors('consent');
+        $this->actingAs($owner, 'merchant')->post('/merchant/agent', ['agent_rank_id' => AgentRank::orderBy('sort')->value('id'), 'terms_version' => $terms->id, 'consent' => '1'])
+            ->assertRedirect('/merchant/agent');
+        $app = AgentApplication::firstOrFail();
+        $this->assertSame(['merchant', 'review', $merchant->id, '株式会社喫茶', 'cafe@example.com', []], [$app->source, $app->status, $app->merchant_id, $app->company, $app->email, $app->documents]);
+        Mail::assertSent(AgentApplicationMail::class, fn ($m) => $m->kind === 'received' && str_contains($m->render(), 'ご登録済みの加盟店情報'));
+        $this->actingAs($owner, 'merchant')->get('/merchant/agent')->assertSee('代理店のお申込み（AR-1001）')->assertSee('審査中');
+        $this->actingAs($owner, 'merchant')->post('/merchant/agent', ['agent_rank_id' => AgentRank::orderBy('sort')->value('id'), 'terms_version' => $terms->id, 'consent' => '1'])
+            ->assertStatus(409);
+
+        // step 2 and 3 in the agent review
+        $admin = AdminUser::create(['name' => 'a', 'email' => 'a@example.com', 'password' => 'correct-horse-42', 'role' => 'admin']);
+        $this->actingAs($admin, 'admin')->get('/admin/agent-reviews/AR-1001')->assertOk()->assertSee('加盟店管理画面から（既存の加盟店）')->assertSee('M-0001');
+        $this->actingAs($admin, 'admin')->post('/admin/agent-reviews/AR-1001/screen', ['screening' => 'ok', 'industry_check' => 'ok'])->assertSessionHas('status');
+        $this->actingAs($admin, 'admin')->post('/admin/agent-reviews/AR-1001/approve', ['agent_rank_id' => AgentRank::orderBy('sort')->value('id')])->assertRedirect();
+        $agent = Agent::where('merchant_id', $merchant->id)->firstOrFail();
+        $this->assertSame('active', $agent->status);
+        Mail::assertSent(AgentEnabledMail::class);
+
+        // the menu opens the agent screens through a one-time hand-over
+        $this->actingAs($owner, 'merchant')->get('/merchant')->assertOk()->assertSee('紹介URL')->assertDontSee('代理店に申し込む');
+        $this->actingAs($owner, 'merchant')->get('/merchant/agent/open?to=admin.dashboard')->assertNotFound();
+        $res = $this->actingAs($owner, 'merchant')->get('/merchant/agent/open?to=agent.urls');
+        $this->assertMatchesRegularExpression('#/agent/sso/[A-Za-z0-9]{48}$#', $sso = $res->headers->get('Location'));
+        $this->get($sso)->assertRedirect('/agent/urls');
+        $this->assertSame($agent->id, auth('agent')->user()->agent_id);
+        $this->assertDatabaseHas('login_histories', ['user_type' => 'agent', 'method' => 'merchant_sso', 'result' => 'success']);
+        auth('agent')->logout();
+        $this->get($sso)->assertRedirect('/agent/login');   // one-time
+        $this->assertNull(auth('agent')->user());
+
+        // a suspended agent cannot be opened
+        $agent->update(['status' => 'suspended']);
+        $this->actingAs($owner, 'merchant')->get('/merchant/agent/open?to=agent.urls')->assertRedirect('/merchant/agent');
     }
 
     public function test_join_fee_invoice_and_referral_reward(): void
@@ -159,8 +215,9 @@ class AgentApplicationTest extends TestCase
 
         // the new agent waits for the payment: no login, no invitation; the invoice is reached by the signed link in the mail
         $this->assertSame('awaiting_fee', $fee->agent->status);
-        Notification::assertNothingSent();
         $newUser = AgentUser::where('agent_id', $fee->agent_id)->firstOrFail();
+        Notification::assertNotSentTo($newUser, InvitationNotification::class);
+        Mail::assertNotSent(AgentEnabledMail::class);
         $this->actingAs($newUser, 'agent')->get('/agent/join-fees/JF-0001')->assertRedirect('/agent/login');
         $link = null;
         Mail::assertSent(AgentJoinFeeMail::class, function ($m) use (&$link) {
@@ -169,7 +226,7 @@ class AgentApplicationTest extends TestCase
 
             return $link !== '';
         });
-        $this->get($link)->assertOk()->assertSee('JF0001')->assertSee('パスワード設定のご案内');
+        $this->get($link)->assertOk()->assertSee('JF0001')->assertSee('加盟店管理画面から代理店の機能');
         $this->get('/agent/join-fee-invoice/JF-0001')->assertForbidden();
         $this->assertSame(0, app(Settlements::class)->pending(now()->format('Y-m'))->where('agent.id', $fee->agent_id)->count());
         $refUser = AgentUser::create(['agent_id' => $ref->id, 'name' => 'r', 'email' => 'ref@example.com', 'password' => 'correct-horse-42']);
@@ -179,9 +236,9 @@ class AgentApplicationTest extends TestCase
         // paid: L1 refers at 5% → ¥19,900 in that month's rewards
         $this->actingAs($admin, 'admin')->post('/admin/join-fees/JF-0001/paid', ['paid_on' => today()->toDateString()])->assertSessionHas('status');
         $this->assertSame([19900, '0.050000'], [$fee->fresh()->referral_amount, (string) $fee->fresh()->referral_rate]);
-        // the payment starts the agent and sends the owner's invitation
+        // the payment starts the agent; as a merchant too, it is told to use the merchant portal
         $this->assertSame('active', $fee->agent->fresh()->status);
-        Notification::assertSentTo($newUser, InvitationNotification::class);
+        Mail::assertSent(AgentEnabledMail::class, fn ($m) => $m->hasTo('agent@example.com'));
         $this->actingAs($newUser->fresh(), 'agent')->get('/agent/join-fees/JF-0001')->assertOk()->assertSee('JF0001');
         $r = app(Rewards::class)->forMonth($ref->fresh(), now()->format('Y-m'));
         $this->assertSame(19900, $r['referral']['amount']);

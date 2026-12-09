@@ -32,6 +32,16 @@
       </div>
     </div>
     @if ($new)
+      @php($usage = old('usage', 'both'))
+      <div class="card form" style="margin-top:16px"><h3>加盟店としての情報（加盟店審査）</h3>
+        <p class="hint" style="margin-top:0">代理店は加盟店としても登録します。上の事業者情報とこの店舗情報で加盟店審査を作成し、承認後は加盟店管理画面から代理店の機能を使います。すでに加盟店の事業者は、加盟店管理画面の「代理店に申し込む」から申し込んでもらってください。</p>
+        <x-select name="usage" label="ご利用方法" :options="['both' => '端末あり（店頭＋オンライン）', 'online' => 'オンラインのみ']" :value="$usage" :required="true" />
+        <x-field name="store_name" label="店舗名" :required="true" maxlength="100" />
+        <x-select name="industry" label="業種" :options="\App\Models\Merchant::INDUSTRIES" :required="true" />
+        <x-field name="website" label="ウェブサイト" type="url" maxlength="255" placeholder="https://" />
+        <x-select name="monthly_volume" label="月間の想定決済額" :options="\App\Models\MerchantApplication::VOLUMES" />
+        <x-field name="terminal_count" label="端末の台数" type="number" :value="1" min="1" max="50" hint="端末ありの場合に入力します。" />
+      </div>
       <div class="card form" style="margin-top:16px"><h3>本人確認・登記書類</h3>
         <p class="hint" style="margin-top:0">代理入力した内容は、Webからの申込と同じく審査（書類確認・審査・承認）に回ります。アカウントは承認時に発行されます。</p>
         @include('partials.identity-fields')
