@@ -232,6 +232,7 @@ foreach (Portal::cases() as $portal) {
                 Route::put('system/maintenance', [SystemController::class, 'maintenance'])->middleware('admin.role:super')->name('system.maintenance');
                 Route::get('revenue', [RevenueController::class, 'index'])->middleware('admin.role:super,admin,accounting')->name('revenue');
                 Route::get('revenue/csv', [RevenueController::class, 'csv'])->middleware('admin.role:super,admin,accounting')->name('revenue.csv');
+                Route::get('revenue/journal', [RevenueController::class, 'journal'])->middleware('admin.role:super,admin,accounting')->name('revenue.journal');
                 Route::middleware('admin.role:super,admin,accounting')->prefix('cashback')->name('cashback.')->controller(AdminCashback::class)->group(function () {
                     Route::get('/', 'index')->name('index');
                     Route::post('confirm', 'confirm')->name('confirm');

@@ -47,7 +47,30 @@ class RevenueTest extends TestCase
         $this->actingAs($admin, 'admin')->get('/admin/revenue')->assertOk()->assertSee('2026年12月の売上')->assertSee('¥146,000');
         $csv = $this->actingAs($admin, 'admin')->get('/admin/revenue/csv?period=2026-12')->streamedContent();
         $this->assertStringContainsString('粗利,,78900', $csv);
+        $this->actingAs($admin, 'admin')->get('/admin/revenue?period=2026-12')->assertOk()->assertSee('A-001')->assertSee('M-0001')->assertSee('¥11,000');
+
+        // Cash basis: the fee invoice and the statement get paid in January, the order in December
+        FeeInvoice::where('number', 'INV-2612-0001')->update(['paid_on' => '2027-01-05']);
+        TerminalOrder::where('number', 'O-0001')->update(['status' => 'paid', 'paid_on' => '2026-12-15']);
+        AgentSettlement::where('number', 'PN-2612-0001')->update(['status' => 'paid', 'paid_on' => '2027-01-20']);
+        $dec = app(Revenue::class)->forMonth('2026-12', 'cash');
+        $this->assertSame([132000, 132000, 66000], [$dec['sales_total'], $dec['collected'], $dec['costs_total']]);
+        $jan = app(Revenue::class)->forMonth('2027-01', 'cash');
+        // fee 11,000 + monthly fee 3,000; costs: the ¥1,000 reward (the cashback was carried, not paid)
+        $this->assertSame([14000, 1000], [$jan['sales_total'], $jan['costs_total']]);
+        $this->actingAs($admin, 'admin')->get('/admin/revenue?period=2026-12&basis=cash')->assertOk()->assertSee('入金ベース')->assertSee('¥132,000')->assertDontSee('請求済・未入金');
+
+        $journal = $this->actingAs($admin, 'admin')->get('/admin/revenue/journal?period=2026-12')->assertOk()->streamedContent();
+        $this->assertStringContainsString('2026-12-31,INV-2612-0001,売掛金,,11000,売上高,プラットフォーム利用料,11000', $journal);
+        $this->assertStringContainsString('2026-12-05,O-0001,売上原価,,66000,商品,端末,66000', $journal);
+        $this->assertStringContainsString('2026-12-15,O-0001,普通預金,,132000,売掛金,,132000', $journal);
+        $this->assertStringContainsString('2026-12-31,PN-2612-0001,未払金,,1000,売掛金,,1000', $journal);
+        $this->assertStringNotContainsString('2027-01-05', $journal);
+        $jan = $this->actingAs($admin, 'admin')->get('/admin/revenue/journal?period=2027-01')->streamedContent();
+        $this->assertStringContainsString('2027-01-20,PN-2612-0001,普通預金,,2000,売掛金,,2000', $jan);
+
         $support = AdminUser::create(['name' => 's', 'email' => 's@example.com', 'password' => 'correct-horse-42', 'role' => 'reviewer']);
         $this->actingAs($support, 'admin')->get('/admin/revenue')->assertForbidden();
+        $this->actingAs($support, 'admin')->get('/admin/revenue/journal')->assertForbidden();
     }
 }
