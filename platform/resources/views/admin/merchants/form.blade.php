@@ -6,7 +6,7 @@
 @endphp
 <x-app :portal="$portal" :title="$new ? '加盟店の代理登録' : '加盟店情報の編集：'.$m->code" :crumbs="$new ? [['加盟店管理', route('admin.merchants.index')]] : [['加盟店管理', route('admin.merchants.index')], [$m->code, route('admin.merchants.show', $m)]]">
   @if ($new)<div class="alert i">申込者に代わって登録します。審査（本人確認・書類確認）は、登録の前に運営で済ませてください。登録するとすぐに利用できる状態になり、入力したメールアドレスにパスワード設定の案内メールが届きます。</div>@endif
-  <form method="post" action="{{ $new ? route('admin.merchants.store') : route('admin.merchants.update', $m) }}">@csrf @unless ($new) @method('PUT') @endunless
+  <form method="post" @if ($new) enctype="multipart/form-data" @endif action="{{ $new ? route('admin.merchants.store') : route('admin.merchants.update', $m) }}">@csrf @unless ($new) @method('PUT') @endunless
     <div class="sec">
       <div class="card form"><h3>事業者</h3>
         <x-select name="business_type" label="法人／個人" :options="M::BUSINESS_TYPES" :value="$m->business_type" :required="true" />
@@ -35,6 +35,11 @@
       <p class="hint" style="margin-top:0">キャッシュバックの振込に使います。未登録の加盟店には振り込めません（振込データに入りません）。</p>
       @include('partials.bank-fields', ['bank' => $m->bank_account])
     </div>
+    @if ($new)
+      <div class="card form" style="margin-top:16px"><h3>本人確認・登記書類</h3>
+        @include('partials.identity-fields')
+      </div>
+    @endif
     <div class="card form" style="margin-top:16px">
       @if ($new)
         <label class="chk"><input type="checkbox" name="consent" value="1" @checked(old('consent'))> 申込者から加盟店規約への同意を取得済みです（同意書・メール等の記録を保管してください） <span class="req">*</span></label>

@@ -56,6 +56,7 @@
   </div>
 
   <div class="sec">
+    @include('partials.registration-documents', ['canView' => $canEdit, 'uploadUrl' => $canEdit ? route('admin.merchants.documents.store', $m) : null])
     <div class="card"><h3>受取ウォレット</h3>
       <div class="tw"><table><thead><tr><th>通貨</th><th>アドレス</th></tr></thead><tbody>
         @foreach ((array) $m->enabled_currencies as $c)

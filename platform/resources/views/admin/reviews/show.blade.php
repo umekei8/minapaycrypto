@@ -46,7 +46,7 @@
       <form method="post" action="{{ route('admin.reviews.documents', $a) }}">@csrf
         <div class="tw"><table><thead><tr><th>書類</th><th>状態</th>@if ($canCheck)<th>確認結果</th>@endif</tr></thead><tbody>
           @foreach ($docs as $d)
-            <tr><td><a href="{{ route('admin.reviews.document', [$a, $d]) }}" target="_blank" rel="noopener">{{ Doc::KINDS[$d->kind] ?? $d->kind }}</a><br><span class="hint">{{ $d->original_name }}（{{ number_format(max(1, ceil($d->size / 1024))) }}KB）</span></td>
+            <tr><td><a href="{{ route('admin.reviews.document', [$a, $d]) }}" target="_blank" rel="noopener">{{ $d->label() }}</a><br><span class="hint">{{ $d->original_name }}（{{ number_format(max(1, ceil($d->size / 1024))) }}KB）</span></td>
               <td>@php([$dl, $dc] = Doc::STATUS[$d->status] ?? [$d->status, ''])<span class="b {{ $dc }}">{{ $dl }}</span></td>
               @if ($canCheck)<td style="white-space:nowrap"><label class="chk"><input type="radio" name="doc[{{ $d->id }}]" value="accepted" @checked(old('doc.'.$d->id) === 'accepted')> 確認済</label>
                 <label class="chk"><input type="radio" name="doc[{{ $d->id }}]" value="returned" @checked(old('doc.'.$d->id) === 'returned')> 再提出</label></td>@endif</tr>

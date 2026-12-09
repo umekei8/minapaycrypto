@@ -9,13 +9,16 @@ use App\Models\Agent;
 use App\Models\AuditLog;
 use App\Models\Currency;
 use App\Models\Merchant;
+use App\Models\MerchantApplication;
 use App\Models\MerchantUser;
 use App\Models\MerchantWallet;
 use App\Models\Payment;
+use App\Models\RegistrationDocument;
 use App\Models\TerminalShipment;
 use App\Services\Auth\Invitations;
 use App\Services\Merchants\Onboarding;
 use App\Support\BankAccount;
+use App\Support\IdentityDocuments;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
@@ -65,11 +68,12 @@ class MerchantController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $data = $request->validate($this->rules(true), [], self::LABELS);
+        $data = $request->validate($this->rules(true) + IdentityDocuments::rules(), [], self::LABELS + IdentityDocuments::LABELS);
         $admin = $request->user('admin');
 
         [$merchant, $owner, $sent] = $this->onboarding->create($this->attributes($data), $data['representative'], $data['email'], $admin,
             ['terms_consent' => 'proxy']);
+        RegistrationDocument::storeFrom($merchant, $request->allFiles(), $data['id_type'], $admin);
         $msg = $sent ? "{$merchant->code} {$merchant->store_name} を登録し、{$owner->email} にパスワード設定の案内メールを送りました。"
             : "{$merchant->code} {$merchant->store_name} を登録しましたが、案内メールを送れませんでした。詳細画面から再送してください。";
 
@@ -91,6 +95,10 @@ class MerchantController extends Controller
             'logs' => AuditLog::where('subject_type', 'Merchant')->where('subject_id', $merchant->id)->latest('id')->limit(30)->get(),
             'admins' => AdminUser::pluck('name', 'id'),
             'canEdit' => $request->user('admin')->hasRole('super', 'admin', 'reviewer'),
+            'documents' => RegistrationDocument::where('merchant_id', $merchant->id)->orderBy('id')->get(),
+            'applicationDocs' => MerchantApplication::where('merchant_id', $merchant->id)->with('documents')->get()
+                ->flatMap(fn ($app) => $app->documents->map(fn ($d) => ['label' => $d->label(), 'name' => $d->original_name,
+                    'url' => route('admin.reviews.document', [$app, $d]), 'source' => $app->public_id])),
             'canSuspend' => $request->user('admin')->hasRole('super', 'admin'),
         ]);
     }

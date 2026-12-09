@@ -24,8 +24,7 @@
         <x-field name="phone" label="電話番号" type="tel" :required="true" maxlength="20" autocomplete="tel" />
         <x-field name="postal_code" label="郵便番号" placeholder="例：100-0001" maxlength="8" autocomplete="postal-code" />
         <x-field name="address" label="住所" :required="true" maxlength="200" />
-        <x-field name="identity" label="本人確認書類" type="file" :required="true" accept=".pdf,.jpg,.jpeg,.png" hint="代表者の運転免許証・マイナンバーカード（表面）など。PDF・JPG・PNG、10MBまで。" />
-        <x-field name="registration" label="登記事項証明書（法人）" type="file" accept=".pdf,.jpg,.jpeg,.png" hint="法人の場合は必須です。PDF・JPG・PNG、10MBまで。" />
+        @include('partials.identity-fields')
         <div class="agree"><label class="chk"><input type="checkbox" name="consent" value="1" @checked(old('consent'))> <a href="{{ route('terms.agent') }}" target="_blank" rel="noopener">代理店規約</a>（{{ $terms->version }}）に同意します <span class="req">*</span></label>
           @error('consent')<div class="err">{{ $message }}</div>@enderror @error('terms_version')<div class="err">{{ $message }}</div>@enderror</div>
         <p class="hint" style="margin:0">同意した規約の版と日時を記録します。ランクは審査で決定します。</p>

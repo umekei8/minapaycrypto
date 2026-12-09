@@ -32,7 +32,7 @@ class AgentApplicationTest extends TestCase
     private function form(array $over = []): array
     {
         return $over + ['agent_rank_id' => AgentRank::orderBy('sort')->skip(1)->value('id'), 'business_type' => 'corp', 'company' => '株式会社モック販売',
-            'representative' => '山田 太郎', 'email' => 'Agent@Example.com', 'phone' => '03-1234-5678', 'address' => '東京都千代田区1-1', 'consent' => '1',
+            'representative' => '山田 太郎', 'email' => 'Agent@Example.com', 'phone' => '03-1234-5678', 'address' => '東京都千代田区1-1', 'consent' => '1', 'id_type' => 'license',
             'identity' => UploadedFile::fake()->create('id.pdf', 100, 'application/pdf'), 'registration' => UploadedFile::fake()->create('touki.pdf', 100, 'application/pdf')];
     }
 
@@ -48,7 +48,9 @@ class AgentApplicationTest extends TestCase
             'representative' => 'x', 'email' => 'ref@example.com', 'phone' => '03-0000-0000']);
         $this->get('/agent/apply?ref=A-001')->assertOk()->assertSee('A-001')->assertSee('加盟金');
 
-        $this->post('/agent/apply', $this->form(['terms_version' => $terms->id, 'registration' => null]))->assertSessionHasErrors('registration');   // corp
+        $this->post('/agent/apply', $this->form(['terms_version' => $terms->id, 'identity' => null]))->assertSessionHasErrors('identity');
+        $this->post('/agent/apply', $this->form(['terms_version' => $terms->id, 'id_type' => 'other']))->assertSessionHasErrors('id_type');
+        $this->get('/agent/apply')->assertSee('履歴事項全部証明書（任意）')->assertSee('マイナンバーカード');
         $this->post('/agent/apply', $this->form(['terms_version' => $terms->id, 'referrer_code' => 'A-999']))->assertSessionHasErrors('referrer_code');
         $this->post('/agent/apply', $this->form(['terms_version' => $terms->id, 'referrer_code' => 'a-001']))->assertRedirect('/agent/apply/done');
         $app = AgentApplication::firstOrFail();

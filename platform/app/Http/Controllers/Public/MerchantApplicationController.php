@@ -5,11 +5,11 @@ namespace App\Http\Controllers\Public;
 use App\Http\Controllers\Controller;
 use App\Mail\ApplicationMail;
 use App\Models\Agent;
-use App\Models\ApplicationDocument;
 use App\Models\AuditLog;
 use App\Models\Merchant;
 use App\Models\MerchantApplication;
 use App\Models\TermsVersion;
+use App\Support\IdentityDocuments;
 use App\Support\Portal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,14 +27,14 @@ use Throwable;
  */
 class MerchantApplicationController extends Controller
 {
-    public const FILE_RULE = ['file', 'max:10240', 'mimes:pdf,jpg,jpeg,png'];
+    public const FILE_RULE = IdentityDocuments::FILE_RULE;
 
     private const LABELS = [
         'agent_code' => '紹介者コード', 'usage' => 'ご利用方法', 'business_type' => '法人／個人', 'company' => '会社名・屋号',
         'store_name' => '店舗名', 'industry' => '業種', 'representative' => '代表者名', 'email' => 'メールアドレス', 'phone' => '電話番号',
         'postal_code' => '郵便番号', 'address' => '店舗住所', 'website' => 'ウェブサイト', 'monthly_volume' => '月間の想定決済額',
-        'terminal_count' => '端末の台数', 'identity' => '本人確認書類', 'registration' => '開業届・登記事項証明書', 'consent' => '規約への同意',
-    ];
+        'terminal_count' => '端末の台数', 'consent' => '規約への同意',
+    ] + IdentityDocuments::LABELS;
 
     public function create(Request $request): View
     {
@@ -67,8 +67,7 @@ class MerchantApplicationController extends Controller
             'website' => ['nullable', 'url:http,https', 'max:255'],
             'monthly_volume' => ['nullable', Rule::in(array_keys(MerchantApplication::VOLUMES))],
             'terminal_count' => ['nullable', 'required_if:usage,both', 'integer', 'min:1', 'max:50'],
-            'identity' => ['required', ...self::FILE_RULE],
-            'registration' => ['required', ...self::FILE_RULE],
+            ...IdentityDocuments::rules(),
             'consent' => ['accepted'],
             'terms_version' => ['required', Rule::in([(string) $terms->id])],
         ], ['terms_version.in' => '規約が更新されました。最新の規約を確認して、もう一度お申し込みください。',
@@ -92,8 +91,10 @@ class MerchantApplicationController extends Controller
                         'terminal_count' => $data['usage'] === 'both' ? (int) $data['terminal_count'] : null,
                         'terms_version_id' => $terms->id, 'terms_agreed_at' => now(), 'ip' => $request->ip(), 'submitted_at' => now(),
                     ]);
-                foreach (['identity', 'registration'] as $kind) {
-                    $stored[] = self::storeDocument($app, $kind, $request->file($kind));
+                foreach (array_keys(IdentityDocuments::KINDS) as $kind) {
+                    if ($file = $request->file($kind)) {
+                        $stored[] = self::storeDocument($app, $kind, $file, $kind === 'registration' ? null : $data['id_type']);
+                    }
                 }
                 AuditLog::record('application.submitted', null, $app, null, ['terms_version' => $terms->version]);
 
@@ -133,7 +134,7 @@ class MerchantApplicationController extends Controller
         abort_unless($application->status === 'incomplete', 410);
         $returned = $application->documents()->where('status', 'returned')->get();
         $request->validate($returned->mapWithKeys(fn ($d) => ['doc_'.$d->id => ['required', ...self::FILE_RULE]])->all(), [],
-            $returned->mapWithKeys(fn ($d) => ['doc_'.$d->id => ApplicationDocument::KINDS[$d->kind] ?? $d->kind])->all());
+            $returned->mapWithKeys(fn ($d) => ['doc_'.$d->id => $d->label()])->all());
         DB::transaction(function () use ($request, $application, $returned) {
             foreach ($returned as $d) {
                 $old = $d->path;
@@ -149,10 +150,10 @@ class MerchantApplicationController extends Controller
         return redirect()->route('merchant.apply.done')->with('application', $application->public_id)->with('resubmitted', true);
     }
 
-    public static function storeDocument(MerchantApplication $app, string $kind, UploadedFile $file): string
+    public static function storeDocument(MerchantApplication $app, string $kind, UploadedFile $file, ?string $idType = null): string
     {
         $path = $file->store("applications/{$app->public_id}", 'local');
-        $app->documents()->create(['kind' => $kind, 'path' => $path, 'original_name' => mb_substr($file->getClientOriginalName(), 0, 200),
+        $app->documents()->create(['kind' => $kind, 'id_type' => $idType, 'path' => $path, 'original_name' => mb_substr($file->getClientOriginalName(), 0, 200),
             'mime' => $file->getMimeType() ?? 'application/octet-stream', 'size' => $file->getSize()]);
 
         return $path;

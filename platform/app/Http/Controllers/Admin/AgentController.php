@@ -6,15 +6,18 @@ use App\Http\Controllers\Controller;
 use App\Mail\AgentStatusMail;
 use App\Models\AdminUser;
 use App\Models\Agent;
+use App\Models\AgentApplication;
 use App\Models\AgentJoinFee;
 use App\Models\AgentRank;
 use App\Models\AgentUser;
 use App\Models\AuditLog;
 use App\Models\MerchantApplication;
 use App\Models\Payment;
+use App\Models\RegistrationDocument;
 use App\Services\Agents\JoinFees;
 use App\Services\Agents\Onboarding;
 use App\Services\Auth\Invitations;
+use App\Support\IdentityDocuments;
 use App\Support\Zengin;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -61,8 +64,9 @@ class AgentController extends Controller
     public function store(Request $request, Onboarding $onboarding): RedirectResponse
     {
         $this->normalize($request);
-        $data = $request->validate($this->rules(true), [], self::LABELS);
+        $data = $request->validate($this->rules(true) + IdentityDocuments::rules(), [], self::LABELS + IdentityDocuments::LABELS);
         [$agent, $owner, $sent] = $onboarding->create($this->attributes($data), $data['representative'], $request->user('admin'), ['terms_consent' => 'proxy']);
+        RegistrationDocument::storeFrom($agent, $request->allFiles(), $data['id_type'], $request->user('admin'));
         $msg = match (true) {
             $agent->status === 'awaiting_fee' => "{$agent->code} {$agent->company} を登録しました。加盟金の入金を確認すると利用可能になり、パスワード設定の案内メールを送ります。",
             $sent => "{$agent->code} {$agent->company} を登録し、{$owner->email} にパスワード設定の案内メールを送りました。",
@@ -88,6 +92,11 @@ class AgentController extends Controller
             'logs' => AuditLog::where('subject_type', 'Agent')->where('subject_id', $agent->id)->latest('id')->limit(30)->get(),
             'admins' => AdminUser::pluck('name', 'id'),
             'canEdit' => $request->user('admin')->hasRole('super', 'admin'),
+            'documents' => RegistrationDocument::where('agent_id', $agent->id)->orderBy('id')->get(),
+            'applicationDocs' => AgentApplication::where('agent_id', $agent->id)->get()
+                ->flatMap(fn ($app) => collect($app->documents)->map(fn ($d) => ['label' => IdentityDocuments::label($d['kind'], $d['id_type'] ?? null),
+                    'name' => $d['name'], 'url' => route('admin.agent-reviews.document', [$app, $d['kind']]), 'source' => $app->public_id])),
+            'canViewDocs' => $request->user('admin')->hasRole('super', 'admin', 'reviewer'),
             'joinFees' => AgentJoinFee::where('agent_id', $agent->id)->orderByDesc('id')->get(),
             'canIssueJoinFee' => $request->user('admin')->hasRole('super', 'admin', 'accounting') && ! $joinFees->blockers($agent),
         ]);

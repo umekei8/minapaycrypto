@@ -9,13 +9,16 @@ use App\Models\AgentRank;
 use App\Models\AuditLog;
 use App\Models\Merchant;
 use App\Models\MerchantUser;
+use App\Models\RegistrationDocument;
 use App\Models\Terminal;
 use App\Models\TerminalToken;
 use App\Notifications\InvitationNotification;
 use Database\Seeders\MasterSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class MerchantManagementTest extends TestCase
@@ -25,6 +28,7 @@ class MerchantManagementTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Storage::fake('local');
         $this->seed(MasterSeeder::class);
     }
 
@@ -39,8 +43,37 @@ class MerchantManagementTest extends TestCase
             'business_type' => 'corp', 'company' => '株式会社みなと', 'store_name' => '喫茶みなと', 'industry' => 'food', 'usage' => 'both',
             'representative' => '山田 太郎', 'email' => 'Owner@Example.com', 'phone' => '03-1234-5678', 'postal_code' => '1000001',
             'address' => '東京都千代田区1-1', 'payment_mode' => 'normal', 'fee_payer' => 'merchant',
-            'enabled_currencies' => ['BTC', 'ETH', 'XRP'], 'consent' => '1',
+            'enabled_currencies' => ['BTC', 'ETH', 'XRP'], 'consent' => '1', 'id_type' => 'mynumber',
+            'identity' => UploadedFile::fake()->create('id.pdf', 100, 'application/pdf'),
         ];
+    }
+
+    public function test_proxy_registration_keeps_the_documents_for_admins_only(): void
+    {
+        Notification::fake();
+        $admin = $this->admin();
+        $this->actingAs($admin, 'admin')->get('/admin/merchants/create')->assertOk()->assertSee('履歴事項全部証明書（任意）')->assertSee('multipart/form-data', false);
+        $this->actingAs($admin, 'admin')->post('/admin/merchants', $this->form(['registration' => UploadedFile::fake()->create('touki.pdf', 50, 'application/pdf')]));
+        $m = Merchant::firstOrFail();
+        $docs = RegistrationDocument::where('merchant_id', $m->id)->orderBy('id')->get();
+        $this->assertSame([['identity', 'mynumber'], ['registration', null]], $docs->map(fn ($d) => [$d->kind, $d->id_type])->all());
+        Storage::disk('local')->assertExists($docs[0]->path);
+
+        $this->actingAs($admin, 'admin')->get('/admin/merchants/'.$m->id)->assertOk()->assertSee('本人確認書類（代表者）：マイナンバーカード');
+        $this->actingAs($admin, 'admin')->get('/admin/registration-documents/'.$docs[0]->id)->assertOk();
+        $this->assertTrue(AuditLog::where('action', 'document.viewed')->exists());
+        $viewer = AdminUser::create(['name' => 'v', 'email' => 'v@example.com', 'password' => 'correct-horse-42', 'role' => 'viewer']);
+        $this->actingAs($viewer, 'admin')->get('/admin/registration-documents/'.$docs[0]->id)->assertForbidden();
+        $this->actingAs($viewer, 'admin')->get('/admin/merchants/'.$m->id)->assertOk()->assertDontSee('/admin/registration-documents/', false);
+
+        // a renewed ID added later
+        $this->actingAs($admin, 'admin')->post('/admin/merchants/'.$m->id.'/documents', ['kind' => 'identity', 'file' => UploadedFile::fake()->create('new.pdf', 50, 'application/pdf')])
+            ->assertSessionHasErrors('id_type');
+        $this->actingAs($admin, 'admin')->post('/admin/merchants/'.$m->id.'/documents', ['kind' => 'identity', 'id_type' => 'license',
+            'file' => UploadedFile::fake()->create('new.pdf', 50, 'application/pdf')])->assertSessionHas('status');
+        $this->assertSame(3, RegistrationDocument::where('merchant_id', $m->id)->count());
+        $this->actingAs($viewer, 'admin')->post('/admin/merchants/'.$m->id.'/documents', ['kind' => 'registration',
+            'file' => UploadedFile::fake()->create('t.pdf', 50, 'application/pdf')])->assertForbidden();
     }
 
     public function test_proxy_registration_creates_the_merchant_and_its_owner_and_sends_the_invitation(): void
@@ -48,6 +81,7 @@ class MerchantManagementTest extends TestCase
         Notification::fake();
         $admin = $this->admin();
         $this->actingAs($admin, 'admin')->post('/admin/merchants', $this->form(['consent' => null]))->assertSessionHasErrors('consent');
+        $this->actingAs($admin, 'admin')->post('/admin/merchants', $this->form(['identity' => null]))->assertSessionHasErrors('identity');
         $this->actingAs($admin, 'admin')->post('/admin/merchants', $this->form(['agent_code' => 'A-999']))->assertSessionHasErrors('agent_code');
 
         $res = $this->actingAs($admin, 'admin')->post('/admin/merchants', $this->form());

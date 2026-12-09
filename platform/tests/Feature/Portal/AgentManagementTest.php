@@ -11,9 +11,11 @@ use App\Models\AuditLog;
 use App\Models\Merchant;
 use App\Notifications\InvitationNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Tests\Feature\Payments\PaymentFixtures;
 use Tests\TestCase;
 
@@ -24,6 +26,7 @@ class AgentManagementTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Storage::fake('local');
         $this->travelTo(Carbon::parse('2026-12-10 12:00:00'));
         $this->setUpMerchant();
     }
@@ -38,7 +41,8 @@ class AgentManagementTest extends TestCase
         return $over + [
             'agent_rank_id' => AgentRank::orderBy('sort')->value('id'), 'business_type' => 'corp', 'company' => '株式会社リンク',
             'representative' => '佐藤 一郎', 'email' => 'Agent@Example.com', 'phone' => '03-2222-3333', 'postal_code' => '1500001',
-            'address' => '東京都渋谷区1-1', 'consent' => '1',
+            'address' => '東京都渋谷区1-1', 'consent' => '1', 'id_type' => 'mynumber',
+            'identity' => UploadedFile::fake()->create('id.pdf', 100, 'application/pdf'),
         ];
     }
 
@@ -53,6 +57,7 @@ class AgentManagementTest extends TestCase
         Notification::fake();
         $admin = $this->admin();
         $this->actingAs($admin, 'admin')->post('/admin/agents', $this->form(['consent' => null]))->assertSessionHasErrors('consent');
+        $this->actingAs($admin, 'admin')->post('/admin/agents', $this->form(['identity' => null]))->assertSessionHasErrors('identity');
         $this->actingAs($admin, 'admin')->post('/admin/agents', $this->form(['referrer_code' => 'A-999']))->assertSessionHasErrors('referrer_code');
 
         $res = $this->actingAs($admin, 'admin')->post('/admin/agents', $this->form());

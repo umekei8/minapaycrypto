@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\IdentityDocuments;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -9,7 +10,7 @@ class AgentApplication extends Model
 {
     public const STATUS = ['review' => ['審査中', 'w'], 'approved' => ['承認済', 'ok'], 'rejected' => ['却下', '']];
 
-    public const DOCUMENTS = ['identity' => '本人確認書類', 'registration' => '登記事項証明書（法人）'];
+    public const DOCUMENTS = IdentityDocuments::KINDS;
 
     protected $guarded = [];
 

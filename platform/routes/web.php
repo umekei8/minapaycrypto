@@ -17,6 +17,7 @@ use App\Http\Controllers\Admin\MerchantController;
 use App\Http\Controllers\Admin\PaymentController as AdminPayments;
 use App\Http\Controllers\Admin\RateController;
 use App\Http\Controllers\Admin\RefundController as AdminRefunds;
+use App\Http\Controllers\Admin\RegistrationDocumentController;
 use App\Http\Controllers\Admin\RevenueController;
 use App\Http\Controllers\Admin\ReviewController;
 use App\Http\Controllers\Admin\ShipmentController as AdminShipments;
@@ -121,6 +122,7 @@ foreach (Portal::cases() as $portal) {
                         Route::get('{merchant}/edit', 'edit')->name('edit');
                         Route::put('{merchant}', 'update')->name('update');
                         Route::post('{merchant}/users/{user}/invitation', 'resendInvitation')->name('invitation');
+                        Route::post('{merchant}/documents', [RegistrationDocumentController::class, 'storeForMerchant'])->name('documents.store');
                     });
                     Route::middleware('admin.role:super,admin')->group(function () {
                         Route::post('{merchant}/suspend', 'suspend')->name('suspend');
@@ -128,6 +130,8 @@ foreach (Portal::cases() as $portal) {
                     });
                     Route::get('{merchant}', 'show')->name('show');
                 });
+                Route::get('registration-documents/{document}', [RegistrationDocumentController::class, 'show'])->whereNumber('document')
+                    ->middleware('admin.role:super,admin,reviewer')->name('registration-documents.show');
                 Route::prefix('reviews/changes')->name('reviews.changes.')->controller(ChangeRequestController::class)->group(function () {
                     Route::get('/', 'index')->name('index');
                     Route::get('{change}', 'show')->whereNumber('change')->name('show');
@@ -248,7 +252,7 @@ foreach (Portal::cases() as $portal) {
                 Route::prefix('agent-reviews')->name('agent-reviews.')->controller(AgentReviewController::class)->group(function () {
                     Route::get('/', 'index')->name('index');
                     Route::get('{application}', 'show')->name('show');
-                    Route::get('{application}/documents/{kind}', 'document')->whereIn('kind', ['identity', 'registration'])->name('document');
+                    Route::get('{application}/documents/{kind}', 'document')->whereIn('kind', ['identity', 'identity_back', 'registration'])->name('document');
                     Route::middleware('admin.role:super,admin,reviewer')->group(function () {
                         Route::post('{application}/approve', 'approve')->name('approve');
                         Route::post('{application}/reject', 'reject')->name('reject');
@@ -264,6 +268,7 @@ foreach (Portal::cases() as $portal) {
                         Route::post('{agent}/suspend', 'suspend')->name('suspend');
                         Route::post('{agent}/resume', 'resume')->name('resume');
                         Route::post('{agent}/users/{user}/invitation', 'resendInvitation')->name('invitation');
+                        Route::post('{agent}/documents', [RegistrationDocumentController::class, 'storeForAgent'])->name('documents.store');
                     });
                     Route::get('{agent}', 'show')->name('show');
                 });

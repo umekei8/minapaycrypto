@@ -20,7 +20,7 @@
     </dl></div>
     <div class="card"><h3>提出書類</h3>
       <ul style="margin:0;padding-left:18px">@foreach ($a->documents as $d)
-        <li><a href="{{ route('admin.agent-reviews.document', [$a, $d['kind']]) }}" target="_blank" rel="noopener">{{ A::DOCUMENTS[$d['kind']] ?? $d['kind'] }}</a> <span class="hint">{{ $d['name'] }}</span></li>
+        <li><a href="{{ route('admin.agent-reviews.document', [$a, $d['kind']]) }}" target="_blank" rel="noopener">{{ \App\Support\IdentityDocuments::label($d['kind'], $d['id_type'] ?? null) }}</a> <span class="hint">{{ $d['name'] }}</span></li>
       @endforeach</ul>
       <p class="hint" style="margin-bottom:0">書類を開いた記録が残ります。</p>
     </div>

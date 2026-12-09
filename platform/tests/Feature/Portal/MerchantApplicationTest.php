@@ -54,7 +54,7 @@ class MerchantApplicationTest extends TestCase
             'usage' => 'both', 'business_type' => 'sole', 'company' => '凪', 'store_name' => 'ネイルサロン凪', 'industry' => 'beauty',
             'representative' => '山田 花子', 'email' => 'Hana@Example.com', 'phone' => '090-1234-5678', 'postal_code' => '1500001',
             'address' => '東京都渋谷区1-1', 'monthly_volume' => '10to50', 'terminal_count' => '1',
-            'identity' => UploadedFile::fake()->create('id.pdf', 200, 'application/pdf'),
+            'id_type' => 'passport', 'identity' => UploadedFile::fake()->create('id.pdf', 200, 'application/pdf'),
             'registration' => UploadedFile::fake()->image('kaigyo.png'),
             'consent' => '1', 'terms_version' => (string) $terms->id,
         ];
@@ -85,6 +85,9 @@ class MerchantApplicationTest extends TestCase
         $this->post('/merchant/apply', $this->form($terms, ['agent_code' => 'A-999']))->assertSessionHasErrors('agent_code');
         $this->post('/merchant/apply', $this->form($terms, ['terms_version' => '999']))->assertSessionHasErrors('terms_version');
         $this->post('/merchant/apply', $this->form($terms, ['identity' => UploadedFile::fake()->create('x.exe', 10)]))->assertSessionHasErrors('identity');
+        $this->post('/merchant/apply', $this->form($terms, ['identity' => null]))->assertSessionHasErrors('identity');
+        $this->post('/merchant/apply', $this->form($terms, ['id_type' => null]))->assertSessionHasErrors('id_type');
+        $this->get('/merchant/apply')->assertSee('履歴事項全部証明書（任意）')->assertSee('パスポート');
         $this->assertSame(0, MerchantApplication::count());
 
         $rank = AgentRank::firstOrFail();
@@ -131,7 +134,7 @@ class MerchantApplicationTest extends TestCase
 
         auth('admin')->logout();
         $this->get("/merchant/apply/{$app->public_id}/documents")->assertForbidden();   // unsigned
-        $this->get($url)->assertOk()->assertSee('開業届・登記事項証明書')->assertDontSee('本人確認書類');
+        $this->get($url)->assertOk()->assertSee('履歴事項全部証明書')->assertDontSee('本人確認書類（代表者）');
         $old = $reg->path;
         $this->post(\URL::temporarySignedRoute('merchant.apply.resubmit', now()->addHour(), ['application' => $app]),
             ['doc_'.$reg->id => UploadedFile::fake()->create('new.pdf', 100, 'application/pdf')])->assertRedirect('/merchant/apply/done');

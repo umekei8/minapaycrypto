@@ -55,6 +55,7 @@
   @endif
 
   <div class="sec" style="margin-top:16px">
+    @include('partials.registration-documents', ['canView' => $canViewDocs, 'uploadUrl' => $canEdit ? route('admin.agents.documents.store', $a) : null])
     <div class="card"><h3>ログインユーザー</h3>
       <div class="tw"><table><thead><tr><th>名前・メール</th><th>最終ログイン</th><th></th></tr></thead><tbody>
         @foreach ($users as $u)

@@ -9,6 +9,7 @@ use App\Models\AgentApplication;
 use App\Models\AgentRank;
 use App\Models\AuditLog;
 use App\Models\TermsVersion;
+use App\Support\IdentityDocuments;
 use App\Support\Portal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,8 +26,8 @@ class AgentApplicationController extends Controller
     private const LABELS = [
         'referrer_code' => '紹介者コード', 'agent_rank_id' => '希望ランク', 'business_type' => '法人／個人', 'company' => '会社名・屋号',
         'representative' => '代表者名', 'email' => 'メールアドレス', 'phone' => '電話番号', 'postal_code' => '郵便番号', 'address' => '住所',
-        'identity' => '本人確認書類', 'registration' => '登記事項証明書', 'consent' => '規約への同意',
-    ];
+        'consent' => '規約への同意',
+    ] + IdentityDocuments::LABELS;
 
     public function create(Request $request): View
     {
@@ -53,11 +54,10 @@ class AgentApplicationController extends Controller
             'phone' => ['required', 'regex:/^[0-9+\-() ]{10,20}$/'],
             'postal_code' => ['nullable', 'regex:/^\d{3}-?\d{4}$/'],
             'address' => ['required', 'string', 'max:200'],
-            'identity' => ['required', ...MerchantApplicationController::FILE_RULE],
-            'registration' => ['nullable', 'required_if:business_type,corp', ...MerchantApplicationController::FILE_RULE],
+            ...IdentityDocuments::rules(),
             'consent' => ['accepted'],
             'terms_version' => ['required', Rule::in([(string) $terms->id])],
-        ], ['terms_version.in' => '規約が更新されました。最新の規約を確認して、もう一度お申し込みください。', 'registration.required_if' => '法人の場合は登記事項証明書を添付してください。',
+        ], ['terms_version.in' => '規約が更新されました。最新の規約を確認して、もう一度お申し込みください。',
             'phone.regex' => '電話番号は数字とハイフンで入力してください。', 'postal_code.regex' => '郵便番号は 123-4567 の形式で入力してください。'], self::LABELS);
 
         $referrer = null;
@@ -76,7 +76,8 @@ class AgentApplicationController extends Controller
                     if ($file = $request->file($kind)) {
                         $stored[] = $path = $file->store("agent-applications/{$publicId}", 'local');
                         $docs[] = ['kind' => $kind, 'path' => $path, 'name' => mb_substr($file->getClientOriginalName(), 0, 200),
-                            'mime' => $file->getMimeType() ?? 'application/octet-stream', 'size' => $file->getSize()];
+                            'mime' => $file->getMimeType() ?? 'application/octet-stream', 'size' => $file->getSize(),
+                            'id_type' => $kind === 'registration' ? null : $data['id_type']];
                     }
                 }
                 $app = AgentApplication::create(collect($data)->only(['agent_rank_id', 'business_type', 'company', 'representative', 'phone', 'address'])->all() + [
