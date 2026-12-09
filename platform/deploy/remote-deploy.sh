@@ -59,6 +59,10 @@ say "Migrate"
 if [ -n "$FIRST_ADMIN" ]; then
   "$PHP" artisan mp:bootstrap-admin "$FIRST_ADMIN"   # no-op once any admin exists
 fi
+# Staging only: made-up data for every screen, seeded once. A failure never stops the deploy (details in storage/logs).
+if "$PHP" artisan env --no-ansi 2>/dev/null | grep -q '\[staging\]'; then
+  if "$PHP" artisan mp:demo-data ${FIRST_ADMIN:+"$FIRST_ADMIN"} >/dev/null 2>&1; then echo "Demo data: ok"; else echo "WARNING: demo data was not seeded (see storage/logs on the server)"; fi
+fi
 "$PHP" artisan config:cache
 "$PHP" artisan route:cache
 "$PHP" artisan view:cache
