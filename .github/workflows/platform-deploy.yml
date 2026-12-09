@@ -95,7 +95,7 @@ jobs:
       ssh_key: ${{ secrets.XSERVER_SSH_KEY || secrets.SSH_PRIVATE_KEY || secrets.DEPLOY_SSH_KEY || secrets.SSH_KEY }}
       ssh_passphrase: ${{ secrets.XSERVER_SSH_PASSPHRASE }}
       first_admin_email: ${{ secrets.FIRST_ADMIN_EMAIL }}
-      db_database: ${{ secrets.STG_DB_DATABASE }}
+      db_database: ${{ secrets.STG_DB_DATABASE || 'mpcrypto_stg' }}   # the name is not a secret; the password is
       db_username: ${{ secrets.STG_DB_USERNAME }}
       db_password: ${{ secrets.STG_DB_PASSWORD }}
       mail_username: ${{ secrets.MAIL_USERNAME }}
