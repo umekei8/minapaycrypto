@@ -6,7 +6,7 @@
       <dl class="kv"><dt>通貨</dt><dd>{!! PV::coinIcon($c->code) !!}{{ $c->code }}</dd><dt>アドレス</dt><dd><code style="word-break:break-all;font-size:15px">{{ $pending['address'] }}</code></dd>
         @if ($pending['tag'] !== null)<dt>宛先タグ</dt><dd>{{ $pending['tag'] }}</dd>@endif</dl>
       <div class="tw" style="margin-top:12px"><table><thead><tr><th>チェック</th><th>結果</th></tr></thead><tbody>
-        @foreach ($pending['checks'] as [$label, $cls, $text])<tr><td>{{ $label }}</td><td><span class="b {{ $cls }}">{{ $cls === 'ok' ? '完了' : '要確認' }}</span> {{ $text }}</td></tr>@endforeach
+        @foreach ($pending['checks'] as [$label, $cls, $text])<tr><td>{{ $label }}</td><td><span class="b {{ $cls }}">{{ ['ok' => '完了', 'w' => '要確認'][$cls] ?? '参考' }}</span> {{ $text }}</td></tr>@endforeach
       </tbody></table></div>
       <p class="hint">取引所のアドレスかどうかを完全に判定する方法はありません。下の確認にチェックしてください。</p>
     </div>

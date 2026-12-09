@@ -62,7 +62,7 @@ class TerminalOrderController extends Controller
     public function assign(Request $request, TerminalOrder $order): RedirectResponse
     {
         abort_unless(in_array($order->status, ['paid', 'preparing'], true), 409);
-        $serials = collect(preg_split('/\R/', (string) $request->input('serials')))->map(fn ($s) => trim($s))->filter()->values();
+        $serials = collect(preg_split('/\R/u', (string) $request->input('serials')))->map(fn ($s) => trim($s))->filter()->values();
         $request->merge(['serial_list' => $serials->all()]);
         $request->validate([
             'serial_list' => ['required', 'array', 'size:'.$order->quantity],

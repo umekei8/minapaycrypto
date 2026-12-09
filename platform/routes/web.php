@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\AlertController;
 use App\Http\Controllers\Admin\BankImportController;
 use App\Http\Controllers\Admin\CashbackController as AdminCashback;
 use App\Http\Controllers\Admin\ChangeRequestController;
+use App\Http\Controllers\Admin\ExchangeAddressController;
 use App\Http\Controllers\Admin\FeeInvoiceController as AdminFeeInvoices;
 use App\Http\Controllers\Admin\JoinFeeController;
 use App\Http\Controllers\Admin\MapController;
@@ -233,6 +234,12 @@ foreach (Portal::cases() as $portal) {
                 Route::get('map', [MapController::class, 'index'])->name('map');
                 Route::get('map/csv', [MapController::class, 'csv'])->middleware('throttle:20,1')->name('map.csv');
                 Route::get('updates', [UpdateController::class, 'index'])->middleware('admin.role:super,admin')->name('updates.index');
+                Route::get('exchange-addresses', [ExchangeAddressController::class, 'index'])->middleware('admin.role:super,admin,reviewer')->name('exchange-addresses.index');
+                Route::middleware('admin.role:super,admin')->group(function () {
+                    Route::post('exchange-addresses', [ExchangeAddressController::class, 'store'])->name('exchange-addresses.store');
+                    Route::post('exchange-addresses/import', [ExchangeAddressController::class, 'import'])->middleware('throttle:10,1,exchange-import')->name('exchange-addresses.import');
+                    Route::delete('exchange-addresses/{address}', [ExchangeAddressController::class, 'destroy'])->whereNumber('address')->name('exchange-addresses.destroy');
+                });
                 Route::get('system', [SystemController::class, 'index'])->middleware('admin.role:super,admin')->name('system');
                 Route::put('system/maintenance', [SystemController::class, 'maintenance'])->middleware('admin.role:super')->name('system.maintenance');
                 Route::get('revenue', [RevenueController::class, 'index'])->middleware('admin.role:super,admin,accounting')->name('revenue');
@@ -425,6 +432,7 @@ foreach (Portal::cases() as $portal) {
                     Route::get('{currency}', 'edit')->name('edit');
                     Route::post('{currency}/check', 'check')->middleware('throttle:10,1,wallets-check')->name('check');
                     Route::get('{currency}/confirm', 'confirm')->name('confirm');
+                    Route::get('{currency}/detail', 'show')->name('show');
                     Route::post('{currency}', 'store')->middleware('throttle:10,1,wallets-store')->name('store');
                 });
             }

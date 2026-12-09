@@ -6,11 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Mail\WalletCodeMail;
 use App\Models\AuditLog;
 use App\Models\Currency;
+use App\Models\ExchangeAddress;
 use App\Models\MerchantUser;
 use App\Models\MerchantWallet;
+use App\Models\Payment;
 use App\Services\Auth\TwoFactorService;
 use App\Services\Wallets\AddressValidator;
 use App\Services\Wallets\XrplAccountCheck;
+use Brick\Math\BigDecimal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -99,6 +102,8 @@ class WalletController extends Controller
             }
         }
 
+        $checks[] = $this->exchangeCheck($c->code, $address);
+
         $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         $request->session()->put(self::SESSION, [
             'currency' => $c->code, 'address' => $address, 'tag' => $tag, 'checks' => $checks,
@@ -154,6 +159,7 @@ class WalletController extends Controller
             $wallet = MerchantWallet::create([
                 'merchant_id' => $user->merchant_id, 'currency' => $c->code, 'address' => $pending['address'],
                 'tag_required' => $pending['tag'] !== null, 'destination_tag' => $pending['tag'], 'verified_at' => now(),
+                'checks' => ['items' => $pending['checks'], 'agreed_at' => now()->toIso8601String()],
             ]);
             $before = $old->last();
             AuditLog::record('wallet.registered', $user, $wallet,
@@ -168,6 +174,34 @@ class WalletController extends Controller
         }
 
         return redirect()->route('merchant.wallets.index')->with('status', $c->code.' の受取アドレスを登録しました。次の決済から使われます（端末は次回の設定取得で反映）。');
+    }
+
+    /** Known exchange list: a warning only (an address cannot be proven to be an exchange's or not). */
+    private function exchangeCheck(string $currency, string $address): array
+    {
+        if (! ExchangeAddress::exists()) {
+            return ['既知の取引所アドレス一覧', 'i', '照合する一覧が未登録です'];
+        }
+
+        return ExchangeAddress::match($currency, $address)
+            ? ['既知の取引所アドレス一覧', 'w', '取引所のアドレスとして登録されています。お客様の送金が正しく届かないおそれがあります']
+            : ['既知の取引所アドレス一覧', 'ok', '該当なし'];
+    }
+
+    /** ウォレット詳細: the address, the checks at registration and what it received this month. */
+    public function show(Request $request, string $currency): View
+    {
+        $c = $this->currency($request, $currency);
+        $merchantId = $request->user('merchant')->merchant_id;
+        $wallet = MerchantWallet::activeFor($merchantId, $c->code);
+        abort_unless($wallet, 404);
+        $payments = Payment::where('merchant_id', $merchantId)->where('currency', $c->code)->where('pay_to_address', $wallet->address)
+            ->whereIn('status', ['confirmed', 'overpaid'])->where('confirmed_at', '>=', now()->startOfMonth());
+
+        return view('merchant.wallets.show', ['c' => $c, 'w' => $wallet, 'canEdit' => $this->isOwner($request),
+            'month' => ['count' => (clone $payments)->count(), 'qty' => (clone $payments)->pluck('received_amount')->reduce(fn ($s, $v) => BigDecimal::of($s)->plus($v ?? '0'), BigDecimal::zero()),
+                'yen' => (int) (clone $payments)->sum('total_jpy')],
+            'recent' => Payment::where('merchant_id', $merchantId)->where('currency', $c->code)->where('pay_to_address', $wallet->address)->latest('id')->limit(30)->get()]);
     }
 
     private function pending(Request $request, string $currency): ?array

@@ -25,7 +25,7 @@ class PaymentLinkMail extends SystemMail
         $out = [$this->link->merchant->store_name.' から、お支払いのお願いが届いています。'];
         if ($this->link->message) {
             $out[] = '【'.$this->link->merchant->store_name.' からのメッセージ】';
-            foreach (preg_split('/\R/', trim($this->link->message)) as $line) {
+            foreach (preg_split('/\R/u', trim($this->link->message)) as $line) {
                 $out[] = $line;
             }
         }

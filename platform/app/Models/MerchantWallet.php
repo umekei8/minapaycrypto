@@ -12,7 +12,7 @@ class MerchantWallet extends Model
 
     protected $attributes = ['status' => 'active', 'tag_required' => false];
 
-    protected $casts = ['tag_required' => 'boolean', 'verified_at' => 'datetime'];
+    protected $casts = ['tag_required' => 'boolean', 'verified_at' => 'datetime', 'checks' => 'array'];
 
     public function merchant(): BelongsTo
     {

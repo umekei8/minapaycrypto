@@ -73,7 +73,9 @@
       <div class="tw"><table><thead><tr><th>通貨</th><th>アドレス</th></tr></thead><tbody>
         @foreach ((array) $m->enabled_currencies as $c)
           @php($w = $wallets[$c] ?? null)
-          <tr><td>{!! PV::coinIcon($c) !!}{{ $c }}</td><td>@if ($w)<code style="word-break:break-all">{{ $w->address }}</code>@if ($w->destination_tag !== null)<br><span class="hint">宛先タグ {{ $w->destination_tag }}</span>@endif @else<span class="b w">未登録</span>@endif</td></tr>
+          @php($ex = $w ? \App\Models\ExchangeAddress::match($c, $w->address) : null)
+          <tr><td>{!! PV::coinIcon($c) !!}{{ $c }}</td><td>@if ($w)<code style="word-break:break-all">{{ $w->address }}</code>@if ($w->destination_tag !== null)<br><span class="hint">宛先タグ {{ $w->destination_tag }}</span>@endif
+            @if ($ex)<br><span class="b w">要確認</span> <span class="hint">取引所アドレス一覧に該当（{{ $ex->exchange }}）</span>@endif @else<span class="b w">未登録</span>@endif</td></tr>
         @endforeach
       </tbody></table></div>
       <p class="hint" style="margin-bottom:0">受取アドレスは加盟店が自分で登録します（運営は変更できません）。</p>

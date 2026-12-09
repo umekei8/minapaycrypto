@@ -37,7 +37,7 @@ class PaymentLinkTest extends TestCase
     private function form(array $over = []): array
     {
         return $over + ['amount_jpy' => 3240, 'title' => 'コーヒー豆 定期便', 'customer_email' => 'kana@example.com',
-            'expires' => '3d', 'reusable' => '0', 'message' => "いつもありがとうございます。\n12月分です。", 'action' => 'send'];
+            'expires' => '3d', 'reusable' => '0', 'message' => "いつもありがとうございます。\n12月分の公開講座です。", 'action' => 'send'];
     }
 
     private function link(array $over = []): PaymentLink
@@ -58,7 +58,7 @@ class PaymentLinkTest extends TestCase
         $res->assertRedirect('/merchant/links/L-0001');
         $this->assertSame(['L-0001', 3240, false, 1, '2026-12-13 12:00'], [$l->number, $l->amount_jpy, $l->reusable, $l->send_count, $l->expires_at->format('Y-m-d H:i')]);
         $this->assertSame(24, strlen($l->token));
-        Mail::assertSent(PaymentLinkMail::class, fn ($m) => $m->hasTo('kana@example.com') && str_contains($m->render(), '/l/'.$l->token)
+        Mail::assertSent(PaymentLinkMail::class, fn ($m) => $m->hasTo('kana@example.com') && str_contains($m->render(), '/l/'.$l->token) && str_contains($m->render(), '12月分の公開講座です。')
             && ! str_contains($m->render(), 'bc1qtest'));
         $this->assertNotNull(AuditLog::where('action', 'payment_link.created')->first());
 
@@ -102,7 +102,7 @@ class PaymentLinkTest extends TestCase
     {
         Mail::fake();
         $l = $this->link();
-        $this->get('/l/'.$l->token)->assertOk()->assertSee('テスト店')->assertSee('¥3,240')->assertSee('12月分です。')->assertSee('BTC')
+        $this->get('/l/'.$l->token)->assertOk()->assertSee('テスト店')->assertSee('¥3,240')->assertSee('12月分の公開講座です。')->assertSee('BTC')
             ->assertSee('/terms/user', false)->assertSee('決済サービス利用規約');
         $this->get('/terms/user')->assertOk()->assertSee('みなペイ Crypto 決済サービス利用規約')->assertSee('第0.91版（案）')->assertSee('領収書の発行者は加盟店');
         $this->assertNotNull($l->fresh()->opened_at);

@@ -10,7 +10,8 @@
         <div class="c">{{ $c->code }}</div>
         <div><code style="word-break:break-all">{{ $w ? PV::shortAddress($w->address) : '未登録' }}</code>@if ($w?->destination_tag !== null)<br><span class="hint">宛先タグ {{ $w->destination_tag }}</span>@endif</div>
         <div>@if ($w)<span class="b ok">有効</span>@else<span class="b w">未登録</span>@endif</div>
-        @if ($canEdit)<div class="y"><a class="btn s {{ $w ? '' : 'p' }}" href="{{ route('merchant.wallets.edit', $c->code) }}">{{ $w ? '変更' : '登録' }}</a></div>@endif
+        <div class="y">@if ($w)<a class="btn s" href="{{ route('merchant.wallets.show', $c->code) }}">詳細</a> @endif
+          @if ($canEdit)<a class="btn s {{ $w ? '' : 'p' }}" href="{{ route('merchant.wallets.edit', $c->code) }}">{{ $w ? '変更' : '登録' }}</a>@endif</div>
       </div>
     @endforeach
   </div>

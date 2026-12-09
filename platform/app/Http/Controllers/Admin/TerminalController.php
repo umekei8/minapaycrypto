@@ -42,7 +42,7 @@ class TerminalController extends Controller
     /** Terminals bought by the operator, kept for merchants without an agent. */
     public function store(Request $request): RedirectResponse
     {
-        $serials = collect(preg_split('/\R/', (string) $request->input('serials')))->map(fn ($s) => trim($s))->filter()->values();
+        $serials = collect(preg_split('/\R/u', (string) $request->input('serials')))->map(fn ($s) => trim($s))->filter()->values();
         $request->merge(['serial_list' => $serials->all()]);
         $request->validate([
             'serial_list' => ['required', 'array', 'max:200'],

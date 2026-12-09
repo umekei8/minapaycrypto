@@ -4,7 +4,9 @@ namespace Tests\Feature\Portal;
 
 use App\Mail\SecurityNoticeMail;
 use App\Mail\WalletCodeMail;
+use App\Models\AdminUser;
 use App\Models\AuditLog;
+use App\Models\ExchangeAddress;
 use App\Models\Merchant;
 use App\Models\MerchantUser;
 use App\Models\MerchantWallet;
@@ -169,5 +171,44 @@ class MerchantScreensTest extends TestCase
         $t = Terminal::create(['serial' => 'Z', 'device_no' => 'T-00001', 'merchant_id' => $this->other()->id, 'status' => 'active']);
         $this->actingAs($this->owner, 'merchant')->get("/merchant/terminals/{$t->id}")->assertNotFound();
         $this->actingAs($this->owner, 'merchant')->post("/merchant/terminals/{$t->id}/stop")->assertNotFound();
+    }
+
+    public function test_known_exchange_addresses_warn_but_do_not_block_and_the_wallet_has_a_detail_page(): void
+    {
+        Mail::fake();
+        $admin = AdminUser::create(['name' => 'a', 'email' => 'a@example.com', 'password' => 'correct-horse-42', 'role' => 'admin']);
+        $reviewer = AdminUser::create(['name' => 'r', 'email' => 'r@example.com', 'password' => 'correct-horse-42', 'role' => 'reviewer']);
+
+        // No list yet: the check says so
+        $this->startWallet('BTC', ['address' => self::BTC]);
+        $this->actingAs($this->owner, 'merchant')->get('/merchant/wallets/BTC/confirm')->assertOk()->assertSee('照合する一覧が未登録です');
+
+        $this->actingAs($reviewer, 'admin')->get('/admin/exchange-addresses')->assertOk()->assertSee('一覧が未登録のため');
+        $this->actingAs($reviewer, 'admin')->post('/admin/exchange-addresses', ['address' => self::BTC, 'exchange' => 'X'])->assertForbidden();
+        $this->actingAs($admin, 'admin')->post('/admin/exchange-addresses/import', ['lines' => 'BTC,bad address,取引所A'])->assertSessionHasErrors('lines');
+        $this->assertSame(0, ExchangeAddress::count());
+        $this->actingAs($admin, 'admin')->post('/admin/exchange-addresses/import', ['lines' => "# comment\nBTC,".self::BTC.",取引所A,公開情報\n,0xAbCdEf0123456789aBcDeF0123456789AbCdEf01,取引所B"])->assertSessionHasNoErrors()->assertRedirect('/admin/exchange-addresses');
+        $this->assertSame(2, ExchangeAddress::count());
+        $this->assertNotNull(ExchangeAddress::match('JPYC', '0xabcdef0123456789abcdef0123456789abcdef01'));
+        $this->assertNull(ExchangeAddress::match('XRP', self::BTC));
+
+        // Listed: a warning, registration still goes through and the result is kept
+        $code = $this->startWallet('BTC', ['address' => self::BTC]);
+        $this->actingAs($this->owner, 'merchant')->get('/merchant/wallets/BTC/confirm')->assertOk()->assertSee('取引所のアドレスとして登録されています');
+        $this->actingAs($this->owner, 'merchant')->post('/merchant/wallets/BTC', ['code' => $code, 'own_wallet' => 1, 'understood' => 1])->assertRedirect('/merchant/wallets');
+        $w = MerchantWallet::activeFor($this->merchant->id, 'BTC');
+        $this->assertSame(self::BTC, $w->address);
+        $this->assertSame('w', collect($w->checks['items'])->firstWhere(0, '既知の取引所アドレス一覧')[1]);
+
+        $staff = MerchantUser::create(['merchant_id' => $this->merchant->id, 'name' => 's', 'email' => 's@example.com', 'password' => 'correct-horse-42', 'role' => 'staff']);
+        $this->actingAs($staff, 'merchant')->get('/merchant/wallets/BTC/detail')->assertOk()->assertSee(self::BTC)->assertSee('チェック結果（登録時）')->assertSee('要確認');
+        $this->actingAs($this->owner, 'merchant')->get('/merchant/wallets')->assertOk()->assertSee('/merchant/wallets/BTC/detail');
+        $this->actingAs($this->owner, 'merchant')->get('/merchant/wallets/DOGE/detail')->assertNotFound();
+
+        $this->actingAs($reviewer, 'admin')->get('/admin/exchange-addresses')->assertOk()->assertSee('M-0001')->assertSee('取引所A');
+        $this->actingAs($reviewer, 'admin')->get("/admin/merchants/{$this->merchant->id}")->assertOk()->assertSee('取引所アドレス一覧に該当（取引所A）');
+        $e = ExchangeAddress::where('exchange', '取引所A')->first();
+        $this->actingAs($admin, 'admin')->delete("/admin/exchange-addresses/{$e->id}")->assertRedirect();
+        $this->assertDatabaseHas('audit_logs', ['action' => 'exchange_address.deleted']);
     }
 }
