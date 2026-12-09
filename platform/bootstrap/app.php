@@ -5,6 +5,7 @@ use App\Http\Middleware\AuthenticateTerminal;
 use App\Http\Middleware\CheckMaintenance;
 use App\Http\Middleware\EnsureAccountActive;
 use App\Http\Middleware\EnsureAdminRole;
+use App\Http\Middleware\FormRequests;
 use App\Services\Payments\PaymentException;
 use App\Support\Portal;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -30,6 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Customer pages can run inside the merchant's site (HTMLタグ決済 modal, an iframe), where the
         // browser sends no session cookie. These POSTs need no login and act only on random ids.
         $middleware->appendToGroup('web', CheckMaintenance::class);
+        $middleware->appendToGroup('web', FormRequests::class);   // inside the session, so it can take flashed errors back
         $middleware->appendToGroup('api', CheckMaintenance::class);
         $middleware->validateCsrfTokens(except: ['b/*', 'pay/*/currency', 'pay/*/cancel', 'pay/*/receipt', 'pay/*/test/*']);
     })

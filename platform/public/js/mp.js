@@ -199,3 +199,159 @@ document.addEventListener('input', e => {
     setTimeout(tick, ms);
   });
 })();
+
+/*
+ * Forms are sent in the background (POST/PUT/DELETE, same site), so a mistake never reloads the page:
+ * entered values and chosen files stay, the page does not jump to the top, and each error is shown
+ * at its own field (red frame + message) with a list at the top of the form that links to them.
+ * Passwords are cleared after an error. On success the next page opens at the same scroll position
+ * when it is the same page. Opt out with <form data-native> (or <body data-forms="native">).
+ */
+(() => {
+  const KEY = 'mp:scroll';
+  const STATUS = {
+    419: '画面を開いてから時間が経ったため、送信できませんでした。ページを再読み込みしてから、もう一度送信してください。',
+    413: 'ファイルが大きすぎます。小さいファイルにしてください。',
+  };
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const here = () => location.pathname + location.search;
+
+  // "a.b.0" -> candidate input names: a[b][0], a[b][], a[b], a[], a
+  const names = key => {
+    const p = key.split('.'), out = [];
+    const nm = parts => parts[0] + parts.slice(1).map(x => `[${x}]`).join('');
+    for (let n = p.length; n >= 1; n--) { out.push(nm(p.slice(0, n))); out.push(nm(p.slice(0, n)) + '[]'); }
+    return out;
+  };
+  const fieldFor = (form, key) => {
+    for (const n of names(key)) {
+      const el = form.querySelector(`[name="${CSS.escape(n)}"]`);
+      if (el) return el;
+    }
+    return null;
+  };
+  const labelOf = el => {
+    const l = (el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`)) || el.closest('.f')?.querySelector('label') || el.closest('label');
+    return l ? l.textContent.replace(/\s+/g, ' ').replace(/[*＊]\s*$/, '').trim().slice(0, 40) : (el.getAttribute('aria-label') || '');
+  };
+  const box = el => el.closest('.f, fieldset, label, .chk') || el;
+
+  function clear(form) {
+    form.querySelectorAll('.js-err').forEach(e => e.remove());
+    form.querySelectorAll('.is-err').forEach(e => { e.classList.remove('is-err'); e.removeAttribute('aria-invalid'); });
+  }
+
+  function show(form, errors, message) {
+    clear(form);
+    const items = [];
+    let first = null;
+    Object.entries(errors || {}).forEach(([key, msgs]) => {
+      const msg = [].concat(msgs)[0];
+      const el = fieldFor(form, key);
+      if (el && el.type !== 'hidden') {
+        if (!el.id) el.id = 'f-' + Math.random().toString(36).slice(2, 9);
+        el.classList.add('is-err');
+        el.setAttribute('aria-invalid', 'true');
+        const note = document.createElement('div');
+        note.className = 'err js-err'; note.textContent = msg; note.setAttribute('role', 'alert');
+        const b = box(el);
+        (b === el ? el : b).insertAdjacentElement(b === el || b.tagName === 'LABEL' ? 'afterend' : 'beforeend', note);
+        const label = labelOf(el);
+        items.push(`<li><a href="#${el.id}" data-jump>${label ? esc(label) + '：' : ''}${esc(msg)}</a></li>`);
+        first = first || el;
+      } else {
+        items.push(`<li>${esc(msg)}</li>`);
+      }
+    });
+    const top = document.createElement('div');
+    top.className = 'alert err js-err'; top.setAttribute('role', 'alert'); top.tabIndex = -1;
+    top.innerHTML = `<b>${esc(message || '送信できませんでした。')}</b>${items.length ? `<ul style="margin:6px 0 0;padding-left:20px">${items.join('')}</ul>` : ''}`;
+    form.prepend(top);
+    form.querySelectorAll('input[type=password]').forEach(p => { p.value = ''; });
+    const target = first || top;
+    target.scrollIntoView({block: 'center', behavior: 'smooth'});
+    setTimeout(() => target.focus({preventScroll: true}), 300);
+  }
+
+  async function send(form, submitter) {
+    let body;
+    try { body = new FormData(form, submitter || undefined); } catch (e) {
+      body = new FormData(form);   // older browsers: add the clicked button by hand
+      if (submitter && submitter.name) body.append(submitter.name, submitter.value);
+    }
+    const buttons = [...form.querySelectorAll('button[type=submit], button:not([type]), input[type=submit]')];
+    buttons.forEach(b => { b.disabled = true; });
+    form.setAttribute('aria-busy', 'true');
+    try {
+      const res = await fetch(form.action, {method: 'POST', body, credentials: 'same-origin', headers: {'X-MP-Form': '1'}});
+      const type = res.headers.get('Content-Type') || '';
+      if (type.includes('application/json')) {
+        const data = await res.json();
+        if (res.ok && data.redirect) {
+          const to = new URL(data.redirect, location.href);
+          if (to.pathname + to.search === here()) sessionStorage.setItem(KEY, JSON.stringify({url: here(), y: scrollY}));
+          location.href = to.href;
+          return;
+        }
+        show(form, data.errors, data.message || STATUS[res.status]);
+      } else if (res.ok) {
+        // A page rendered directly in answer to the form.
+        const html = await res.text();
+        history.replaceState(null, '', res.url);
+        document.open(); document.write(html); document.close();
+        return;
+      } else {
+        show(form, null, STATUS[res.status] || `エラーが発生しました（${res.status}）。時間をおいて、もう一度お試しください。`);
+      }
+    } catch (e) {
+      show(form, null, '通信できませんでした。インターネット接続を確認して、もう一度送信してください。');
+    } finally {
+      buttons.forEach(b => { b.disabled = false; });
+      form.removeAttribute('aria-busy');
+      delete form.dataset.confirmed;
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(KEY) || 'null');
+      sessionStorage.removeItem(KEY);
+      if (saved && saved.url === here()) {
+        scrollTo(0, saved.y);
+        // The result message sits at the top of the page: repeat it where the user is looking.
+        const status = document.querySelector('.alert.ok[role=status]');
+        if (status && status.getBoundingClientRect().bottom < 0) {
+          const t = document.createElement('div');
+          t.className = 'toast on'; t.setAttribute('role', 'status'); t.textContent = status.textContent.trim();
+          document.body.appendChild(t);
+          setTimeout(() => t.classList.remove('on'), 4000);
+        }
+      }
+    } catch (e) { /* storage unavailable */ }
+
+    if (document.body.dataset.forms === 'native') return;
+    document.addEventListener('submit', e => {
+      const form = e.target;
+      if (e.defaultPrevented || form.hasAttribute('data-native') || form.target) return;
+      if ((form.getAttribute('method') || 'get').toLowerCase() !== 'post') return;
+      if (new URL(form.action, location.href).origin !== location.origin) return;
+      e.preventDefault();
+      send(form, e.submitter);
+    });
+    // Editing a field takes its error away.
+    document.addEventListener('input', e => {
+      const el = e.target;
+      if (!el.classList || !el.classList.contains('is-err')) return;
+      el.classList.remove('is-err'); el.removeAttribute('aria-invalid');
+      const b = box(el);
+      (b === el || b.tagName === 'LABEL' ? [el.nextElementSibling] : b.querySelectorAll('.js-err')).forEach(n => n && n.classList.contains('js-err') && n.remove());
+    });
+    document.addEventListener('click', e => {
+      const a = e.target.closest('a[data-jump]');
+      if (!a) return;
+      e.preventDefault();
+      const el = document.getElementById(a.getAttribute('href').slice(1));
+      if (el) { el.scrollIntoView({block: 'center', behavior: 'smooth'}); setTimeout(() => el.focus({preventScroll: true}), 300); }
+    });
+  });
+})();
