@@ -104,7 +104,7 @@ class PaymentLinkTest extends TestCase
         $l = $this->link();
         $this->get('/l/'.$l->token)->assertOk()->assertSee('テスト店')->assertSee('¥3,240')->assertSee('12月分です。')->assertSee('BTC')
             ->assertSee('/terms/user', false)->assertSee('決済サービス利用規約');
-        $this->get('/terms/user')->assertOk()->assertSee('みなペイ Crypto 決済サービス利用規約')->assertSee('第0.9版（案）');
+        $this->get('/terms/user')->assertOk()->assertSee('みなペイ Crypto 決済サービス利用規約')->assertSee('第0.91版（案）')->assertSee('領収書の発行者は加盟店');
         $this->assertNotNull($l->fresh()->opened_at);
         $this->get('/l/wrong-token')->assertNotFound();
 

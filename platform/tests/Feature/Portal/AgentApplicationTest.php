@@ -51,7 +51,10 @@ class AgentApplicationTest extends TestCase
         Storage::fake('local');
         Mail::fake();
         Notification::fake();
+        $this->assertSame('第0.9版（案）', TermsVersion::current('agent')->version);   // draft seeded by the migration
+        TermsVersion::where('kind', 'agent')->delete();
         $this->get('/agent/apply')->assertOk()->assertSee('準備中');
+        TermsVersion::where('kind', 'agent')->delete();
         $terms = TermsVersion::create(['kind' => 'agent', 'version' => '第1.0版', 'body' => '本文', 'effective_at' => now()->subDay()]);
         $ref = Agent::create(['code' => 'A-001', 'agent_rank_id' => AgentRank::orderBy('sort')->value('id'), 'business_type' => 'corp', 'company' => '紹介元',
             'representative' => 'x', 'email' => 'ref@example.com', 'phone' => '03-0000-0000']);
@@ -120,6 +123,7 @@ class AgentApplicationTest extends TestCase
         $this->seed(MasterSeeder::class);
         Storage::fake('local');
         Mail::fake();
+        TermsVersion::where('kind', 'agent')->delete();
         $terms = TermsVersion::create(['kind' => 'agent', 'version' => '第1.0版', 'body' => '本文', 'effective_at' => now()->subDay()]);
         $this->post('/agent/apply', $this->form(['terms_version' => $terms->id, 'business_type' => 'sole', 'registration' => null]))->assertRedirect('/agent/apply/done');
         $admin = AdminUser::create(['name' => 'a', 'email' => 'a@example.com', 'password' => 'correct-horse-42', 'role' => 'admin']);
@@ -137,6 +141,7 @@ class AgentApplicationTest extends TestCase
         Notification::fake();
         Setting::updateOrCreate(['key' => 'invoice_issuer'], ['value' => ['company' => '株式会社ガネッチ', 'postal' => '100-0001', 'address' => '東京都千代田区1-1',
             'registration_number' => 'T1234567890123', 'bank' => 'みなと銀行 本店 普通 7654321']]);
+        TermsVersion::where('kind', 'agent')->delete();
         $terms = TermsVersion::create(['kind' => 'agent', 'version' => '第1.0版', 'body' => '本文', 'effective_at' => now()->subDay()]);
         $ref = Agent::create(['code' => 'A-001', 'agent_rank_id' => AgentRank::where('code', 'L1')->value('id'), 'business_type' => 'corp', 'company' => '紹介元',
             'representative' => 'x', 'email' => 'ref@example.com', 'phone' => '03-0000-0000']);

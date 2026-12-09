@@ -34,7 +34,7 @@ class MerchantApplicationTest extends TestCase
         Mail::fake();
         Notification::fake();
         // The draft terms registered by migration; these tests manage terms themselves.
-        $this->assertSame('第0.9版（案）', TermsVersion::current('merchant')->version);
+        $this->assertSame('第0.91版（案）', TermsVersion::current('merchant')->version);
         TermsVersion::query()->delete();
     }
 
