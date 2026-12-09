@@ -54,9 +54,36 @@ class ApiKeyController extends Controller
             $old->update(['expires_at' => now()->addHours(ApiKey::ROTATION_HOURS)]);
         }
         [$key, $plain] = ApiKey::issue($merchant, $user, $livemode);
+        // A rotated key keeps the IP allowlist of the key it replaces.
+        if ($ips = $current->sortByDesc('id')->first()?->allowed_ips) {
+            $key->update(['allowed_ips' => $ips]);
+        }
         AuditLog::record($current->isEmpty() ? 'api_key.issued' : 'api_key.rotated', $user, $key, null, ['last4' => $key->last4, 'livemode' => $livemode]);
 
         return $this->index($request, $plain);
+    }
+
+    /** IP allowlist of one key: empty = any address. */
+    public function ips(Request $request, ApiKey $key): RedirectResponse
+    {
+        $user = $request->user('merchant');
+        abort_unless($user->role === 'owner', 403, 'IPアドレス制限の変更は、オーナー権限のユーザーだけが行えます。');
+        abort_unless($key->merchant_id === $user->merchant_id && $key->isUsable(), 404);
+        $request->validate(['ips' => ['nullable', 'string', 'max:2000']], [], ['ips' => '許可するIPアドレス']);
+        [$ips, $bad] = ApiKey::parseIps($request->input('ips'));
+        if ($bad !== []) {
+            return back()->withErrors(['ips' => 'IPアドレスの形式が正しくありません：'.implode('、', array_slice($bad, 0, 5))])->withInput();
+        }
+        if (count($ips) > ApiKey::MAX_IPS) {
+            return back()->withErrors(['ips' => '許可するIPアドレスは'.ApiKey::MAX_IPS.'件までです。'])->withInput();
+        }
+        $before = $key->allowed_ips ?: [];
+        $key->update(['allowed_ips' => $ips ?: null]);
+        AuditLog::record('api_key.ips_changed', $user, $key, ['allowed_ips' => $before], ['allowed_ips' => $ips]);
+
+        return redirect()->route('merchant.api')->with('status', $ips === []
+            ? 'APIキー（末尾 '.$key->last4.'）のIPアドレス制限を解除しました。'
+            : 'APIキー（末尾 '.$key->last4.'）は、登録した '.count($ips).' 件のIPアドレスからだけ使えるようになりました。');
     }
 
     public function revoke(Request $request, ApiKey $key): RedirectResponse

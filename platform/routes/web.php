@@ -336,6 +336,7 @@ foreach (Portal::cases() as $portal) {
                 });
                 Route::get('api', [ApiKeyController::class, 'index'])->name('api');
                 Route::post('api/keys', [ApiKeyController::class, 'store'])->middleware('throttle:5,1,api-keys')->name('api.keys.store');
+                Route::post('api/keys/{key}/ips', [ApiKeyController::class, 'ips'])->whereNumber('key')->middleware('throttle:20,1,api-key-ips')->name('api.keys.ips');
                 Route::post('api/keys/{key}/revoke', [ApiKeyController::class, 'revoke'])->whereNumber('key')->name('api.keys.revoke');
                 Route::prefix('api/webhooks')->name('webhooks.')->controller(WebhookEndpointController::class)->group(function () {
                     Route::post('/', 'store')->middleware('throttle:10,1,webhooks-store')->name('store');

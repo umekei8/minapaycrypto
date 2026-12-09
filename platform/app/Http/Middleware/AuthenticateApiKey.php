@@ -13,7 +13,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Merchant API: Bearer secret key. Adds Request-Id to every response, limits requests per
- * merchant and keeps a log (method, path, status; never bodies) for the merchant's API page.
+ * merchant, enforces the key's optional IP allowlist and keeps a log (method, path, status; never bodies) for the merchant's API page.
  */
 class AuthenticateApiKey
 {
@@ -32,6 +32,8 @@ class AuthenticateApiKey
         $limiter = 'api:'.$merchant->id.($key->livemode ? '' : ':test');
         if (RateLimiter::tooManyAttempts($limiter, $key->livemode ? self::PER_SECOND : self::TEST_PER_SECOND)) {
             $response = ApiError::make('rate_limited', '回数制限を超えました。少し待ってから再試行してください。', 429);
+        } elseif (! $key->allowsIp($request->ip())) {
+            $response = ApiError::make('ip_not_allowed', 'このAPIキーは、登録されたIPアドレスからだけ利用できます。加盟店管理画面の「API・開発者」で許可するIPアドレスを確認してください。', 403);
         } elseif (! $merchant->isActive()) {
             $response = ApiError::make('merchant_suspended', 'この加盟店は現在停止中のため、APIを利用できません。', 403);
         } else {

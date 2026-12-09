@@ -16,6 +16,7 @@
 
   <div class="sec" style="grid-template-columns:minmax(0,1fr)">
     <div class="card"><h3>秘密キー</h3>
+      @error('ips')<div class="alert err" role="alert">{{ $message }}</div>@enderror
       <div>
         @foreach ([true => '本番（sk_live_）', false => 'テスト（sk_test_）'] as $live => $label)
           @php $list = $keys->where('livemode', (bool) $live); @endphp
@@ -25,10 +26,16 @@
               <p class="hint">まだキーはありません。</p>
             @else
               <div class="tw"><table>
-                <thead><tr><th>キー</th><th>最終利用</th><th>期限</th><th class="n"></th></tr></thead>
+                <thead><tr><th>キー</th><th>最終利用</th><th>期限</th><th>IPアドレス制限</th><th class="n"></th></tr></thead>
                 <tbody>@foreach ($list as $k)
                   <tr><td><code>{{ $k->masked() }}</code><br><span class="hint">{{ $k->created_at->format('Y-m-d') }} 作成</span></td><td>{{ $k->last_used_at?->format('m-d H:i') ?? '—' }}</td>
                     <td>{{ $k->expires_at ? $k->expires_at->format('m-d H:i').' まで' : '—' }}</td>
+                    <td>@if ($k->allowed_ips)<span class="b w">{{ count($k->allowed_ips) }}件に制限</span><br><span class="hint" style="word-break:break-all">{{ implode(', ', $k->allowed_ips) }}</span>@else<span class="hint">制限なし</span>@endif
+                      @if ($isOwner)<details style="margin-top:4px"><summary class="hint" style="cursor:pointer">変更</summary>
+                        <form class="form" method="post" action="{{ route('merchant.api.keys.ips', $k) }}" style="margin-top:6px">@csrf
+                          <textarea name="ips" rows="3" aria-label="許可するIPアドレス（末尾 {{ $k->last4 }}）" placeholder="203.0.113.10&#10;198.51.100.0/24">{{ implode("\n", $k->allowed_ips ?? []) }}</textarea>
+                          <p class="hint" style="margin:4px 0">1行に1件。範囲は 198.51.100.0/24 の形。空にすると制限なし。最大{{ \App\Models\ApiKey::MAX_IPS }}件。</p>
+                          <button class="btn s" type="submit">保存</button></form></details>@endif</td>
                     <td class="act">@if ($isOwner)<form method="post" action="{{ route('merchant.api.keys.revoke', $k) }}" data-confirm="このキーをすぐに失効させますか？このキーを使っているシステムは動かなくなります。" data-danger>@csrf<button class="btn s o" type="submit">失効</button></form>@endif</td></tr>
                 @endforeach</tbody>
               </table></div>
@@ -42,7 +49,7 @@
         @endforeach
       </div>
       @unless ($isOwner)<p class="hint">キーと Webhook の発行・変更は、オーナー権限のユーザーだけが行えます。</p>@endunless
-      <p class="hint" style="margin-bottom:0">秘密キーはサーバーからの呼び出し専用です。ブラウザやアプリ、公開リポジトリには絶対に置かないでください。漏れた場合はすぐに「失効」してください。テストキーで作った決済は本番のデータ（取引一覧・売上・利用料）に入らず、ブロックチェーンも使いません。</p>
+      <p class="hint" style="margin-bottom:0">秘密キーはサーバーからの呼び出し専用です。ブラウザやアプリ、公開リポジトリには絶対に置かないでください。漏れた場合はすぐに「失効」してください。呼び出し元のサーバーのIPアドレスが固定なら、「IPアドレス制限」で他の場所からの利用を止められます（キーを切り替えても引き継ぎます）。テストキーで作った決済は本番のデータ（取引一覧・売上・利用料）に入らず、ブロックチェーンも使いません。</p>
     </div>
 
     <div class="card"><h3>Webhook（状態が変わったときの通知）</h3>
@@ -62,7 +69,7 @@
         </table></div>
       @endif
       @if ($isOwner)
-        <details style="margin-top:12px" @if ($errors->any()) open @endif><summary class="btn">送信先を追加</summary>
+        <details style="margin-top:12px" @if ($errors->any() && ! $errors->has('ips')) open @endif><summary class="btn">送信先を追加</summary>
           <form class="form" method="post" action="{{ route('merchant.webhooks.store') }}" style="margin-top:12px">@csrf
             @include('merchant.api._webhook_fields', ['endpoint' => null])
             <button class="btn p" type="submit">追加して署名鍵を表示</button>

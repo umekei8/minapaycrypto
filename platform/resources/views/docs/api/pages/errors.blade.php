@@ -13,6 +13,7 @@
 <h2>主なエラーコード</h2>
 {{ $table(['code', 'HTTP', '説明'], [
     ['invalid_api_key', '401', 'APIキーがない、または無効'],
+    ['ip_not_allowed', '403', 'キーにIPアドレス制限があり、許可されていない場所から呼び出した'],
     ['merchant_suspended', '403', '加盟店が停止中'],
     ['online_not_enabled', '403', 'オンライン決済の契約がない（決済リンク・請求書）'],
     ['parameter_invalid', '400', 'パラメータの形式・値が正しくない（param に項目名）'],

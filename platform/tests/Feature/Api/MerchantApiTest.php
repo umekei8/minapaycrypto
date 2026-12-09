@@ -47,6 +47,45 @@ class MerchantApiTest extends TestCase
         return $m[0];
     }
 
+    public function test_ip_allowlist_per_key(): void
+    {
+        $plain = $this->plainKey($this->actingAs($this->owner, 'merchant')->post('/merchant/api/keys')->assertOk()->getContent());
+        $key = ApiKey::firstOrFail();
+        $staff = MerchantUser::create(['merchant_id' => $this->merchant->id, 'name' => 's', 'email' => 'st@example.com', 'password' => 'correct-horse-42', 'role' => 'staff']);
+        $this->actingAs($staff, 'merchant')->post("/merchant/api/keys/{$key->id}/ips", ['ips' => '203.0.113.10'])->assertForbidden();
+
+        // invalid entries are refused and nothing changes
+        $this->actingAs($this->owner, 'merchant')->post("/merchant/api/keys/{$key->id}/ips", ['ips' => "203.0.113.10\nexample.com\n10.0.0.0/99"])
+            ->assertSessionHasErrors('ips');
+        $this->assertNull($key->fresh()->allowed_ips);
+        $this->actingAs($this->owner, 'merchant')->post("/merchant/api/keys/{$key->id}/ips", ['ips' => implode("\n", array_map(fn ($i) => "203.0.113.$i", range(1, 21)))])
+            ->assertSessionHasErrors('ips');
+
+        $this->actingAs($this->owner, 'merchant')->post("/merchant/api/keys/{$key->id}/ips", ['ips' => "203.0.113.10, 198.51.100.0/24\n2001:db8::/32 203.0.113.10"])
+            ->assertSessionHas('status');
+        $this->assertSame(['203.0.113.10', '198.51.100.0/24', '2001:db8::/32'], $key->fresh()->allowed_ips);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'api_key.ips_changed']);
+        $this->actingAs($this->owner, 'merchant')->get('/merchant/api')->assertOk()->assertSee('3件に制限')->assertSee('198.51.100.0/24');
+
+        $this->api($plain)->withServerVariables(['REMOTE_ADDR' => '192.0.2.1'])->getJson('/api/v1/account')
+            ->assertStatus(403)->assertJsonPath('error.code', 'ip_not_allowed');
+        $this->assertSame('ip_not_allowed', ApiRequest::latest('id')->first()->error_code);
+        $this->api($plain)->withServerVariables(['REMOTE_ADDR' => '198.51.100.77'])->getJson('/api/v1/account')->assertOk();
+        $this->api($plain)->withServerVariables(['REMOTE_ADDR' => '203.0.113.10'])->getJson('/api/v1/account')->assertOk();
+        // a forwarded header does not get around the check
+        $this->api($plain)->withServerVariables(['REMOTE_ADDR' => '192.0.2.1'])->withHeaders(['X-Forwarded-For' => '203.0.113.10'])
+            ->getJson('/api/v1/account')->assertStatus(403);
+
+        // a rotated key keeps the allowlist
+        $this->actingAs($this->owner, 'merchant')->post('/merchant/api/keys')->assertOk();
+        $this->assertSame(['203.0.113.10', '198.51.100.0/24', '2001:db8::/32'], ApiKey::latest('id')->first()->allowed_ips);
+
+        // emptying it lifts the restriction
+        $this->actingAs($this->owner, 'merchant')->post("/merchant/api/keys/{$key->id}/ips", ['ips' => ''])->assertSessionHas('status');
+        $this->assertNull($key->fresh()->allowed_ips);
+        $this->api($plain)->withServerVariables(['REMOTE_ADDR' => '192.0.2.1'])->getJson('/api/v1/account')->assertOk();
+    }
+
     public function test_owner_issues_rotates_and_revokes_keys(): void
     {
         $staff = MerchantUser::create(['merchant_id' => $this->merchant->id, 'name' => 's', 'email' => 'st@example.com', 'password' => 'correct-horse-42', 'role' => 'staff']);
