@@ -49,8 +49,13 @@
   </div>
   @if ($admin)
     <p class="hint">Admin は閲覧のみです（加盟店とお客様の間の返金のため）。</p>
-  @elseif ($r->status !== 'canceled' && auth('merchant')->user()?->role === 'owner')
-    <div class="row"><a class="btn" href="{{ route('merchant.refunds.edit', $r) }}">編集</a>
-      <form method="post" action="{{ route('merchant.refunds.cancel', $r) }}" data-confirm="{{ $r->public_id }} の記録を取り消す" data-danger data-reason>@csrf<button class="btn o" type="submit">記録を取消</button></form></div>
+  @elseif ($r->status !== 'canceled')
+    <div class="row">
+      @if (auth('merchant')->user()?->role === 'owner')
+        <a class="btn" href="{{ route('merchant.refunds.edit', $r) }}">編集</a>
+        <form method="post" action="{{ route('merchant.refunds.cancel', $r) }}" data-confirm="{{ $r->public_id }} の記録を取り消す" data-danger data-reason>@csrf<button class="btn o" type="submit">記録を取消</button></form>
+      @endif
+      <a class="btn" href="{{ route('merchant.refunds.paper', $r) }}">返金控え（印刷・PDF）</a>
+    </div>
   @endif
 </x-app>

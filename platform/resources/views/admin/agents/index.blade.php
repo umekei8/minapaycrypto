@@ -3,7 +3,9 @@
     $portal = \App\Support\Portal::Admin;
 @endphp
 <x-app :portal="$portal" title="代理店管理">
-  @if ($canEdit)<div class="row" style="margin-bottom:10px"><span class="sp" style="flex:1"></span><a class="btn p" href="{{ route('admin.agents.create') }}">＋ 代理店を代理登録</a></div>@endif
+  <div class="row" style="margin-bottom:10px"><span class="sp" style="flex:1"></span>
+    <a class="btn" href="{{ route('admin.agents.csv', array_filter(['status' => $status, 'rank' => $rank])) }}">CSVダウンロード</a>
+    @if ($canEdit)<a class="btn p" href="{{ route('admin.agents.create') }}">＋ 代理店を代理登録</a>@endif</div>
   <div class="stat">
     <a href="{{ route('admin.agents.index', array_filter(['rank' => $rank])) }}" @class(['on' => ! $status])><b>{{ $counts->sum() }}</b><span>すべて</span></a>
     @foreach (A::STATUS as $k => [$l])<a href="{{ route('admin.agents.index', array_filter(['status' => $k, 'rank' => $rank])) }}" @class(['on' => $status === $k])><b>{{ $counts[$k] ?? 0 }}</b><span>{{ $l }}</span></a>@endforeach

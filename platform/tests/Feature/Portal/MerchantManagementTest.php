@@ -196,4 +196,35 @@ class MerchantManagementTest extends TestCase
         $this->actingAs($this->admin('accounting'), 'admin')->put("/admin/merchants/{$m->id}", $this->form())->assertForbidden();
         $this->actingAs(AdminUser::where('role', 'reviewer')->first(), 'admin')->post("/admin/merchants/{$m->id}/suspend", ['reason' => 'x'])->assertForbidden();
     }
+
+    public function test_merchant_and_agent_lists_filter_and_export_csv_without_bank(): void
+    {
+        Notification::fake();
+        $rank = AgentRank::firstOrFail();
+        $agent = Agent::create(['code' => 'A-001', 'agent_rank_id' => $rank->id, 'business_type' => 'corp', 'company' => '代理店', 'representative' => 'x', 'email' => 'a@example.com', 'phone' => '03-0000-0000']);
+        $this->actingAs($this->admin(), 'admin')->post('/admin/merchants', $this->form(['agent_code' => 'A-001']));
+        $m = $this->approveLatest();
+        $other = Merchant::create($m->only(['business_type', 'company', 'usage', 'representative', 'email', 'phone', 'enabled_currencies'])
+            + ['code' => 'M-9999', 'store_name' => '別業種の店', 'industry' => $m->industry === 'food' ? 'beauty' : 'food']);
+
+        $viewer = $this->admin('viewer');
+        $this->actingAs($viewer, 'admin')->get('/admin/merchants?industry='.$m->industry)->assertOk()->assertSee($m->code)->assertDontSee('M-9999');
+        $this->actingAs($viewer, 'admin')->get('/admin/merchants?agent=NONE')->assertOk()->assertSee('M-9999')->assertDontSee('>'.$m->code.'<', false);
+        $this->actingAs($viewer, 'admin')->get('/admin/merchants?agent=a-001')->assertOk()->assertSee($m->code)->assertDontSee('M-9999');
+
+        $csv = $this->actingAs($viewer, 'admin')->get('/admin/merchants.csv?agent=A-001')->assertOk()->streamedContent();
+        $this->assertStringContainsString($m->code, $csv);
+        $this->assertStringContainsString('A-001', $csv);
+        $this->assertStringNotContainsString('M-9999', $csv);
+        $this->assertStringNotContainsString('口座', $csv);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'merchants.exported']);
+
+        $csv = $this->actingAs($viewer, 'admin')->get('/admin/agents.csv')->assertOk()->streamedContent();
+        $this->assertStringContainsString('A-001', $csv);
+        $this->assertStringNotContainsString('口座', $csv);
+        $this->assertStringContainsString(',1,', $csv);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'agents.exported']);
+        $this->assertSame($agent->id, $m->agent_id);
+        $this->assertNotNull($other->id);
+    }
 }

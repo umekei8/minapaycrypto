@@ -122,6 +122,7 @@ foreach (Portal::cases() as $portal) {
             Route::put('security/password', [SecurityController::class, 'updatePassword'])->name('security.password');
 
             if ($portal === Portal::Admin) {
+                Route::get('merchants.csv', [MerchantController::class, 'csv'])->middleware('throttle:10,1,merchants-csv')->name('merchants.csv');
                 Route::prefix('merchants')->name('merchants.')->controller(MerchantController::class)->group(function () {
                     Route::get('/', 'index')->name('index');
                     Route::middleware('admin.role:super,admin,reviewer')->group(function () {
@@ -269,6 +270,7 @@ foreach (Portal::cases() as $portal) {
                         Route::post('{application}/reject', 'reject')->name('reject');
                     });
                 });
+                Route::get('agents.csv', [AgentController::class, 'csv'])->middleware('throttle:10,1,agents-csv')->name('agents.csv');
                 Route::prefix('agents')->name('agents.')->controller(AgentController::class)->group(function () {
                     Route::get('/', 'index')->name('index');
                     Route::middleware('admin.role:super,admin')->group(function () {
@@ -289,6 +291,7 @@ foreach (Portal::cases() as $portal) {
                 Route::post('payments/{payment}/complete', [AdminPayments::class, 'complete'])->middleware('admin.role:super,admin')->name('payments.complete');
                 Route::put('payments/{payment}/memo', [AdminPayments::class, 'memo'])->middleware('admin.role:super,admin,reviewer,accounting')->name('payments.memo');
                 Route::get('refunds', [AdminRefunds::class, 'index'])->name('refunds.index');
+                Route::get('refunds.csv', [AdminRefunds::class, 'csv'])->middleware('throttle:10,1,refunds-csv')->name('refunds.csv');
                 Route::get('refunds/{refund}', [AdminRefunds::class, 'show'])->name('refunds.show');
                 Route::prefix('fee-invoices')->name('fee-invoices.')->controller(AdminFeeInvoices::class)->group(function () {
                     Route::get('/', 'index')->name('index');
@@ -343,8 +346,10 @@ foreach (Portal::cases() as $portal) {
                 Route::get('cashback/{period}', [MerchantCashback::class, 'show'])->where('period', '\d{4}-\d{2}')->name('cashback.show');
                 Route::get('fee-invoices/{invoice}', [MerchantFeeInvoices::class, 'show'])->name('fee-invoices.show');
                 Route::get('fee-invoices/{invoice}/csv', [MerchantFeeInvoices::class, 'csv'])->name('fee-invoices.csv');
+                Route::get('refunds.csv', [MerchantRefunds::class, 'csv'])->middleware('throttle:10,1,refunds-csv')->name('refunds.csv');
                 Route::prefix('refunds')->name('refunds.')->controller(MerchantRefunds::class)->group(function () {
                     Route::get('/', 'index')->name('index');
+                    Route::get('{refund}/paper', 'paper')->name('paper');
                     Route::get('{refund}', 'show')->name('show');
                     Route::get('{refund}/edit', 'edit')->name('edit');
                     Route::put('{refund}', 'update')->name('update');

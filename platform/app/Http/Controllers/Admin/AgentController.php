@@ -22,6 +22,7 @@ use App\Models\TermsVersion;
 use App\Services\Agents\JoinFees;
 use App\Services\Agents\Onboarding;
 use App\Services\Auth\Invitations;
+use App\Support\Csv;
 use App\Support\IdentityDocuments;
 use App\Support\Zengin;
 use Illuminate\Http\RedirectResponse;
@@ -31,6 +32,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 /**
@@ -50,17 +52,44 @@ class AgentController extends Controller
 
     public function index(Request $request): View
     {
-        $status = array_key_exists((string) $request->query('status'), Agent::STATUS) ? $request->query('status') : null;
-        $rank = $request->integer('rank') ?: null;
-        $agents = Agent::with('rank')->withCount('merchants')
-            ->when($status, fn ($q) => $q->where('status', $status))->when($rank, fn ($q) => $q->where('agent_rank_id', $rank))
-            ->orderBy('code')->simplePaginate(50)->withQueryString();
+        [$status, $rank] = $this->listFilters($request);
+        $agents = $this->listQuery($status, $rank)->with('rank')->withCount('merchants')->orderBy('code')->simplePaginate(50)->withQueryString();
 
         return view('admin.agents.index', [
             'agents' => $agents, 'status' => $status, 'rank' => $rank, 'ranks' => AgentRank::orderBy('sort')->get(),
-            'counts' => Agent::toBase()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status'),
+            'counts' => $this->listQuery(null, $rank)->toBase()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status'),
             'canEdit' => $request->user('admin')->hasRole('super', 'admin'),
         ]);
+    }
+
+    /** The list as CSV (no bank account). */
+    public function csv(Request $request): StreamedResponse
+    {
+        [$status, $rank] = $this->listFilters($request);
+        AuditLog::record('agents.exported', $request->user('admin'), null, null, array_filter(['status' => $status, 'rank' => $rank]));
+        $q = $this->listQuery($status, $rank)->with(['rank', 'referrer:id,code'])->withCount('merchants');
+
+        return Csv::download('agents', ['代理店コード', '代理店名', '法人／個人', '代表者', 'ランク', '紹介元代理店', '紹介加盟店数', 'メール', '電話番号',
+            '郵便番号', '住所', '適格請求書の登録番号', '状態', '停止理由', '登録日'], function ($write) use ($q) {
+                $q->orderBy('code')->chunkById(500, function ($rows) use ($write) {
+                    foreach ($rows as $a) {
+                        $write([$a->code, $a->company, Agent::BUSINESS_TYPES[$a->business_type] ?? $a->business_type, $a->representative,
+                            trim(($a->rank?->code ?? '').' '.($a->rank?->name ?? '')), $a->referrer?->code, $a->merchants_count, $a->email, $a->phone,
+                            $a->postal_code, $a->address, $a->invoice_registration_number, Agent::STATUS[$a->status][0] ?? $a->status, $a->suspend_reason,
+                            $a->created_at->format('Y-m-d')]);
+                    }
+                });
+            });
+    }
+
+    private function listFilters(Request $request): array
+    {
+        return [array_key_exists((string) $request->query('status'), Agent::STATUS) ? $request->query('status') : null, $request->integer('rank') ?: null];
+    }
+
+    private function listQuery(?string $status, ?int $rank)
+    {
+        return Agent::query()->when($status, fn ($q) => $q->where('status', $status))->when($rank, fn ($q) => $q->where('agent_rank_id', $rank));
     }
 
     public function create(): View

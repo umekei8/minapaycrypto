@@ -2,7 +2,8 @@
     use App\Models\Refund as R;
     use App\Support\PaymentView as PV;
     $admin = $portal === \App\Support\Portal::Admin;
-    $link = fn (array $q) => $portal->route('refunds.index', array_filter($q + ['merchant' => $merchant ?? null]));
+    $keep = array_filter(\Illuminate\Support\Arr::except($f, ['status']));
+    $link = fn (array $q) => $portal->route('refunds.index', array_filter($q + $keep));
 @endphp
 <x-app :portal="$portal" :title="$admin ? '返金記録（全加盟店）' : '返金管理'">
   @unless ($admin)
@@ -10,14 +11,30 @@
   @else
     <div class="alert i">返金は加盟店とお客様の間で行われるため、Admin は閲覧のみです。</div>
   @endunless
+  <div class="grid g4" style="margin-top:12px">
+    <div class="card kpi" style="margin:0"><div class="l">今月の返金記録</div><div class="v">{{ $kpis['count'] }}件</div><div class="d">対応中 {{ $kpis['pending'] }}件</div></div>
+    <div class="card kpi" style="margin:0"><div class="l">今月の返金額（記録・取消を除く）</div><div class="v">{{ PV::yen($kpis['amount']) }}</div><div class="d">@if ($kpis['share'] !== null)完了した決済額の {{ $kpis['share'] }}%@else今月の完了決済なし@endif</div></div>
+    <div class="card kpi" style="margin:0"><div class="l">暗号資産での返金</div><div class="v">{{ $kpis['crypto'] }}件</div><div class="d">チェーン照合 一致 {{ $kpis['matched'] }}件</div></div>
+    @if ($admin)
+      <div class="card kpi" style="margin:0"><div class="l">返金の多い加盟店（今月）</div><div class="v" style="font-size:18px">{{ $kpis['top'] ? $kpis['top'][0]?->store_name : '—' }}</div><div class="d">@if ($kpis['top']){{ $kpis['top'][0]?->code }}・{{ $kpis['top'][1] }}件@endif</div></div>
+    @else
+      <div class="card kpi" style="margin:0"><div class="l">記録の方法</div><div class="v" style="font-size:16px;white-space:normal">取引管理で取引を開き「返金を記録」</div><div class="d"><a href="{{ $portal->route('payments.index') }}">取引管理へ</a></div></div>
+    @endif
+  </div>
   <div class="stat" style="margin-top:12px">
     <a href="{{ $link([]) }}" @class(['on' => ! $status])><b>{{ $counts->sum() }}</b><span>すべて</span></a>
     @foreach (R::STATUS as $k => [$label])<a href="{{ $link(['status' => $k]) }}" @class(['on' => $status === $k])><b>{{ $counts[$k] ?? 0 }}</b><span>{{ $label }}</span></a>@endforeach
   </div>
-  @if ($admin)
-    <form class="filters" method="get">@if ($status)<input type="hidden" name="status" value="{{ $status }}">@endif
-      <input name="merchant" value="{{ $merchant }}" placeholder="加盟店コード" aria-label="加盟店コード" style="width:160px"><button class="btn" type="submit">絞り込む</button></form>
-  @endif
+  <form class="filters" method="get">@if ($status)<input type="hidden" name="status" value="{{ $status }}">@endif
+    @if ($admin)<input name="merchant" value="{{ $f['merchant'] }}" placeholder="加盟店コード" aria-label="加盟店コード" style="width:140px">@endif
+    <select name="method" aria-label="返金方法"><option value="">返金方法：すべて</option>@foreach (R::METHODS as $k => $l)<option value="{{ $k }}" @selected($f['method'] === $k)>{{ $l }}</option>@endforeach</select>
+    <select name="currency" aria-label="通貨"><option value="">通貨：すべて</option>@foreach (PV::COINS as $c)<option @selected($f['currency'] === $c)>{{ $c }}</option>@endforeach</select>
+    <input type="date" name="from" value="{{ $f['from'] }}" aria-label="記録日（から）"><span class="hint">〜</span><input type="date" name="to" value="{{ $f['to'] }}" aria-label="記録日（まで）">
+    <button class="btn" type="submit">絞り込む</button>
+    @if (array_filter($keep))<a class="btn s" href="{{ $portal->route('refunds.index', array_filter(['status' => $status])) }}">条件をクリア</a>@endif
+    <span class="sp" style="flex:1"></span>
+    <a class="btn" href="{{ $portal->route('refunds.csv', request()->query()) }}">CSV</a>
+  </form>
   <div class="tw"><table>
     <thead><tr><th>記録日時</th><th>返金ID・状態</th><th>決済ID</th>@if ($admin)<th>加盟店</th>@endif<th>返金方法</th><th class="n">返金額</th><th>返金数量</th></tr></thead>
     <tbody>

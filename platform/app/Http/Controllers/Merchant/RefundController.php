@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Merchant;
 
+use App\Http\Controllers\Concerns\ListsRefunds;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Payment;
@@ -16,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * 返金管理. The merchant refunds the customer by itself (cash, bank, its own wallet) and
@@ -24,6 +26,8 @@ use Illuminate\View\View;
  */
 class RefundController extends Controller
 {
+    use ListsRefunds;
+
     /** Payments that received money and can have refunds recorded. */
     public const REFUNDABLE = RefundRecords::REFUNDABLE;
 
@@ -34,14 +38,31 @@ class RefundController extends Controller
     public function index(Request $request): View
     {
         $merchantId = $request->user('merchant')->merchant_id;
-        $status = array_key_exists((string) $request->query('status'), Refund::STATUS) ? $request->query('status') : null;
+        $f = $this->refundFilters($request, false);
+        $base = $this->refundBase($f, $merchantId);
 
         return view('refunds.index', [
-            'portal' => Portal::Merchant, 'status' => $status,
-            'refunds' => Refund::with('payment')->where('merchant_id', $merchantId)->when($status, fn ($q) => $q->where('status', $status))
+            'portal' => Portal::Merchant, 'f' => $f, 'status' => $f['status'], 'kpis' => $this->refundKpis($merchantId),
+            'refunds' => (clone $base)->with('payment')->when($f['status'], fn ($q, $s) => $q->where('status', $s))
                 ->latest('id')->simplePaginate(50)->withQueryString(),
-            'counts' => Refund::where('merchant_id', $merchantId)->toBase()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status'),
+            'counts' => (clone $base)->toBase()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status'),
         ]);
+    }
+
+    public function csv(Request $request): StreamedResponse
+    {
+        $f = $this->refundFilters($request, false);
+
+        return $this->refundCsv($this->refundBase($f, $request->user('merchant')->merchant_id)->when($f['status'], fn ($q, $s) => $q->where('status', $s)), false, 'refunds');
+    }
+
+    /** 返金控え: a printable record of the refund (print or save as PDF from the browser). */
+    public function paper(Request $request, Refund $refund): View
+    {
+        $this->own($request, $refund);
+        abort_if($refund->status === 'canceled', 404);
+
+        return view('merchant.refunds.paper', ['r' => $refund, 'm' => $refund->merchant]);
     }
 
     public function create(Request $request, Payment $payment): View

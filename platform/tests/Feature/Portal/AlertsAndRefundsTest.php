@@ -238,4 +238,41 @@ class AlertsAndRefundsTest extends TestCase
         $this->actingAs($stranger, 'merchant')->get('/merchant/refunds')->assertOk()->assertDontSee('RF-0001');
         $this->assertSame($r->id, Refund::first()->id);
     }
+
+    public function test_refund_list_kpis_filters_csv_and_paper(): void
+    {
+        $p = $this->confirmedPayment();
+        $addr = 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq';
+        Refund::create(['public_id' => 'RF-0001', 'payment_id' => $p->id, 'merchant_id' => $this->merchant->id, 'scope' => 'partial', 'amount_jpy' => 1000,
+            'reason' => 'customer', 'method' => 'crypto_same', 'currency' => 'BTC', 'crypto_amount' => '0.0001', 'to_address' => $addr,
+            'status' => 'done', 'refunded_at' => now(), 'created_by' => $this->owner->id]);
+        Refund::create(['public_id' => 'RF-0002', 'payment_id' => $p->id, 'merchant_id' => $this->merchant->id, 'scope' => 'partial', 'amount_jpy' => 500,
+            'reason' => 'customer', 'method' => 'cash', 'status' => 'pending', 'memo' => '=HYPERLINK("x")', 'created_by' => $this->owner->id]);
+
+        $this->actingAs($this->owner, 'merchant')->get('/merchant/refunds')->assertOk()->assertSee('1,500')->assertSee('RF-0002');
+        $this->actingAs($this->owner, 'merchant')->get('/merchant/refunds?method=cash')->assertOk()->assertSee('RF-0002')->assertDontSee('RF-0001');
+        $this->actingAs($this->owner, 'merchant')->get('/merchant/refunds?from='.now()->addDay()->toDateString())->assertOk()->assertDontSee('RF-0002');
+
+        $csv = $this->actingAs($this->owner, 'merchant')->get('/merchant/refunds.csv')->assertOk()->streamedContent();
+        $this->assertStringStartsWith("\u{FEFF}", $csv);
+        $this->assertStringContainsString('RF-0001', $csv);
+        $this->assertStringNotContainsString($addr, $csv);
+        $this->assertStringNotContainsString(',=HYPERLINK', $csv);
+
+        $this->actingAs($this->owner, 'merchant')->get('/merchant/refunds/RF-0001/paper')->assertOk()->assertSee('返金控え')->assertSee($addr);
+        $this->actingAs($this->owner, 'merchant')->get('/merchant/refunds/RF-0001')->assertOk()->assertSee('/merchant/refunds/RF-0001/paper');
+
+        $other = Merchant::create($this->merchant->only(['business_type', 'company', 'industry', 'usage', 'representative', 'email', 'phone', 'enabled_currencies'])
+            + ['code' => 'M-0002', 'store_name' => '別の店']);
+        $stranger = MerchantUser::create(['merchant_id' => $other->id, 'name' => '他', 'email' => 'other@example.com', 'password' => 'correct-horse-42']);
+        $this->actingAs($stranger, 'merchant')->get('/merchant/refunds/RF-0001/paper')->assertNotFound();
+        $this->assertStringNotContainsString('RF-0001', $this->actingAs($stranger, 'merchant')->get('/merchant/refunds.csv')->streamedContent());
+
+        $viewer = AdminUser::create(['name' => 'v', 'email' => 'v@example.com', 'password' => 'correct-horse-42', 'role' => 'viewer']);
+        $this->actingAs($viewer, 'admin')->get('/admin/refunds')->assertOk()->assertSee('M-0001');
+        $csv = $this->actingAs($viewer, 'admin')->get('/admin/refunds.csv?merchant=M-0001')->assertOk()->streamedContent();
+        $this->assertStringContainsString('M-0001', $csv);
+        $this->assertStringNotContainsString($addr, $csv);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'refunds.exported']);
+    }
 }

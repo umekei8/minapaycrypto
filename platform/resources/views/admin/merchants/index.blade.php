@@ -1,14 +1,22 @@
 @php use App\Models\Merchant as M; $portal = \App\Support\Portal::Admin; @endphp
 <x-app :portal="$portal" title="加盟店管理">
+  @php $keep = array_filter(\Illuminate\Support\Arr::except($f, 'status')); @endphp
   <div class="stat">
-    <a href="{{ route('admin.merchants.index', array_filter(['q' => $q])) }}" @class(['on' => ! $status])><b>{{ $counts->sum() }}</b><span>すべて</span></a>
-    <a href="{{ route('admin.merchants.index', array_filter(['status' => 'active', 'q' => $q])) }}" @class(['on' => $status === 'active'])><b>{{ $counts['active'] ?? 0 }}</b><span>稼働中</span></a>
-    <a href="{{ route('admin.merchants.index', array_filter(['status' => 'suspended', 'q' => $q])) }}" @class(['on' => $status === 'suspended'])><b>{{ $counts['suspended'] ?? 0 }}</b><span>停止中</span></a>
+    <a href="{{ route('admin.merchants.index', $keep) }}" @class(['on' => ! $status])><b>{{ $counts->sum() }}</b><span>すべて</span></a>
+    <a href="{{ route('admin.merchants.index', ['status' => 'active'] + $keep) }}" @class(['on' => $status === 'active'])><b>{{ $counts['active'] ?? 0 }}</b><span>稼働中</span></a>
+    <a href="{{ route('admin.merchants.index', ['status' => 'suspended'] + $keep) }}" @class(['on' => $status === 'suspended'])><b>{{ $counts['suspended'] ?? 0 }}</b><span>停止中</span></a>
   </div>
   <div class="row" style="margin-bottom:10px;align-items:center">
     <form class="filters" method="get" style="margin:0">@if ($status)<input type="hidden" name="status" value="{{ $status }}">@endif
-      <input type="search" name="q" value="{{ $q }}" placeholder="加盟店コード・店舗名・会社名" aria-label="検索"><button class="btn" type="submit">検索</button></form>
+      <input type="search" name="q" value="{{ $q }}" placeholder="加盟店コード・店舗名・会社名" aria-label="検索">
+      <select name="industry" aria-label="業種"><option value="">業種：すべて</option>@foreach (M::INDUSTRIES as $k => $l)<option value="{{ $k }}" @selected($f['industry'] === $k)>{{ $l }}</option>@endforeach</select>
+      <select name="usage" aria-label="ご利用方法"><option value="">ご利用方法：すべて</option>@foreach (M::USAGES as $k => $l)<option value="{{ $k }}" @selected($f['usage'] === $k)>{{ $l }}</option>@endforeach</select>
+      <select name="business_type" aria-label="法人／個人"><option value="">法人／個人：すべて</option>@foreach (M::BUSINESS_TYPES as $k => $l)<option value="{{ $k }}" @selected($f['business_type'] === $k)>{{ $l }}</option>@endforeach</select>
+      <input name="agent" value="{{ $f['agent'] }}" placeholder="代理店コード（なし＝NONE）" aria-label="紹介代理店" style="width:180px">
+      <button class="btn" type="submit">絞り込む</button>
+      @if ($keep)<a class="btn s" href="{{ route('admin.merchants.index', array_filter(['status' => $status])) }}">クリア</a>@endif</form>
     <span class="sp" style="flex:1"></span>
+    <a class="btn" href="{{ route('admin.merchants.csv', array_filter($f)) }}">CSVダウンロード</a>
     @if ($canEdit)<a class="btn p" href="{{ route('admin.merchants.create') }}">＋ 加盟店を代理登録</a>@endif
   </div>
   <div class="tw"><table>

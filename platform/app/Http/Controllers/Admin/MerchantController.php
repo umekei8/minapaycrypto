@@ -21,6 +21,7 @@ use App\Models\TermsVersion;
 use App\Services\Auth\Invitations;
 use App\Services\Merchants\Onboarding;
 use App\Support\BankAccount;
+use App\Support\Csv;
 use App\Support\IdentityDocuments;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,6 +30,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 /**
@@ -49,21 +51,67 @@ class MerchantController extends Controller
 
     public function index(Request $request): View
     {
-        $status = in_array($request->query('status'), ['active', 'suspended'], true) ? $request->query('status') : null;
-        $q = trim((string) $request->query('q'));
-        $merchants = Merchant::with('agent')
-            ->when($status, fn ($w) => $w->where('status', $status))
-            ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x->where('code', strtoupper($q))
-                ->orWhere('store_name', 'like', '%'.addcslashes($q, '%_\\').'%')->orWhere('company', 'like', '%'.addcslashes($q, '%_\\').'%')))
-            ->orderBy('code')->simplePaginate(50)->withQueryString();
+        $f = $this->listFilters($request);
+        $merchants = $this->listQuery($f)->with('agent')->orderBy('code')->simplePaginate(50)->withQueryString();
         $monthCounts = Payment::whereIn('merchant_id', $merchants->pluck('id'))->where('created_at', '>=', now()->startOfMonth())
             ->whereIn('status', ['confirmed', 'overpaid'])->toBase()->selectRaw('merchant_id, count(*) as n')->groupBy('merchant_id')->pluck('n', 'merchant_id');
 
         return view('admin.merchants.index', [
-            'merchants' => $merchants, 'status' => $status, 'q' => $q, 'monthCounts' => $monthCounts,
-            'counts' => Merchant::toBase()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status'),
+            'merchants' => $merchants, 'f' => $f, 'status' => $f['status'], 'q' => $f['q'], 'monthCounts' => $monthCounts,
+            'counts' => $this->listQuery(['status' => null] + $f)->toBase()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status'),
             'canEdit' => $request->user('admin')->hasRole('super', 'admin', 'reviewer'),
         ]);
+    }
+
+    /** The list as CSV (no bank account; contact details are for the operator's own use). */
+    public function csv(Request $request): StreamedResponse
+    {
+        $f = $this->listFilters($request);
+        AuditLog::record('merchants.exported', $request->user('admin'), null, null, array_filter($f));
+        $q = $this->listQuery($f)->with('agent:id,code');
+
+        return Csv::download('merchants', ['加盟店コード', '店舗名', '会社名・屋号', '法人／個人', '業種', 'ご利用方法', '代表者', 'メール', '電話番号', '郵便番号', '住所',
+            'ウェブサイト', '紹介代理店', '決済モード', '利用料の負担', '使う通貨', '状態', '停止理由', '登録日', '今月の完了件数'], function ($write) use ($q) {
+                $q->orderBy('code')->chunkById(500, function ($rows) use ($write) {
+                    $counts = Payment::whereIn('merchant_id', $rows->pluck('id'))->where('created_at', '>=', now()->startOfMonth())
+                        ->whereIn('status', ['confirmed', 'overpaid'])->toBase()->selectRaw('merchant_id, count(*) as n')->groupBy('merchant_id')->pluck('n', 'merchant_id');
+                    foreach ($rows as $m) {
+                        $write([$m->code, $m->store_name, $m->company, Merchant::BUSINESS_TYPES[$m->business_type] ?? $m->business_type,
+                            Merchant::INDUSTRIES[$m->industry] ?? $m->industry, Merchant::USAGES[$m->usage] ?? $m->usage, $m->representative,
+                            $m->email, $m->phone, $m->postal_code, $m->address, $m->website, $m->agent?->code,
+                            Merchant::PAYMENT_MODES[$m->payment_mode] ?? $m->payment_mode, Merchant::FEE_PAYERS[$m->fee_payer] ?? $m->fee_payer,
+                            implode(' ', (array) $m->enabled_currencies), $m->status === 'active' ? '稼働中' : '停止中', $m->suspend_reason,
+                            $m->created_at->format('Y-m-d'), (int) ($counts[$m->id] ?? 0)]);
+                    }
+                });
+            });
+    }
+
+    private function listFilters(Request $request): array
+    {
+        $pick = fn (string $k, array $allowed) => array_key_exists((string) $request->query($k), $allowed) ? $request->query($k) : null;
+
+        return [
+            'status' => in_array($request->query('status'), ['active', 'suspended'], true) ? $request->query('status') : null,
+            'q' => trim((string) $request->query('q')),
+            'industry' => $pick('industry', Merchant::INDUSTRIES), 'usage' => $pick('usage', Merchant::USAGES),
+            'business_type' => $pick('business_type', Merchant::BUSINESS_TYPES),
+            'agent' => strtoupper(trim((string) $request->query('agent'))) ?: null,
+        ];
+    }
+
+    private function listQuery(array $f)
+    {
+        $q = $f['q'];
+
+        return Merchant::query()
+            ->when($f['status'], fn ($w, $v) => $w->where('status', $v))
+            ->when($f['industry'], fn ($w, $v) => $w->where('industry', $v))
+            ->when($f['usage'], fn ($w, $v) => $w->where('usage', $v))
+            ->when($f['business_type'], fn ($w, $v) => $w->where('business_type', $v))
+            ->when($f['agent'], fn ($w, $v) => $v === 'NONE' ? $w->whereNull('agent_id') : $w->whereIn('agent_id', Agent::where('code', $v)->select('id')))
+            ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x->where('code', strtoupper($q))
+                ->orWhere('store_name', 'like', '%'.addcslashes($q, '%_\\').'%')->orWhere('company', 'like', '%'.addcslashes($q, '%_\\').'%')));
     }
 
     public function create(): View
