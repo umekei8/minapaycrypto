@@ -2,6 +2,7 @@
 
 namespace App\Services\Payments;
 
+use App\Mail\PaymentNoticeMail;
 use App\Models\Payment;
 use App\Models\PaymentTransaction;
 use App\Services\Chain\BitcoinWatcher;
@@ -15,6 +16,8 @@ use App\Support\PaymentView;
 use Brick\Math\BigDecimal;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Throwable;
 
 /**
  * Reads the chain for one payment and moves it along:
@@ -120,6 +123,25 @@ class PaymentMonitor
         return $payment;
     }
 
+    /** Statuses an operator may complete by hand (money has arrived but the automatic rules did not finish it). */
+    public const MANUAL_COMPLETABLE = ['detected', 'underpaid', 'expired', 'failed'];
+
+    /**
+     * 手動で完了にする (mockup a-tx-detail): the operator confirms a payment with the amount actually received.
+     * The fee is charged on that amount, the merchant's receipt and webhook go out as for an automatic completion.
+     */
+    public function completeManually(Payment $payment): Payment
+    {
+        $received = BigDecimal::of($payment->received_amount ?: '0');
+        if (! in_array($payment->status, self::MANUAL_COMPLETABLE, true) || ! $received->isPositive()) {
+            throw new \DomainException('この決済は手動で完了にできません（受取数量がないか、すでに終了しています）。');
+        }
+
+        return $this->move($payment, $received->isGreaterThan(BigDecimal::of($payment->crypto_amount)) ? 'overpaid' : 'confirmed', 'admin',
+            ['confirmed_at' => now(), 'late_check_until' => null,
+                'fee_crypto' => Payment::feeFor((string) $received, (string) $payment->fee_rate, $payment->amount_jpy, $payment->total_jpy)]);
+    }
+
     private function move(Payment $payment, string $status, string $source, array $attrs = []): Payment
     {
         $from = $payment->status;
@@ -142,6 +164,20 @@ class PaymentMonitor
         if (in_array($status, ['confirmed', 'overpaid'], true)) {
             $this->alerts->resolve($payment, ['delay', 'underpaid'], '決済が完了したため自動で解消');
             app(PaymentLinks::class)->sendReceipt($payment);
+        }
+        $event = match (true) {
+            in_array($status, ['confirmed', 'overpaid'], true) => 'confirmed',
+            $status === 'detected' => 'detected',
+            default => null,
+        };
+        if ($event && $payment->merchant?->notifies($event) && $payment->merchant->notifyEmail()) {
+            DB::afterCommit(function () use ($payment, $event) {
+                try {
+                    Mail::to($payment->merchant->notifyEmail())->send(new PaymentNoticeMail($payment, $event));
+                } catch (Throwable $e) {
+                    report($e);
+                }
+            });
         }
 
         return $payment;

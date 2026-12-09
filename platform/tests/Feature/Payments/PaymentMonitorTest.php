@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Payments;
 
+use App\Mail\PaymentNoticeMail;
 use App\Models\Currency;
 use App\Models\Payment;
 use App\Services\Payments\PaymentMonitor;
@@ -9,6 +10,7 @@ use Brick\Math\BigDecimal;
 use Brick\Math\BigInteger;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class PaymentMonitorTest extends TestCase
@@ -85,6 +87,35 @@ class PaymentMonitorTest extends TestCase
         $this->assertSame(BigDecimal::of($p->crypto_amount)->toScale(8)->__toString(), (string) BigDecimal::of($p->received_amount)->toScale(8));
         $this->assertSame(['requires_currency', 'awaiting_payment', 'detected', 'confirmed'], $p->statusLogs()->orderBy('id')->pluck('to')->all());
         $this->assertSame('bc1qcustomer', $p->transactions()->first()->from_address);
+    }
+
+    public function test_merchant_is_mailed_per_notification_level(): void
+    {
+        Mail::fake();
+        $flow = function (): void {
+            $p = $this->pay(['amount_jpy' => 5000, 'currency' => 'BTC']);
+            $sats = (int) $this->units($p->crypto_amount, 8);
+            $this->btcTxs = [$this->btcTx('tx-'.$p->id, $sats)];
+            $this->fakeAll();
+            $this->check($p);
+            $this->btcTxs = [$this->btcTx('tx-'.$p->id, $sats, 900000)];
+            $this->check($p);
+        };
+        $sent = fn (string $kind) => Mail::sent(PaymentNoticeMail::class, fn ($m) => $m->kind === $kind)->count();
+
+        $this->merchant->update(['notify_level' => 'all', 'notify_email' => 'notice@example.com']);
+        $flow();
+        $this->assertSame([1, 1], [$sent('detected'), $sent('confirmed')]);
+        Mail::assertSent(PaymentNoticeMail::class, fn ($m) => $m->hasTo('notice@example.com') && ! str_contains($m->render(), 'bc1qtest'));
+
+        $this->merchant->update(['notify_level' => 'confirmed', 'notify_email' => null]);
+        $flow();
+        $this->assertSame([1, 2], [$sent('detected'), $sent('confirmed')]);
+        Mail::assertSent(PaymentNoticeMail::class, fn ($m) => $m->hasTo('shop@example.com'));
+
+        $this->merchant->update(['notify_level' => 'alerts']);
+        $flow();
+        $this->assertSame([1, 2], [$sent('detected'), $sent('confirmed')]);
     }
 
     public function test_underpaid_then_expired_and_overpaid(): void

@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="{{ asset('css/mp.css') }}?v={{ filemtime(public_path('css/mp.css')) }}">
 </head>
 <body style="background:var(--bg2)">
-@if (app()->environment('staging'))<div role="note" style="background:#b45309;color:#fff;text-align:center;font-size:13px;font-weight:700;padding:4px 8px">検証環境（staging）です。本番のデータではありません。</div>@endif
+@if (app()->environment('staging'))<div role="note" style="background:#ff1493;color:#fff;letter-spacing:.04em;text-align:center;font-size:13px;font-weight:700;padding:4px 8px">検証環境（staging）です。本番のデータではありません。</div>@endif
 <div style="padding:24px 12px">
   <div class="co" @if ($wide) style="max-width:860px" @endif>
     <div class="shop"><b>{{ $merchant->store_name }}</b></div>

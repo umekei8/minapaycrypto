@@ -100,7 +100,7 @@ class Alerts
 
     private function notify(PaymentAlert $alert): void
     {
-        $email = $alert->merchant?->email;
+        $email = $alert->merchant?->notifyEmail();
         if (! $email) {
             return;
         }

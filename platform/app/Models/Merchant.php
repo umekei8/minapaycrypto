@@ -22,7 +22,20 @@ class Merchant extends Model
     public const FEE_PAYERS = ['merchant' => '加盟店', 'customer' => 'お客様'];
 
     /** Same defaults as the migration. */
-    protected $attributes = ['status' => 'active', 'payment_mode' => 'normal', 'fee_payer' => 'merchant'];
+    protected $attributes = ['status' => 'active', 'payment_mode' => 'normal', 'fee_payer' => 'merchant', 'notify_level' => 'confirmed'];
+
+    /** 通知するイベント: level => [label, events] (alerts always go out). */
+    public const NOTIFY_LEVELS = ['all' => ['すべて（送金の受付・完了・アラート）', ['detected', 'confirmed']], 'confirmed' => ['完了・アラートのみ', ['confirmed']], 'alerts' => ['アラートのみ', []]];
+
+    public function notifyEmail(): ?string
+    {
+        return $this->notify_email ?: $this->email;
+    }
+
+    public function notifies(string $event): bool
+    {
+        return in_array($event, self::NOTIFY_LEVELS[$this->notify_level][1] ?? [], true);
+    }
 
     protected $casts = ['enabled_currencies' => 'array', 'bank_account' => 'encrypted:array'];
 

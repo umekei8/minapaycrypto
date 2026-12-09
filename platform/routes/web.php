@@ -284,7 +284,10 @@ foreach (Portal::cases() as $portal) {
                     Route::get('{agent}', 'show')->name('show');
                 });
                 Route::get('payments', [AdminPayments::class, 'index'])->name('payments.index');
+                Route::get('payments.csv', [AdminPayments::class, 'csv'])->middleware('throttle:10,1,payments-csv')->name('payments.csv');
                 Route::get('payments/{payment}', [AdminPayments::class, 'show'])->name('payments.show');
+                Route::post('payments/{payment}/complete', [AdminPayments::class, 'complete'])->middleware('admin.role:super,admin')->name('payments.complete');
+                Route::put('payments/{payment}/memo', [AdminPayments::class, 'memo'])->middleware('admin.role:super,admin,reviewer,accounting')->name('payments.memo');
                 Route::get('refunds', [AdminRefunds::class, 'index'])->name('refunds.index');
                 Route::get('refunds/{refund}', [AdminRefunds::class, 'show'])->name('refunds.show');
                 Route::prefix('fee-invoices')->name('fee-invoices.')->controller(AdminFeeInvoices::class)->group(function () {
@@ -329,7 +332,9 @@ foreach (Portal::cases() as $portal) {
                 Route::post('agent', [MerchantAgentController::class, 'store'])->middleware('throttle:10,10,merchant-agent-apply')->name('agent.store');
                 Route::get('agent/open', [MerchantAgentController::class, 'open'])->middleware('throttle:60,1,merchant-agent-open')->name('agent.open');
                 Route::get('payments', [MerchantPayments::class, 'index'])->name('payments.index');
+                Route::get('payments.csv', [MerchantPayments::class, 'csv'])->middleware('throttle:10,1,payments-csv')->name('payments.csv');
                 Route::get('payments/{payment}', [MerchantPayments::class, 'show'])->name('payments.show');
+                Route::put('payments/{payment}/memo', [MerchantPayments::class, 'memo'])->name('payments.memo');
                 Route::post('payments/{payment}/cancel', [MerchantPayments::class, 'cancel'])->name('payments.cancel');
                 Route::get('payments/{payment}/refunds/create', [MerchantRefunds::class, 'create'])->name('refunds.create');
                 Route::post('payments/{payment}/refunds', [MerchantRefunds::class, 'store'])->name('refunds.store');
@@ -393,6 +398,7 @@ foreach (Portal::cases() as $portal) {
                 Route::post('profile/change/{change}/cancel', [ProfileController::class, 'cancel'])->whereNumber('change')->name('profile.change.cancel');
                 Route::get('settings', [SettingsController::class, 'edit'])->name('settings');
                 Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');
+                Route::put('settings/notifications', [SettingsController::class, 'updateNotifications'])->name('settings.notifications');
                 Route::post('settings/seal', [SettingsController::class, 'updateSeal'])->middleware('throttle:10,1,settings-seal')->name('settings.seal');
                 Route::delete('settings/seal', [SettingsController::class, 'destroySeal'])->name('settings.seal.destroy');
                 Route::get('terminals', [MerchantTerminals::class, 'index'])->name('terminals.index');
@@ -413,6 +419,7 @@ foreach (Portal::cases() as $portal) {
                 Route::get('urls', [AgentPagesController::class, 'urls'])->name('urls');
                 Route::get('merchants', [AgentPagesController::class, 'merchants'])->name('merchants.index');
                 Route::get('payments', [AgentPayments::class, 'index'])->name('payments.index');
+                Route::get('payments.csv', [AgentPayments::class, 'csv'])->middleware('throttle:10,1,payments-csv')->name('payments.csv');
                 Route::get('referrals', [AgentReferrals::class, 'index'])->name('referrals.index');
                 Route::get('join-fees/{fee}', [AgentReferrals::class, 'joinFee'])->name('join-fees.show');
                 Route::get('profile', [AgentProfile::class, 'show'])->name('profile');

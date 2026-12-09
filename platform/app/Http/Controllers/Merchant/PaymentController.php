@@ -12,6 +12,7 @@ use App\Support\Portal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** 取引管理 (merchant): this merchant's payments only. */
 class PaymentController extends Controller
@@ -26,6 +27,22 @@ class PaymentController extends Controller
 
         return view('payments.index', ['portal' => Portal::Merchant, 'tabs' => $tabs, 'payments' => $payments, 'f' => $f,
             'terminals' => Terminal::whereIn('id', $payments->pluck('terminal_id')->filter())->pluck('device_no', 'id')]);
+    }
+
+    public function csv(Request $request): StreamedResponse
+    {
+        $q = Payment::where('merchant_id', $request->user('merchant')->merchant_id);
+
+        return $this->csvDownload($q, $this->filtered($request, $q), false, 'payments');
+    }
+
+    public function memo(Request $request, Payment $payment): RedirectResponse
+    {
+        abort_unless((int) $payment->merchant_id === (int) $request->user('merchant')->merchant_id, 404);
+        $data = $request->validate(['memo' => ['nullable', 'string', 'max:2000']], [], ['memo' => 'メモ']);
+        $payment->forceFill(['merchant_memo' => $data['memo'] ?? null])->save();
+
+        return back()->with('status', 'メモを保存しました。');
     }
 
     public function show(Request $request, Payment $payment): View

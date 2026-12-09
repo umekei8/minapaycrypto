@@ -49,6 +49,29 @@ class SettingsController extends Controller
         return back()->with('status', '設定を保存しました。これから作成する決済に適用されます。');
     }
 
+    /** 通知: where payment and alert mails go, and which payment events are mailed (owner only). */
+    public function updateNotifications(Request $request): RedirectResponse
+    {
+        $user = $request->user('merchant');
+        abort_unless($user->role === 'owner', 403, '設定の変更は、オーナー権限のユーザーだけが行えます。');
+        $data = $request->validate([
+            'notify_email' => ['nullable', 'email:rfc', 'max:191'],
+            'notify_level' => ['required', Rule::in(array_keys(Merchant::NOTIFY_LEVELS))],
+        ], [], ['notify_email' => '通知メールの送信先', 'notify_level' => '通知するイベント']);
+        $data['notify_email'] = ($data['notify_email'] ?? null) ?: null;
+        $merchant = $user->merchant;
+        $before = $merchant->only(array_keys($data));
+        $changed = array_keys(array_filter($data, fn ($v, $k) => $v !== $before[$k], ARRAY_FILTER_USE_BOTH));
+        if (! $changed) {
+            return back()->with('status', '変更はありませんでした。');
+        }
+        $merchant->update($data);
+        // Field names only: the audit trail does not need the address itself.
+        AuditLog::record('merchant.notifications_updated', $user, $merchant, null, ['changed' => $changed, 'notify_level' => $data['notify_level']]);
+
+        return back()->with('status', '通知の設定を保存しました。');
+    }
+
     /** 店印: an image printed on the merchant's invoices (owner only). */
     public function updateSeal(Request $request): RedirectResponse
     {

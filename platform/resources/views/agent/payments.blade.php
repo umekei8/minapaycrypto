@@ -8,6 +8,7 @@
 <x-app :portal="$portal" title="取引・継続報酬">
   <form class="filters" method="get"><select name="period" aria-label="対象月" onchange="this.form.submit()">
     @foreach ($periods as $p)<option value="{{ $p }}" @selected($p === $period)>{{ MonthClose::label($p) }}</option>@endforeach</select>
+    <a class="btn" href="{{ route('agent.payments.csv', ['period' => $period]) }}">CSVダウンロード</a>
     <noscript><button class="btn" type="submit">表示</button></noscript></form>
   <div class="grid g4">
     <div class="card kpi" style="margin:0"><div class="l">対象決済（円換算）</div><div class="v">{{ PV::yen($r['continuing']['yen']) }}</div><div class="d">完了分のみ・{{ $r['continuing']['count'] }}件</div></div>

@@ -96,10 +96,32 @@
       @else
         <p class="hint" style="margin:0">@if ($admin)返金は加盟店とお客様の間で行うため、Admin は閲覧のみです。@elseif ($refundable)返金の記録は、オーナー権限のユーザーが行います。@else送金の検知後は取り消せません。@endif</p>
       @endif
+      @if ($admin && ($canComplete ?? false))
+        <form class="form" style="margin-top:12px" method="post" action="{{ route('admin.payments.complete', $p) }}" data-confirm="この決済を手動で完了にする（受取数量 {{ PV::amount($p->received_amount, $cur) }} {{ $cur }} で利用料を計算し、加盟店へ通知します）">@csrf
+          <div class="f"><label for="f-complete">手動で完了にする理由（必須・操作ログに残ります）</label><input id="f-complete" name="reason" maxlength="255" value="{{ old('reason') }}" placeholder="例：加盟店がお客様と不足分の精算を確認済み"></div>
+          @error('reason')<div class="err">{{ $message }}</div>@enderror @error('complete')<div class="err">{{ $message }}</div>@enderror
+          <div><button class="btn o" type="submit">手動で完了にする</button></div>
+        </form>
+      @endif
       @if (in_array($p->status, \App\Models\PaymentLink::COMPLETED, true) && in_array($p->channel, ['link', 'invoice', 'tag', 'api'], true))
         <p style="margin:10px 0 0"><a class="btn s" href="{{ route('pay.receipt.show', $p) }}" target="_blank" rel="noopener">お客様向けの領収書を表示</a></p>
       @endif
     </div>
+  </div>
+  @php($memoField = $admin ? 'admin_memo' : 'merchant_memo')
+  @php($canMemo = $admin ? auth('admin')->user()->hasRole('super', 'admin', 'reviewer', 'accounting') : true)
+  <div class="sec">
+    <form class="card form" method="post" action="{{ $portal->route('payments.memo', $p) }}">@csrf @method('PUT')
+      <h3 style="margin:0">メモ{{ $admin ? '（運営用・加盟店には表示されません）' : '' }}</h3>
+      <textarea name="memo" rows="3" maxlength="2000" style="height:auto;padding:12px 16px" aria-label="メモ" @disabled(! $canMemo)>{{ old('memo', $p->$memoField) }}</textarea>
+      @error('memo')<div class="err">{{ $message }}</div>@enderror
+      @if ($canMemo)<div><button class="btn" type="submit">メモを保存</button></div>@endif
+    </form>
+    @if ($admin && ($opLogs ?? collect())->isNotEmpty())
+      <div class="card"><h3>操作ログ</h3><ul class="tl">
+        @foreach ($opLogs as $l)<li><time>{{ $l->created_at->format('Y-m-d H:i') }}</time>{{ $admins[$l->actor_id] ?? '運営' }}：{{ ['payment.completed_manually' => '手動で完了にした', 'payment.memo' => 'メモを更新'][$l->action] ?? $l->action }}@if ($l->reason)<span class="hint">（{{ $l->reason }}）</span>@endif</li>@endforeach
+      </ul></div>
+    @endif
   </div>
   @if ($refunds->isNotEmpty() || $alerts->isNotEmpty())
     <div class="sec">

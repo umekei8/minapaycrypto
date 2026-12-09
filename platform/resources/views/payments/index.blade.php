@@ -17,12 +17,15 @@
   <form class="filters" method="get" action="{{ $portal->route('payments.index') }}">
     @if ($f['tab'] !== 'all')<input type="hidden" name="tab" value="{{ $f['tab'] }}">@endif
     <input type="search" name="q" value="{{ $f['q'] }}" placeholder="決済ID・注文番号" aria-label="決済ID・注文番号">
-    @if ($admin)<input name="merchant" value="{{ $f['merchant'] }}" placeholder="加盟店コード" aria-label="加盟店コード" style="width:130px">@endif
+    @if ($admin)<input name="merchant" value="{{ $f['merchant'] }}" placeholder="加盟店コード" aria-label="加盟店コード" style="width:130px">
+      <input name="agent" value="{{ $f['agent'] }}" placeholder="代理店コード" aria-label="代理店コード" style="width:130px">@endif
     <select name="currency" aria-label="通貨"><option value="">通貨：すべて</option>@foreach (PV::COINS as $c)<option @selected($f['currency'] === $c)>{{ $c }}</option>@endforeach</select>
     <select name="channel" aria-label="チャネル"><option value="">チャネル：すべて</option>@foreach (PV::CHANNEL as $k => $l)<option value="{{ $k }}" @selected($f['channel'] === $k)>{{ $l }}</option>@endforeach</select>
+ <select name="mode" aria-label="モード"><option value="">モード：すべて</option>@foreach (PV::MODE as $k => $l)<option value="{{ $k }}" @selected($f['mode'] === $k)>{{ $l }}</option>@endforeach</select>
     <input type="date" name="from" value="{{ $f['from'] }}" aria-label="開始日"><span class="hint">〜</span><input type="date" name="to" value="{{ $f['to'] }}" aria-label="終了日">
     <button class="btn" type="submit">絞り込む</button>
     @if (array_filter(\Illuminate\Support\Arr::except($f, ['tab'])))<a class="btn" href="{{ $portal->route('payments.index') }}">クリア</a>@endif
+    <span class="sp" style="flex:1"></span><a class="btn" href="{{ $portal->route('payments.csv', array_filter($f, fn ($v, $k) => $v && ! ($k === 'tab' && $v === 'all'), ARRAY_FILTER_USE_BOTH)) }}">CSVダウンロード</a>
   </form>
   @include('payments._table')
   @if ($payments->hasPages())

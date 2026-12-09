@@ -4,7 +4,6 @@
     $yen = fn ($n) => '¥'.number_format($n);
 @endphp
 <x-app :portal="$portal" title="代理店">
-  @if (session('status'))<div class="alert ok" role="status">{{ session('status') }}</div>@endif
   @error('agent')<div class="alert err" role="alert">{{ $message }}</div>@enderror
 
   @if ($agent)
