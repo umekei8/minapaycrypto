@@ -25,6 +25,7 @@
         <x-field name="postal_code" label="郵便番号" placeholder="例：100-0001" maxlength="8" autocomplete="postal-code" />
         <x-field name="address" label="住所" :required="true" maxlength="200" />
         @include('partials.identity-fields')
+        @include('partials.merchant-review-consent')
         <div class="agree"><label class="chk"><input type="checkbox" name="consent" value="1" @checked(old('consent'))> <a href="{{ route('terms.agent') }}" target="_blank" rel="noopener">代理店規約</a>（{{ $terms->version }}）に同意します <span class="req">*</span></label>
           @error('consent')<div class="err">{{ $message }}</div>@enderror @error('terms_version')<div class="err">{{ $message }}</div>@enderror</div>
         <p class="hint" style="margin:0">同意した規約の版と日時を記録します。ランクは審査で決定します。</p>

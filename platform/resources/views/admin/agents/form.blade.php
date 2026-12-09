@@ -41,6 +41,7 @@
       @if ($new)
         <label class="chk"><input type="checkbox" name="consent" value="1" @checked(old('consent'))> 代理店から代理店規約・契約への同意を取得済みです（契約書等の記録を保管してください） <span class="req">*</span></label>
         @error('consent')<div class="err">{{ $message }}</div>@enderror
+        @include('partials.merchant-review-consent', ['label' => '代理店から、加盟店審査をあわせて受けることへの同意を取得済みです（同意の記録を保管してください）'])
       @endif
       <div class="row"><button class="btn p" type="submit">{{ $new ? '代理入力して審査へ回す' : '保存する' }}</button>
         <a class="btn" href="{{ $new ? route('admin.agents.index') : route('admin.agents.show', $a) }}">キャンセル</a></div>

@@ -26,7 +26,7 @@ class AgentApplicationController extends Controller
     private const LABELS = [
         'referrer_code' => '紹介者コード', 'agent_rank_id' => '希望ランク', 'business_type' => '法人／個人', 'company' => '会社名・屋号',
         'representative' => '代表者名', 'email' => 'メールアドレス', 'phone' => '電話番号', 'postal_code' => '郵便番号', 'address' => '住所',
-        'consent' => '規約への同意',
+        'consent' => '規約への同意', 'merchant_review' => '加盟店審査',
     ] + IdentityDocuments::LABELS;
 
     public function create(Request $request): View
@@ -56,6 +56,7 @@ class AgentApplicationController extends Controller
             'address' => ['required', 'string', 'max:200'],
             ...IdentityDocuments::rules(),
             'consent' => ['accepted'],
+            'merchant_review' => ['accepted'],
             'terms_version' => ['required', Rule::in([(string) $terms->id])],
         ], ['terms_version.in' => '規約が更新されました。最新の規約を確認して、もう一度お申し込みください。',
             'phone.regex' => '電話番号は数字とハイフンで入力してください。', 'postal_code.regex' => '郵便番号は 123-4567 の形式で入力してください。'], self::LABELS);
@@ -77,13 +78,13 @@ class AgentApplicationController extends Controller
                         $stored[] = $path = $file->store("agent-applications/{$publicId}", 'local');
                         $docs[] = ['kind' => $kind, 'path' => $path, 'name' => mb_substr($file->getClientOriginalName(), 0, 200),
                             'mime' => $file->getMimeType() ?? 'application/octet-stream', 'size' => $file->getSize(),
-                            'id_type' => $kind === 'registration' ? null : $data['id_type']];
+                            'id_type' => $kind === 'registration' ? null : $data['id_type'], 'status' => 'pending'];
                     }
                 }
                 $app = AgentApplication::create(collect($data)->only(['agent_rank_id', 'business_type', 'company', 'representative', 'phone', 'address'])->all() + [
                     'public_id' => $publicId, 'referrer_agent_id' => $referrer, 'email' => mb_strtolower(trim($data['email'])),
                     'postal_code' => isset($data['postal_code']) ? preg_replace('/^(\d{3})-?(\d{4})$/', '$1-$2', $data['postal_code']) : null,
-                    'documents' => $docs, 'terms_version_id' => $terms->id, 'terms_agreed_at' => now(), 'ip' => $request->ip(), 'submitted_at' => now(),
+                    'status' => 'documents', 'documents' => $docs, 'terms_version_id' => $terms->id, 'terms_agreed_at' => now(), 'merchant_review_agreed_at' => now(), 'ip' => $request->ip(), 'submitted_at' => now(),
                 ]);
                 AuditLog::record('agent_application.submitted', null, $app, null, ['terms_version' => $terms->version]);
 
@@ -107,5 +108,41 @@ class AgentApplicationController extends Controller
     public function done(): View
     {
         return view('public.apply-done', ['portal' => Portal::Agent, 'id' => session('application')]);
+    }
+
+    /** Signed link from the "please re-submit" mail: the documents marked returned can be replaced. */
+    public function documents(AgentApplication $application): View
+    {
+        abort_unless($application->status === 'incomplete', 410);
+
+        return view('public.apply-agent-documents', ['portal' => Portal::Agent, 'app' => $application,
+            'returned' => collect($application->documents)->where('status', 'returned')->values()]);
+    }
+
+    public function resubmit(Request $request, AgentApplication $application): RedirectResponse
+    {
+        abort_unless($application->status === 'incomplete', 410);
+        $docs = collect($application->documents);
+        $returned = $docs->where('status', 'returned');
+        $request->validate($returned->mapWithKeys(fn ($d) => ['doc_'.$d['kind'] => ['required', ...IdentityDocuments::FILE_RULE]])->all(), [],
+            $returned->mapWithKeys(fn ($d) => ['doc_'.$d['kind'] => IdentityDocuments::label($d['kind'], $d['id_type'] ?? null)])->all());
+        $old = [];
+        $docs = $docs->map(function ($d) use ($request, $application, &$old) {
+            if (($d['status'] ?? null) !== 'returned') {
+                return $d;
+            }
+            $file = $request->file('doc_'.$d['kind']);
+            $old[] = $d['path'];
+
+            return ['path' => $file->store("agent-applications/{$application->public_id}", 'local'), 'name' => mb_substr($file->getClientOriginalName(), 0, 200),
+                'mime' => $file->getMimeType() ?? 'application/octet-stream', 'size' => $file->getSize(), 'status' => 'pending'] + $d;
+        });
+        DB::transaction(function () use ($application, $docs, $returned) {
+            $application->update(['documents' => $docs->values()->all(), 'status' => 'documents']);
+            AuditLog::record('agent_application.resubmitted', null, $application, null, ['documents' => $returned->pluck('kind')->values()->all()]);
+        });
+        Storage::disk('local')->delete($old);
+
+        return redirect()->route('agent.apply.done')->with('application', $application->public_id)->with('resubmitted', true);
     }
 }

@@ -40,7 +40,7 @@ class AgentController extends Controller
         'agent_rank_id' => 'ランク', 'referrer_code' => '紹介元の代理店コード', 'business_type' => '法人／個人', 'company' => '会社名・屋号',
         'representative' => '代表者名', 'email' => 'メールアドレス', 'phone' => '電話番号', 'postal_code' => '郵便番号', 'address' => '住所', 'invoice_registration_number' => 'インボイス登録番号',
         'bank_name' => '金融機関名', 'bank_code' => '金融機関コード', 'bank_branch' => '支店名', 'branch_code' => '支店コード', 'bank_type' => '口座種別', 'bank_number' => '口座番号', 'bank_holder' => '口座名義（カナ）',
-        'consent' => '規約への同意',
+        'consent' => '規約への同意', 'merchant_review' => '加盟店審査',
     ];
 
     public function __construct(private Invitations $invitations) {}
@@ -85,13 +85,13 @@ class AgentController extends Controller
                         $stored[] = $path = $file->store("agent-applications/{$publicId}", 'local');
                         $docs[] = ['kind' => $kind, 'path' => $path, 'name' => mb_substr($file->getClientOriginalName(), 0, 200),
                             'mime' => $file->getMimeType() ?? 'application/octet-stream', 'size' => $file->getSize(),
-                            'id_type' => $kind === 'registration' ? null : $data['id_type']];
+                            'id_type' => $kind === 'registration' ? null : $data['id_type'], 'status' => 'pending'];
                     }
                 }
                 $app = AgentApplication::create(collect($attrs)->only(['agent_rank_id', 'business_type', 'company', 'representative', 'email', 'phone', 'postal_code', 'address'])->all() + [
                     'public_id' => $publicId, 'source' => 'proxy', 'created_by' => $admin->id, 'referrer_agent_id' => $attrs['referrer_agent_id'],
                     'proxy_settings' => collect($attrs)->only(['invoice_registration_number', 'bank_account'])->all(),
-                    'documents' => $docs, 'terms_version_id' => $terms->id, 'terms_agreed_at' => now(), 'ip' => $request->ip(), 'submitted_at' => now(),
+                    'status' => 'documents', 'documents' => $docs, 'terms_version_id' => $terms->id, 'terms_agreed_at' => now(), 'merchant_review_agreed_at' => now(), 'ip' => $request->ip(), 'submitted_at' => now(),
                 ]);
                 AuditLog::record('agent_application.proxy_submitted', $admin, $app, null, ['terms_version' => $terms->version]);
 
@@ -109,7 +109,7 @@ class AgentController extends Controller
             report($e);
         }
 
-        return redirect()->route('admin.agent-reviews.show', $app)->with('status', "申込 {$app->public_id} として受け付けました。審査で承認するとアカウントを発行します。");
+        return redirect()->route('admin.agent-reviews.show', $app)->with('status', "申込 {$app->public_id} として受け付けました。書類確認・審査（加盟店審査）を経て、承認時にアカウントを発行します。");
     }
 
     public function show(Request $request, Agent $agent, JoinFees $joinFees): View
@@ -231,7 +231,7 @@ class AgentController extends Controller
                 ? ['required', 'email', 'max:255', function ($a, $v, $fail) {
                     if (AgentUser::where('email', mb_strtolower(trim($v)))->exists()) {
                         $fail('このメールアドレスは、すでに代理店のログインに使われています。');
-                    } elseif (AgentApplication::where('email', mb_strtolower(trim($v)))->where('status', 'review')->exists()) {
+                    } elseif (AgentApplication::where('email', mb_strtolower(trim($v)))->whereIn('status', AgentApplication::OPEN)->exists()) {
                         $fail('このメールアドレスの申込が審査中です。「代理店審査」から確認してください。');
                     }
                 }]
@@ -252,7 +252,7 @@ class AgentController extends Controller
                     $fail('口座名義は、カナ・英数字と ( ) . - / , で30文字以内（半角換算）で入力してください。');
                 }
             }],
-        ] + ($creating ? ['consent' => ['accepted']] : []);
+        ] + ($creating ? ['consent' => ['accepted'], 'merchant_review' => ['accepted']] : []);
     }
 
     private function attributes(array $data): array

@@ -85,6 +85,10 @@ foreach (Portal::cases() as $portal) {
                 Route::get('/', 'create')->name('create');
                 Route::post('/', 'store')->middleware('throttle:10,10,agent-apply-store')->name('store');
                 Route::get('done', 'done')->name('done');
+                Route::middleware(['signed', 'throttle:10,1,agent-apply-documents'])->group(function () {
+                    Route::get('{application}/documents', 'documents')->name('documents');
+                    Route::post('{application}/documents', 'resubmit')->name('resubmit');
+                });
             });
             Route::get('join-fee-invoice/{fee}', [AgentReferrals::class, 'signedJoinFee'])->middleware(['signed', 'throttle:30,1'])->name('join-fees.signed');
         }
@@ -254,6 +258,9 @@ foreach (Portal::cases() as $portal) {
                     Route::get('{application}', 'show')->name('show');
                     Route::get('{application}/documents/{kind}', 'document')->whereIn('kind', ['identity', 'identity_back', 'registration'])->name('document');
                     Route::middleware('admin.role:super,admin,reviewer')->group(function () {
+                        Route::post('{application}/assign', 'assign')->name('assign');
+                        Route::post('{application}/documents', 'checkDocuments')->name('documents');
+                        Route::post('{application}/screen', 'screen')->name('screen');
                         Route::post('{application}/approve', 'approve')->name('approve');
                         Route::post('{application}/reject', 'reject')->name('reject');
                     });

@@ -39,6 +39,8 @@ class AgentManagementTest extends TestCase
     {
         $app = AgentApplication::latest('id')->firstOrFail();
         $super = AdminUser::firstOrCreate(['email' => 'super@example.com'], ['name' => 's', 'password' => 'correct-horse-42', 'role' => 'super']);
+        $this->actingAs($super, 'admin')->post("/admin/agent-reviews/{$app->public_id}/documents", ['doc' => collect($app->documents)->mapWithKeys(fn ($d) => [$d['kind'] => 'accepted'])->all()]);
+        $this->actingAs($super, 'admin')->post("/admin/agent-reviews/{$app->public_id}/screen", ['screening' => 'ok', 'industry_check' => 'ok']);
         $this->actingAs($super, 'admin')->post("/admin/agent-reviews/{$app->public_id}/approve", ['agent_rank_id' => $app->agent_rank_id])->assertRedirect();
 
         return Agent::latest('id')->firstOrFail();
@@ -54,7 +56,7 @@ class AgentManagementTest extends TestCase
         return $over + [
             'agent_rank_id' => AgentRank::orderBy('sort')->value('id'), 'business_type' => 'corp', 'company' => '株式会社リンク',
             'representative' => '佐藤 一郎', 'email' => 'Agent@Example.com', 'phone' => '03-2222-3333', 'postal_code' => '1500001',
-            'address' => '東京都渋谷区1-1', 'consent' => '1', 'id_type' => 'mynumber',
+            'address' => '東京都渋谷区1-1', 'consent' => '1', 'merchant_review' => '1', 'id_type' => 'mynumber',
             'identity' => UploadedFile::fake()->create('id.pdf', 100, 'application/pdf'),
         ];
     }
@@ -70,13 +72,15 @@ class AgentManagementTest extends TestCase
         Notification::fake();
         $admin = $this->admin();
         $this->actingAs($admin, 'admin')->post('/admin/agents', $this->form(['consent' => null]))->assertSessionHasErrors('consent');
+        $this->actingAs($admin, 'admin')->post('/admin/agents', $this->form(['merchant_review' => null]))->assertSessionHasErrors('merchant_review');
         $this->actingAs($admin, 'admin')->post('/admin/agents', $this->form(['identity' => null]))->assertSessionHasErrors('identity');
         $this->actingAs($admin, 'admin')->post('/admin/agents', $this->form(['referrer_code' => 'A-999']))->assertSessionHasErrors('referrer_code');
 
         $this->actingAs($admin, 'admin')->post('/admin/agents', $this->form(['invoice_registration_number' => 'T1234567890123']))->assertRedirect('/admin/agent-reviews/AR-1001');
         $this->assertSame(0, Agent::count());   // nothing is issued before the review
         $app = AgentApplication::firstOrFail();
-        $this->assertSame(['proxy', 'review', [['identity', 'mynumber']]], [$app->source, $app->status, collect($app->documents)->map(fn ($d) => [$d['kind'], $d['id_type']])->all()]);
+        $this->assertSame(['proxy', 'documents', [['identity', 'mynumber']]], [$app->source, $app->status, collect($app->documents)->map(fn ($d) => [$d['kind'], $d['id_type']])->all()]);
+        $this->assertNotNull($app->merchant_review_agreed_at);
         $this->actingAs($admin, 'admin')->get('/admin/agent-reviews/AR-1001')->assertOk()->assertSee('管理画面で代理入力')->assertSee('本人確認書類（代表者）：マイナンバーカード');
         $this->actingAs($admin, 'admin')->post('/admin/agents', $this->form())->assertSessionHasErrors('email');   // already under review
         $a = $this->approveLatest();

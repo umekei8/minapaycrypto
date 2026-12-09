@@ -16,12 +16,17 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
-/** 代理店審査 (mockup a-agent-review): one-step approval that creates the agent and its owner account. */
+/**
+ * 代理店審査 (mockup a-agent-review). Agent registration includes the merchant review, so it has the same
+ * three steps: 1. documents (accepted / returned for re-submission), 2. screening (反社 / business),
+ * 3. contract: the agent and its owner account are created. Web applications and admin proxy entries alike.
+ */
 class AgentReviewController extends Controller
 {
     public function index(Request $request): View
@@ -31,7 +36,7 @@ class AgentReviewController extends Controller
         return view('admin.agent-reviews.index', ['portal' => Portal::Admin, 'status' => $status,
             'counts' => AgentApplication::toBase()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status'),
             'apps' => AgentApplication::with('rank', 'referrer')->when($status, fn ($q, $s) => $q->where('status', $s))
-                ->orderByRaw("case when status = 'review' then 0 else 1 end")->orderByDesc('id')->simplePaginate(50)->withQueryString()]);
+                ->orderByRaw("case when status in ('documents','incomplete','review','contract') then 0 else 1 end")->orderByDesc('id')->simplePaginate(50)->withQueryString()]);
     }
 
     public function show(Request $request, AgentApplication $application): View
@@ -40,6 +45,7 @@ class AgentReviewController extends Controller
             'ranks' => AgentRank::orderBy('sort')->get(), 'admins' => AdminUser::pluck('name', 'id'),
             'logs' => AuditLog::where('subject_type', 'AgentApplication')->where('subject_id', $application->id)->orderBy('id')->get(),
             'emailTaken' => AgentUser::where('email', $application->email)->exists(),
+            'canAssign' => $application->isOpen() && $application->assignee_id !== $request->user('admin')->id,
             'canAct' => $request->user('admin')->hasRole('super', 'admin', 'reviewer')]);
     }
 
@@ -56,7 +62,7 @@ class AgentReviewController extends Controller
 
     public function approve(Request $request, AgentApplication $application, Onboarding $onboarding): RedirectResponse
     {
-        abort_unless($application->status === 'review', 409);
+        abort_unless($application->status === 'contract', 409);
         $data = $request->validate(['agent_rank_id' => ['required', Rule::exists('agent_ranks', 'id')], 'review_memo' => ['nullable', 'string', 'max:2000']],
             [], ['agent_rank_id' => 'ランク', 'review_memo' => '審査メモ']);
         if (AgentUser::where('email', $application->email)->exists()) {
@@ -64,7 +70,7 @@ class AgentReviewController extends Controller
         }
         $result = DB::transaction(function () use ($application, $data, $onboarding, $request) {
             $application = AgentApplication::lockForUpdate()->findOrFail($application->id);
-            abort_unless($application->status === 'review', 409);
+            abort_unless($application->status === 'contract', 409);
             [$agent, , $sent] = $onboarding->create($application->only(['business_type', 'company', 'representative', 'email', 'phone', 'postal_code', 'address'])
                 + ['agent_rank_id' => $data['agent_rank_id'], 'referrer_agent_id' => $application->referrer_agent_id]
                 // Proxy entries carry what only the admin form asks for (registration number, payout account).
@@ -87,18 +93,83 @@ class AgentReviewController extends Controller
             });
     }
 
-    public function reject(Request $request, AgentApplication $application): RedirectResponse
+    public function assign(Request $request, AgentApplication $application): RedirectResponse
+    {
+        abort_unless($application->isOpen(), 409);
+        $application->update(['assignee_id' => $request->user('admin')->id]);
+        AuditLog::record('agent_application.assigned', $request->user('admin'), $application);
+
+        return back()->with('status', '担当者になりました。');
+    }
+
+    /** Step 1: every document accepted → step 2; any returned → the applicant re-submits through a signed link. */
+    public function checkDocuments(Request $request, AgentApplication $application): RedirectResponse
+    {
+        abort_unless($application->status === 'documents', 409);
+        $docs = collect($application->documents);
+        $data = $request->validate([
+            'doc' => ['required', 'array'], 'doc.*' => ['required', Rule::in(['accepted', 'returned'])],
+            'reason' => ['nullable', 'string', 'max:255'],
+        ], [], ['reason' => '再提出の理由']);
+        if ($docs->contains(fn ($d) => ! isset($data['doc'][$d['kind']]))) {
+            return back()->withErrors(['doc' => 'すべての書類について、確認済か再提出依頼かを選んでください。']);
+        }
+        $returned = $docs->filter(fn ($d) => $data['doc'][$d['kind']] === 'returned')->pluck('kind')->values()->all();
+        if ($returned !== [] && blank($data['reason'] ?? null)) {
+            return back()->withInput()->withErrors(['reason' => '再提出をお願いする理由を入力してください（申込者へのメールに載ります）。']);
+        }
+        DB::transaction(function () use ($application, $docs, $data, $returned, $request) {
+            $application->update([
+                'documents' => $docs->map(fn ($d) => ['status' => $data['doc'][$d['kind']]] + $d)->all(),
+                ...($returned === [] ? ['status' => 'review', 'decision_reason' => null] : ['status' => 'incomplete', 'decision_reason' => $data['reason']]),
+            ]);
+            AuditLog::record($returned === [] ? 'agent_application.documents_ok' : 'agent_application.documents_returned', $request->user('admin'),
+                $application, null, ['returned' => $returned], $returned === [] ? null : $data['reason']);
+        });
+        if ($returned !== []) {
+            $this->mail($application, 'documents', URL::temporarySignedRoute('agent.apply.documents', now()->addDays(14), ['application' => $application]));
+
+            return back()->with('status', '申込者に書類の再提出をお願いするメールを送りました。');
+        }
+
+        return back()->with('status', '書類確認を完了し、ステップ2（審査）へ進めました。');
+    }
+
+    /** Step 2: anti-social-forces screening and the business check; both fine → step 3. */
+    public function screen(Request $request, AgentApplication $application): RedirectResponse
     {
         abort_unless($application->status === 'review', 409);
+        $data = $request->validate([
+            'screening' => ['required', Rule::in(array_keys(AgentApplication::SCREENING))],
+            'industry_check' => ['required', Rule::in(array_keys(AgentApplication::INDUSTRY_CHECK))],
+            'review_memo' => ['nullable', 'string', 'max:2000'],
+        ], [], ['screening' => '反社チェック結果', 'industry_check' => '事業内容の判定', 'review_memo' => '審査メモ']);
+        $pass = $data['screening'] === 'ok' && $data['industry_check'] === 'ok';
+        $application->update($data + ($pass ? ['status' => 'contract'] : []));
+        AuditLog::record($pass ? 'agent_application.screened' : 'agent_application.screening_saved', $request->user('admin'), $application, null,
+            ['screening' => $data['screening'], 'industry_check' => $data['industry_check']]);
+
+        return back()->with('status', $pass ? '審査を完了し、ステップ3（契約・アカウント発行）へ進めました。'
+            : '審査結果を保存しました。「問題なし」「取扱可」でないため、ステップ3へは進めません（必要なら却下してください）。');
+    }
+
+    public function reject(Request $request, AgentApplication $application): RedirectResponse
+    {
+        abort_unless($application->isOpen(), 409);
         $data = $request->validate(['reason' => ['required', 'string', 'max:255']], [], ['reason' => '却下の理由（社内用）']);
         $application->update(['status' => 'rejected', 'decided_by' => $request->user('admin')->id, 'decided_at' => now()]);
         AuditLog::record('agent_application.rejected', $request->user('admin'), $application, null, null, $data['reason']);
+        $this->mail($application, 'rejected');
+
+        return back()->with('status', '申込を却下し、申込者にお知らせのメールを送りました。');
+    }
+
+    private function mail(AgentApplication $application, string $kind, ?string $url = null): void
+    {
         try {
-            Mail::to($application->email)->send(new AgentApplicationMail($application, 'rejected'));
+            Mail::to($application->email)->send(new AgentApplicationMail($application, $kind, $url));
         } catch (Throwable $e) {
             report($e);
         }
-
-        return back()->with('status', '申込を却下し、申込者にお知らせのメールを送りました。');
     }
 }

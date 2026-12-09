@@ -8,13 +8,23 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class AgentApplication extends Model
 {
-    public const STATUS = ['review' => ['審査中', 'w'], 'approved' => ['承認済', 'ok'], 'rejected' => ['却下', '']];
+    /** Same three steps as the merchant review. status => [label, badge, step (1-3, 0 = finished)] */
+    public const STATUS = MerchantApplication::STATUS;
+
+    public const OPEN = MerchantApplication::OPEN;
+
+    public const SCREENING = MerchantApplication::SCREENING;
+
+    /** Step 2 for agents checks the business instead of the store's industry. */
+    public const INDUSTRY_CHECK = MerchantApplication::INDUSTRY_CHECK;
+
+    public const DOC_STATUS = ['pending' => ['未確認', 'w'], 'accepted' => ['確認済', 'ok'], 'returned' => ['再提出依頼', 'r']];
 
     public const DOCUMENTS = IdentityDocuments::KINDS;
 
     protected $guarded = [];
 
-    protected $casts = ['documents' => 'array', 'proxy_settings' => 'encrypted:array', 'terms_agreed_at' => 'datetime', 'submitted_at' => 'datetime', 'decided_at' => 'datetime'];
+    protected $casts = ['documents' => 'array', 'proxy_settings' => 'encrypted:array', 'terms_agreed_at' => 'datetime', 'merchant_review_agreed_at' => 'datetime', 'submitted_at' => 'datetime', 'decided_at' => 'datetime'];
 
     public function getRouteKeyName(): string
     {
@@ -39,6 +49,11 @@ class AgentApplication extends Model
     public function termsVersion(): BelongsTo
     {
         return $this->belongsTo(TermsVersion::class);
+    }
+
+    public function isOpen(): bool
+    {
+        return in_array($this->status, self::OPEN, true);
     }
 
     public function badge(): string

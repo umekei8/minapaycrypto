@@ -21,7 +21,7 @@ class ReferralController extends Controller
             'portal' => Portal::Agent, 'rate' => $agent->load('rank')->rank->termsOn()?->referral_rate,
             'agents' => Agent::with('rank')->where('referrer_agent_id', $agent->id)->orderByDesc('id')->get(),
             'fees' => AgentJoinFee::where('referrer_agent_id', $agent->id)->where('status', '!=', 'void')->get()->keyBy('agent_id'),
-            'applications' => AgentApplication::with('rank')->where('referrer_agent_id', $agent->id)->whereIn('status', ['review', 'rejected'])->orderByDesc('id')->limit(50)->get(),
+            'applications' => AgentApplication::with('rank')->where('referrer_agent_id', $agent->id)->whereIn('status', [...AgentApplication::OPEN, 'rejected'])->orderByDesc('id')->limit(50)->get(),
             'own' => AgentJoinFee::where('agent_id', $agent->id)->where('status', '!=', 'void')->orderByDesc('id')->get(),
         ]);
     }

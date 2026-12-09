@@ -23,5 +23,5 @@
     </tbody>
   </table></div>
   @if ($apps->hasPages())<div style="margin-top:12px">{{ $apps->links() }}</div>@endif
-  <p class="hint">Web の代理店申込フォーム（{{ route('agent.apply.create') }}）からの申込です。承認すると代理店コードを発行し、代表者にパスワード設定のメールを送ります。Admin からの代理登録は「代理店の代理登録」から行います。</p>
+  <p class="hint">Web の代理店申込フォーム（{{ route('agent.apply.create') }}）からの申込と、管理画面での代理入力です。どちらも加盟店審査と同じ3ステップ（書類確認 → 審査 → 契約・アカウント発行）で進め、承認すると代理店コードを発行して代表者にパスワード設定のメールを送ります。</p>
 </x-app>
