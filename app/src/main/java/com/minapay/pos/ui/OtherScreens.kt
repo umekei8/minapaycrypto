@@ -111,8 +111,23 @@ fun SettingsScreen(s: UiState, vm: AppViewModel) {
         Hint("設定の変更は加盟店管理画面で行います。")
         SecondaryButton("プリンターのテスト印刷") { vm.printTest() }
         SecondaryButton("最新の設定を取得") { vm.refreshConfig() }
+        SecondaryButton("端末の診断") { vm.diagnose() }
         Spacer(Modifier.weight(1f))
         SecondaryButton("ログアウト", enabled = !s.busy) { confirmLogout = true }
+    }
+    s.diagnosis?.let { rows ->
+        AlertDialog(
+            onDismissRequest = { vm.closeDiagnosis() },
+            title = { Text("端末の診断") },
+            text = {
+                Column {
+                    rows.forEach { (k, v) -> KeyValue(k, v) }
+                    KeyValue("アプリ版", "${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）")
+                    Hint("うまく動かないときは、この画面の写真を運営に送ってください。")
+                }
+            },
+            confirmButton = { TextButton({ vm.closeDiagnosis() }) { Text("閉じる") } },
+        )
     }
     if (confirmLogout) {
         AlertDialog(

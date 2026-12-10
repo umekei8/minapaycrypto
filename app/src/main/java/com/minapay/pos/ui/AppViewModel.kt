@@ -60,6 +60,8 @@ data class UiState(
     // Self-update: the newer version on offer, and download progress (0..1) while updating.
     val update: AppRelease? = null,
     val updateProgress: Float? = null,
+    // 端末の診断 (settings): what the ZCS SDK reports, shown so it can be read out to support.
+    val diagnosis: List<Pair<String, String>>? = null,
 )
 
 class AppViewModel(app: Application, background: Boolean) : AndroidViewModel(app) {
@@ -339,6 +341,15 @@ class AppViewModel(app: Application, background: Boolean) : AndroidViewModel(app
     fun printTest() {
         viewModelScope.launch { report(withContext(Dispatchers.IO) { printer.printTest(_state.value.config) }) }
     }
+
+    fun diagnose() {
+        viewModelScope.launch {
+            val d = withContext(Dispatchers.IO) { ZcsSdk.diagnose() }
+            _state.update { it.copy(diagnosis = d) }
+        }
+    }
+
+    fun closeDiagnosis() = _state.update { it.copy(diagnosis = null) }
 
     private fun report(r: PrintResult) = when (r) {
         is PrintResult.Success -> _state.update { it.copy(notice = "印刷しました。") }

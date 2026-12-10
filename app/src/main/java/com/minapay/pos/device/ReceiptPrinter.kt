@@ -23,10 +23,23 @@ sealed class PrintResult {
  * merchant's receiving amount and fee rates are never printed.
  */
 class ReceiptPrinter(private val context: Context) {
-    private companion object {
-        const val TAG = "ReceiptPrinter"
-        const val FMT = "com.zcs.sdk.print.PrnStrFormat"
-        const val PAPER_OUT = 3
+    companion object {
+        private const val TAG = "ReceiptPrinter"
+        private const val FMT = "com.zcs.sdk.print.PrnStrFormat"
+
+        /** Printer status / result codes of the ZCS SDK (SdkResult; 3 = paper out as the previous app checked). */
+        fun describeCode(code: Int): String? = when (code) {
+            0 -> "正常"
+            3, -1403 -> "用紙切れ"
+            -1404 -> "プリンター異常"
+            -1405 -> "高温"
+            -1406 -> "印刷中"
+            -1401 -> "プリンターエラー"
+            -1402 -> "パラメーター誤り"
+            else -> null
+        }
+
+        fun isPaperOut(code: Int) = code == 3 || code == -1403
     }
 
     fun printPayment(p: Payment, config: TerminalConfig): PrintResult = print { w ->
@@ -79,19 +92,25 @@ class ReceiptPrinter(private val context: Context) {
     }
 
     private fun print(block: (Writer) -> Unit): PrintResult {
-        val p = ZcsSdk.printer() ?: return PrintResult.Error("プリンターを利用できません（Z108以外の端末）")
+        ZcsSdk.init()
+        val p = ZcsSdk.printer() ?: return PrintResult.Error("プリンターを利用できません（ZCS SDK が見つかりません）")
         return try {
             val status = p.javaClass.getMethod("getPrinterStatus").invoke(p) as Int
-            if (status == PAPER_OUT) return PrintResult.Error("用紙がありません")
+            if (isPaperOut(status)) return PrintResult.Error("用紙がありません")
             val w = Writer(p)
             block(w)
             w.flush()
             PrintResult.Success
+        } catch (e: PrintFailed) {
+            PrintResult.Error(e.message ?: "印刷できませんでした")
         } catch (e: Throwable) {
-            Log.e(TAG, "print failed: ${e.javaClass.simpleName}")
-            PrintResult.Error("印刷できませんでした")
+            val why = ZcsSdk.describe(e)
+            Log.e(TAG, "print failed: $why")
+            PrintResult.Error("印刷できませんでした（$why）")
         }
     }
+
+    private class PrintFailed(message: String) : Exception(message)
 
     /** Line-by-line receipt writer over the SDK's append/print calls. */
     private inner class Writer(private val p: Any) {
@@ -118,7 +137,10 @@ class ReceiptPrinter(private val context: Context) {
             return f
         }
 
-        fun center(t: String, size: Int, bold: Boolean = false) { addStr.invoke(p, t, fmt(size, center, bold)) }
+        fun center(t: String, size: Int, bold: Boolean = false) {
+            addStr.invoke(p, t, fmt(size, center, bold))
+            counted()
+        }
         fun blank() = center(" ", 20)
         fun sep() = center("--------------------------------", 24)
 
@@ -127,17 +149,35 @@ class ReceiptPrinter(private val context: Context) {
             java.lang.reflect.Array.set(arr, 0, fmt(22, left, bold))
             java.lang.reflect.Array.set(arr, 1, fmt(22, right, bold))
             addStrs.invoke(p, arrayOf(l, r), intArrayOf(4, 6), arr)
+            counted()
         }
 
         fun logo() {
             val add = addBmp ?: return
             val bmp = logoBitmap() ?: return
             add.invoke(p, bmp, center)
+            flush()
+            bmp.recycle()
         }
 
         fun feed() = repeat(5) { blank() }
 
-        fun flush() { p.javaClass.getMethod("setPrintStart").invoke(p) }
+        private var lines = 0
+
+        /** Prints what is buffered. The previous app printed in blocks of about 20 lines; so does this. */
+        fun flush() {
+            val code = p.javaClass.getMethod("setPrintStart").invoke(p) as Int
+            lines = 0
+            if (code != 0) {
+                val what = describeCode(code)?.let { "：$it" } ?: ""
+                throw PrintFailed(if (isPaperOut(code)) "用紙がありません" else "印刷できませんでした（コード $code$what）")
+            }
+            Thread.sleep(200)
+        }
+
+        private fun counted() {
+            if (++lines >= 20) flush()
+        }
     }
 
     private fun logoBitmap(): Bitmap? = try {
