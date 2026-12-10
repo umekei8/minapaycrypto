@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Terminal;
 
 use App\Http\Middleware\AuthenticateTerminal;
 use App\Http\Presenters\PaymentPresenter;
+use App\Models\AppRelease;
 use App\Models\AuditLog;
 use App\Models\Currency;
 use App\Models\MerchantWallet;
@@ -20,6 +21,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Terminal API (/terminal/v1, internal to the Android app). The server decides amounts,
@@ -141,6 +143,26 @@ class TerminalApiController
     public function cancel(Request $request, string $id, PaymentService $payments): JsonResponse
     {
         return response()->json(PaymentPresenter::present($payments->cancel($this->payment($request, $id), 'terminal')));
+    }
+
+    /** The newest app version on offer; the app compares the code with its own and never goes back. */
+    public function appUpdate(): JsonResponse
+    {
+        $r = AppRelease::latest();
+
+        return response()->json(['object' => 'app_release', 'latest' => $r ? [
+            'version_name' => $r->version_name, 'version_code' => $r->version_code, 'size' => $r->size, 'sha256' => $r->sha256,
+            'notes' => $r->notes, 'published_at' => $r->created_at->setTimezone('Asia/Tokyo')->toIso8601String(),
+            'download_path' => 'app-update/'.$r->version_code.'/apk',
+        ] : null]);
+    }
+
+    public function appDownload(int $code)
+    {
+        $r = AppRelease::where('status', 'active')->where('version_code', $code)->firstOrFail();
+
+        return Storage::disk('local')->download($r->path, "minapay-terminal-{$r->version_code}.apk",
+            ['Content-Type' => 'application/vnd.android.package-archive']);
     }
 
     public function heartbeat(Request $request): JsonResponse

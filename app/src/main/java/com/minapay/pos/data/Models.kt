@@ -89,3 +89,14 @@ data class Payment(
 data class PaymentList(val data: List<Payment>, @SerializedName("has_more") val hasMore: Boolean)
 
 data class HeartbeatResponse(val ok: Boolean, @SerializedName("server_time") val serverTime: String?)
+
+data class AppUpdateResponse(val latest: AppRelease?)
+
+data class AppRelease(
+    @SerializedName("version_name") val versionName: String,
+    @SerializedName("version_code") val versionCode: Long,
+    val size: Long,
+    val sha256: String,
+    val notes: String?,
+    @SerializedName("download_path") val downloadPath: String,
+)

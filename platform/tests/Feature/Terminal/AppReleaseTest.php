@@ -1,0 +1,91 @@
+<?php
+
+namespace Tests\Feature\Terminal;
+
+use App\Models\AdminUser;
+use App\Models\AppRelease;
+use App\Models\MerchantUser;
+use App\Models\TerminalActivationKey;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\Feature\Payments\PaymentFixtures;
+use Tests\TestCase;
+
+class AppReleaseTest extends TestCase
+{
+    use PaymentFixtures;
+    use RefreshDatabase;
+
+    private const API = '/api/terminal/v1';
+
+    private AdminUser $admin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('local');
+        $this->setUpMerchant();
+        MerchantUser::create(['merchant_id' => $this->merchant->id, 'name' => '店主', 'email' => 'owner@shop.example', 'password' => 'correct-horse-42']);
+        $this->admin = AdminUser::create(['name' => 'a', 'email' => 'a@example.com', 'password' => 'correct-horse-42', 'role' => 'admin']);
+    }
+
+    private function apk(string $name, string $body = 'apk-body'): UploadedFile
+    {
+        return UploadedFile::fake()->createWithContent($name, "PK\x03\x04".$body);
+    }
+
+    private function bearer(): array
+    {
+        $token = $this->postJson(self::API.'/activate', [
+            'activation_key' => TerminalActivationKey::issue($this->merchant), 'login' => 'M-0001',
+            'password' => 'correct-horse-42', 'serial' => 'Z108-0001', 'app_version' => '2.0.0',
+        ])->assertCreated()->json('token');
+
+        return ['Authorization' => "Bearer {$token}"];
+    }
+
+    public function test_admin_publishes_and_the_terminal_downloads_the_latest(): void
+    {
+        $h = $this->bearer();
+        $this->getJson(self::API.'/app-update', $h)->assertOk()->assertJsonPath('latest', null);
+
+        // Version taken from the CI file name.
+        $this->actingAs($this->admin, 'admin')->post('/admin/app-releases', ['apk' => $this->apk('minapay-terminal-production-2.0.1-215.apk'), 'notes' => '表示の修正'])
+            ->assertRedirect('/admin/app-releases')->assertSessionHasNoErrors();
+        $r = AppRelease::sole();
+        $this->assertSame(['2.0.1', 215], [$r->version_name, $r->version_code]);
+        $this->assertSame(hash('sha256', "PK\x03\x04apk-body"), $r->sha256);
+
+        $res = $this->getJson(self::API.'/app-update', $h)->assertOk()
+            ->assertJsonPath('latest.version_code', 215)->assertJsonPath('latest.version_name', '2.0.1')
+            ->assertJsonPath('latest.download_path', 'app-update/215/apk');
+        $apk = $this->get(self::API.'/'.$res->json('latest.download_path'), $h)->assertOk();
+        $this->assertSame("PK\x03\x04apk-body", $apk->streamedContent());
+        $this->get(self::API.'/app-update/215/apk')->assertStatus(401);
+
+        // Withdrawn: no longer offered or downloadable.
+        $this->actingAs($this->admin, 'admin')->post("/admin/app-releases/{$r->id}/withdraw")->assertRedirect();
+        $this->getJson(self::API.'/app-update', $h)->assertJsonPath('latest', null);
+        $this->get(self::API.'/app-update/215/apk', $h)->assertNotFound();
+        $this->actingAs($this->admin, 'admin')->get('/admin/app-releases')->assertOk()->assertSee('2.0.1')->assertSee('停止');
+    }
+
+    public function test_uploads_are_checked(): void
+    {
+        $as = $this->actingAs($this->admin, 'admin');
+        // Not an APK.
+        $as->post('/admin/app-releases', ['apk' => UploadedFile::fake()->createWithContent('x-2.0.1-215.apk', 'hello')])->assertSessionHasErrors('apk');
+        // No version in the name and none given.
+        $as->post('/admin/app-releases', ['apk' => $this->apk('app-release.apk')])->assertSessionHasErrors('version_code');
+        // Given explicitly.
+        $as->post('/admin/app-releases', ['apk' => $this->apk('app-release.apk'), 'version_name' => '2.0.1', 'version_code' => 300])->assertSessionHasNoErrors();
+        // Never lower than or equal to what was published.
+        $as->post('/admin/app-releases', ['apk' => $this->apk('minapay-terminal-production-2.0.0-250.apk')])->assertSessionHasErrors('version_code');
+        $as->post('/admin/app-releases', ['apk' => $this->apk('minapay-terminal-production-2.0.2-300.apk')])->assertSessionHasErrors('version_code');
+        $this->assertSame(1, AppRelease::count());
+
+        $reviewer = AdminUser::create(['name' => 'r', 'email' => 'r@example.com', 'password' => 'correct-horse-42', 'role' => 'reviewer']);
+        $this->actingAs($reviewer, 'admin')->get('/admin/app-releases')->assertForbidden();
+    }
+}

@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\AgentReviewController;
 use App\Http\Controllers\Admin\AgentRewardController;
 use App\Http\Controllers\Admin\AgentSettlementController;
 use App\Http\Controllers\Admin\AlertController;
+use App\Http\Controllers\Admin\AppReleaseController;
 use App\Http\Controllers\Admin\BankImportController;
 use App\Http\Controllers\Admin\CashbackController as AdminCashback;
 use App\Http\Controllers\Admin\ChangeRequestController;
@@ -239,6 +240,12 @@ foreach (Portal::cases() as $portal) {
                     Route::post('exchange-addresses', [ExchangeAddressController::class, 'store'])->name('exchange-addresses.store');
                     Route::post('exchange-addresses/import', [ExchangeAddressController::class, 'import'])->middleware('throttle:10,1,exchange-import')->name('exchange-addresses.import');
                     Route::delete('exchange-addresses/{address}', [ExchangeAddressController::class, 'destroy'])->whereNumber('address')->name('exchange-addresses.destroy');
+                });
+                Route::middleware('admin.role:super,admin')->prefix('app-releases')->name('app-releases.')->controller(AppReleaseController::class)->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::post('/', 'store')->middleware('throttle:10,1,app-release')->name('store');
+                    Route::get('{release}/apk', 'download')->whereNumber('release')->name('download');
+                    Route::post('{release}/withdraw', 'withdraw')->whereNumber('release')->name('withdraw');
                 });
                 Route::get('system', [SystemController::class, 'index'])->middleware('admin.role:super,admin')->name('system');
                 Route::put('system/maintenance', [SystemController::class, 'maintenance'])->middleware('admin.role:super')->name('system.maintenance');

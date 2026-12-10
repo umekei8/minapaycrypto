@@ -57,6 +57,33 @@ class TerminalApi(private val tokenProvider: () -> String?, private val base: St
     suspend fun heartbeat(status: Map<String, Any>): HeartbeatResponse =
         call("POST", "heartbeat", mapOf("app_version" to BuildConfig.VERSION_NAME, "status" to status))
 
+    suspend fun appUpdate(): AppUpdateResponse = call("GET", "app-update")
+
+    /** Streams the APK to [target], reporting the bytes written so far. */
+    suspend fun download(path: String, target: java.io.File, progress: (Long) -> Unit) = withContext(Dispatchers.IO) {
+        val req = Request.Builder().url(base + path).apply { tokenProvider()?.let { header("Authorization", "Bearer $it") } }.build()
+        try {
+            http.newBuilder().readTimeout(60, TimeUnit.SECONDS).build().newCall(req).execute().use { res ->
+                if (!res.isSuccessful) throw parseError(res.code, res.body.string())
+                res.body.byteStream().use { input ->
+                    target.outputStream().use { out ->
+                        val buf = ByteArray(64 * 1024)
+                        var total = 0L
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            out.write(buf, 0, n)
+                            total += n
+                            progress(total)
+                        }
+                    }
+                }
+            }
+        } catch (e: IOException) {
+            throw ApiException("network", "更新ファイルをダウンロードできませんでした。通信状態を確認してください。")
+        }
+    }
+
     suspend fun logout() {
         call<JsonObject>("POST", "logout", emptyMap<String, Any>())
     }

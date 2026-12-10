@@ -51,8 +51,15 @@ jobs:
           else
             ./gradlew --no-daemon assembleStagingDebug assembleProductionDebug
           fi
+          # minapay-terminal-<flavor>[-debug]-<versionName>-<versionCode>.apk: the admin screen
+          # (端末アプリ配信) reads the version from this name.
+          NAME=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -1)
           mkdir -p out
-          find app/build/outputs/apk -name '*.apk' -exec cp {} out/ \;
+          for f in $(find app/build/outputs/apk -name '*.apk'); do
+            flavor=$(basename "$(dirname "$(dirname "$f")")"); type=$(basename "$(dirname "$f")")
+            suffix=$([ "$type" = "debug" ] && echo "-debug" || echo "")
+            cp "$f" "out/minapay-terminal-${flavor}${suffix}-${NAME}-${VERSION_CODE}.apk"
+          done
           ls -l out
 
       - name: Remove the signing key

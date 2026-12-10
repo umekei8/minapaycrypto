@@ -27,6 +27,8 @@ $group->group(function () {
         Route::get('payments/{id}', [T::class, 'show'])->name('payments.show');
         Route::post('payments/{id}/cancel', [T::class, 'cancel'])->name('payments.cancel');
         Route::post('heartbeat', [T::class, 'heartbeat'])->name('heartbeat');
+        Route::get('app-update', [T::class, 'appUpdate'])->name('app-update');
+        Route::get('app-update/{code}/apk', [T::class, 'appDownload'])->whereNumber('code')->name('app-update.apk');
         Route::post('logout', [T::class, 'logout'])->name('logout');
     });
 });

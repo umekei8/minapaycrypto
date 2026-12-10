@@ -130,3 +130,27 @@ fun ConfirmProgress(current: Int, required: Int) {
         Hint("承認 $current / $req", Modifier.padding(top = 4.dp))
     }
 }
+
+/** "新しいバージョンがあります" with the update button or the download progress. */
+@Composable
+fun UpdateBanner(s: UiState, onUpdate: () -> Unit) {
+    val r = s.update ?: return
+    Row(
+        Modifier.fillMaxWidth().background(Info.copy(alpha = 0.08f), RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("新しいバージョン ${r.versionName} があります", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink)
+            val p = s.updateProgress
+            Hint(
+                when {
+                    p == null -> r.notes?.lineSequence()?.firstOrNull() ?: "決済の合間に更新してください（1分ほど）。"
+                    p >= 1f -> "インストールしています…"
+                    else -> "ダウンロード中 ${(p * 100).toInt()}%"
+                },
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        OutlinedButton(onClick = onUpdate, enabled = s.updateProgress == null, shape = RoundedCornerShape(8.dp)) { Text("更新", color = Ink) }
+    }
+}

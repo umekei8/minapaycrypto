@@ -5,12 +5,15 @@ import android.graphics.Bitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.minapay.pos.data.ApiException
+import com.minapay.pos.data.AppRelease
 import com.minapay.pos.data.Payment
 import com.minapay.pos.data.Quote
 import com.minapay.pos.data.Session
 import com.minapay.pos.data.TerminalApi
 import com.minapay.pos.data.TerminalConfig
+import com.minapay.pos.device.AppUpdater
 import com.minapay.pos.device.CustomerDisplay
+import com.minapay.pos.device.UpdateEvents
 import com.minapay.pos.device.CustomerView
 import com.minapay.pos.device.DeviceInfo
 import com.minapay.pos.device.Price
@@ -54,6 +57,9 @@ data class UiState(
     val history: List<Payment> = emptyList(),
     val historyMore: Boolean = false,
     val online: Boolean = true,
+    // Self-update: the newer version on offer, and download progress (0..1) while updating.
+    val update: AppRelease? = null,
+    val updateProgress: Float? = null,
 )
 
 class AppViewModel(app: Application, background: Boolean) : AndroidViewModel(app) {
@@ -64,6 +70,7 @@ class AppViewModel(app: Application, background: Boolean) : AndroidViewModel(app
     private val api = TerminalApi({ session.token })
     private val printer = ReceiptPrinter(app)
     private val display = CustomerDisplay(app)
+    private val updater = AppUpdater(app)
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -83,6 +90,8 @@ class AppViewModel(app: Application, background: Boolean) : AndroidViewModel(app
             refreshConfig()
         }
         if (background) {
+            updater.cleanUp()
+            UpdateEvents.listener = { msg -> _state.update { it.copy(updateProgress = null, error = msg) } }
             viewModelScope.launch { heartbeatLoop() }
             viewModelScope.launch { state.collect { syncCustomerDisplay(it) } }
         }
@@ -152,6 +161,7 @@ class AppViewModel(app: Application, background: Boolean) : AndroidViewModel(app
                     Format.instant(res.serverTime)?.let { clockOffset = Duration.between(Instant.now(), it) }
                     _state.update { it.copy(online = true) }
                     refreshConfig()
+                    checkUpdate()
                 } catch (e: ApiException) {
                     handle(e, quiet = true)
                 }
@@ -164,6 +174,52 @@ class AppViewModel(app: Application, background: Boolean) : AndroidViewModel(app
         "zcs_sdk" to ZcsSdk.isAvailable,
         "screen" to _state.value.screen.name.lowercase(),
     )
+
+    // ── Self-update ─────────────────────────────────────────────────────────
+
+    private suspend fun checkUpdate() {
+        try {
+            val latest = api.appUpdate().latest
+            _state.update { it.copy(update = latest?.takeIf(updater::isNewer)) }
+        } catch (e: ApiException) {
+            handle(e, quiet = true)
+        }
+    }
+
+    /** 更新: download, verify, then let Android install it. Only offered while no payment is open. */
+    fun startUpdate() {
+        val r = _state.value.update ?: return
+        if (_state.value.updateProgress != null) return
+        if (!updater.canInstall()) {
+            _state.update { it.copy(notice = "「この提供元のアプリを許可」をオンにしてから、もう一度「更新」を押してください。") }
+            updater.openInstallPermissionSettings()
+            return
+        }
+        viewModelScope.launch {
+            _state.update { it.copy(updateProgress = 0f, error = null) }
+            try {
+                val file = updater.target(r)
+                api.download(r.downloadPath, file) { done ->
+                    val p = if (r.size > 0) (done.toFloat() / r.size).coerceIn(0f, 1f) else 0f
+                    _state.update { it.copy(updateProgress = p) }
+                }
+                val problem = withContext(Dispatchers.IO) { updater.verify(r, file) }
+                if (problem != null) {
+                    file.delete()
+                    _state.update { it.copy(updateProgress = null, error = problem) }
+                    return@launch
+                }
+                withContext(Dispatchers.IO) { updater.install(file) }
+                // Android replaces the app now (after a confirmation on some devices).
+                _state.update { it.copy(updateProgress = 1f) }
+            } catch (e: ApiException) {
+                _state.update { it.copy(updateProgress = null) }
+                handle(e, quiet = false)
+            } catch (e: Exception) {
+                _state.update { it.copy(updateProgress = null, error = "更新できませんでした。") }
+            }
+        }
+    }
 
     // ── Amount and currency ─────────────────────────────────────────────────
 

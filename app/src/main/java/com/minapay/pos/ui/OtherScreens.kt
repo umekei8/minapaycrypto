@@ -105,7 +105,8 @@ fun SettingsScreen(s: UiState, vm: AppViewModel) {
             KeyValue("決済モード", Format.mode(c.mode))
             KeyValue("受取ウォレット", "加盟店管理画面で設定済み（${c.currencies.size}通貨）")
         }
-        KeyValue("アプリ版", BuildConfig.VERSION_NAME)
+        KeyValue("アプリ版", "${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）" + if (s.update == null) "　最新" else "")
+        UpdateBanner(s) { vm.startUpdate() }
         KeyValue("通信", if (s.online) "オンライン" else "オフライン")
         Hint("設定の変更は加盟店管理画面で行います。")
         SecondaryButton("プリンターのテスト印刷") { vm.printTest() }

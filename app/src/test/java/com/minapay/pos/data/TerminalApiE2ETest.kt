@@ -49,6 +49,8 @@ class TerminalApiE2ETest {
         val list = api.payments(10)
         assertEquals(p.id, list.data.first().id)
 
+        api.appUpdate()   // shape only: latest may be null
+
         val hb = api.heartbeat(mapOf("zcs_sdk" to false))
         assertTrue(hb.ok)
         assertNotNull(hb.serverTime)

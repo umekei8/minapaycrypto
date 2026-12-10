@@ -58,6 +58,14 @@ expired. 戻る・取消 calls `POST payments/{id}/cancel`; if money already arr
 instead. A heartbeat every 5 minutes also refreshes the config. 401 → back to login; 403
 `terminal_disabled` / `merchant_suspended` → blocked screen.
 
+Self-update: the operator uploads a signed release APK in the admin portal (システム管理 → 端末アプリ配信,
+`AppReleaseController`). The app checks `GET app-update` with each heartbeat and, while no payment is
+open, shows 更新; `AppUpdater` downloads `app-update/{code}/apk`, checks SHA-256, package name and a
+higher version code, then installs through `PackageInstaller` (Android 12+: no confirmation once the
+app is its own installer). Every version must be signed with the same release key, or Android refuses.
+Release builds are shrunk with R8 (`proguard-rules.pro`: keep the ZCS SDK and the Gson models) and
+contain ARM libraries only.
+
 Server base URLs come from the product flavor (`BuildConfig.API_BASE`):
 staging `https://staging.minapay-crypto.com/api/terminal/v1/`, production `https://api.minapay-crypto.com/terminal/v1/`.
 

@@ -18,6 +18,8 @@ android {
         // CI passes the run number so every build installs over the previous one.
         versionCode = (System.getenv("VERSION_CODE") ?: "200").toInt()
         versionName = "2.0.0"
+        // The ZCS SDK ships ARM libraries only, so the terminal is ARM: x86 copies are dead weight.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     signingConfigs {
@@ -50,7 +52,9 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Shrinks the APK (download size for self-updates). Keep rules: proguard-rules.pro.
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
         }
     }

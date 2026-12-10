@@ -51,6 +51,7 @@ fun AmountScreen(s: UiState, vm: AppViewModel) {
         SecondaryButton("履歴", modifier = Modifier.weight(1f)) { vm.openHistory() }
         SecondaryButton("設定", modifier = Modifier.weight(1f)) { vm.openSettings() }
     }) {
+        if (amount == 0L) UpdateBanner(s) { vm.startUpdate() }
         Hint("お支払い金額（円）")
         Text(
             if (amount > 0) Format.yen(amount) else "¥0", fontSize = 40.sp, fontWeight = FontWeight.Bold,
