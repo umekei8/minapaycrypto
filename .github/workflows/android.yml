@@ -41,11 +41,11 @@ jobs:
 
       - name: Build
         env:
-          VERSION_CODE: ${{ 200 + github.run_number }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          export VERSION_CODE=$((200 + GITHUB_RUN_NUMBER))
           if [ "${{ steps.sign.outputs.signed }}" = "true" ]; then
             ./gradlew --no-daemon assembleStagingRelease assembleProductionRelease
           else
