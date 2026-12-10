@@ -273,6 +273,12 @@ document.addEventListener('input', e => {
     setTimeout(() => target.focus({preventScroll: true}), 300);
   }
 
+  // form.action is shadowed by a control named "action" (e.g. <button name="action">), so read the attribute.
+  function actionOf(form, submitter) {
+    const raw = (submitter && submitter.getAttribute('formaction')) || form.getAttribute('action') || location.href;
+    return new URL(raw, location.href).href;
+  }
+
   async function send(form, submitter) {
     let body;
     try { body = new FormData(form, submitter || undefined); } catch (e) {
@@ -283,7 +289,7 @@ document.addEventListener('input', e => {
     buttons.forEach(b => { b.disabled = true; });
     form.setAttribute('aria-busy', 'true');
     try {
-      const res = await fetch(form.action, {method: 'POST', body, credentials: 'same-origin', headers: {'X-MP-Form': '1'}});
+      const res = await fetch(actionOf(form, submitter), {method: 'POST', body, credentials: 'same-origin', headers: {'X-MP-Form': '1'}});
       const type = res.headers.get('Content-Type') || '';
       if (type.includes('application/json')) {
         const data = await res.json();
@@ -334,7 +340,7 @@ document.addEventListener('input', e => {
       const form = e.target;
       if (e.defaultPrevented || form.hasAttribute('data-native') || form.target) return;
       if ((form.getAttribute('method') || 'get').toLowerCase() !== 'post') return;
-      if (new URL(form.action, location.href).origin !== location.origin) return;
+      if (new URL(actionOf(form, e.submitter)).origin !== location.origin) return;
       e.preventDefault();
       send(form, e.submitter);
     });
