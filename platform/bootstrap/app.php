@@ -7,6 +7,7 @@ use App\Http\Middleware\CheckMaintenance;
 use App\Http\Middleware\EnsureAccountActive;
 use App\Http\Middleware\EnsureAdminRole;
 use App\Http\Middleware\FormRequests;
+use App\Models\MailLog;
 use App\Services\Payments\PaymentException;
 use App\Support\Portal;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -15,6 +16,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -40,6 +42,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         $isApi = fn (Request $request) => $request->is('api/*', 'terminal/*', 'v1/*') || $request->expectsJson();
         $exceptions->shouldRenderJsonWhen($isApi);
+        // A mail the server refused (also when the caller catches and reports it): note it in the send history.
+        $exceptions->report(fn (TransportExceptionInterface $e) => MailLog::failed($e));
         // API errors: {"error": {"code", "message"}} with a Japanese message for the screen.
         $exceptions->render(fn (PaymentException $e, Request $request) => $isApi($request)
             ? response()->json(['error' => ['code' => $e->errorCode, 'message' => $e->getMessage()]], $e->status) : null);

@@ -2,6 +2,7 @@
 
 use App\Models\Currency;
 use App\Models\LoginChallenge;
+use App\Models\MailLog;
 use App\Models\Merchant;
 use App\Models\Payment;
 use App\Models\RateSnapshot;
@@ -59,6 +60,10 @@ Schedule::call(function () {
     Payment::anyMode()->where('status', 'requires_currency')->where('expires_at', '<', now())->get()
         ->each(fn (Payment $p) => $p->moveTo('expired', 'cron'));
 })->everyMinute()->name('payments-expire-unselected')->withoutOverlapping();
+
+// Mail send history is kept KEEP_DAYS.
+Schedule::call(fn () => MailLog::where('created_at', '<', now()->subDays(MailLog::KEEP_DAYS))->delete())
+    ->dailyAt('04:10')->name('mail-logs-prune');
 
 // Deploy check: which sources answered (no amounts printed).
 Artisan::command('mp:rates-check', function (RateService $rates) {

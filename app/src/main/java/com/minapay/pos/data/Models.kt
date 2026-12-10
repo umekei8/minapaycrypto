@@ -10,9 +10,17 @@ data class TerminalConfig(
     val mode: String,
     @SerializedName("platform_fee_payer") val platformFeePayer: String,
     val currencies: List<CurrencyInfo> = emptyList(),
-)
+) {
+    /** Name on receipts and the customer display: the terminal's receipt name, else the store name. */
+    val receiptStoreName: String get() = terminal.receiptName?.takeIf { it.isNotBlank() } ?: merchant.storeName
+}
 
-data class TerminalInfo(@SerializedName("device_no") val deviceNo: String, val serial: String)
+data class TerminalInfo(
+    @SerializedName("device_no") val deviceNo: String,
+    val serial: String,
+    /** Store name for this terminal's receipts and customer display; null from older servers. */
+    @SerializedName("receipt_name") val receiptName: String? = null,
+)
 
 data class MerchantInfo(
     val code: String,

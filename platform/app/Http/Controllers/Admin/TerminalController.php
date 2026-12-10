@@ -74,9 +74,19 @@ class TerminalController extends Controller
 
     public function update(Request $request, Terminal $terminal): RedirectResponse
     {
-        $data = $request->validate(['owner_agent_id' => ['nullable', Rule::exists('agents', 'id')], 'memo' => ['nullable', 'string', 'max:255']],
-            [], ['owner_agent_id' => '所有代理店', 'memo' => 'メモ']);
-        $new = ['owner_agent_id' => $data['owner_agent_id'] ? (int) $data['owner_agent_id'] : null, 'memo' => $data['memo'] ?? null];
+        $data = $request->validate([
+            'serial' => ['sometimes', 'required', 'string', 'max:64', 'regex:/^[A-Za-z0-9\-_.]+$/', Rule::unique('terminals', 'serial')->ignore($terminal->id)],
+            'owner_agent_id' => ['nullable', Rule::exists('agents', 'id')],
+            'location' => ['nullable', 'string', 'max:64'],
+            'receipt_name' => ['nullable', 'string', 'max:64'],
+            'memo' => ['nullable', 'string', 'max:255'],
+        ], ['serial.unique' => 'このシリアルはほかの端末に登録されています。', 'serial.regex' => 'シリアルに使えない文字が含まれています。'],
+            ['serial' => 'シリアル', 'owner_agent_id' => '所有代理店', 'location' => '設置場所', 'receipt_name' => 'レシートに印字する店舗名', 'memo' => 'メモ']);
+        // Only the fields sent are changed (the form sends all of them).
+        $new = array_map(fn ($v) => $v === '' ? null : $v, $data);
+        if (array_key_exists('owner_agent_id', $new)) {
+            $new['owner_agent_id'] = $new['owner_agent_id'] ? (int) $new['owner_agent_id'] : null;
+        }
         $before = $terminal->only(array_keys($new));
         $terminal->update($new);
         $changed = array_keys(array_filter($new, fn ($v, $k) => $v != $before[$k], ARRAY_FILTER_USE_BOTH));

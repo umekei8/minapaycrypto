@@ -159,8 +159,9 @@ class MerchantScreensTest extends TestCase
         $t = Terminal::first();
         $this->actingAs($this->owner, 'merchant')->get('/merchant/terminals')->assertSee($t->device_no)->assertSee('使用済');
 
-        $this->actingAs($this->owner, 'merchant')->put("/merchant/terminals/{$t->id}", ['location' => 'レジ1'])->assertRedirect();
-        $this->assertSame('レジ1', $t->fresh()->location);
+        $this->actingAs($this->owner, 'merchant')->put("/merchant/terminals/{$t->id}", ['location' => 'レジ1', 'receipt_name' => 'テスト店 2号店'])->assertRedirect();
+        $this->assertSame(['レジ1', 'テスト店 2号店'], [$t->fresh()->location, $t->fresh()->receipt_name]);
+        $this->actingAs($this->owner, 'merchant')->get("/merchant/terminals/{$t->id}")->assertSee('レシートに印字する店舗名')->assertSee('テスト店 2号店');
         $this->actingAs($this->owner, 'merchant')->post("/merchant/terminals/{$t->id}/stop")->assertRedirect();
         $this->assertSame('stopped', $t->fresh()->status);
         $this->assertSame(0, TerminalToken::whereNull('revoked_at')->count());

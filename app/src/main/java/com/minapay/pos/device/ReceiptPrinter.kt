@@ -39,7 +39,7 @@ object Receipts {
         repeat(TOP_LINES) { add(ReceiptLine.Blank) }
         add(ReceiptLine.Logo)
         add(ReceiptLine.Blank)
-        add(ReceiptLine.Text(config.merchant.storeName, 26, bold = true))
+        add(ReceiptLine.Text(config.receiptStoreName, 26, bold = true))
         config.merchant.address?.takeIf { it.isNotBlank() }?.let { add(ReceiptLine.Text(it, 20)) }
         add(ReceiptLine.Separator)
         if (slip) {
@@ -81,7 +81,7 @@ object Receipts {
         add(ReceiptLine.Text("テスト印刷", 28, bold = true))
         add(ReceiptLine.Separator)
         config?.let {
-            add(ReceiptLine.Row("店舗", it.merchant.storeName))
+            add(ReceiptLine.Row("店舗", it.receiptStoreName))
             add(ReceiptLine.Row("端末", it.terminal.deviceNo))
         }
         add(ReceiptLine.Row("日時", now))

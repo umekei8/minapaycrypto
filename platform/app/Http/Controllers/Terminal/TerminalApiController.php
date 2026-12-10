@@ -206,7 +206,8 @@ class TerminalApiController
         $m = $terminal->merchant;
 
         return [
-            'terminal' => ['device_no' => $terminal->device_no, 'serial' => $terminal->serial],
+            'terminal' => ['device_no' => $terminal->device_no, 'serial' => $terminal->serial,
+                'receipt_name' => $terminal->receipt_name ?: $m->store_name],
             'merchant' => ['code' => $m->code, 'store_name' => $m->store_name, 'address' => $m->address],
             'mode' => $m->payment_mode,
             'platform_fee_payer' => $m->fee_payer,

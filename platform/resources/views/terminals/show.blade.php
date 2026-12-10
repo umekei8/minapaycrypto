@@ -20,10 +20,13 @@
         <dt>最終通信</dt><dd>{{ $t->last_heartbeat_at?->format('Y-m-d H:i') ?? '—' }}</dd>
         @if ($t->status === 'stopped' && $t->stop_reason)<dt>停止理由</dt><dd>{{ $t->stop_reason }}</dd>@endif
         @if ($admin)<dt>設置場所</dt><dd>{{ $t->location ?: '（未設定）' }}</dd>@endif
+        @if (! $admin && ! $canEdit)<dt>設置場所</dt><dd>{{ $t->location ?: '（未設定）' }}</dd><dt>レシートの店舗名</dt><dd>{{ $t->receipt_name ?: $t->merchant?->store_name }}</dd>@endif
       </dl>
       @if (! $admin && $canEdit)
         <form class="form" method="post" action="{{ route('merchant.terminals.update', $t) }}" style="margin-top:12px">@csrf @method('PUT')
           <x-field name="location" label="設置場所" :value="$t->location" placeholder="例：レジ1" maxlength="64" />
+          <x-field name="receipt_name" label="レシートに印字する店舗名" :value="$t->receipt_name" :placeholder="$t->merchant?->store_name" maxlength="64"
+            hint="空欄のときは加盟店の店舗名を印字します。お客様側画面の店舗名も同じです。次の通信（5分以内）で端末に反映されます。" />
           <button class="btn p" type="submit">保存</button>
         </form>
       @endif

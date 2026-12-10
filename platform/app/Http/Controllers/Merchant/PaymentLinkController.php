@@ -62,8 +62,9 @@ class PaymentLinkController extends Controller
         }
         $link = $links->create($merchant, $data, $user);
         AuditLog::record('payment_link.created', $user, $link, null, $link->only(['number', 'title', 'amount_jpy', 'reusable', 'expires_at']));
-        if ($data['action'] === 'send') {
-            $links->send($link);
+        if ($data['action'] === 'send' && ! $this->trySend($links, $link)) {
+            return redirect()->route('merchant.links.show', $link)
+                ->with('error', 'リンクは作成しましたが、メールを送れませんでした。時間をおいて「メールを再送」を押すか、URLをコピーしてお客様にお伝えください。');
         }
 
         return redirect()->route('merchant.links.show', $link)
@@ -84,7 +85,9 @@ class PaymentLinkController extends Controller
     {
         $this->own($request, $link);
         abort_unless($link->customer_email && $link->acceptsPayments(), 409);
-        $links->send($link);
+        if (! $this->trySend($links, $link)) {
+            return back()->with('error', 'メールを送れませんでした。時間をおいてもう一度お試しいただくか、URLをコピーしてお客様にお伝えください。');
+        }
         AuditLog::record('payment_link.sent', $request->user('merchant'), $link);
 
         return back()->with('status', 'メールを再送しました。');
@@ -130,5 +133,19 @@ class PaymentLinkController extends Controller
     private function own(Request $request, PaymentLink $link): void
     {
         abort_unless($link->merchant_id === $request->user('merchant')->merchant_id, 404);
+    }
+
+    /** Mail server down or refusing: the link stays, the merchant is told (the error goes to the send history). */
+    private function trySend(PaymentLinks $links, PaymentLink $link): bool
+    {
+        try {
+            $links->send($link);
+
+            return true;
+        } catch (\Throwable $e) {
+            report($e);
+
+            return false;
+        }
     }
 }

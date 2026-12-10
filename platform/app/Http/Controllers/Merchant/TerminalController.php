@@ -63,8 +63,9 @@ class TerminalController extends Controller
     {
         $this->own($request, $terminal);
         $this->ensureOwner($request);
-        $data = $request->validate(['location' => ['nullable', 'string', 'max:64']], [], ['location' => '設置場所']);
-        $terminal->update(['location' => $data['location']]);
+        $data = $request->validate(['location' => ['nullable', 'string', 'max:64'], 'receipt_name' => ['nullable', 'string', 'max:64']],
+            [], ['location' => '設置場所', 'receipt_name' => 'レシートに印字する店舗名']);
+        $terminal->update(['location' => $data['location'] ?? null, 'receipt_name' => $data['receipt_name'] ?? null]);
 
         return back()->with('status', '保存しました。');
     }

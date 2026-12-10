@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\ChangeRequestController;
 use App\Http\Controllers\Admin\ExchangeAddressController;
 use App\Http\Controllers\Admin\FeeInvoiceController as AdminFeeInvoices;
 use App\Http\Controllers\Admin\JoinFeeController;
+use App\Http\Controllers\Admin\MailLogController;
 use App\Http\Controllers\Admin\MapController;
 use App\Http\Controllers\Admin\MasterController;
 use App\Http\Controllers\Admin\MerchantController;
@@ -246,6 +247,10 @@ foreach (Portal::cases() as $portal) {
                     Route::post('/', 'store')->middleware('throttle:10,1,app-release')->name('store');
                     Route::get('{release}/apk', 'download')->whereNumber('release')->name('download');
                     Route::post('{release}/withdraw', 'withdraw')->whereNumber('release')->name('withdraw');
+                });
+                Route::middleware('admin.role:super,admin')->group(function () {
+                    Route::get('mail-logs', [MailLogController::class, 'index'])->name('mail-logs.index');
+                    Route::post('mail-logs/test', [MailLogController::class, 'test'])->middleware('throttle:10,1,mail-test')->name('mail-logs.test');
                 });
                 Route::get('system', [SystemController::class, 'index'])->middleware('admin.role:super,admin')->name('system');
                 Route::put('system/maintenance', [SystemController::class, 'maintenance'])->middleware('admin.role:super')->name('system.maintenance');

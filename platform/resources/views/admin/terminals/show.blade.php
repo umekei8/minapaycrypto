@@ -20,6 +20,7 @@
       <dt>所有</dt><dd>@if ($t->owner)<a href="{{ route('admin.agents.show', $t->owner) }}">{{ $t->owner->code }} {{ $t->owner->company }}</a>@else運営@endif</dd>
       <dt>設置加盟店</dt><dd>@if ($t->merchant)<a href="{{ route('admin.merchants.show', $t->merchant) }}">{{ $t->merchant->code }} {{ $t->merchant->store_name }}</a>@else—@endif</dd>
       <dt>設置場所</dt><dd>{{ $t->location ?: '—' }}</dd>
+      <dt>レシートの店舗名</dt><dd>{{ $t->receipt_name ?: ($t->merchant?->store_name ? $t->merchant->store_name.'（加盟店の店舗名）' : '—') }}</dd>
       <dt>受注</dt><dd>@if ($t->order)<a href="{{ route('admin.terminal-orders.show', $t->order) }}">{{ $t->order->number }}</a>@else—@endif</dd>
       <dt>出荷指示</dt><dd>@if ($t->shipment)<a href="{{ route('admin.shipping.show', $t->shipment) }}">{{ $t->shipment->number }}</a>（{{ $t->shipment->shipped_on?->format('Y-m-d') }} 発送）@else—@endif</dd>
       <dt>アクティベート日</dt><dd>{{ $t->activated_at?->format('Y-m-d H:i') ?? '—' }}</dd>
@@ -27,9 +28,13 @@
     <div>
       @if ($canEdit)
         <form class="card form" method="post" action="{{ route('admin.terminals.update', $t) }}">@csrf @method('put')<h3>編集</h3>
+          <x-field name="serial" label="シリアル" :value="$t->serial" required maxlength="64"
+            hint="本体のシリアルと違う登録を直すときだけ変えます（例：SDKが使えずに「ANDROID-…」で登録された端末）。端末の接続はそのまま続きます。" />
           <div class="f"><label for="f-owner">所有代理店</label><select id="f-owner" name="owner_agent_id"><option value="">運営</option>
             @foreach ($agents as $a)<option value="{{ $a->id }}" @selected((string) old('owner_agent_id', $t->owner_agent_id) === (string) $a->id)>{{ $a->code }} {{ $a->company }}</option>@endforeach</select>
             <div class="hint">所有代理店を変えると、今後の報酬の対象代理店も変わります。</div></div>
+          <x-field name="location" label="設置場所" :value="$t->location" maxlength="64" />
+          <x-field name="receipt_name" label="レシートに印字する店舗名" :value="$t->receipt_name" :placeholder="$t->merchant?->store_name" maxlength="64" hint="空欄のときは加盟店の店舗名を印字します。" />
           <x-field name="memo" label="メモ（運営用）" :value="$t->memo" />
           <div class="row"><button class="btn p" type="submit">保存</button></div></form>
       @endif

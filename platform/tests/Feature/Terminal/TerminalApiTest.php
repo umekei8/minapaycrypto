@@ -47,6 +47,7 @@ class TerminalApiTest extends TestCase
         $this->assertStringStartsWith('tt_', $res->json('token'));
         $res->assertJsonPath('config.terminal.device_no', 'T-00001')
             ->assertJsonPath('config.merchant.store_name', 'テスト店')
+            ->assertJsonPath('config.terminal.receipt_name', 'テスト店')
             ->assertJsonPath('config.currencies.0.code', 'BTC')
             ->assertJsonPath('config.currencies.0.wallet.address', 'bc1qtest');
         $this->assertSame('active', Terminal::first()->status);

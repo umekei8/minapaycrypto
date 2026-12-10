@@ -415,7 +415,7 @@ class AppViewModel(app: Application, background: Boolean) : AndroidViewModel(app
     /** The customer display follows the clerk's screen. */
     private fun syncCustomerDisplay(s: UiState) {
         val config = s.config
-        val idle = CustomerView.Idle(config?.merchant?.storeName ?: "", config?.currencies?.map { it.code } ?: emptyList())
+        val idle = CustomerView.Idle(config?.receiptStoreName ?: "", config?.currencies?.map { it.code } ?: emptyList())
         val p = s.payment
         val view = when (s.screen) {
             Screen.Amount -> {
