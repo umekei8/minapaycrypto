@@ -2,98 +2,71 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Build Commands
+## Repository layout
+
+- `platform/` — the Laravel server (admin / merchant / agent portals, payment pages, merchant API,
+  terminal API). It has its own tests and CI (`platform-ci`, `platform-deploy`).
+- `app/` — the Android terminal app for the ZCS Z108 (this file's sections below).
+- `mockup/` — the screen mockup; it is the spec for both.
+
+## Android app: build
 
 ```bash
-# Debug build
-./gradlew assembleDebug
+export ANDROID_HOME=/path/to/android-sdk     # platforms;android-37.0, build-tools;36.0.0
 
-# Release build
-./gradlew assembleRelease
-
-# Install on connected Z108 terminal
-adb install app/build/outputs/apk/debug/app-debug.apk
-
-# Clean build
-./gradlew clean assembleDebug
+./gradlew assembleStagingDebug               # staging server, testnets; installs as com.minapay.pos.staging
+./gradlew assembleProductionDebug            # production server
+./gradlew assembleProductionRelease          # signed only when the signing env vars are set (see below)
+./gradlew testStagingDebugUnitTest           # JVM tests (the server round trip is skipped unless configured)
 ```
 
-There are no automated tests in this project. Verification must be done on the Z108 physical device or via Android Studio's emulator (note: ZCS SDK features will be unavailable on emulator).
+CI (`.github/workflows/android.yml`) builds on every push that touches `app/**` and uploads the APKs
+as a workflow artifact. Release signing uses these repository secrets, registered by the owner
+(never committed, never pasted into chat): `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
+`ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Without them CI builds debug APKs only.
+`VERSION_CODE` is 200 + the CI run number, so each CI build installs over the previous one.
 
-## Required SDK Files
+The ZCS SDK files are in `app/libs/` (`SmartPos_2.0.4_R260318.aar`, `emv_2.0.2_R260309.aar`,
+`core-3.2.1.jar`; the jar is not linked because it bundles an old zxing). The SDK is reached through
+reflection (`device/ZcsSdk.kt`), so the app also runs where it is missing: printer and customer
+display then do nothing.
 
-Before building, place these three files in `app/libs/` (obtained from `SmartPos_2_0_4_R260318_SDK.zip`):
-- `SmartPos_2.0.4_R260318.aar`
-- `emv_2.0.2_R260309.aar`
-- `core-3.2.1.jar`
+### Server round trip test
 
-The app builds and runs without them, but printer and second screen features will silently no-op.
+`TerminalApiE2ETest` runs the API client against a real server (e.g. `php artisan serve` with a
+merchant, wallets, rates and an activation key). It runs only when `MINAPAY_E2E_BASE`
+(e.g. `http://127.0.0.1:8765/api/terminal/v1/`), `MINAPAY_E2E_KEY`, `MINAPAY_E2E_LOGIN` and
+`MINAPAY_E2E_PASSWORD` are set.
 
-## Architecture Overview
+## Android app: architecture
 
-Single-Activity Android app using Jetpack Compose + single ViewModel pattern. Navigation is state-driven via a `Screen` sealed class in `MainViewModel`, not Jetpack Navigation.
+The server decides everything about a payment (fee, rate and markup, exact amount with its tail /
+XRP tag / Solana Pay reference, the 15-minute rate lock) and watches the chains. The terminal only
+asks, shows and prints. There is no local database and no on-device chain monitoring.
 
-**Data flow:**
-```
-AmountInputScreen → MainViewModel.startPayment()
-  → PaymentRepository.fetchRates() [CoinGecko API]
-  → PaymentRepository.createPayment() [Room DB insert]
-  → BlockchainPaymentMonitor + DemoPaymentMonitor [parallel coroutine flows]
-  → handleMonitorEvent() → Room DB update → StateFlow → QRDisplayScreen
-```
+| Package | Purpose |
+|---------|---------|
+| `data/` | `TerminalApi` (OkHttp + Gson, `/terminal/v1`, errors as `ApiException(code, message)`), models, `Session` (token + last config in private prefs; the password is never stored) |
+| `device/` | `ZcsSdk` (reflection), `DeviceInfo` (serial: SDK `getSN`, else `ANDROID-<id>`), `ReceiptPrinter`, `CustomerDisplay` (800×1280 bitmaps) |
+| `ui/` | `AppViewModel` (single source of truth: `UiState` with a `Screen` enum) and Compose screens |
+| `util/` | `Format` (yen, crypto, dates in Asia/Tokyo, status labels), `QrGenerator` |
 
-**Key design decisions:**
+Flow: login (merchant code + password) → activation key (typed or QR) → `POST activate` → ready →
+amount + currency (live estimate from `GET quote`) → `POST payments` → QR with countdown, polling
+`GET payments/{id}` every 3 s → received (`detected`) / done (`confirmed`, `overpaid`) / underpaid /
+expired. 戻る・取消 calls `POST payments/{id}/cancel`; if money already arrived, the payment is shown
+instead. A heartbeat every 5 minutes also refreshes the config. 401 → back to login; 403
+`terminal_disabled` / `merchant_suspended` → blocked screen.
 
-- `MainViewModel` is the single source of truth. It holds `Screen`, `AmountUiState`, and `PaymentUiState` as `StateFlow`s.
-- `BlockchainPaymentMonitor` and `DemoPaymentMonitor` run in parallel on every payment. The demo monitor fires only when the user long-presses the demo button; the blockchain monitor fires on real transactions. Whichever fires first drives the payment state.
-- ZCS SDK (printer, second screen) is loaded reflectively at runtime — the app gracefully degrades when the SDK is absent. Check `isSdkAvailable` before assuming these work.
-- `SecondScreenRenderer` renders Bitmap directly with `Canvas`; it must never display fee or operator information (customer-facing only). Fee data is only shown on the merchant main screen, receipt, and history.
-- `BigDecimal` is used throughout for all crypto/fiat amounts. Room stores `BigDecimal` as `String` (see `PaymentEntity`).
+Server base URLs come from the product flavor (`BuildConfig.API_BASE`):
+staging `https://staging.minapay-crypto.com/api/terminal/v1/`, production `https://api.minapay-crypto.com/terminal/v1/`.
 
-**Layer responsibilities:**
+## Display rules (customer-facing output)
 
-| Layer | Package | Purpose |
-|-------|---------|---------|
-| UI | `ui/` | Compose screens + `MainViewModel` |
-| Domain | `domain/` | `PaymentMonitor` interface, `BlockchainPaymentMonitor`, calculators |
-| Data | `data/` | Room DB, API clients, `PaymentRepository`, models |
-| Device | `device/` | ZCS SDK wrappers (printer, second screen) |
-| Util | `util/` | `ConfigLoader` (reads `demo_config.json`), `QrGenerator` |
-
-## Configuration
-
-Runtime config is loaded from `app/src/main/assets/config/demo_config.json` via `ConfigLoader`. Key fields:
-
-- `fee_percent` — operator fee taken from each payment (default 5.0%)
-- `rate_markup_percent` — markup applied to CoinGecko rate before showing to customer (default 1.0%)
-- `payment_timeout_minutes` — QR expiry (default 10 min)
-- `merchant_*_address` / `operator_*_address` — receiving wallets per currency
-
-`DemoConfig` is parsed by Gson; all fields have safe defaults so missing keys don't crash.
-
-## Blockchain Monitoring
-
-Each currency uses a different monitoring strategy in `BlockchainPaymentMonitor`:
-
-- **XRP**: WebSocket subscription to `wss://xrplcluster.com` — push-based, instant finality on `validated=true`
-- **ETH**: Polls Etherscan free API every 8 seconds; 1 confirmation = done
-- **BTC**: Polls `mempool.space` every 10 seconds; 1 confirmation = done (async — customers don't wait at terminal)
-
-## Fee Display Rules
-
-This is a strict business rule enforced in multiple places:
-- `SecondScreenRenderer` — must never render `merchantAmountJpy`, `operatorFeeJpy`, or fee percentages
-- `QRDisplayScreen` — customer-visible; show JPY amount only
-- Merchant screen, receipt (`MinaPayPrinter`), and `HistoryScreen` — may show full fee breakdown
-
-## Production Gaps (Demo Limitations)
-
-`SettlementCalculator.getSettlementAmounts()` currently sends 100% to the merchant wallet. Operator fee is recorded as `PENDING` only. Production requires chain-specific split logic:
-- ETH: Splitter smart contract
-- BTC: PSBT multi-output  
-- XRP: Payment Channel / Hooks
-
-Etherscan (ETH + USDT ERC-20) and BscScan (USDT BEP-20) default to the placeholder key `"YourApiKeyToken"` in `BlockchainClients.kt` — replace with real keys for production. TronGrid (USDT TRC-20) works without a key for basic polling.
+The customer display, the QR screen and printed receipts never show the merchant's receiving
+amount, fee rates, wallet address text or operator information. The platform fee appears only when
+the merchant set it to be paid by the customer, as a line of the price breakdown
+(商品代金 / 利用料（税込） / お支払い合計).
 
 ## Code Comments
 
@@ -106,9 +79,3 @@ comments and should be left as-is.
 ## Git Commit Messages
 
 Do not include a `Co-Authored-By` trailer in commit messages.
-
-## Send Demo APK
-
-1. Build the debug APK: `./gradlew assembleDebug`
-2. Create a new folder named with the current date and time (e.g. `2026-07-02_1430`) inside `/Users/thanhphat/Library/CloudStorage/GoogleDrive-admin@lybiasoft.com/My Drive/Demo/KG/mina_pos`
-3. Copy `app/build/outputs/apk/debug/app-debug.apk` into that new folder

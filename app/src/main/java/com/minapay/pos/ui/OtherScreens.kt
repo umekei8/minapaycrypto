@@ -1,0 +1,125 @@
+package com.minapay.pos.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.minapay.pos.BuildConfig
+import com.minapay.pos.data.Payment
+import com.minapay.pos.util.Format
+
+@Composable
+fun HistoryScreen(s: UiState, vm: AppViewModel) {
+    var detail by remember { mutableStateOf<Payment?>(null) }
+    Page(s.config?.merchant?.storeName ?: "", s.online, footer = {
+        SecondaryButton("戻る", modifier = Modifier.weight(1f)) { vm.back() }
+    }) {
+        Text("取引履歴", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        if (s.history.isEmpty() && !s.busy) Hint("この端末の取引はまだありません。")
+        LazyColumn(Modifier.weight(1f)) {
+            var lastDay = ""
+            s.history.forEach { p ->
+                val day = Format.day(p.created)
+                if (day != lastDay) {
+                    lastDay = day
+                    item(key = "d$day") { Hint(day, Modifier.padding(top = 8.dp, bottom = 2.dp)) }
+                }
+                item(key = p.id) {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { detail = p }.padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        p.currency?.let { CoinIcon(it, 28) }
+                        Spacer(Modifier.width(8.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("${Format.crypto(p.cryptoAmount)} ${p.currency ?: ""}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Hint("${Format.time(p.created)} ／ ${Format.yen(p.totalJpy)}")
+                            if (p.status == "detected") {
+                                ConfirmProgress(p.confirmations?.current ?: 0, p.confirmations?.required ?: 1)
+                            }
+                        }
+                        StatusBadge(p.status, Format.status(p.status))
+                    }
+                    HorizontalDivider(color = Line)
+                }
+            }
+            if (s.historyMore) {
+                item(key = "more") { SecondaryButton(if (s.busy) "読み込み中…" else "さらに表示", enabled = !s.busy) { vm.loadHistory() } }
+            }
+        }
+    }
+    detail?.let { p ->
+        AlertDialog(
+            onDismissRequest = { detail = null },
+            title = { Text(Format.status(p.status)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    KeyValue("日時", Format.dateTime(p.created))
+                    KeyValue("決済ID", p.id)
+                    KeyValue("金額", Format.yen(p.totalJpy))
+                    KeyValue("数量", "${Format.crypto(p.cryptoAmount)} ${p.currency ?: ""}")
+                    KeyValue("レート", "1 ${p.currency ?: ""} ${Format.rate(p.rateJpy)}")
+                    p.confirmations?.let { KeyValue("承認", "${it.current ?: 0} / ${it.required ?: 0}") }
+                }
+            },
+            confirmButton = {
+                if (p.isDone || p.isReceived) TextButton({ vm.print(p); detail = null }) { Text("印刷") }
+            },
+            dismissButton = { TextButton({ detail = null }) { Text("閉じる") } },
+        )
+    }
+}
+
+@Composable
+fun SettingsScreen(s: UiState, vm: AppViewModel) {
+    var confirmLogout by remember { mutableStateOf(false) }
+    val c = s.config
+    Page(c?.merchant?.storeName ?: "", s.online, footer = {
+        SecondaryButton("戻る", modifier = Modifier.weight(1f)) { vm.back() }
+    }) {
+        Text("設定", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        if (c != null) {
+            KeyValue("店舗", c.merchant.storeName)
+            KeyValue("加盟店コード", c.merchant.code)
+            KeyValue("端末", c.terminal.deviceNo)
+            KeyValue("決済モード", Format.mode(c.mode))
+            KeyValue("受取ウォレット", "加盟店管理画面で設定済み（${c.currencies.size}通貨）")
+        }
+        KeyValue("アプリ版", BuildConfig.VERSION_NAME)
+        KeyValue("通信", if (s.online) "オンライン" else "オフライン")
+        Hint("設定の変更は加盟店管理画面で行います。")
+        SecondaryButton("プリンターのテスト印刷") { vm.printTest() }
+        SecondaryButton("最新の設定を取得") { vm.refreshConfig() }
+        Spacer(Modifier.weight(1f))
+        SecondaryButton("ログアウト", enabled = !s.busy) { confirmLogout = true }
+    }
+    if (confirmLogout) {
+        AlertDialog(
+            onDismissRequest = { confirmLogout = false },
+            title = { Text("ログアウトしますか？") },
+            text = { Text("この端末の認証を解除します。再び使うには、加盟店管理画面で新しいアクティベートキーを発行してください。") },
+            confirmButton = { TextButton({ confirmLogout = false; vm.logout() }) { Text("ログアウト", color = Danger) } },
+            dismissButton = { TextButton({ confirmLogout = false }) { Text("やめる") } },
+        )
+    }
+}
