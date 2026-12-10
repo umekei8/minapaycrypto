@@ -99,7 +99,7 @@ class PaymentPresenter
     }
 
     /** "0.012300000000000000" → "0.0123" */
-    private static function trim(string $v): string
+    public static function trim(string $v): string
     {
         return str_contains($v, '.') ? rtrim(rtrim($v, '0'), '.') : $v;
     }

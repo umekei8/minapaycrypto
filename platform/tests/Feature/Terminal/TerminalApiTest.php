@@ -5,6 +5,7 @@ namespace Tests\Feature\Terminal;
 use App\Models\MerchantUser;
 use App\Models\MerchantWallet;
 use App\Models\Payment;
+use App\Models\Setting;
 use App\Models\Terminal;
 use App\Models\TerminalActivationKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -91,7 +92,31 @@ class TerminalApiTest extends TestCase
 
         $this->getJson(self::API.'/payments', $h)->assertOk()->assertJsonPath('data.0.id', $id)->assertJsonPath('has_more', false);
         $this->postJson(self::API."/payments/{$id}/cancel", [], $h)->assertOk()->assertJsonPath('status', 'canceled');
-        $this->postJson(self::API."/payments/{$id}/cancel", [], $h)->assertStatus(409)->assertJsonPath('error.code', 'invalid_state');
+        $this->postJson(self::API."/payments/{$id}/cancel", [], $h)->assertStatus(409)->assertJsonPath('error.code', 'invalid_state')
+            ->assertJsonPath('error.message', 'この決済はすでに取り消されています。');
+    }
+
+    public function test_quote_previews_fee_total_and_estimated_amounts(): void
+    {
+        Setting::updateOrCreate(['key' => 'rate_markup_percent'], ['value' => '1']);
+        $h = ['Authorization' => 'Bearer '.$this->token()];
+        // Merchant pays the fee: total = amount; 3,030 / (300 / 1.01) = 10.201 XRP (rounded up).
+        $this->getJson(self::API.'/quote?amount_jpy=3030', $h)->assertOk()
+            ->assertJsonPath('platform_fee.amount_jpy', 0)->assertJsonPath('total_jpy', 3030)
+            ->assertJsonPath('currencies.XRP.crypto_amount', '10.2010')
+            ->assertJsonPath('currencies.XRP.rate_jpy', '297.03')
+            ->assertJsonPath('currencies.JPYC.crypto_amount', '3060.31');
+        // The payment itself lands on the same base amount (plus a tag for XRP, so no tail).
+        $p = $this->postJson(self::API.'/payments', ['amount_jpy' => 3030, 'currency' => 'XRP'], $h)->json();
+        $this->assertSame('10.2010', $p['crypto_amount']);
+
+        $this->merchant->forceFill(['fee_payer' => 'customer'])->save();
+        $q = $this->getJson(self::API.'/quote?amount_jpy=10000', $h)->assertOk()->json();
+        $this->assertSame('customer', $q['platform_fee']['payer']);
+        $this->assertSame(110, $q['platform_fee']['amount_jpy']);
+        $this->assertSame(10110, $q['total_jpy']);
+        $this->getJson(self::API.'/quote?amount_jpy=0', $h)->assertStatus(422);
+        $this->getJson(self::API.'/quote?amount_jpy=1000')->assertStatus(401);
     }
 
     public function test_uris_for_each_currency(): void

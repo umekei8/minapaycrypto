@@ -15,6 +15,7 @@ use App\Services\Payments\PaymentMonitor;
 use App\Services\Payments\PaymentService;
 use App\Services\Rates\RateService;
 use App\Support\Portal;
+use Brick\Math\RoundingMode;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -73,6 +74,31 @@ class TerminalApiController
         }
 
         return response()->json(['object' => 'rate_set', 'base' => 'JPY', 'rates' => $out, 'as_of' => now()->setTimezone('Asia/Tokyo')->toIso8601String()]);
+    }
+
+    /**
+     * Live preview for the amount screen: the fee a customer pays (if any), the total and an
+     * estimated amount per currency. Nothing is stored; the payment fixes the real figures.
+     */
+    public function quote(Request $request, RateService $rates): JsonResponse
+    {
+        $data = $request->validate(['amount_jpy' => ['required', 'integer', 'min:1', 'max:'.PaymentService::MAX_AMOUNT_JPY]]);
+        $terminal = $this->terminal($request);
+        $q = PaymentService::quote((int) $data['amount_jpy'], $terminal->merchant->fee_payer);
+        $out = [];
+        foreach ($this->currencies($terminal) as $c) {
+            $r = $rates->current($c->code);
+            $out[$c->code] = $r ? [
+                'rate_jpy' => PaymentPresenter::trim((string) PaymentService::appliedRate($r['rate'])->toScale(2, RoundingMode::HalfUp)),
+                'crypto_amount' => PaymentService::estimate($q['total_jpy'], $r['rate'], $c->decimals),
+            ] : null;
+        }
+
+        return response()->json([
+            'object' => 'quote', 'amount_jpy' => (int) $data['amount_jpy'],
+            'platform_fee' => ['payer' => $terminal->merchant->fee_payer, 'amount_jpy' => $q['fee_jpy']],
+            'total_jpy' => $q['total_jpy'], 'currencies' => $out,
+        ]);
     }
 
     public function store(Request $request, PaymentService $payments): JsonResponse
@@ -159,7 +185,7 @@ class TerminalApiController
 
         return [
             'terminal' => ['device_no' => $terminal->device_no, 'serial' => $terminal->serial],
-            'merchant' => ['code' => $m->code, 'store_name' => $m->store_name],
+            'merchant' => ['code' => $m->code, 'store_name' => $m->store_name, 'address' => $m->address],
             'mode' => $m->payment_mode,
             'platform_fee_payer' => $m->fee_payer,
             'currencies' => $this->currencies($terminal)->map(function (Currency $c) use ($m) {

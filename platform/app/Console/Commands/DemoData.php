@@ -723,7 +723,7 @@ class DemoData extends Command
         foreach ($rows as $i => [$on, $status, $store, $industry, $agent]) {
             $this->at($on);
             $app = MerchantApplication::create([
-                'public_id' => (string) Str::uuid(), 'status' => $status, 'source' => $agent ? 'agent_proxy' : 'web', 'agent_id' => $agent ? $this->a[$agent]->id : null,
+                'public_id' => MerchantApplication::nextId(), 'status' => $status, 'source' => $agent ? 'agent_proxy' : 'web', 'agent_id' => $agent ? $this->a[$agent]->id : null,
                 'business_type' => $i % 2 ? 'sole' : 'corp', 'company' => $store.'（運営会社）', 'store_name' => $store, 'industry' => $industry, 'usage' => 'terminal',
                 'representative' => '申込 太郎'.($i + 1), 'email' => $this->mail('apply'.($i + 1)), 'phone' => '03-2222-000'.$i, 'postal_code' => '100-0001',
                 'address' => '東京都千代田区丸の内1-'.($i + 1), 'monthly_volume' => array_keys(MerchantApplication::VOLUMES)[$i % 4], 'terminal_count' => 1 + $i % 2,
@@ -746,7 +746,7 @@ class DemoData extends Command
             $docs[] = ['kind' => $kind, 'id_type' => $idType, 'status' => 'pending'] + $this->samplePdf('agent-applications/demo', $kind.'.pdf');
         }
         AgentApplication::create([
-            'public_id' => (string) Str::uuid(), 'status' => 'documents', 'referrer_agent_id' => $this->a['p']->id,
+            'public_id' => AgentApplication::nextId(), 'status' => 'documents', 'referrer_agent_id' => $this->a['p']->id,
             'agent_rank_id' => AgentRank::where('code', 'L1')->value('id'), 'business_type' => 'corp', 'company' => 'デモ紹介エージェント株式会社',
             'representative' => '伊藤 さくら', 'email' => $this->mail('agent-apply'), 'phone' => '03-3333-0000', 'postal_code' => '100-0001',
             'address' => '東京都港区芝公園4-2-8', 'documents' => $docs, 'terms_version_id' => $agentTerms->id, 'terms_agreed_at' => now(),

@@ -105,6 +105,23 @@ class PaymentService
         return ['fee_rate' => $feeRate, 'tax_rate' => $taxRate, 'fee_jpy' => $feeJpy, 'total_jpy' => $amount + $feeJpy];
     }
 
+    /** Markup (percent) protects the merchant against price moves: the customer sends a little more. */
+    public static function appliedRate(string $marketRate): BigDecimal
+    {
+        $markup = BigDecimal::of((string) Setting::get('rate_markup_percent', '0'));
+
+        return BigDecimal::of($marketRate)->multipliedBy(100)->dividedBy($markup->plus(100), 10, RoundingMode::HalfUp);
+    }
+
+    /**
+     * Amount the customer would send for a total, before the payment exists (no tail, tag or
+     * reference yet; the real amount can be a few smallest units higher).
+     */
+    public static function estimate(int $totalJpy, string $marketRate, int $decimals): string
+    {
+        return (string) BigDecimal::of($totalJpy)->dividedBy(self::appliedRate($marketRate), $decimals, RoundingMode::Up);
+    }
+
     /** Fixes the currency, rate (15 minutes), amount and identification of the payment. */
     public function selectCurrency(Payment $payment, string $code, string $source): Payment
     {
@@ -124,9 +141,7 @@ class PaymentService
         if (! $rate) {
             throw new PaymentException('rate_unavailable', '為替レートを取得できませんでした。しばらくしてからもう一度お試しください。', 503);
         }
-        // Markup (percent) protects the merchant against price moves: the customer sends a little more.
-        $markup = BigDecimal::of((string) Setting::get('rate_markup_percent', '0'));
-        $applied = BigDecimal::of($rate['rate'])->multipliedBy(100)->dividedBy($markup->plus(100), 10, RoundingMode::HalfUp);
+        $applied = self::appliedRate($rate['rate']);
         $base = BigDecimal::of($payment->total_jpy)->dividedBy($applied, $currency->decimals, RoundingMode::Up);
 
         return DB::transaction(function () use ($payment, $currency, $wallet, $rate, $applied, $base, $source) {
@@ -158,7 +173,11 @@ class PaymentService
         return DB::transaction(function () use ($payment, $source) {
             $fresh = Payment::anyMode()->whereKey($payment->id)->lockForUpdate()->first();
             if (! in_array($fresh->status, Payment::CANCELABLE, true)) {
-                throw new PaymentException('invalid_state', '送金を検知した後の決済は取り消せません。返金が必要な場合は返金記録を登録してください。', 409);
+                throw new PaymentException('invalid_state', match ($fresh->status) {
+                    'canceled' => 'この決済はすでに取り消されています。',
+                    'expired', 'failed' => 'この決済はすでに終了しています。',
+                    default => '送金を検知した後の決済は取り消せません。返金が必要な場合は返金記録を登録してください。',
+                }, 409);
             }
             $fresh->moveTo('canceled', $source);
 

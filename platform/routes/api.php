@@ -21,6 +21,7 @@ $group->group(function () {
     Route::middleware(['terminal', 'throttle:120,1,terminal-api'])->group(function () {
         Route::get('config', [T::class, 'config'])->name('config');
         Route::get('rates', [T::class, 'rates'])->name('rates');
+        Route::get('quote', [T::class, 'quote'])->name('quote');
         Route::post('payments', [T::class, 'store'])->name('payments.store');
         Route::get('payments', [T::class, 'index'])->name('payments.index');
         Route::get('payments/{id}', [T::class, 'show'])->name('payments.show');
