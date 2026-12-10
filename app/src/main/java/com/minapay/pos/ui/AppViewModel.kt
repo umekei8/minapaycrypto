@@ -341,6 +341,10 @@ class AppViewModel(app: Application, background: Boolean) : AndroidViewModel(app
         }
     }
 
+    /** App back in the foreground / gone to the background: show the current view again / release the display. */
+    fun onForeground() = syncCustomerDisplay(_state.value)
+    fun onBackground() = display.release()
+
     /** The customer display follows the clerk's screen. */
     private fun syncCustomerDisplay(s: UiState) {
         val config = s.config

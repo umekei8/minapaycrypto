@@ -55,6 +55,13 @@ class CustomerDisplay(private val context: Context) {
         }
     }
 
+    /** Hands the display back to the system (app in the background), as the previous app did. */
+    fun release() {
+        last = null
+        val sys = ZcsSdk.sys() ?: return
+        ZcsSdk.executor()?.execute { runCatching { sys.javaClass.getMethod("showLcdMainScreen").invoke(sys) } }
+    }
+
     fun render(view: CustomerView): Bitmap {
         val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
