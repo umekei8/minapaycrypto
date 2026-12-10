@@ -188,6 +188,29 @@ class PaymentMonitorTest extends TestCase
         $this->assertTrue(BigDecimal::of($p->received_amount)->isEqualTo(1));
     }
 
+    public function test_xrp_sent_without_the_tag_is_matched_by_its_exact_amount(): void
+    {
+        $p = $this->pay(['amount_jpy' => 3000, 'currency' => 'XRP']);
+        $other = $this->pay(['amount_jpy' => 3000, 'currency' => 'XRP']);
+        $this->assertNotSame($p->crypto_amount, $other->crypto_amount);   // a unique tail as well as a unique tag
+        $drops = $this->units($p->crypto_amount, 6);
+        $entry = fn (string $hash, string $delivered, int $date) => [
+            'meta' => ['TransactionResult' => 'tesSUCCESS', 'delivered_amount' => $delivered],
+            'tx' => ['TransactionType' => 'Payment', 'Account' => 'rCustomer', 'Destination' => 'rXRPaddr',
+                'Amount' => $delivered, 'hash' => $hash, 'ledger_index' => 90000000, 'date' => $date - 946684800],
+            'validated' => true,
+        ];
+        Http::fake(['xrplcluster.com' => Http::response(['result' => ['status' => 'success', 'transactions' => [
+            $entry('old', $drops, now()->subHours(3)->timestamp),                       // before the payment
+            $entry('otheramount', $this->units($other->crypto_amount, 6), now()->timestamp),
+            $entry('notag', $drops, now()->timestamp),
+        ]]])]);
+        $p = $this->check($p);
+        $this->assertSame('confirmed', $p->status);
+        $this->assertSame(['notag'], $p->transactions()->pluck('tx_hash')->all());
+        $this->assertSame(['otheramount'], $this->check($other)->transactions()->pluck('tx_hash')->all());
+    }
+
     public function test_xrp_falls_back_to_the_next_server(): void
     {
         $p = $this->pay(['amount_jpy' => 3000, 'currency' => 'XRP']);

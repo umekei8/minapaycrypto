@@ -71,7 +71,7 @@ class PaymentPresenter
 
     /**
      * Wallet URI for the QR code. Same formats as the current terminal app:
-     * BIP-21, EIP-681 (ETH value in wei; ERC-20 transfer), Solana Pay (with the reference), ripple: with dt.
+     * BIP-21, EIP-681 (ETH value in wei; ERC-20 transfer), Solana Pay (with the reference), the bare XRP address.
      */
     public static function uri(Payment $p, int $decimals): ?string
     {
@@ -88,7 +88,10 @@ class PaymentPresenter
                 ."/transfer?address={$p->pay_to_address}&uint256="
                 .BigDecimal::of($amount)->withPointMovedRight(self::TOKEN_DECIMALS['JPYC'])->toScale(0),
             'SOL' => "solana:{$p->pay_to_address}?amount={$plain}&reference={$p->sol_reference}&label=MinaPay",
-            'XRP' => "ripple:{$p->pay_to_address}?amount={$plain}".($p->destination_tag !== null ? "&dt={$p->destination_tag}" : ''),
+            // The bare address: wallets such as Bitget Wallet reject "ripple:…?amount=…&dt=…" as an invalid address.
+            // The amount (with its tail) and the tag are shown beside the QR; a transfer without the tag is
+            // still matched by its exact amount (XrplWatcher).
+            'XRP' => $p->pay_to_address,
             default => null,
         };
     }

@@ -71,8 +71,9 @@ class PaymentCreationTest extends TestCase
         $p = $this->pay(['amount_jpy' => 10000, 'fee_payer' => 'customer', 'currency' => 'XRP']);
         // fee 1% = 100 yen + 10% tax = 110 yen.
         $this->assertSame([110, 10110], [$p->fee_jpy, $p->total_jpy]);
-        // 1% markup: applied rate 300 / 1.01, so 10110 yen → 34.0370 XRP (rounded up).
-        $this->assertSame('34.0370', (string) BigDecimal::of($p->crypto_amount)->toScale(4));
+        // 1% markup: applied rate 300 / 1.01, so 10110 yen → 34.0370 XRP (rounded up), plus a 1-99 unit tail.
+        $tail = BigDecimal::of($p->crypto_amount)->minus('34.0370');
+        $this->assertTrue($tail->isGreaterThanOrEqualTo('0.0001') && $tail->isLessThanOrEqualTo('0.0099'));
         $this->assertNotNull($p->destination_tag);
     }
 

@@ -194,13 +194,14 @@ class PaymentService
         if ($currency->code === 'SOL') {
             return ['crypto_amount' => (string) $base, 'sol_reference' => Base58::encode(random_bytes(32))];
         }
+        // XRP: a unique destination tag, plus the amount tail below, so a transfer sent without the
+        // tag (many wallets do not read it from the QR) is still told apart by its exact amount.
+        $tag = null;
         if ($currency->code === 'XRP' && ! $wallet->tag_required) {
-            $used = (clone $open)->pluck('destination_tag')->filter()->flip();
+            $usedTags = (clone $open)->pluck('destination_tag')->filter()->flip();
             do {
                 $tag = random_int(1, 4_294_967_295);
-            } while (isset($used[$tag]));
-
-            return ['crypto_amount' => (string) $base, 'destination_tag' => $tag];
+            } while (isset($usedTags[$tag]));
         }
 
         // Amount tail in the smallest displayed unit: 1–99 units, widened only if all are taken.
@@ -212,8 +213,8 @@ class PaymentService
                 $amount = $base->plus($unit->multipliedBy($k))->toScale($currency->decimals);
                 if (! isset($used[(string) $amount])) {
                     $out = ['crypto_amount' => (string) $amount];
-                    if ($wallet->tag_required) {
-                        $out['destination_tag'] = $wallet->destination_tag;
+                    if ($tag !== null || $wallet->tag_required) {
+                        $out['destination_tag'] = $tag ?? $wallet->destination_tag;
                     }
 
                     return $out;

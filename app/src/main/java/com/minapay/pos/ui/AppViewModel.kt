@@ -450,7 +450,7 @@ class AppViewModel(app: Application, background: Boolean) : AndroidViewModel(app
 
         /** How the payment is told apart: exact amount, XRP destination tag or Solana Pay reference. */
         fun qrHint(p: Payment): String = when {
-            p.payTo?.destinationTag != null -> "宛先タグ ${p.payTo.destinationTag} 付き"
+            p.payTo?.destinationTag != null -> "数量は端数まで正確に（メモ ${p.payTo.destinationTag}）"
             p.payTo?.reference != null -> "Solana Pay（reference付き）"
             else -> "端数まで正確に送金してください"
         }

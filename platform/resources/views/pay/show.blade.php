@@ -63,7 +63,7 @@
           <dt>ネットワーク</dt><dd>{{ PV::NETWORK[$p->network] ?? $p->network }}</dd>
           <dt>送金先</dt><dd><code style="word-break:break-all">{{ $p->pay_to_address }}</code> <button type="button" class="btn s" data-copy="{{ $p->pay_to_address }}">コピー</button></dd>
           <dt>送金数量</dt><dd><b>{{ $plain }} {{ $c }}</b> <button type="button" class="btn s" data-copy="{{ $plain }}">コピー</button></dd>
-          @if ($p->destination_tag !== null)<dt>宛先タグ</dt><dd><b>{{ $p->destination_tag }}</b>（必ず入力） <button type="button" class="btn s" data-copy="{{ $p->destination_tag }}">コピー</button></dd>@endif
+          @if ($p->destination_tag !== null)<dt>メモ（宛先タグ）</dt><dd><b>{{ $p->destination_tag }}</b>（ウォレットの「メモ」「宛先タグ」欄に入力してください。入力できない場合は、送金数量を端数まで正確に送れば確認できます） <button type="button" class="btn s" data-copy="{{ $p->destination_tag }}">コピー</button></dd>@endif
           <dt>残り時間</dt><dd><span data-until="{{ $p->expires_at->toIso8601String() }}">{{ max(0, (int) now()->diffInMinutes($p->expires_at)) }}分</span></dd>
         </dl>
         <p class="hint">数量は1桁でも違うと自動で確認できません。表示どおりの数量を送ってください。取引所から送る場合は、手数料が差し引かれない設定かご確認ください。</p>

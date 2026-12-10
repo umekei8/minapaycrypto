@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Http;
 
 /**
  * XRPL JSON-RPC account_tx. Only validated, successful Payment transactions in XRP
- * to the address with the payment's destination tag count, and the amount is
+ * to the address with the payment's destination tag count (or, sent without any tag, exactly the asked amount), and the amount is
  * meta.delivered_amount (never "Amount": partial payments deliver less).
  */
 class XrplWatcher implements ChainWatcher
@@ -28,13 +28,21 @@ class XrplWatcher implements ChainWatcher
                 || ($tx['Destination'] ?? null) !== $payment->pay_to_address
                 || ! ($entry['validated'] ?? false)
                 || ($meta['TransactionResult'] ?? null) !== 'tesSUCCESS'
-                || ! is_string($delivered)                                   // object = issued token, not XRP
-                || (int) ($tx['DestinationTag'] ?? -1) !== (int) $payment->destination_tag) {
+                || ! is_string($delivered)) {                                // object = issued token, not XRP
+                continue;
+            }
+            $amount = (string) BigDecimal::ofUnscaledValue($delivered, 6);
+            // The payment's own tag; or no tag at all and exactly the asked amount (wallets that drop the tag).
+            $tagged = isset($tx['DestinationTag']) && (int) $tx['DestinationTag'] === (int) $payment->destination_tag;
+            $untaggedExact = ! isset($tx['DestinationTag']) && $payment->crypto_amount !== null
+                && BigDecimal::of($amount)->isEqualTo(BigDecimal::of($payment->crypto_amount))
+                && isset($tx['date']) && $payment->created_at->getTimestamp() - 120 <= $tx['date'] + self::RIPPLE_EPOCH;
+            if (! $tagged && ! $untaggedExact) {
                 continue;
             }
             $out[] = new Observed(
                 $entry['hash'] ?? $tx['hash'],
-                (string) BigDecimal::ofUnscaledValue($delivered, 6),
+                $amount,
                 $tx['Account'] ?? null,
                 isset($tx['ledger_index']) ? (int) $tx['ledger_index'] : ($entry['ledger_index'] ?? null),
                 1,   // validated ledgers are final

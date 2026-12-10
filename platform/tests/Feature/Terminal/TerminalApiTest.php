@@ -9,6 +9,7 @@ use App\Models\Payment;
 use App\Models\Setting;
 use App\Models\Terminal;
 use App\Models\TerminalActivationKey;
+use Brick\Math\BigDecimal;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
@@ -104,7 +105,8 @@ class TerminalApiTest extends TestCase
             ->assertJsonPath('pay_to.address', 'rXRPaddr');
         $id = $res->json('id');
         $tag = $res->json('pay_to.destination_tag');
-        $this->assertSame("ripple:rXRPaddr?amount=10&dt={$tag}", $res->json('payment_uri'));   // 3000 / 300
+        $this->assertSame('rXRPaddr', $res->json('payment_uri'));
+        $this->assertTrue(BigDecimal::of($res->json('crypto_amount'))->isGreaterThan(10));   // 3000 / 300, plus the tail
 
         Http::fake(['xrplcluster.com' => Http::response(['result' => ['status' => 'success', 'transactions' => []]])]);
         $this->getJson(self::API."/payments/{$id}", $h)->assertOk()->assertJsonPath('status', 'awaiting_payment');
@@ -128,9 +130,10 @@ class TerminalApiTest extends TestCase
             ->assertJsonPath('currencies.XRP.crypto_amount', '10.2010')
             ->assertJsonPath('currencies.XRP.rate_jpy', '297.03')
             ->assertJsonPath('currencies.JPYC.crypto_amount', '3060.31');
-        // The payment itself lands on the same base amount (plus a tag for XRP, so no tail).
+        // The payment itself adds a tail of 1-99 units of 0.0001 XRP to the same base amount (and a tag).
         $p = $this->postJson(self::API.'/payments', ['amount_jpy' => 3030, 'currency' => 'XRP'], $h)->json();
-        $this->assertSame('10.2010', $p['crypto_amount']);
+        $tail = BigDecimal::of($p['crypto_amount'])->minus('10.2010');
+        $this->assertTrue($tail->isGreaterThanOrEqualTo('0.0001') && $tail->isLessThanOrEqualTo('0.0099'));
 
         $this->merchant->forceFill(['fee_payer' => 'customer'])->save();
         $q = $this->getJson(self::API.'/quote?amount_jpy=10000', $h)->assertOk()->json();
