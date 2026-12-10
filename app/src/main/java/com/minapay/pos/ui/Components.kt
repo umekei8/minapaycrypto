@@ -37,7 +37,7 @@ fun TopBar(title: String, online: Boolean = true) {
         Modifier.fillMaxWidth().background(Primary).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(painterResource(R.drawable.ic_minapay_logo), contentDescription = "みなペイ Crypto", modifier = Modifier.height(26.dp))
+        Image(painterResource(R.drawable.ic_minapay_logo), contentDescription = "みなペイ Crypto", modifier = Modifier.height(34.dp))
         Spacer(Modifier.weight(1f))
         if (!online) Text("オフライン", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 8.dp))
         Text(title, color = Color.White, fontSize = 13.sp)

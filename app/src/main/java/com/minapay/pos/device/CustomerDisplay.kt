@@ -76,8 +76,8 @@ class CustomerDisplay(private val context: Context) {
     private fun Canvas.center(t: String, y: Float, color: Int, size: Float, bold: Boolean = false) = drawText(t, W / 2f, y, paint(color, size, bold))
 
     private fun header(c: Canvas) {
-        c.drawRect(0f, 0f, W.toFloat(), 64f, Paint().apply { color = RED })
-        drawable(c, R.drawable.ic_minapay_logo, W / 2f, 32f, 300f, 48f)
+        c.drawRect(0f, 0f, W.toFloat(), 96f, Paint().apply { color = RED })
+        drawable(c, R.drawable.ic_minapay_logo, W / 2f, 48f, 360f, 72f)
     }
 
     private fun drawable(c: Canvas, id: Int, cx: Float, cy: Float, maxW: Float, maxH: Float) {
@@ -118,7 +118,8 @@ class CustomerDisplay(private val context: Context) {
         }
         row("商品代金", Format.yen(price.amountJpy), false, 32f)
         row("利用料（税込）", Format.yen(price.feeJpy), false, 32f)
-        c.drawLine(120f, y - 30f, W - 120f, y - 30f, Paint().apply { color = LINE; strokeWidth = 2f })
+        c.drawLine(120f, y - 38f, W - 120f, y - 38f, Paint().apply { color = LINE; strokeWidth = 2f })
+        y += 12f
         row("お支払い合計", Format.yen(price.totalJpy), true, 40f)
         return y
     }
@@ -149,7 +150,7 @@ class CustomerDisplay(private val context: Context) {
 
     private fun qr(c: Canvas, v: CustomerView.Qr) {
         header(c)
-        var y = 140f
+        var y = 170f
         if (v.price.feeJpy > 0) {
             y = feeRows(c, v.price, y)
         } else {

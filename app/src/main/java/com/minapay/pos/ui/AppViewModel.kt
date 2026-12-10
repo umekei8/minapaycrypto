@@ -56,7 +56,10 @@ data class UiState(
     val online: Boolean = true,
 )
 
-class AppViewModel(app: Application) : AndroidViewModel(app) {
+class AppViewModel(app: Application, background: Boolean) : AndroidViewModel(app) {
+    /** Used by the default ViewModel factory. [background] = false only for screen rendering tests. */
+    constructor(app: Application) : this(app, true)
+
     private val session = Session(app)
     private val api = TerminalApi({ session.token })
     private val printer = ReceiptPrinter(app)
@@ -75,12 +78,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     init {
         val token = session.token
         val config = session.config
-        if (token != null && config != null) {
+        if (background && token != null && config != null) {
             _state.update { it.copy(screen = Screen.Amount, config = config, currency = config.currencies.firstOrNull()?.code) }
             refreshConfig()
         }
-        viewModelScope.launch { heartbeatLoop() }
-        viewModelScope.launch { state.collect { syncCustomerDisplay(it) } }
+        if (background) {
+            viewModelScope.launch { heartbeatLoop() }
+            viewModelScope.launch { state.collect { syncCustomerDisplay(it) } }
+        }
     }
 
     // ── Setup ───────────────────────────────────────────────────────────────

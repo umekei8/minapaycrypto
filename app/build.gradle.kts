@@ -61,8 +61,10 @@ android {
         resValues = true
     }
 
-    // JVM unit tests: android.* stubs return defaults instead of throwing (OkHttp logs through Log).
+    // JVM unit tests: android.* stubs return defaults instead of throwing (OkHttp logs through Log);
+    // resources are included so Robolectric can render the screens (ScreenshotTest).
     testOptions.unitTests.isReturnDefaultValues = true
+    testOptions.unitTests.isIncludeAndroidResources = true
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -101,4 +103,8 @@ dependencies {
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.16")
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
