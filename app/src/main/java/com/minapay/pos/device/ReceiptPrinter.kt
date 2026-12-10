@@ -2,10 +2,13 @@ package com.minapay.pos.device
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
-import android.graphics.Paint
+import android.graphics.Color
+import android.graphics.Typeface
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
 import android.util.Log
 import com.minapay.pos.R
 import com.minapay.pos.data.Payment
@@ -17,15 +20,114 @@ sealed class PrintResult {
     data class Error(val message: String, val busy: Boolean = false) : PrintResult()
 }
 
+/** One line of a receipt; the same list is printed and drawn as a preview. */
+sealed class ReceiptLine {
+    data object Logo : ReceiptLine()
+    data class Text(val text: String, val size: Int, val bold: Boolean = false) : ReceiptLine()
+    data class Row(val left: String, val right: String, val bold: Boolean = false) : ReceiptLine()
+    data object Separator : ReceiptLine()
+    data object Blank : ReceiptLine()
+}
+
 /**
- * The Z108 printer through the ZCS SDK (reflection). Prints the receipt (お支払い完了) and the
- * slip for a received but not yet confirmed payment (受付控え). Customer-facing: the
- * merchant's receiving amount and fee rates are never printed.
+ * Receipt content. Customer-facing: the merchant's receiving amount and fee rates are never
+ * printed; the platform fee appears only when the customer pays it.
+ */
+object Receipts {
+    fun payment(p: Payment, config: TerminalConfig): List<ReceiptLine> = buildList {
+        val slip = !p.isDone
+        repeat(TOP_LINES) { add(ReceiptLine.Blank) }
+        add(ReceiptLine.Logo)
+        add(ReceiptLine.Blank)
+        add(ReceiptLine.Text(config.merchant.storeName, 26, bold = true))
+        config.merchant.address?.takeIf { it.isNotBlank() }?.let { add(ReceiptLine.Text(it, 20)) }
+        add(ReceiptLine.Separator)
+        if (slip) {
+            add(ReceiptLine.Text("受付控え", 28, bold = true))
+            add(ReceiptLine.Text("承認の確定前です", 20))
+            add(ReceiptLine.Separator)
+        }
+        if (!p.livemode) {
+            add(ReceiptLine.Text("［テスト決済］", 26, bold = true))
+            add(ReceiptLine.Separator)
+        }
+        add(ReceiptLine.Row("日時", Format.dateTime(p.confirmedAt ?: p.detectedAt ?: p.created)))
+        add(ReceiptLine.Row("端末", config.terminal.deviceNo))
+        add(ReceiptLine.Row("決済ID", p.id))
+        add(ReceiptLine.Separator)
+        val fee = p.platformFee
+        if (fee != null && fee.payer == "customer" && fee.amountJpy > 0) {
+            add(ReceiptLine.Row("商品代金", Format.yen(p.amountJpy)))
+            add(ReceiptLine.Row("利用料（税込）", Format.yen(fee.amountJpy)))
+            add(ReceiptLine.Row("お支払い合計", Format.yen(p.totalJpy), bold = true))
+        } else {
+            add(ReceiptLine.Row("金額", Format.yen(p.totalJpy), bold = true))
+        }
+        add(ReceiptLine.Row("通貨", p.currency ?: "—"))
+        add(ReceiptLine.Row("数量", "${Format.crypto(p.cryptoAmount)} ${p.currency ?: ""}"))
+        add(ReceiptLine.Row("レート", "1 ${p.currency ?: ""} ${Format.rate(p.rateJpy)}"))
+        add(ReceiptLine.Row("状態", Format.status(p.status)))
+        p.transactions?.firstOrNull()?.let { add(ReceiptLine.Row("TxID", Format.shortHash(it.txHash))) }
+        add(ReceiptLine.Separator)
+        add(ReceiptLine.Blank)
+        add(ReceiptLine.Text("ありがとうございました", 28, bold = true))
+        repeat(FEED_LINES) { add(ReceiptLine.Blank) }
+    }
+
+    fun test(config: TerminalConfig?, now: String = Format.now()): List<ReceiptLine> = buildList {
+        repeat(TOP_LINES) { add(ReceiptLine.Blank) }
+        add(ReceiptLine.Logo)
+        add(ReceiptLine.Blank)
+        add(ReceiptLine.Text("テスト印刷", 28, bold = true))
+        add(ReceiptLine.Separator)
+        config?.let {
+            add(ReceiptLine.Row("店舗", it.merchant.storeName))
+            add(ReceiptLine.Row("端末", it.terminal.deviceNo))
+        }
+        add(ReceiptLine.Row("日時", now))
+        add(ReceiptLine.Separator)
+        repeat(FEED_LINES) { add(ReceiptLine.Blank) }
+    }
+
+    /** Blank lines before the logo (top margin). */
+    private const val TOP_LINES = 2
+
+    /** Blank lines after the last line, so the text clears the tear-off edge. */
+    private const val FEED_LINES = 5
+}
+
+/**
+ * The Z108 printer through the ZCS SDK (reflection). The SDK draws every appended string
+ * itself (a StaticLayout per string on a 384-dot line, TextPaint with the format's size,
+ * Typeface.create(DEFAULT, style.ordinal), letter spacing -0.05) and prints the bitmaps on
+ * setPrintStart. [preview] draws the same way, so it shows what the paper will look like.
  */
 class ReceiptPrinter(private val context: Context) {
     companion object {
         private const val TAG = "ReceiptPrinter"
         private const val FMT = "com.zcs.sdk.print.PrnStrFormat"
+        private const val STYLE = "com.zcs.sdk.print.PrnTextStyle"
+
+        /** Dots per line of the 58 mm printer (the SDK's default width). */
+        const val PAPER_DOTS = 384
+        private const val LOGO_DOTS = 320
+        /**
+         * Every line is laid out as columns of the 384-dot line (the SDK splits it by weight:
+         * width = weight / sum × 384). A blank column on each side keeps text off the paper edge:
+         * 2 of 48 = 16 dots, about 2 mm, on the left and on the right.
+         */
+        private const val WEIGHT_MARGIN = 2
+        private const val WEIGHT_ROW_LEFT = 19
+        private const val WEIGHT_ROW_RIGHT = 25
+        private const val WEIGHT_TEXT = 44
+        private const val ROW_SIZE = 22
+        private const val SEPARATOR = "------------------------------"
+
+        /** Column widths in dots, computed as the SDK does. */
+        fun columnDots(weights: IntArray): IntArray = weights.sum().let { sum -> IntArray(weights.size) { (weights[it].toFloat() / sum * PAPER_DOTS).toInt() } }
+
+        /** Lines sent per setPrintStart, as the earlier app did (about 20). */
+        private const val LINES_PER_BLOCK = 20
 
         /** Printer status / result codes of the ZCS SDK (SdkResult; 3 = paper out as the previous app checked). */
         fun describeCode(code: Int): String? = when (code) {
@@ -36,68 +138,24 @@ class ReceiptPrinter(private val context: Context) {
             -1406 -> "印刷中"
             -1401 -> "プリンターエラー"
             -1402 -> "パラメーター誤り"
+            ZcsSdk.DEVICE_BUSY -> "端末内部の装置を開けません"
             else -> null
         }
 
         fun isPaperOut(code: Int) = code == 3 || code == -1403
     }
 
-    fun printPayment(p: Payment, config: TerminalConfig): PrintResult = print { w ->
-        val slip = !p.isDone
-        w.logo()
-        w.center(config.merchant.storeName, 26, bold = true)
-        config.merchant.address?.takeIf { it.isNotBlank() }?.let { w.center(it, 20) }
-        w.sep()
-        if (slip) {
-            w.center("受付控え", 28, bold = true)
-            w.center("承認の確定前です", 20)
-            w.sep()
-        }
-        if (!p.livemode) {
-            w.center("［テスト決済］", 26, bold = true)
-            w.sep()
-        }
-        w.row(Format.dateTime(p.confirmedAt ?: p.detectedAt ?: p.created), config.terminal.deviceNo)
-        w.row("決済ID", p.id)
-        w.sep()
-        val fee = p.platformFee
-        if (fee != null && fee.payer == "customer" && fee.amountJpy > 0) {
-            w.row("商品代金", Format.yen(p.amountJpy))
-            w.row("利用料（税込）", Format.yen(fee.amountJpy))
-        }
-        w.row("金額", Format.yen(p.totalJpy), bold = true)
-        w.row("通貨", p.currency ?: "—")
-        w.row("数量", "${Format.crypto(p.cryptoAmount)} ${p.currency ?: ""}")
-        w.row("レート", "1 ${p.currency ?: ""} ${Format.rate(p.rateJpy)}")
-        w.row("状態", Format.status(p.status))
-        p.transactions?.firstOrNull()?.let { w.row("TxID", Format.shortHash(it.txHash)) }
-        w.sep()
-        w.blank()
-        w.center("ありがとうございました", 28, bold = true)
-        w.center("みなペイ Crypto", 20)
-        w.feed()
-    }
+    fun printPayment(p: Payment, config: TerminalConfig): PrintResult = print(Receipts.payment(p, config))
 
-    fun printTest(config: TerminalConfig?): PrintResult = print { w ->
-        w.logo()
-        w.center("テスト印刷", 28, bold = true)
-        w.sep()
-        config?.let {
-            w.row("店舗", it.merchant.storeName)
-            w.row("端末", it.terminal.deviceNo)
-        }
-        w.row("日時", Format.now())
-        w.sep()
-        w.feed()
-    }
+    fun printTest(config: TerminalConfig?): PrintResult = print(Receipts.test(config))
 
-    private fun print(block: (Writer) -> Unit): PrintResult = ZcsSdk.serial {
-        val first = printOnSdkThread(block)
+    private fun print(lines: List<ReceiptLine>): PrintResult = ZcsSdk.serial {
+        val first = printOnSdkThread(lines)
         // -1006: the device node was left busy; clean up, init again and print once more.
-        if (first is PrintResult.Error && first.busy && ZcsSdk.recoverFromBusy()) printOnSdkThread(block) else first
+        if (first is PrintResult.Error && first.busy && ZcsSdk.recoverFromBusy()) printOnSdkThread(lines) else first
     }
 
-    private fun printOnSdkThread(block: (Writer) -> Unit): PrintResult {
+    private fun printOnSdkThread(lines: List<ReceiptLine>): PrintResult {
         ZcsSdk.init()
         val p = ZcsSdk.printer() ?: return PrintResult.Error("プリンターを利用できません（ZCS SDK が見つかりません）")
         var w: Writer? = null
@@ -106,7 +164,7 @@ class ReceiptPrinter(private val context: Context) {
             if (isPaperOut(status)) return PrintResult.Error("用紙がありません")
             if (status == ZcsSdk.DEVICE_BUSY) return PrintResult.Error("印刷できませんでした（コード $status）", busy = true)
             w = Writer(p)
-            block(w)
+            lines.forEach(w::add)
             w.flush()
             PrintResult.Success
         } catch (e: PrintFailed) {
@@ -121,88 +179,184 @@ class ReceiptPrinter(private val context: Context) {
 
     private class PrintFailed(message: String, val code: Int) : Exception(message)
 
-    /** Line-by-line receipt writer over the SDK's append/print calls. */
+    /** Appends lines through the SDK's append calls and prints them in blocks. */
     private inner class Writer(private val p: Any) {
         private val fmtClass = Class.forName(FMT)
-        private val aliClass = Class.forName("android.text.Layout\$Alignment")
-        private val left = aliClass.enumConstants!![0]
-        private val right = aliClass.enumConstants!![1]
-        private val center = aliClass.enumConstants!![2]
+        private val styleClass = Class.forName(STYLE)
+        private val aliClass = Layout.Alignment::class.java
         private val addStr = p.javaClass.getMethod("setPrintAppendString", String::class.java, fmtClass)
         private val addStrs = p.javaClass.getMethod(
             "setPrintAppendStrings", Array<String>::class.java, IntArray::class.java,
             java.lang.reflect.Array.newInstance(fmtClass, 0).javaClass,
         )
-        private val addBmp = runCatching { p.javaClass.getMethod("setPrintAppendBitmap", Bitmap::class.java, aliClass) }.getOrNull()
-
-        private fun fmt(size: Int, ali: Any, bold: Boolean = false): Any {
-            val f = fmtClass.getDeclaredConstructor().newInstance()
-            fmtClass.getMethod("setTextSize", Int::class.java).invoke(f, size)
-            fmtClass.getMethod("setAli", aliClass).invoke(f, ali)
-            runCatching {
-                val style = fmtClass.getMethod("getStyle").invoke(f)
-                Class.forName("com.zcs.sdk.print.PrnTextStyle").getMethod("setFakeBoldText", Boolean::class.java).invoke(style, bold)
-            }
-            return f
-        }
-
-        fun center(t: String, size: Int, bold: Boolean = false) {
-            addStr.invoke(p, t, fmt(size, center, bold))
-            counted()
-        }
-        fun blank() = center(" ", 20)
-        fun sep() = center("--------------------------------", 24)
-
-        fun row(l: String, r: String, bold: Boolean = false) {
-            val arr = java.lang.reflect.Array.newInstance(fmtClass, 2)
-            java.lang.reflect.Array.set(arr, 0, fmt(22, left, bold))
-            java.lang.reflect.Array.set(arr, 1, fmt(22, right, bold))
-            addStrs.invoke(p, arrayOf(l, r), intArrayOf(4, 6), arr)
-            counted()
-        }
-
-        fun logo() {
-            val add = addBmp ?: return
-            val bmp = logoBitmap() ?: return
-            add.invoke(p, bmp, center)
-            flush()
-            bmp.recycle()
-        }
-
-        fun feed() = repeat(5) { blank() }
+        private val addBmp = p.javaClass.getMethod("setPrintAppendBitmap", Bitmap::class.java, aliClass)
+        private val setStyle = fmtClass.getMethod("setStyle", styleClass)
+        private val bold = styleClass.getField("BOLD").get(null)
+        private val normal = styleClass.getField("NORMAL").get(null)
 
         private var lines = 0
         var printed = false
 
-        /** Prints what is buffered. The previous app printed in blocks of about 20 lines; so does this. */
+        private fun fmt(size: Int, ali: Layout.Alignment, isBold: Boolean): Any {
+            val f = fmtClass.getDeclaredConstructor().newInstance()
+            fmtClass.getMethod("setTextSize", Int::class.java).invoke(f, size)
+            fmtClass.getMethod("setAli", aliClass).invoke(f, ali)
+            setStyle.invoke(f, if (isBold) bold else normal)
+            return f
+        }
+
+        fun add(line: ReceiptLine) {
+            when (line) {
+                ReceiptLine.Logo -> {
+                    val bmp = receiptLogo(context) ?: return
+                    addBmp.invoke(p, bmp, Layout.Alignment.ALIGN_CENTER)
+                    flush()
+                    bmp.recycle()
+                    return
+                }
+                is ReceiptLine.Text -> padded(line.text, line.size, line.bold)
+                is ReceiptLine.Row -> columns(
+                    arrayOf(" ", line.left, line.right, " "),
+                    intArrayOf(WEIGHT_MARGIN, WEIGHT_ROW_LEFT, WEIGHT_ROW_RIGHT, WEIGHT_MARGIN),
+                    listOf(
+                        fmt(ROW_SIZE, Layout.Alignment.ALIGN_NORMAL, false),
+                        fmt(ROW_SIZE, Layout.Alignment.ALIGN_NORMAL, line.bold),
+                        fmt(ROW_SIZE, Layout.Alignment.ALIGN_OPPOSITE, line.bold),
+                        fmt(ROW_SIZE, Layout.Alignment.ALIGN_NORMAL, false),
+                    ),
+                )
+                ReceiptLine.Separator -> padded(SEPARATOR, 24, false)
+                ReceiptLine.Blank -> addStr.invoke(p, " ", fmt(20, Layout.Alignment.ALIGN_CENTER, false))
+            }
+            if (++lines >= LINES_PER_BLOCK) flush()
+        }
+
+        /** Centered text between the side margins. */
+        private fun padded(text: String, size: Int, isBold: Boolean) = columns(
+            arrayOf(" ", text, " "),
+            intArrayOf(WEIGHT_MARGIN, WEIGHT_TEXT, WEIGHT_MARGIN),
+            listOf(
+                fmt(size, Layout.Alignment.ALIGN_NORMAL, false),
+                fmt(size, Layout.Alignment.ALIGN_CENTER, isBold),
+                fmt(size, Layout.Alignment.ALIGN_NORMAL, false),
+            ),
+        )
+
+        private fun columns(texts: Array<String>, weights: IntArray, formats: List<Any>) {
+            val arr = java.lang.reflect.Array.newInstance(fmtClass, formats.size)
+            formats.forEachIndexed { i, f -> java.lang.reflect.Array.set(arr, i, f) }
+            addStrs.invoke(p, texts, weights, arr)
+        }
+
+        /** Prints what is buffered and checks the SDK's answer. */
         fun flush() {
             val code = p.javaClass.getMethod("setPrintStart").invoke(p) as Int
             lines = 0
-            if (code == 0) printed = true
             if (code != 0) {
                 val what = describeCode(code)?.let { "：$it" } ?: ""
                 throw PrintFailed(if (isPaperOut(code)) "用紙がありません" else "印刷できませんでした（コード $code$what）", code)
             }
+            printed = true
             Thread.sleep(200)
-        }
-
-        private fun counted() {
-            if (++lines >= 20) flush()
         }
     }
 
-    private fun logoBitmap(): Bitmap? = try {
-        val d = context.resources.getDrawable(R.drawable.ic_minapay_logo, null)
-        val w = 280
-        val h = d.intrinsicHeight * w / d.intrinsicWidth
-        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    /** Draws [lines] the way the SDK renders them, one dot per pixel (384 wide). */
+    fun preview(lines: List<ReceiptLine>): Bitmap {
+        val parts = lines.map { line ->
+            when (line) {
+                ReceiptLine.Logo -> receiptLogo(context)
+                is ReceiptLine.Text -> columnsBitmap(
+                    listOf(line.text), intArrayOf(WEIGHT_MARGIN, WEIGHT_TEXT, WEIGHT_MARGIN), line.size,
+                    listOf(Layout.Alignment.ALIGN_CENTER), line.bold,
+                )
+                is ReceiptLine.Row -> columnsBitmap(
+                    listOf(line.left, line.right), intArrayOf(WEIGHT_MARGIN, WEIGHT_ROW_LEFT, WEIGHT_ROW_RIGHT, WEIGHT_MARGIN), ROW_SIZE,
+                    listOf(Layout.Alignment.ALIGN_NORMAL, Layout.Alignment.ALIGN_OPPOSITE), line.bold,
+                )
+                ReceiptLine.Separator -> columnsBitmap(
+                    listOf(SEPARATOR), intArrayOf(WEIGHT_MARGIN, WEIGHT_TEXT, WEIGHT_MARGIN), 24,
+                    listOf(Layout.Alignment.ALIGN_CENTER), false,
+                )
+                ReceiptLine.Blank -> layoutBitmap(" ", 20, Layout.Alignment.ALIGN_CENTER, false, PAPER_DOTS)
+            }
+        }.filterNotNull()
+        val out = Bitmap.createBitmap(PAPER_DOTS, parts.sumOf { it.height }.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
-        c.drawColor(android.graphics.Color.WHITE)
-        val color = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        d.setBounds(0, 0, w, h)
-        d.draw(Canvas(color))
-        c.drawBitmap(color, 0f, 0f, Paint().apply { colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) }) })
-        color.recycle()
-        out
-    } catch (_: Throwable) { null }
+        c.drawColor(Color.WHITE)
+        var y = 0f
+        for (b in parts) {
+            c.drawBitmap(b, ((PAPER_DOTS - b.width) / 2).toFloat(), y, null)
+            y += b.height
+        }
+        return out
+    }
+
+    private fun layout(text: String, size: Int, ali: Layout.Alignment, bold: Boolean, width: Int): StaticLayout {
+        val paint = TextPaint().apply {
+            color = Color.BLACK
+            textSize = size.toFloat()
+            typeface = Typeface.create(Typeface.DEFAULT, if (bold) Typeface.BOLD else Typeface.NORMAL)
+            letterSpacing = -0.05f
+            isAntiAlias = true
+        }
+        @Suppress("DEPRECATION")
+        return StaticLayout(text, paint, width, ali, 1f, 0f, false)
+    }
+
+    /** Inner columns between the two margin columns, as the SDK lays them out side by side. */
+    private fun columnsBitmap(texts: List<String>, weights: IntArray, size: Int, alis: List<Layout.Alignment>, bold: Boolean): Bitmap {
+        val dots = columnDots(weights)
+        val layouts = texts.mapIndexed { i, t -> layout(t, size, alis[i], bold, dots[i + 1]) }
+        val b = Bitmap.createBitmap(PAPER_DOTS, maxOf(layouts.maxOf { it.height }, 1), Bitmap.Config.ARGB_8888)
+        Canvas(b).apply {
+            drawColor(Color.WHITE)
+            var x = dots[0]
+            layouts.forEachIndexed { i, l ->
+                save(); translate(x.toFloat(), 0f); l.draw(this); restore()
+                x += dots[i + 1]
+            }
+        }
+        return b
+    }
+
+    private fun layoutBitmap(text: String, size: Int, ali: Layout.Alignment, bold: Boolean, width: Int): Bitmap {
+        val l = layout(text, size, ali, bold, width)
+        val b = Bitmap.createBitmap(width, maxOf(l.height, 1), Bitmap.Config.ARGB_8888)
+        Canvas(b).apply { drawColor(Color.WHITE); l.draw(this) }
+        return b
+    }
 }
+
+/**
+ * The みなペイ Crypto logo for the thermal printer: trimmed to its drawn area, scaled to
+ * [width] dots and reduced to pure black and white (a thermal head has no grey; light colours
+ * such as the yellow and green letters would otherwise vanish). White stays white, so the
+ * "m" inside the red square stays readable.
+ */
+fun receiptLogo(context: Context, width: Int = 320): Bitmap? = try {
+    val src = BitmapFactory.decodeResource(context.resources, R.drawable.ic_minapay_logo)
+    val px = IntArray(src.width * src.height).also { src.getPixels(it, 0, src.width, 0, 0, src.width, src.height) }
+    fun ink(c: Int): Boolean {
+        if (Color.alpha(c) < 128) return false
+        val lum = 0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)
+        return lum < 235
+    }
+    var x0 = src.width; var y0 = src.height; var x1 = -1; var y1 = -1
+    for (y in 0 until src.height) for (x in 0 until src.width) {
+        if (ink(px[y * src.width + x])) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y }
+    }
+    if (x1 < x0) null else {
+        val cropped = Bitmap.createBitmap(src, x0, y0, x1 - x0 + 1, y1 - y0 + 1)
+        val h = cropped.height * width / cropped.width
+        val scaled = Bitmap.createScaledBitmap(cropped, width, h, true)
+        val sp = IntArray(width * h).also { scaled.getPixels(it, 0, width, 0, 0, width, h) }
+        for (i in sp.indices) sp[i] = if (ink(sp[i])) Color.BLACK else Color.WHITE
+        val out = Bitmap.createBitmap(width, h, Bitmap.Config.ARGB_8888)
+        out.setPixels(sp, 0, width, 0, 0, width, h)
+        if (cropped !== src) cropped.recycle()
+        if (scaled !== cropped) scaled.recycle()
+        src.recycle()
+        out
+    }
+} catch (_: Throwable) { null }

@@ -15,6 +15,21 @@ object ZcsSdk {
     @Volatile private var initialized = false
     val isInitialized: Boolean get() = initialized
 
+    /** Result of the last customer display update, for the diagnosis screen. */
+    @Volatile var lastDisplay: String = "未実行"
+
+    @Volatile private var largeScreen: Boolean? = null
+
+    /** Whether the large colour customer screen answers (asked once after a successful init; SDK thread). */
+    fun largeSecondScreen(): Boolean {
+        largeScreen?.let { return it }
+        if (!initialized) return false
+        val sys = sys() ?: return false
+        val v = try { sys.javaClass.getMethod("isLargeSecondScreenSupport").invoke(sys) as Boolean } catch (_: Throwable) { false }
+        largeScreen = v
+        return v
+    }
+
     /** Result of the last sdkInit (0 = OK), or why it could not run; for the diagnosis screen. */
     @Volatile var lastInit: String = "未実行"
         private set
@@ -155,9 +170,11 @@ object ZcsSdk {
         } catch (e: Throwable) { "例外 ${describe(e)}" }
         out += "シリアル" to (serialNumber() ?: "取得できません")
         val sys = sys()
-        out += "お客様側画面" to if (sys == null) "なし" else try {
-            if (sys.javaClass.getMethod("isLargeSecondScreenSupport").invoke(sys) as Boolean) "大画面あり" else "大画面なし"
+        out += "お客様側画面" to if (sys == null) "なし" else if (!initialized) "SDK初期化の失敗で確認できません" else try {
+            largeScreen = null
+            if (largeSecondScreen()) "大画面あり" else "大画面なし（SDKの応答）"
         } catch (e: Throwable) { "例外 ${describe(e)}" }
+        out += "お客様側の最後の表示" to lastDisplay
         return out
     }
 

@@ -38,9 +38,13 @@ class CustomerDisplay(private val context: Context) {
         val LINE = Color.parseColor("#DDDDDD")
     }
 
-    private var last: CustomerView? = null
+    @Volatile private var last: CustomerView? = null
 
-    /** Draws and shows [view]; repeated identical views are skipped. */
+    /**
+     * Draws and shows [view]; repeated identical views are skipped. The SDK scales the bitmap to
+     * fit 480×480 (keeping its proportions) and sends it as JPEG (the "large screen" path, as the
+     * earlier app did). The answer code is kept for the diagnosis screen.
+     */
     fun show(view: CustomerView) {
         if (view == last) return
         last = view
@@ -48,11 +52,20 @@ class CustomerDisplay(private val context: Context) {
         val executor = ZcsSdk.executor() ?: return
         val bmp = render(view)
         executor.execute {
-            try {
-                // Never before a successful sdkInit; the queue starts with it (ZcsSdk.startInit).
-                if (!ZcsSdk.isInitialized) return@execute
-                sys.javaClass.getMethod("showBitmapOnSecondaryScreen", Bitmap::class.java, Boolean::class.java).invoke(sys, bmp, true)
-            } catch (_: Throwable) {
+            // Never before a successful sdkInit; the queue starts with it (ZcsSdk.startInit).
+            // When skipped, forget the view so the next update sends it again.
+            if (!ZcsSdk.isInitialized) {
+                if (last == view) last = null
+                return@execute
+            }
+            ZcsSdk.lastDisplay = try {
+                val code = sys.javaClass.getMethod("showBitmapOnSecondaryScreen", Bitmap::class.java, Boolean::class.java)
+                    .invoke(sys, bmp, true) as Int
+                if (code != 0 && last == view) last = null
+                "結果コード $code"
+            } catch (e: Throwable) {
+                if (last == view) last = null
+                "例外 ${ZcsSdk.describe(e)}"
             }
         }
     }
@@ -61,7 +74,9 @@ class CustomerDisplay(private val context: Context) {
     fun release() {
         last = null
         val sys = ZcsSdk.sys() ?: return
-        ZcsSdk.executor()?.execute { if (ZcsSdk.isInitialized) runCatching { sys.javaClass.getMethod("showLcdMainScreen").invoke(sys) } }
+        ZcsSdk.executor()?.execute {
+            if (ZcsSdk.isInitialized) runCatching { sys.javaClass.getMethod("showLcdMainScreen").invoke(sys) }
+        }
     }
 
     fun render(view: CustomerView): Bitmap {

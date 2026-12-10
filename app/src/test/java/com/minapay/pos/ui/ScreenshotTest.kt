@@ -136,4 +136,20 @@ class ScreenshotTest {
         )
         views.forEach { (name, v) -> save(d.render(v), File(dir, "$name.png")) }
     }
+
+    @Test fun receipts() {
+        val dir = out
+        assumeTrue("set SCREENSHOT_DIR to render", dir != null)
+        val printer = com.minapay.pos.device.ReceiptPrinter(ApplicationProvider.getApplicationContext())
+        val done = payment("confirmed", current = 3).copy(confirmedAt = "2026-12-10T12:06:10+09:00")
+        val doneFee = payment("confirmed", payer = "customer", current = 3).copy(confirmedAt = "2026-12-10T12:06:10+09:00")
+        val slip = payment("detected", current = 1).copy(detectedAt = "2026-12-10T12:05:02+09:00")
+        val feeConfig = config.copy(platformFeePayer = "customer")
+        listOf(
+            "r1_receipt" to com.minapay.pos.device.Receipts.payment(done, config),
+            "r2_receipt_customer_fee" to com.minapay.pos.device.Receipts.payment(doneFee, feeConfig),
+            "r3_slip" to com.minapay.pos.device.Receipts.payment(slip, config),
+            "r4_test" to com.minapay.pos.device.Receipts.test(config, "2026/12/10 12:00"),
+        ).forEach { (name, lines) -> save(printer.preview(lines), File(dir, "$name.png")) }
+    }
 }
