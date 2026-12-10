@@ -91,7 +91,9 @@ class ReceiptPrinter(private val context: Context) {
         w.feed()
     }
 
-    private fun print(block: (Writer) -> Unit): PrintResult {
+    private fun print(block: (Writer) -> Unit): PrintResult = ZcsSdk.serial { printOnSdkThread(block) }
+
+    private fun printOnSdkThread(block: (Writer) -> Unit): PrintResult {
         ZcsSdk.init()
         val p = ZcsSdk.printer() ?: return PrintResult.Error("プリンターを利用できません（ZCS SDK が見つかりません）")
         return try {

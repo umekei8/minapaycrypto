@@ -1,6 +1,11 @@
 package com.minapay.pos.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.minapay.pos.device.ZcsSdk
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -115,18 +120,39 @@ fun SettingsScreen(s: UiState, vm: AppViewModel) {
         Spacer(Modifier.weight(1f))
         SecondaryButton("ログアウト", enabled = !s.busy) { confirmLogout = true }
     }
+    val askStorage = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        // Android gives the new group only to a new process: restart the app.
+        val ctx = ZcsSdk.appContext ?: return@rememberLauncherForActivityResult
+        if (ZcsSdk.storageGranted()) {
+            ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.let { i ->
+                i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                ctx.startActivity(i)
+                Runtime.getRuntime().exit(0)
+            }
+        }
+    }
     s.diagnosis?.let { rows ->
         AlertDialog(
             onDismissRequest = { vm.closeDiagnosis() },
             title = { Text("端末の診断") },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     rows.forEach { (k, v) -> KeyValue(k, v) }
                     KeyValue("アプリ版", "${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）")
                     Hint("うまく動かないときは、この画面の写真を運営に送ってください。")
                 }
             },
             confirmButton = { TextButton({ vm.closeDiagnosis() }) { Text("閉じる") } },
+            dismissButton = if (ZcsSdk.storageMayHelp()) {
+                {
+                    TextButton({
+                        askStorage.launch(arrayOf(
+                            android.Manifest.permission.READ_EXTERNAL_STORAGE,
+                            android.Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                        ))
+                    }) { Text("権限を許可して再起動") }
+                }
+            } else null,
         )
     }
     if (confirmLogout) {

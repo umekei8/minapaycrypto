@@ -34,8 +34,32 @@ object ZcsSdk {
 
     val isAvailable: Boolean get() = driverManager() != null
 
-    @Synchronized
+    private val onSdkThread = ThreadLocal<Boolean>()
+
+    /**
+     * Runs [block] on the SDK's single thread and waits for it. The native library opens its
+     * device for each command and answers -1006 (DEVICE_BUSY) to a second command that starts
+     * before the first one ended, so every SDK call of this app goes through here.
+     */
+    fun <T> serial(block: () -> T): T {
+        val ex = executor()
+        if (ex == null || onSdkThread.get() == true) return block()
+        return try {
+            ex.submit(java.util.concurrent.Callable {
+                onSdkThread.set(true)
+                try { block() } finally { onSdkThread.set(false) }
+            }).get()
+        } catch (e: java.util.concurrent.ExecutionException) {
+            throw e.cause ?: e
+        }
+    }
+
     fun init() {
+        if (initialized || sys() == null) return
+        serial { initOnSdkThread() }
+    }
+
+    private fun initOnSdkThread() {
         if (initialized) return
         val sys = sys() ?: return
         try {
@@ -61,11 +85,19 @@ object ZcsSdk {
     }
 
     /** What the diagnosis screen shows: SDK, init, printer status, serial, customer display. */
-    fun diagnose(): List<Pair<String, String>> {
+    fun diagnose(): List<Pair<String, String>> = serial { diagnoseOnSdkThread() }
+
+    private fun diagnoseOnSdkThread(): List<Pair<String, String>> {
         init()
         val out = mutableListOf<Pair<String, String>>()
         out += "ZCS SDK" to if (isAvailable) "あり" else "なし（Z108以外の端末）"
-        out += "SDK初期化" to lastInit
+        out += "SDK初期化" to lastInit + if (lastInit.contains("-1006")) "（共有デバイスを開けません）" else ""
+        out += "共有デバイス" to shareDevice()
+        out += "Android" to "${android.os.Build.VERSION.RELEASE}（API ${android.os.Build.VERSION.SDK_INT}）${android.os.Build.MODEL}"
+        out += "アプリのグループ" to groups()
+        if (android.os.Build.VERSION.SDK_INT <= 32) {
+            out += "ストレージ権限" to if (storageGranted()) "許可済み" else "未許可"
+        }
         val p = printer()
         out += "プリンター" to if (p == null) "取得できません" else try {
             val st = p.javaClass.getMethod("getPrinterStatus").invoke(p) as Int
@@ -79,8 +111,59 @@ object ZcsSdk {
         return out
     }
 
+    private const val SHARE_DEV = "/dev/share_int_dev"
+
+    /**
+     * The SDK opens this node for every command; when the open fails it retries for 2 s and
+     * returns -1006 (DEVICE_BUSY). Opening it here shows why: EBUSY means another app holds it,
+     * EACCES means this app is not allowed to use it.
+     */
+    fun shareDevice(): String {
+        val f = java.io.File(SHARE_DEV)
+        if (!f.exists()) return "なし"
+        val st = try {
+            val s = android.system.Os.stat(SHARE_DEV)
+            "権限 %o uid %d gid %d".format(s.st_mode and 0x1ff, s.st_uid, s.st_gid)
+        } catch (e: Throwable) { "stat ${describe(e)}" }
+        val ctx = try {
+            String(android.system.Os.getxattr(SHARE_DEV, "security.selinux")).trimEnd('\u0000')
+        } catch (_: Throwable) { "" }
+        val open = try {
+            val fd = android.system.Os.open(SHARE_DEV, android.system.OsConstants.O_RDWR, 0)
+            android.system.Os.close(fd)
+            "開けます"
+        } catch (e: android.system.ErrnoException) {
+            when (e.errno) {
+                android.system.OsConstants.EBUSY -> "使用中（EBUSY：他のアプリが使用）"
+                android.system.OsConstants.EACCES -> "許可なし（EACCES）"
+                android.system.OsConstants.EPERM -> "許可なし（EPERM）"
+                else -> android.system.OsConstants.errnoName(e.errno) ?: "errno ${e.errno}"
+            }
+        } catch (e: Throwable) { describe(e) }
+        return listOf(open, st, ctx).filter { it.isNotEmpty() }.joinToString(" / ")
+    }
+
+    /** Supplementary groups of this process (device nodes are often limited to a group). */
+    private fun groups(): String = try {
+        java.io.File("/proc/self/status").readLines().firstOrNull { it.startsWith("Groups:") }
+            ?.substringAfter(":")?.trim()?.ifEmpty { "なし" } ?: "不明"
+    } catch (_: Throwable) { "不明" }
+
+    @Volatile var appContext: android.content.Context? = null
+
+    fun storageGranted(): Boolean {
+        val c = appContext ?: return false
+        return c.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+    }
+
+    /** True when asking for the storage permission might help (old Android, not yet granted). */
+    fun storageMayHelp(): Boolean = android.os.Build.VERSION.SDK_INT <= 32 && !storageGranted()
+
     /** Hardware serial number, or null when the SDK cannot give one. */
-    fun serialNumber(): String? {
+    fun serialNumber(): String? = if (sys() == null) null else serial { serialOnSdkThread() }
+
+    private fun serialOnSdkThread(): String? {
         init()
         val sys = sys() ?: return null
         return try {
