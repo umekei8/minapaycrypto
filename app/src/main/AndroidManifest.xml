@@ -11,6 +11,10 @@
          belong to the storage group, which Android grants with this permission (Android 12 and older). -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <!-- Diagnosis only: finds other installed apps that contain the ZCS SDK (one of them can hold
+         the printer device). Sideloaded app, not distributed through Google Play. -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
+        xmlns:tools="http://schemas.android.com/tools" tools:ignore="QueryAllPackagesPermission" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application

@@ -87,6 +87,42 @@ object ZcsSdk {
         executor()?.execute { sdkThread = Thread.currentThread(); initOnSdkThread() } ?: Thread { init() }.start()
     }
 
+    @Volatile private var lastAttempt = 0L
+
+    /**
+     * For callers that run often (customer display): when the init failed, tries again at most
+     * every 30 s, so the screen recovers once the device is free. SDK thread only.
+     */
+    fun retryInitIfDue(): Boolean {
+        if (initialized) return true
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastAttempt < 30_000) return false
+        initOnSdkThread()
+        return initialized
+    }
+
+    /**
+     * Other installed apps that contain the ZCS SDK library: when the device node is busy
+     * (EBUSY), one of them holds it. Reads each app's APK index only.
+     */
+    fun otherSdkApps(): List<String> {
+        val c = appContext ?: return emptyList()
+        val pm = c.packageManager
+        return try {
+            @Suppress("DEPRECATION")
+            pm.getInstalledApplications(0).filter { it.packageName != c.packageName }.mapNotNull { ai ->
+                val inLibDir = ai.nativeLibraryDir?.let { java.io.File(it, "libSmartPosJni.so").exists() } == true
+                val inApk = !inLibDir && try {
+                    java.util.zip.ZipFile(ai.sourceDir).use { z -> z.entries().asSequence().any { it.name.endsWith("/libSmartPosJni.so") } }
+                } catch (_: Throwable) { false }
+                if (inLibDir || inApk) {
+                    val label = try { pm.getApplicationLabel(ai).toString() } catch (_: Throwable) { "" }
+                    "$label（${ai.packageName}）"
+                } else null
+            }
+        } catch (_: Throwable) { emptyList() }
+    }
+
     /** Descriptors of this process that point at the SDK's shared device node. */
     fun shareDevFds(): List<Int> = try {
         java.io.File("/proc/self/fd").listFiles().orEmpty().mapNotNull { f ->
@@ -121,6 +157,7 @@ object ZcsSdk {
 
     private fun initOnSdkThread() {
         if (initialized) return
+        lastAttempt = android.os.SystemClock.elapsedRealtime()
         val sys = sys() ?: return
         try {
             var status = sys.javaClass.getMethod("sdkInit").invoke(sys) as Int
@@ -157,6 +194,7 @@ object ZcsSdk {
         out += "SDK初期化" to lastInit + if (lastInit.contains("-1006")) "（共有デバイスを開けません）" else ""
         out += "共有デバイス" to shareDevice()
         out += "アプリが開いたまま" to shareDevFds().size.let { if (it == 0) "なし" else "$it 件" }
+        out += "SDKを使う他のアプリ" to otherSdkApps().let { if (it.isEmpty()) "なし" else it.joinToString("\n") + "\n（使用中のときは、このアプリを強制停止かアンインストールしてください）" }
         out += "Android" to "${android.os.Build.VERSION.RELEASE}（API ${android.os.Build.VERSION.SDK_INT}）${android.os.Build.MODEL}"
         out += "アプリのグループ" to groups()
         out += "Androidの画面" to displays()
