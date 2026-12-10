@@ -7,6 +7,7 @@ use App\Http\Presenters\PaymentPresenter;
 use App\Models\AppRelease;
 use App\Models\AuditLog;
 use App\Models\Currency;
+use App\Models\Merchant;
 use App\Models\MerchantWallet;
 use App\Models\Payment;
 use App\Models\Terminal;
@@ -38,13 +39,24 @@ class TerminalApiController
         ]);
         $key = TerminalActivationKey::findUsable($data['activation_key']);
         $user = Portal::Merchant->findUser($data['login']);
-        // One message for every mismatch, so the endpoint does not reveal which part was wrong.
-        if (! $key || ! $user || ! Hash::check($data['password'], $user->password) || ! $user->canLogIn()
-            || (int) $user->merchant_id !== (int) $key->merchant_id) {
-            return AuthenticateTerminal::error('activation_failed', 'アクティベートキー、ログインID、パスワードのいずれかが正しくないか、キーの有効期限（24時間）が切れています。', 422);
+        $why = match (true) {
+            ! $user || ! Hash::check($data['password'], $user->password) => 'bad_login',
+            ! $user->canLogIn() => 'login_disabled',
+            ! $key => TerminalActivationKey::whyUnusable($data['activation_key']),
+            (int) $user->merchant_id !== (int) $key->merchant_id => 'other_merchant',
+            default => null,
+        };
+        // One message for every mismatch, so the endpoint does not reveal which part was wrong;
+        // the reason is kept for the merchant's terminal page and the operator.
+        if ($why) {
+            $this->activationFailed($why, $key ?? ($why === 'bad_login' ? null : $user), $data);
+
+            return AuthenticateTerminal::error('activation_failed', 'アクティベートキー、ログインID、パスワードのいずれかが正しくないか、キーが使用済み・有効期限（24時間）切れです。', 422);
         }
         $existing = Terminal::where('serial', $data['serial'])->first();
         if ($existing && $existing->merchant_id && (int) $existing->merchant_id !== (int) $key->merchant_id && $existing->status === 'active') {
+            $this->activationFailed('terminal_in_use', $key, $data);
+
             return AuthenticateTerminal::error('terminal_in_use', 'この端末は別の加盟店で使用中です。運営にお問い合わせください。', 409);
         }
 
@@ -60,6 +72,17 @@ class TerminalApiController
         });
 
         return response()->json(['token' => $token, 'config' => $this->configFor($terminal->fresh())], 201);
+    }
+
+    /**
+     * Records a failed activation against the merchant the key (or the valid login) belongs to.
+     * Neither the login nor the password nor the key is stored.
+     */
+    private function activationFailed(string $why, ?object $owner, array $data): void
+    {
+        $merchant = $owner ? Merchant::find($owner->merchant_id) : null;
+        AuditLog::record('terminal.activation_failed', null, $merchant, null,
+            ['why' => $why, 'serial' => $data['serial'], 'app_version' => $data['app_version'] ?? null]);
     }
 
     public function config(Request $request): JsonResponse

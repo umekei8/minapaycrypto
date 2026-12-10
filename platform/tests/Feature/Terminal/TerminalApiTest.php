@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Terminal;
 
+use App\Models\AuditLog;
 use App\Models\MerchantUser;
 use App\Models\MerchantWallet;
 use App\Models\Payment;
@@ -64,6 +65,26 @@ class TerminalApiTest extends TestCase
         $key = TerminalActivationKey::issue($this->merchant);
         $this->travel(25)->hours();
         $this->activate(['activation_key' => $key])->assertStatus(422);
+    }
+
+    public function test_failed_activations_are_recorded_for_the_merchant_without_secrets(): void
+    {
+        $used = TerminalActivationKey::issue($this->merchant);
+        $this->activate(['activation_key' => $used])->assertCreated();
+        $this->activate(['activation_key' => $used, 'serial' => 'ANDROID-1'])->assertStatus(422);
+        $this->activate(['password' => 'wrong-password-1'])->assertStatus(422);
+        $this->activate(['activation_key' => 'ACT-AAAA-BBBB'])->assertStatus(422);
+        $logs = AuditLog::where('action', 'terminal.activation_failed')->orderBy('id')->get();
+        $this->assertSame(['key_used', 'bad_login', 'key_unknown'], $logs->map(fn ($l) => $l->after['why'])->all());
+        $this->assertSame([$this->merchant->id], $logs->pluck('subject_id')->unique()->values()->all());
+        $this->assertSame('ANDROID-1', $logs[0]->after['serial']);
+        $this->assertStringNotContainsString('correct-horse', $logs->toJson());
+        $this->assertStringNotContainsString('wrong-password', $logs->toJson());
+
+        $owner = MerchantUser::first();
+        $owner->update(['role' => 'owner']);
+        $this->actingAs($owner, 'merchant')->get('/merchant/terminals')->assertOk()
+            ->assertSee('アクティベートできなかった記録')->assertSee('キーは使用済みです')->assertSee('ANDROID-1');
     }
 
     public function test_reactivation_revokes_the_old_token(): void

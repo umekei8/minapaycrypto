@@ -31,6 +31,8 @@ class TerminalController extends Controller
             'terminals' => Terminal::where('merchant_id', $merchantId)->orderBy('device_no')->get(),
             'keys' => TerminalActivationKey::where('merchant_id', $merchantId)->latest('id')->limit(10)->get(),
             'key' => $key,
+            'failures' => AuditLog::where('action', 'terminal.activation_failed')->where('subject_type', 'Merchant')->where('subject_id', $merchantId)
+                ->where('created_at', '>=', now()->subDays(7))->latest('id')->limit(5)->get(),
             'qr' => $key ? (new Writer(new ImageRenderer(new RendererStyle(180, 1), new SvgImageBackEnd)))->writeString($key) : null,
             'canEdit' => $this->isOwner($request),
         ]);

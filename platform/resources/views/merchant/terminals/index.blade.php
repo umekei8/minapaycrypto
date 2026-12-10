@@ -30,6 +30,15 @@
     @endforelse
     </tbody>
   </table></div>
+  @if ($failures->isNotEmpty())
+    <h2>アクティベートできなかった記録（直近7日）</h2>
+    <div class="tw"><table><thead><tr><th>日時</th><th>理由</th><th>端末のシリアル</th></tr></thead><tbody>
+      @foreach ($failures as $f)
+        <tr><td>{{ $f->created_at->format('Y-m-d H:i') }}</td><td>{{ \App\Models\TerminalActivationKey::FAILURES[$f->after['why'] ?? ''] ?? '—' }}</td><td><code>{{ $f->after['serial'] ?? '' }}</code></td></tr>
+      @endforeach
+    </tbody></table></div>
+    <p class="hint">キーは1回だけ使えます。アプリを入れ直した端末や、使用済み・期限切れのときは、新しいキーを発行してください。</p>
+  @endif
   @if ($keys->isNotEmpty())
     <h2>発行したキー（最新10件）</h2>
     <div class="tw"><table><thead><tr><th>発行日時</th><th>有効期限</th><th>状態</th></tr></thead><tbody>
