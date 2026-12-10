@@ -95,6 +95,7 @@ object ZcsSdk {
         out += "共有デバイス" to shareDevice()
         out += "Android" to "${android.os.Build.VERSION.RELEASE}（API ${android.os.Build.VERSION.SDK_INT}）${android.os.Build.MODEL}"
         out += "アプリのグループ" to groups()
+        out += "Androidの画面" to displays()
         if (android.os.Build.VERSION.SDK_INT <= 32) {
             out += "ストレージ権限" to if (storageGranted()) "許可済み" else "未許可"
         }
@@ -141,6 +142,23 @@ object ZcsSdk {
             }
         } catch (e: Throwable) { describe(e) }
         return listOf(open, st, ctx).filter { it.isNotEmpty() }.joinToString(" / ")
+    }
+
+    /**
+     * Displays Android itself knows. A second entry means the customer screen could be driven
+     * with an Android Presentation instead of the SDK.
+     */
+    private fun displays(): String {
+        val c = appContext ?: return "不明"
+        return try {
+            val dm = c.getSystemService(android.hardware.display.DisplayManager::class.java)
+            val pres = dm.getDisplays(android.hardware.display.DisplayManager.DISPLAY_CATEGORY_PRESENTATION).map { it.displayId }.toSet()
+            dm.displays.joinToString("\n") { d ->
+                val m = android.util.DisplayMetrics().also { @Suppress("DEPRECATION") d.getRealMetrics(it) }
+                "#${d.displayId} ${d.name} ${m.widthPixels}×${m.heightPixels}" +
+                    (if (d.displayId in pres) " 外部表示可" else "")
+            }.ifEmpty { "なし" }
+        } catch (e: Throwable) { "例外 ${describe(e)}" }
     }
 
     /** Supplementary groups of this process (device nodes are often limited to a group). */
