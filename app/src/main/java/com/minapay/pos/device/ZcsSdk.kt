@@ -9,8 +9,11 @@ import android.util.Log
 object ZcsSdk {
     private const val TAG = "ZcsSdk"
     private const val SDK_OK = 0
+    /** Native answer when /dev/share_int_dev cannot be opened ("openShareIntDev DEVICE_BUSY"). */
+    const val DEVICE_BUSY = -1006
 
     @Volatile private var initialized = false
+    val isInitialized: Boolean get() = initialized
 
     /** Result of the last sdkInit (0 = OK), or why it could not run; for the diagnosis screen. */
     @Volatile var lastInit: String = "未実行"
@@ -34,7 +37,8 @@ object ZcsSdk {
 
     val isAvailable: Boolean get() = driverManager() != null
 
-    private val onSdkThread = ThreadLocal<Boolean>()
+    /** The SDK executor's thread, recorded by the jobs this object queues. */
+    @Volatile private var sdkThread: Thread? = null
 
     /**
      * Runs [block] on the SDK's single thread and waits for it. The native library opens its
@@ -43,11 +47,11 @@ object ZcsSdk {
      */
     fun <T> serial(block: () -> T): T {
         val ex = executor()
-        if (ex == null || onSdkThread.get() == true) return block()
+        if (ex == null || Thread.currentThread() === sdkThread) return block()
         return try {
             ex.submit(java.util.concurrent.Callable {
-                onSdkThread.set(true)
-                try { block() } finally { onSdkThread.set(false) }
+                sdkThread = Thread.currentThread()
+                block()
             }).get()
         } catch (e: java.util.concurrent.ExecutionException) {
             throw e.cause ?: e
@@ -59,11 +63,55 @@ object ZcsSdk {
         serial { initOnSdkThread() }
     }
 
+    /**
+     * Queues sdkInit as the first job of the SDK thread, before any screen can queue a
+     * customer display update (the earlier app initialized before its first screen, too).
+     */
+    fun startInit() {
+        if (sys() == null) return
+        executor()?.execute { sdkThread = Thread.currentThread(); initOnSdkThread() } ?: Thread { init() }.start()
+    }
+
+    /** Descriptors of this process that point at the SDK's shared device node. */
+    fun shareDevFds(): List<Int> = try {
+        java.io.File("/proc/self/fd").listFiles().orEmpty().mapNotNull { f ->
+            val target = try { android.system.Os.readlink(f.path) } catch (_: Throwable) { null }
+            if (target == SHARE_DEV) f.name.toIntOrNull() else null
+        }
+    } catch (_: Throwable) { emptyList() }
+
+    /**
+     * The native library keeps one descriptor of /dev/share_int_dev in a global and closes it
+     * after each command. Two commands that overlapped (earlier builds called the SDK from two
+     * threads) can leave a descriptor nobody closes; the node then stays busy and every
+     * command answers -1006 until the process ends. Runs on the SDK thread only, between
+     * commands, so any open descriptor of the node is such a leftover.
+     */
+    private fun closeLeftoverFds(): Int {
+        var n = 0
+        for (fd in shareDevFds()) {
+            try { android.os.ParcelFileDescriptor.adoptFd(fd).close(); n++ } catch (_: Throwable) {}
+        }
+        if (n > 0) Log.w(TAG, "closed $n leftover descriptor(s) of the shared device")
+        return n
+    }
+
+    /** Called by the printer etc. after a -1006 answer, on the SDK thread: clean up and init again. */
+    fun recoverFromBusy(): Boolean {
+        closeLeftoverFds()
+        initialized = false
+        initOnSdkThread()
+        return initialized
+    }
+
     private fun initOnSdkThread() {
         if (initialized) return
         val sys = sys() ?: return
         try {
             var status = sys.javaClass.getMethod("sdkInit").invoke(sys) as Int
+            if (status == DEVICE_BUSY && closeLeftoverFds() > 0) {
+                status = sys.javaClass.getMethod("sdkInit").invoke(sys) as Int
+            }
             if (status != SDK_OK) {
                 sys.javaClass.getMethod("sysPowerOn").invoke(sys)
                 Thread.sleep(1000)
@@ -93,6 +141,7 @@ object ZcsSdk {
         out += "ZCS SDK" to if (isAvailable) "あり" else "なし（Z108以外の端末）"
         out += "SDK初期化" to lastInit + if (lastInit.contains("-1006")) "（共有デバイスを開けません）" else ""
         out += "共有デバイス" to shareDevice()
+        out += "アプリが開いたまま" to shareDevFds().size.let { if (it == 0) "なし" else "$it 件" }
         out += "Android" to "${android.os.Build.VERSION.RELEASE}（API ${android.os.Build.VERSION.SDK_INT}）${android.os.Build.MODEL}"
         out += "アプリのグループ" to groups()
         out += "Androidの画面" to displays()

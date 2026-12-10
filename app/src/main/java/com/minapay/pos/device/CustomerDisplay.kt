@@ -49,6 +49,8 @@ class CustomerDisplay(private val context: Context) {
         val bmp = render(view)
         executor.execute {
             try {
+                // Never before a successful sdkInit; the queue starts with it (ZcsSdk.startInit).
+                if (!ZcsSdk.isInitialized) return@execute
                 sys.javaClass.getMethod("showBitmapOnSecondaryScreen", Bitmap::class.java, Boolean::class.java).invoke(sys, bmp, true)
             } catch (_: Throwable) {
             }
@@ -59,7 +61,7 @@ class CustomerDisplay(private val context: Context) {
     fun release() {
         last = null
         val sys = ZcsSdk.sys() ?: return
-        ZcsSdk.executor()?.execute { runCatching { sys.javaClass.getMethod("showLcdMainScreen").invoke(sys) } }
+        ZcsSdk.executor()?.execute { if (ZcsSdk.isInitialized) runCatching { sys.javaClass.getMethod("showLcdMainScreen").invoke(sys) } }
     }
 
     fun render(view: CustomerView): Bitmap {

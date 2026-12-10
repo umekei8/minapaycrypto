@@ -14,7 +14,7 @@ import com.minapay.pos.util.Format
 
 sealed class PrintResult {
     data object Success : PrintResult()
-    data class Error(val message: String) : PrintResult()
+    data class Error(val message: String, val busy: Boolean = false) : PrintResult()
 }
 
 /**
@@ -91,20 +91,27 @@ class ReceiptPrinter(private val context: Context) {
         w.feed()
     }
 
-    private fun print(block: (Writer) -> Unit): PrintResult = ZcsSdk.serial { printOnSdkThread(block) }
+    private fun print(block: (Writer) -> Unit): PrintResult = ZcsSdk.serial {
+        val first = printOnSdkThread(block)
+        // -1006: the device node was left busy; clean up, init again and print once more.
+        if (first is PrintResult.Error && first.busy && ZcsSdk.recoverFromBusy()) printOnSdkThread(block) else first
+    }
 
     private fun printOnSdkThread(block: (Writer) -> Unit): PrintResult {
         ZcsSdk.init()
         val p = ZcsSdk.printer() ?: return PrintResult.Error("プリンターを利用できません（ZCS SDK が見つかりません）")
+        var w: Writer? = null
         return try {
             val status = p.javaClass.getMethod("getPrinterStatus").invoke(p) as Int
             if (isPaperOut(status)) return PrintResult.Error("用紙がありません")
-            val w = Writer(p)
+            if (status == ZcsSdk.DEVICE_BUSY) return PrintResult.Error("印刷できませんでした（コード $status）", busy = true)
+            w = Writer(p)
             block(w)
             w.flush()
             PrintResult.Success
         } catch (e: PrintFailed) {
-            PrintResult.Error(e.message ?: "印刷できませんでした")
+            // Retry only when nothing came out yet, so a receipt is never printed twice.
+            PrintResult.Error(e.message ?: "印刷できませんでした", busy = e.code == ZcsSdk.DEVICE_BUSY && w?.printed != true)
         } catch (e: Throwable) {
             val why = ZcsSdk.describe(e)
             Log.e(TAG, "print failed: $why")
@@ -112,7 +119,7 @@ class ReceiptPrinter(private val context: Context) {
         }
     }
 
-    private class PrintFailed(message: String) : Exception(message)
+    private class PrintFailed(message: String, val code: Int) : Exception(message)
 
     /** Line-by-line receipt writer over the SDK's append/print calls. */
     private inner class Writer(private val p: Any) {
@@ -165,14 +172,16 @@ class ReceiptPrinter(private val context: Context) {
         fun feed() = repeat(5) { blank() }
 
         private var lines = 0
+        var printed = false
 
         /** Prints what is buffered. The previous app printed in blocks of about 20 lines; so does this. */
         fun flush() {
             val code = p.javaClass.getMethod("setPrintStart").invoke(p) as Int
             lines = 0
+            if (code == 0) printed = true
             if (code != 0) {
                 val what = describeCode(code)?.let { "：$it" } ?: ""
-                throw PrintFailed(if (isPaperOut(code)) "用紙がありません" else "印刷できませんでした（コード $code$what）")
+                throw PrintFailed(if (isPaperOut(code)) "用紙がありません" else "印刷できませんでした（コード $code$what）", code)
             }
             Thread.sleep(200)
         }
