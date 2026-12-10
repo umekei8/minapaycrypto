@@ -9,6 +9,7 @@ use App\Models\AgentApplication;
 use App\Models\ApplicationDocument;
 use App\Models\AuditLog;
 use App\Models\Currency;
+use App\Models\Merchant;
 use App\Models\MerchantApplication;
 use App\Models\MerchantUser;
 use App\Services\Merchants\Onboarding;
@@ -54,6 +55,58 @@ class ReviewController extends Controller
             'emailTaken' => MerchantUser::where('email', $application->email)->exists(),
             'agentApp' => AgentApplication::where('merchant_application_id', $application->id)->latest('id')->first(),
         ]);
+    }
+
+    /** Editable fields of an open application (documents and consent stay as submitted). */
+    private const EDITABLE = ['usage', 'business_type', 'company', 'store_name', 'industry', 'representative', 'email', 'phone',
+        'postal_code', 'address', 'website', 'monthly_volume', 'terminal_count'];
+
+    public function edit(MerchantApplication $application): View
+    {
+        abort_unless($application->isOpen(), 409);
+
+        return view('admin.reviews.edit', ['a' => $application]);
+    }
+
+    /** Corrects what the applicant typed (e.g. a mistyped or already used e-mail) while the review is open. */
+    public function update(Request $request, MerchantApplication $application): RedirectResponse
+    {
+        abort_unless($application->isOpen(), 409);
+        $data = $request->validate([
+            'usage' => ['required', Rule::in(array_keys(Merchant::USAGES))],
+            'business_type' => ['required', Rule::in(array_keys(Merchant::BUSINESS_TYPES))],
+            'company' => ['required', 'string', 'max:100'],
+            'store_name' => ['required', 'string', 'max:100'],
+            'industry' => ['required', Rule::in(array_keys(Merchant::INDUSTRIES))],
+            'representative' => ['required', 'string', 'max:100'],
+            'email' => ['required', 'email', 'max:255'],
+            'phone' => ['required', 'regex:/^[0-9+\-() ]{10,20}$/'],
+            'postal_code' => ['nullable', 'regex:/^\d{3}-?\d{4}$/'],
+            'address' => ['required', 'string', 'max:200'],
+            'website' => ['nullable', 'url:http,https', 'max:255'],
+            'monthly_volume' => ['nullable', Rule::in(array_keys(MerchantApplication::VOLUMES))],
+            'terminal_count' => ['nullable', Rule::requiredIf(fn () => $request->input('usage') !== 'online'), 'integer', 'min:1', 'max:50'],
+            'reason' => ['required', 'string', 'max:255'],
+        ], [], [
+            'usage' => 'ご利用方法', 'business_type' => '事業形態', 'company' => '法人名・屋号', 'store_name' => '店舗名', 'industry' => '業種',
+            'representative' => '代表者', 'email' => 'メール', 'phone' => '電話番号', 'postal_code' => '郵便番号', 'address' => '店舗住所',
+            'website' => 'ウェブサイト', 'monthly_volume' => '月間想定決済額', 'terminal_count' => '端末台数', 'reason' => '修正の理由',
+        ]);
+        $new = array_map(fn ($v) => $v === '' ? null : $v, collect($data)->only(self::EDITABLE)->all()) + array_fill_keys(self::EDITABLE, null);
+        $new['email'] = mb_strtolower(trim($new['email']));
+        $new['postal_code'] = $new['postal_code'] !== null ? preg_replace('/^(\d{3})-?(\d{4})$/', '$1-$2', $new['postal_code']) : null;
+        $new['terminal_count'] = $new['usage'] === 'online' ? null : (int) $new['terminal_count'];
+
+        $before = $application->only(self::EDITABLE);
+        $changed = array_keys(array_filter($new, fn ($v, $k) => (string) $v !== (string) $before[$k], ARRAY_FILTER_USE_BOTH));
+        if (! $changed) {
+            return redirect()->route('admin.reviews.show', $application)->with('status', '変更はありませんでした。');
+        }
+        $application->update(array_intersect_key($new, array_flip($changed)));
+        // Field names only: the log keeps what was corrected, not the applicant's personal data.
+        AuditLog::record('application.edited', $request->user('admin'), $application, null, ['fields' => $changed], $data['reason']);
+
+        return redirect()->route('admin.reviews.show', $application)->with('status', '申込内容を修正しました。');
     }
 
     public function document(MerchantApplication $application, ApplicationDocument $document): StreamedResponse

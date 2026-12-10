@@ -164,6 +164,8 @@ foreach (Portal::cases() as $portal) {
                     Route::get('{application}/documents/{document}', 'document')->name('document');
                     Route::middleware('admin.role:super,admin,reviewer')->group(function () {
                         Route::post('{application}/assign', 'assign')->name('assign');
+                        Route::get('{application}/edit', 'edit')->name('edit');
+                        Route::put('{application}', 'update')->name('update');
                         Route::post('{application}/documents', 'checkDocuments')->name('documents');
                         Route::post('{application}/screen', 'screen')->name('screen');
                         Route::post('{application}/approve', 'approve')->name('approve');

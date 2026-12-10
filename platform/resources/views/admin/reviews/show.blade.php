@@ -6,7 +6,9 @@
     $step = A::STATUS[$a->status][2] ?? 0;
     $ACTIONS = ['application.submitted' => 'Web フォームから申込', 'application.proxy_submitted' => '管理画面で代理入力', 'application.assigned' => '担当者になった', 'application.document_viewed' => '書類を表示',
         'application.documents_ok' => '書類確認 完了 → ステップ2へ', 'application.documents_returned' => '書類の再提出を依頼（メール）', 'application.resubmitted' => '申込者が書類を再提出',
-        'application.screening_saved' => '審査結果を保存', 'application.screened' => '審査 完了 → ステップ3へ', 'application.approved' => '加盟店コード発行・アカウント通知', 'application.rejected' => '却下（メール）'];
+        'application.screening_saved' => '審査結果を保存', 'application.screened' => '審査 完了 → ステップ3へ', 'application.approved' => '加盟店コード発行・アカウント通知', 'application.edited' => '申込内容を修正', 'application.rejected' => '却下（メール）'];
+    $FIELDS = ['usage' => 'ご利用方法', 'business_type' => '事業形態', 'company' => '法人名・屋号', 'store_name' => '店舗名', 'industry' => '業種', 'representative' => '代表者',
+        'email' => 'メール', 'phone' => '電話番号', 'postal_code' => '郵便番号', 'address' => '店舗住所', 'website' => 'ウェブサイト', 'monthly_volume' => '月間想定決済額', 'terminal_count' => '端末台数'];
 @endphp
 <x-app :portal="$portal" :title="'加盟店審査：'.$a->store_name" :crumbs="[['加盟店審査・変更申請', route('admin.reviews.index')]]">
   <div class="row" style="margin-bottom:10px;align-items:center;flex-wrap:wrap">
@@ -26,7 +28,7 @@
   </div>
 
   <div class="sec">
-    <div class="card"><h3>申込内容</h3><dl class="kv">
+    <div class="card"><h3>申込内容@if ($canAct && $a->isOpen())<a class="btn s" style="float:right" href="{{ route('admin.reviews.edit', $a) }}">修正</a>@endif</h3><dl class="kv">
       <dt>申込経路</dt><dd>@if ($a->source === 'proxy')管理画面で代理入力（{{ $admins[$a->created_by] ?? '—' }}）@elseif ($a->source === 'agent')代理店のお申込み（{{ $a->created_by ? '管理画面で代理入力：'.($admins[$a->created_by] ?? '—') : 'Webフォーム' }}）@else Webフォーム{{ $a->agent ? '（紹介者コード）' : '' }}@endif</dd>
       @if ($agentApp)<dt>代理店審査</dt><dd><a href="{{ route('admin.agent-reviews.show', $agentApp) }}">{{ $agentApp->public_id }} {{ $agentApp->company }}</a> {!! $agentApp->badge() !!}<br><span class="hint">この加盟店審査を承認すると代理店審査はステップ3へ進み、却下すると代理店の申込も却下になります。</span></dd>@endif
       @if ($ps = $a->proxy_settings)<dt>代理入力の設定</dt><dd>{{ M::PAYMENT_MODES[$ps['payment_mode'] ?? ''] ?? '' }}モード ／ 利用料 {{ M::FEE_PAYERS[$ps['fee_payer'] ?? ''] ?? '' }} ／ 通貨 {{ implode('・', $ps['enabled_currencies'] ?? []) }}<br><span class="hint">キャッシュバック口座：{{ ! empty($ps['bank_account']) ? '登録あり（発行後に加盟店詳細で確認）' : 'なし' }}</span></dd>@endif
@@ -91,7 +93,7 @@
   <div class="card" style="margin-top:16px"><h3>審査履歴</h3>
     <ul class="tl">
       @foreach ($logs->where('action', '!=', 'application.document_viewed') as $l)
-        <li><span class="hint">{{ $l->created_at->format('Y-m-d H:i') }}</span>　{{ $l->actor_id ? ($admins[$l->actor_id] ?? '運営').'：' : '' }}{{ $ACTIONS[$l->action] ?? $l->action }}@if ($l->reason)（{{ $l->reason }}）@endif</li>
+        <li><span class="hint">{{ $l->created_at->format('Y-m-d H:i') }}</span>　{{ $l->actor_id ? ($admins[$l->actor_id] ?? '運営').'：' : '' }}{{ $ACTIONS[$l->action] ?? $l->action }}@if ($l->action === 'application.edited' && ! empty($l->after['fields']))［{{ collect($l->after['fields'])->map(fn ($f) => $FIELDS[$f] ?? $f)->implode('・') }}］@endif @if ($l->reason)（{{ $l->reason }}）@endif</li>
       @endforeach
     </ul>
   </div>

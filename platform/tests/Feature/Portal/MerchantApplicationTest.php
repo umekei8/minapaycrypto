@@ -185,6 +185,46 @@ class MerchantApplicationTest extends TestCase
         $this->actingAs($admin, 'admin')->get('/admin/reviews?status=rejected')->assertOk()->assertSee($dup->public_id)->assertDontSee('R-1001');
     }
 
+    public function test_an_open_application_can_be_corrected_with_a_reason_and_only_field_names_are_logged(): void
+    {
+        $app = $this->apply();
+        MerchantUser::create(['merchant_id' => Merchant::create(['code' => 'M-9', 'business_type' => 'corp', 'company' => 'x', 'store_name' => 'x',
+            'industry' => 'retail', 'representative' => 'x', 'email' => 'hana@example.com', 'phone' => '0300000000', 'address' => 'x', 'usage' => 'online', 'enabled_currencies' => ['BTC'], 'status' => 'active'])->id,
+            'name' => 'x', 'email' => 'hana@example.com', 'password' => 'correct-horse-42', 'role' => 'owner']);
+        $admin = $this->admin();
+        $this->actingAs($admin, 'admin')->get("/admin/reviews/{$app->public_id}")->assertOk()->assertSee('既存ユーザーと重複')->assertSee('修正');
+        $this->actingAs($admin, 'admin')->get("/admin/reviews/{$app->public_id}/edit")->assertOk()->assertSee('hana@example.com');
+
+        $form = ['usage' => 'both', 'business_type' => 'sole', 'company' => '凪', 'store_name' => 'ネイルサロン凪 渋谷', 'industry' => 'beauty',
+            'representative' => '山田 花子', 'email' => 'Hana2@Example.com', 'phone' => '090-1234-5678', 'postal_code' => '1500001',
+            'address' => '東京都渋谷区1-1', 'monthly_volume' => '10to50', 'terminal_count' => '2'];
+        $this->actingAs($admin, 'admin')->put("/admin/reviews/{$app->public_id}", $form)->assertSessionHasErrors('reason');
+        $this->actingAs($admin, 'admin')->put("/admin/reviews/{$app->public_id}", ['terminal_count' => ''] + $form + ['reason' => 'x'])->assertSessionHasErrors('terminal_count');
+        $this->actingAs($admin, 'admin')->put("/admin/reviews/{$app->public_id}", $form + ['reason' => '電話で訂正'])
+            ->assertRedirect("/admin/reviews/{$app->public_id}");
+        $app->refresh();
+        $this->assertSame(['hana2@example.com', 'ネイルサロン凪 渋谷', 2, '150-0001'], [$app->email, $app->store_name, $app->terminal_count, $app->postal_code]);
+        $log = AuditLog::where('action', 'application.edited')->firstOrFail();
+        $this->assertSame(['store_name', 'email', 'terminal_count'], $log->after['fields']);
+        $this->assertNull($log->before);
+        $this->assertSame('電話で訂正', $log->reason);
+        $this->assertStringNotContainsString('hana2', json_encode($log->after));
+        $this->actingAs($admin, 'admin')->get("/admin/reviews/{$app->public_id}")->assertSee('申込内容を修正')->assertSee('店舗名・メール・端末台数')->assertDontSee('既存ユーザーと重複');
+
+        // online only: no terminals; unchanged input changes nothing
+        $this->actingAs($admin, 'admin')->put("/admin/reviews/{$app->public_id}", ['usage' => 'online', 'terminal_count' => ''] + $form + ['reason' => 'x']);
+        $this->assertNull($app->fresh()->terminal_count);
+        $this->actingAs($admin, 'admin')->put("/admin/reviews/{$app->public_id}", ['usage' => 'online', 'terminal_count' => ''] + $form + ['reason' => 'x'])
+            ->assertSessionHas('status', '変更はありませんでした。');
+        $this->assertSame(2, AuditLog::where('action', 'application.edited')->count());
+
+        // viewers cannot edit; closed applications cannot be edited
+        $viewer = $this->admin('viewer');
+        $this->actingAs($viewer, 'admin')->get("/admin/reviews/{$app->public_id}/edit")->assertForbidden();
+        $app->update(['status' => 'rejected']);
+        $this->actingAs($admin, 'admin')->put("/admin/reviews/{$app->public_id}", $form + ['reason' => 'x'])->assertStatus(409);
+    }
+
     public function test_terms_are_versioned_and_versions_in_force_are_locked(): void
     {
         $this->actingAs($this->admin('admin'), 'admin')->get('/admin/terms/create')->assertForbidden();
