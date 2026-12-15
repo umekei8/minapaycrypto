@@ -88,4 +88,31 @@ class AppReleaseTest extends TestCase
         $reviewer = AdminUser::create(['name' => 'r', 'email' => 'r@example.com', 'password' => 'correct-horse-42', 'role' => 'reviewer']);
         $this->actingAs($reviewer, 'admin')->get('/admin/app-releases')->assertForbidden();
     }
+
+    public function test_ci_imports_a_signed_build_as_pending_until_published(): void
+    {
+        $h = $this->bearer();
+        $file = sys_get_temp_dir().'/minapay-terminal-production-2.0.0-216.apk';
+        file_put_contents($file, "PK\x03\x04ci-build");
+
+        $this->artisan('mp:app-release-import', ['path' => $file])->assertExitCode(0);
+        $this->artisan('mp:app-release-import', ['path' => $file])->expectsOutputToContain('already registered')->assertExitCode(0);
+        $r = AppRelease::sole();
+        $this->assertSame(['2.0.0', 216, 'pending', null], [$r->version_name, $r->version_code, $r->status, $r->uploaded_by]);
+
+        // Pending: not offered, not downloadable.
+        $this->getJson(self::API.'/app-update', $h)->assertJsonPath('latest', null);
+        $this->get(self::API.'/app-update/216/apk', $h)->assertNotFound();
+        $this->actingAs($this->admin, 'admin')->get('/admin/app-releases')->assertOk()->assertSee('公開前')->assertSee('GitHub（自動登録）');
+
+        $this->actingAs($this->admin, 'admin')->post("/admin/app-releases/{$r->id}/publish")->assertRedirect('/admin/app-releases');
+        $this->assertSame('active', $r->fresh()->status);
+        $this->getJson(self::API.'/app-update', $h)->assertJsonPath('latest.version_code', 216);
+        $this->actingAs($this->admin, 'admin')->post("/admin/app-releases/{$r->id}/publish")->assertStatus(409);
+
+        file_put_contents($bad = sys_get_temp_dir().'/minapay-terminal-production-2.0.0-217.apk', 'not a zip');
+        $this->artisan('mp:app-release-import', ['path' => $bad])->assertExitCode(1);
+        @unlink($file);
+        @unlink($bad);
+    }
 }

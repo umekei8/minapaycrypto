@@ -66,6 +66,34 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/release.jks"
 
+      # Signed builds of the deployed branch go to 端末アプリ配信 on each server as "pending":
+      # nothing reaches a terminal until the operator presses 公開. Uses the deploy SSH key.
+      - name: Register the APKs on the servers (pending)
+        if: steps.sign.outputs.signed == 'true' && github.ref == 'refs/heads/claude/platform'
+        env:
+          SSH_KEY: ${{ secrets.XSERVER_SSH_KEY || secrets.SSH_PRIVATE_KEY || secrets.DEPLOY_SSH_KEY || secrets.SSH_KEY }}
+          SSH_PASSPHRASE: ${{ secrets.XSERVER_SSH_PASSPHRASE }}
+          SSH_HOST: mpcrypto.xsrv.jp
+          SSH_PORT: '10022'
+          SSH_USER: mpcrypto
+        run: |
+          if [ -z "$SSH_KEY" ]; then echo "::warning::No deploy SSH key: upload the APKs in 端末アプリ配信 by hand."; exit 0; fi
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          if [ -n "$SSH_PASSPHRASE" ]; then ssh-keygen -p -q -P "$SSH_PASSPHRASE" -N '' -f ~/.ssh/id_deploy >/dev/null; fi
+          ssh-keyscan -p "$SSH_PORT" "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          SSH="ssh -p $SSH_PORT -i $HOME/.ssh/id_deploy -o BatchMode=yes"
+          NOTES=$(git log -1 --format=%s)
+          for flavor in production staging; do
+            BASE=/home/mpcrypto/apps/minapay-$flavor
+            APK=$(ls out/*-terminal-$flavor-[0-9]*.apk | head -1)
+            DEST="$BASE/shared/app-incoming/$(basename "$APK")"
+            $SSH "$SSH_USER@$SSH_HOST" "mkdir -p '$BASE/shared/app-incoming'"
+            scp -q -P "$SSH_PORT" -i ~/.ssh/id_deploy -o BatchMode=yes "$APK" "$SSH_USER@$SSH_HOST:$DEST"
+            $SSH "$SSH_USER@$SSH_HOST" "bash '$BASE/current/deploy/remote-app-release.sh' '$BASE' '$DEST' $(printf '%q' "$NOTES")"
+          done
+          rm -f ~/.ssh/id_deploy
+
       - uses: actions/upload-artifact@v4
         with:
           name: minapay-terminal-${{ github.run_number }}

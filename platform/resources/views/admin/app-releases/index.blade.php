@@ -1,7 +1,9 @@
 @php $portal = \App\Support\Portal::Admin; @endphp
 <x-app :portal="$portal" title="端末アプリ配信">
   <div class="alert i">ここに登録したAPKを、端末アプリが5分ごとに確認し、決済していないときに「更新」ボタンを表示します。押すとダウンロードしてそのまま更新します（Androidの確認が出る場合があります）。
-    端末に入っているアプリと<b>同じ署名鍵</b>で作ったAPK（GitHub Actions の署名付きビルド）だけが更新できます。ステージングと本番は別のサーバーなので、それぞれの管理画面に対応するAPKを登録してください。</div>
+    端末に入っているアプリと<b>同じ署名鍵</b>で作ったAPK（GitHub Actions の署名付きビルド）だけが更新できます。ステージングと本番は別のサーバーなので、それぞれの管理画面に対応するAPKを登録してください。<br>
+    GitHub で署名付きビルドができると、その版が自動で「公開前」として登録されます。内容を確かめてから「公開」を押すと、端末に配信されます。</div>
+  @error('publish')<div class="alert err" role="alert">{{ $message }}</div>@enderror
 
   <div class="sec">
     <div class="card"><h3>配信中の版</h3>
@@ -25,10 +27,11 @@
   <div class="tw"><table><thead><tr><th>バージョン</th><th>コード</th><th>サイズ</th><th>変更内容</th><th>登録</th><th>状態</th><th></th></tr></thead><tbody>
     @forelse ($releases as $r)
       <tr><td>{{ $r->version_name }}</td><td>{{ $r->version_code }}</td><td>{{ number_format($r->size / 1048576, 1) }} MB</td>
-        <td style="white-space:pre-line">{{ $r->notes }}</td><td>{{ $r->created_at->format('Y-m-d H:i') }}<br><span class="hint">{{ $r->uploader?->name }}</span></td>
-        <td>{!! $r->status === 'active' ? '<span class="b ok">配信中</span>' : '<span class="b">停止</span>' !!}</td>
+        <td style="white-space:pre-line">{{ $r->notes }}</td><td>{{ $r->created_at->format('Y-m-d H:i') }}<br><span class="hint">{{ $r->uploader?->name ?? 'GitHub（自動登録）' }}</span></td>
+        <td>{!! match ($r->status) { 'active' => '<span class="b ok">配信中</span>', 'pending' => '<span class="b i">公開前</span>', default => '<span class="b">停止</span>' } !!}</td>
         <td class="act"><a class="btn s" href="{{ route('admin.app-releases.download', $r) }}">APK</a>
-          @if ($canEdit && $r->status === 'active')<form method="post" action="{{ route('admin.app-releases.withdraw', $r) }}" data-confirm="{{ $r->version_name }} の配信を停止する">@csrf<button class="btn s" type="submit">配信停止</button></form>@endif</td></tr>
+          @if ($canEdit && $r->status === 'pending')<form method="post" action="{{ route('admin.app-releases.publish', $r) }}" data-confirm="{{ $r->version_name }}（{{ $r->version_code }}）を端末に配信する">@csrf<button class="btn s p" type="submit">公開</button></form>@endif
+          @if ($canEdit && in_array($r->status, ['active', 'pending'], true))<form method="post" action="{{ route('admin.app-releases.withdraw', $r) }}" data-confirm="{{ $r->version_name }} の配信を停止する">@csrf<button class="btn s" type="submit">配信停止</button></form>@endif</td></tr>
     @empty<tr><td colspan="7" class="hint" style="text-align:center;padding:16px">まだ登録されていません。</td></tr>@endforelse
   </tbody></table></div>
 

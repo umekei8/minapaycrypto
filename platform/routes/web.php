@@ -260,6 +260,7 @@ foreach (Portal::cases() as $portal) {
                     Route::post('/', 'store')->middleware('throttle:10,1,app-release')->name('store');
                     Route::get('{release}/apk', 'download')->whereNumber('release')->name('download');
                     Route::post('{release}/withdraw', 'withdraw')->whereNumber('release')->name('withdraw');
+                    Route::post('{release}/publish', 'publish')->whereNumber('release')->name('publish');
                 });
                 Route::middleware('admin.role:super,admin')->group(function () {
                     Route::get('mail-logs', [MailLogController::class, 'index'])->name('mail-logs.index');
