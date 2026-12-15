@@ -2,9 +2,9 @@ name: sdk
 
 on:
   push:
-    paths: ['sdk/**', '.github/workflows/sdk.yml']
+    paths: ['sdk/**', 'plugins/**', '.github/workflows/sdk.yml']
   pull_request:
-    paths: ['sdk/**']
+    paths: ['sdk/**', 'plugins/**']
 
 permissions:
   contents: read
@@ -39,3 +39,20 @@ jobs:
         working-directory: sdk/php
       - run: vendor/bin/phpunit tests
         working-directory: sdk/php
+
+  woocommerce:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+      - name: Syntax check (PHP 7.4, the lowest supported)
+        run: find plugins/woocommerce/minapay-crypto -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Build the plugin ZIP
+        run: cd plugins/woocommerce && zip -qr minapay-crypto.zip minapay-crypto
+      - uses: actions/upload-artifact@v4
+        with:
+          name: minapay-crypto-woocommerce
+          path: plugins/woocommerce/minapay-crypto.zip
+          retention-days: 90

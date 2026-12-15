@@ -8,6 +8,7 @@
   <dt>ID</dt><dd><code>pay_</code> 決済、<code>RF-</code> 返金記録、<code>plink_</code> 決済リンク、<code>inv_</code> 請求書、<code>evt_</code> イベント、<code>we_</code> Webhook 送信先</dd>
   <dt>OpenAPI</dt><dd><a href="{{ route('docs.api.openapi') }}">openapi.json</a>（OpenAPI 3.1）。Postman・Insomnia への読み込みや、クライアントコードの自動生成に使えます</dd>
   <dt>SDK</dt><dd>PHP（<code>minapay/minapay-php</code>）・Node.js（<code>@minapay/minapay</code>）。決済の作成、ページ送り、Idempotency-Key の自動付与と再試行、Webhook 署名の検証に対応しています</dd>
+  <dt>プラグイン</dt><dd>WooCommerce（WordPress）用の決済プラグイン。設定画面にシークレットキーと Webhook 署名鍵を入れるだけで、注文が支払いの確定に合わせて「処理中」になります</dd>
 </dl></div>
 <h2>リソースと主なエンドポイント</h2>
 {{ $table(['リソース', 'エンドポイント', '説明'], [
