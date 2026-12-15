@@ -66,6 +66,7 @@ use App\Http\Controllers\Public\CheckoutController;
 use App\Http\Controllers\Public\MerchantApplicationController;
 use App\Http\Controllers\Public\TermsPageController;
 use App\Http\Controllers\SecurityController;
+use App\Http\Middleware\CustomerLocale;
 use App\Support\Portal;
 use Illuminate\Support\Facades\Route;
 
@@ -496,7 +497,7 @@ foreach (Portal::cases() as $portal) {
 }
 
 // Customer payment pages (no login): on PAY_DOMAIN, else the merchant host, else under the shared host.
-$pay = Route::name('pay.')->controller(CheckoutController::class);
+$pay = Route::name('pay.')->controller(CheckoutController::class)->middleware(CustomerLocale::class);
 if ($host = config('portals.domains.pay') ?: Portal::Merchant->domain()) {
     $pay->domain($host);
 }

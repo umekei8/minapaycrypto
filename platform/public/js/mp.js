@@ -96,9 +96,9 @@
           const r = await fetch(el.dataset.poll, {headers: {Accept: 'application/json'}});
           if (r.ok) { const j = await r.json(); if (j.status !== el.dataset.status) { location.reload(); return; } }
         } catch { /* network hiccup: try again */ }
-        setTimeout(tick, 5000);
+        setTimeout(tick, 3000);
       };
-      setTimeout(tick, 5000);
+      setTimeout(tick, 3000);
     }
     document.querySelectorAll('[data-until]').forEach(t => {
       const end = Date.parse(t.dataset.until);
@@ -171,12 +171,26 @@
 })();
 
 /*
- * Payment page inside the merchant's site (HTMLタグ決済 modal): tell the host page when the payment completed.
+ * Completed payment: back to the merchant's site automatically (success_url / return URL), or, inside the
+ * merchant's page (HTMLタグ決済 modal), tell the host page, whose script takes the customer back.
  */
 (() => {
   document.addEventListener('DOMContentLoaded', () => {
     const el = document.querySelector('[data-paid]');
-    if (el && window.parent !== window) window.parent.postMessage({type: 'minapay.paid', payment: el.dataset.paid}, '*');
+    const framed = window.parent !== window;
+    // In the merchant's page (modal) the host script takes the customer back; else this page does.
+    if (el && framed) window.parent.postMessage({type: 'minapay.paid', payment: el.dataset.paid, return_url: el.dataset.return || null}, '*');
+    const back = document.querySelector('[data-autoreturn]');
+    if (back && !framed) {
+      const count = document.querySelector('[data-autoreturn-count]');
+      let left = Number(back.dataset.autoreturn) || 3;
+      const step = () => {
+        if (count) count.textContent = String(left);
+        if (left <= 0) { location.href = back.href; return; }
+        left--; setTimeout(step, 1000);
+      };
+      step();
+    }
   });
 })();
 

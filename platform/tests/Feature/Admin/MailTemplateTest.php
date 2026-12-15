@@ -14,6 +14,12 @@ class MailTemplateTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        app()->setLocale('ja');   // the operator's wording is Japanese; staff and merchant mails go out in it
+    }
+
     private function admin(string $role = 'admin'): AdminUser
     {
         return AdminUser::create(['name' => '運営', 'email' => "{$role}@example.com", 'password' => 'correct-horse-42', 'role' => $role]);

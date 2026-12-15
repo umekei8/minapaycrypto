@@ -21,7 +21,7 @@ abstract class SystemMail extends Mailable
 
     public const RECIPIENT = '';
 
-    /** Wording edited in the admin portal is looked up in this language (one language for now). */
+    /** The language the admin portal's template editor works in (the operator's wording per language comes later). */
     public const TEMPLATE_LOCALE = 'ja';
 
     private ?MailTemplate $override = null;
@@ -61,13 +61,13 @@ abstract class SystemMail extends Mailable
 
     protected function subjectLine(): string
     {
-        return $this->fill((string) (static::texts()[$this->variant()]['subject'] ?? ''));
+        return $this->fill(self::t((string) (static::texts()[$this->variant()]['subject'] ?? '')));
     }
 
     /** Paragraphs before the table. */
     protected function intro(): array
     {
-        return $this->paragraphs(static::texts()[$this->variant()]['intro'] ?? []);
+        return $this->paragraphs(array_map(self::t(...), static::texts()[$this->variant()]['intro'] ?? []));
     }
 
     /** [label => value] rows. */
@@ -85,7 +85,7 @@ abstract class SystemMail extends Mailable
     /** Paragraphs after the button. */
     protected function outro(): array
     {
-        return $this->paragraphs(static::texts()[$this->variant()]['outro'] ?? []);
+        return $this->paragraphs(array_map(self::t(...), static::texts()[$this->variant()]['outro'] ?? []));
     }
 
     /** Large code shown in a box (one-time codes). */
@@ -120,7 +120,7 @@ abstract class SystemMail extends Mailable
             try {
                 $this->override = isset(static::texts()[$this->variant()])
                     ? MailTemplate::where('mail', class_basename(static::class))->where('variant', $this->variant())
-                        ->where('locale', self::TEMPLATE_LOCALE)->first()
+                        ->where('locale', app()->getLocale())->first()
                     : null;
             } catch (QueryException $e) {
                 // The built-in wording still goes out: a failed lookup must never hold back a mail
@@ -130,6 +130,12 @@ abstract class SystemMail extends Mailable
         }
 
         return $this->override;
+    }
+
+    /** Built-in wording in the mail's language: lang/en.json holds the English of each Japanese text. */
+    protected static function t(string $text): string
+    {
+        return $text === '' ? '' : (string) __($text);
     }
 
     protected function fill(string $text): string

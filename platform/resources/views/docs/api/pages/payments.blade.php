@@ -53,7 +53,7 @@
     ['description', 'string', false, 'お客様に表示する内容（255文字以内）'],
     ['order_id', 'string', false, '加盟店側の注文番号（64文字以内）'],
     ['customer_email', 'string', false, '支払い完了メールの送付先'],
-    ['success_url / cancel_url', 'string', false, '決済後・取消時の戻り先（http / https）'],
+    ['success_url / cancel_url', 'string', false, '決済後・取消時の戻り先（http / https）。決済が完了すると支払い画面は3秒後に自動で success_url に戻ります。その際 payment_id・status・order_id をクエリに付けます'],
     ['expires_in', 'integer', false, '支払期限（秒）。300〜86400、既定 3600。通貨選択後はレート固定の15分が期限'],
     ['mode', 'enum', false, 'speed / normal / security（省略時は加盟店の設定）'],
     ['platform_fee_payer', 'enum', false, 'merchant / customer（省略時は加盟店の設定）'],

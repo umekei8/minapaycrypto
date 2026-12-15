@@ -111,7 +111,7 @@ class RefundRecords
         $refund->forceFill(['customer_notified_at' => now()])->saveQuietly();
         DB::afterCommit(function () use ($refund, $email) {
             try {
-                Mail::to($email)->send(new RefundNoticeMail($refund));
+                Mail::to($email)->locale($refund->payment?->locale ?? 'ja')->send(new RefundNoticeMail($refund));
             } catch (\Throwable $e) {
                 report($e);
             }

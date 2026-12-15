@@ -140,11 +140,16 @@ class CheckoutController extends Controller
     public function show(Payment $payment): View
     {
         $this->publicOnly($payment);
+        // The language the customer last saw this payment in: its receipt mail is written in it.
+        if ($payment->locale !== app()->getLocale()) {
+            $payment->forceFill(['locale' => app()->getLocale()])->saveQuietly();
+        }
         $data = PaymentPresenter::present($payment, false);
         $uri = $data['payment_uri'];
 
         return view('pay.show', [
             'p' => $payment, 'merchant' => $payment->merchant, 'data' => $data, 'again' => $this->againUrl($payment),
+            'returnUrl' => self::returnUrl($payment),
             'coins' => $payment->status === 'requires_currency' ? $this->coins($payment->merchant, $payment->livemode) : [],
             'qr' => $uri && $payment->status === 'awaiting_payment' ? self::qr($uri, 220) : null,
         ]);
@@ -265,6 +270,23 @@ class CheckoutController extends Controller
             $payment->button !== null => $payment->button->acceptsPayments() ? route('pay.button', $payment->button) : null,
             default => null,
         };
+    }
+
+    /**
+     * Where the customer goes back after a completed payment: the API's success_url or the button's
+     * return URL, with payment_id, status and order_id added. Coming back proves nothing: the merchant
+     * confirms with the webhook or GET /v1/payments/{id}.
+     */
+    public static function returnUrl(Payment $payment): ?string
+    {
+        $url = $payment->success_url ?: $payment->button?->return_url;
+        if (! $url || ! in_array($payment->status, PaymentLink::COMPLETED, true)) {
+            return null;
+        }
+        $query = http_build_query(array_filter(['payment_id' => $payment->public_id, 'status' => $payment->status, 'order_id' => $payment->order_id]));
+        [$base, $fragment] = array_pad(explode('#', $url, 2), 2, null);
+
+        return $base.(str_contains($base, '?') ? '&' : '?').$query.($fragment !== null ? '#'.$fragment : '');
     }
 
     public static function qr(string $text, int $size): string

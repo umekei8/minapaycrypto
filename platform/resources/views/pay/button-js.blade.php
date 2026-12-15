@@ -46,7 +46,13 @@
     }).catch(function () { window.alert('決済画面を開けませんでした。時間をおいてお試しください。'); });
   });
   window.addEventListener('message', function (e) {
-    if (!overlay || !e.data || e.data.type !== 'minapay.paid') return;
-    document.dispatchEvent(new CustomEvent('minapay:paid', { detail: { payment: e.data.payment } }));
+    // Only our own payment frame may say a payment completed.
+    var frame = overlay && overlay.querySelector('iframe');
+    if (!frame || e.source !== frame.contentWindow || !e.data || e.data.type !== 'minapay.paid') return;
+    var ev = new CustomEvent('minapay:paid', { cancelable: true, detail: { payment: e.data.payment, returnUrl: e.data.return_url || null } });
+    document.dispatchEvent(ev);
+    // The button's return URL (set by the merchant) opens after a moment, unless the page handled the event itself.
+    var to = e.data.return_url;
+    if (to && !ev.defaultPrevented && /^https?:\/\//.test(to)) setTimeout(function () { window.location.href = to; }, 2500);
   });
 })();

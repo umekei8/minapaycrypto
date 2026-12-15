@@ -12,7 +12,7 @@
         <a class="btn" href="{{ $button->url() }}" target="_blank" rel="noopener">決済画面を開いて確認</a>
       </div>
       <p class="hint">ボタンを置きたい場所に貼り付けてください。1ページに複数のボタンを置く場合、1行目（script）は1回だけで構いません。ボタンの文言や見た目（class・style）は自由に変えられます。</p>
-      <p class="hint" style="margin-bottom:0">支払いが完了すると、ページに <code>minapay:paid</code> イベント（決済IDつき）が届きます。サイト側で使う場合の目安で、入金の確認は「取引管理」で行ってください。</p>
+      <p class="hint" style="margin-bottom:0">支払いが完了すると、ページに <code>minapay:paid</code> イベント（決済IDつき）が届き、戻り先URLがあれば自動で移動します（イベントで <code>preventDefault()</code> すると移動しません）。サイト側で使う場合の目安で、入金の確認は「取引管理」で行ってください。</p>
     </div>
     <div class="card"><h3>ボタンの設定</h3>
       <div class="row" style="margin-bottom:8px">{!! $button->badge() !!}<span class="hint">ボタンID <code>{{ $button->number }}</code></span>

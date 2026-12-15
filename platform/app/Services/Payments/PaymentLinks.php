@@ -84,7 +84,7 @@ class PaymentLinks
             return;
         }
         try {
-            Mail::to($payment->customer_email)->send(new PaymentReceiptMail($payment));
+            Mail::to($payment->customer_email)->locale($payment->locale ?? 'ja')->send(new PaymentReceiptMail($payment));
             $payment->forceFill(['receipt_sent_at' => now()])->save();
         } catch (\Throwable $e) {
             report($e);

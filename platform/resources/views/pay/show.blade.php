@@ -104,9 +104,11 @@
             <button class="btn" type="submit">メールを送る</button>
           </form>
         @endif
-        <span data-paid="{{ $p->public_id }}" hidden></span>
-        @if ($p->success_url)<a class="btn p w" style="margin-top:12px" href="{{ $p->success_url }}" target="_top" rel="noopener">{{ $merchant->store_name }} に戻る</a>@endif
-        @if ($p->button?->return_url)<a class="btn p w" style="margin-top:12px" href="{{ $p->button->return_url }}" target="_top" rel="noopener">{{ $merchant->store_name }} に戻る</a>@endif
+        <span data-paid="{{ $p->public_id }}" @if ($returnUrl) data-return="{{ $returnUrl }}" @endif hidden></span>
+        @if ($returnUrl)
+          <a class="btn p w" style="margin-top:12px" href="{{ $returnUrl }}" target="_top" rel="noopener" data-autoreturn="3">{{ $merchant->store_name }} に戻る</a>
+          <p class="hint" style="text-align:center;margin-top:6px"><span data-autoreturn-count>3</span>秒後に自動で戻ります。</p>
+        @endif
         @break
       @case('expired')
         <h3 style="text-align:center">お支払いの有効期限が切れました</h3>
