@@ -48,15 +48,15 @@ class PaymentLinkApiTest extends TestCase
             ->assertStatus(400)->assertJsonPath('error.param', 'expires_at');
 
         $res = $this->api($this->live)->withHeaders(['Idempotency-Key' => 'pl-1'])->postJson($url, ['amount_jpy' => 3000, 'description' => 'オリジナルTシャツ',
-            'customer_email' => 'buyer@example.com', 'message' => 'ご注文ありがとうございます', 'metadata' => ['order' => '10023']])
+            'customer_email' => 'buyer@example.com', 'customer_name' => '株式会社テスト', 'honorific' => '御中', 'message' => 'ご注文ありがとうございます', 'metadata' => ['order' => '10023']])
             ->assertCreated()->assertJson(['object' => 'payment_link', 'number' => 'L-0001', 'status' => 'active', 'amount_jpy' => 3000,
-                'description' => 'オリジナルTシャツ', 'reusable' => false, 'completed_count' => 0, 'metadata' => ['order' => '10023'],
+                'description' => 'オリジナルTシャツ', 'reusable' => false, 'completed_count' => 0, 'metadata' => ['order' => '10023'], 'customer_name' => '株式会社テスト', 'honorific' => '御中',
                 'expires_at' => '2026-12-17T12:00:00+09:00', 'sent_at' => '2026-12-10T12:00:00+09:00', 'livemode' => true]);
         $id = $res->json('id');
         $this->assertStringStartsWith('plink_', $id);
-        Mail::assertSent(PaymentLinkMail::class, 1);
+        Mail::assertSent(PaymentLinkMail::class, fn ($m) => str_contains($m->render(), '株式会社テスト 御中'));
         $this->api($this->live)->withHeaders(['Idempotency-Key' => 'pl-1'])->postJson($url, ['amount_jpy' => 3000, 'description' => 'オリジナルTシャツ',
-            'customer_email' => 'buyer@example.com', 'message' => 'ご注文ありがとうございます', 'metadata' => ['order' => '10023']])->assertHeader('Idempotent-Replayed', 'true');
+            'customer_email' => 'buyer@example.com', 'customer_name' => '株式会社テスト', 'honorific' => '御中', 'message' => 'ご注文ありがとうございます', 'metadata' => ['order' => '10023']])->assertHeader('Idempotent-Replayed', 'true');
         Mail::assertSent(PaymentLinkMail::class, 1);
 
         // The customer pays through the link page.

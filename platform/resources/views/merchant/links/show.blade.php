@@ -22,6 +22,7 @@
         <dt>件名</dt><dd>{{ $link->title }}</dd>
         <dt>金額</dt><dd>{{ PV::yen($link->amount_jpy) }}</dd>
         <dt>状態</dt><dd>{!! $link->badge() !!}</dd>
+        <dt>宛名</dt><dd>{{ $link->addressee() ?? 'お客様（未入力）' }}</dd>
         <dt>送信先</dt><dd>{{ $link->maskedEmail() }}</dd>
         <dt>有効期限</dt><dd>{{ $link->expires_at->format('Y-m-d H:i') }}</dd>
         <dt>利用回数</dt><dd>{{ $link->usage() }}</dd>

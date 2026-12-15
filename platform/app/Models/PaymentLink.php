@@ -128,4 +128,15 @@ class PaymentLink extends Model
 
         return mb_substr($local, 0, 1).'***@'.$domain;
     }
+
+    /** "山田 太郎 様" (in English the name alone); null when no name was given. */
+    public function addressee(): ?string
+    {
+        $name = trim((string) $this->customer_name);
+        if ($name === '') {
+            return null;
+        }
+
+        return app()->getLocale() === 'en' ? $name : $name.' '.($this->honorific ?: '様');
+    }
 }

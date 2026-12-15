@@ -37,7 +37,7 @@ class PaymentLinkTest extends TestCase
     private function form(array $over = []): array
     {
         return $over + ['amount_jpy' => 3240, 'title' => 'コーヒー豆 定期便', 'customer_email' => 'kana@example.com',
-            'expires' => '3d', 'reusable' => '0', 'message' => "いつもありがとうございます。\n12月分の公開講座です。", 'action' => 'send'];
+            'customer_name' => '佐藤 花子', 'honorific' => '様', 'expires' => '3d', 'reusable' => '0', 'message' => "いつもありがとうございます。\n12月分の公開講座です。", 'action' => 'send'];
     }
 
     private function link(array $over = []): PaymentLink
@@ -59,17 +59,19 @@ class PaymentLinkTest extends TestCase
         $this->assertSame(['L-0001', 3240, false, 1, '2026-12-13 12:00'], [$l->number, $l->amount_jpy, $l->reusable, $l->send_count, $l->expires_at->format('Y-m-d H:i')]);
         $this->assertSame(24, strlen($l->token));
         Mail::assertSent(PaymentLinkMail::class, fn ($m) => $m->hasTo('kana@example.com') && str_contains($m->render(), '/l/'.$l->token) && str_contains($m->render(), '12月分の公開講座です。')
+            && str_contains($m->render(), '佐藤 花子 様')
             && ! str_contains($m->render(), 'bc1qtest'));
         $this->assertNotNull(AuditLog::where('action', 'payment_link.created')->first());
 
         // link only: no mail
-        $this->actingAs($this->user, 'merchant')->post('/merchant/links', $this->form(['customer_email' => '', 'action' => 'link']));
+        $this->actingAs($this->user, 'merchant')->post('/merchant/links', $this->form(['customer_email' => '', 'customer_name' => '', 'action' => 'link']));
+        $this->assertNull(PaymentLink::latest('id')->value('customer_name'));
         Mail::assertSentCount(1);
         $this->assertSame('L-0002', PaymentLink::latest('id')->value('number'));
 
         $this->actingAs($this->user, 'merchant')->get('/merchant/links')->assertOk()->assertSee('L-0001')->assertSee('k***@example.com')->assertSee('送信済');
         $this->actingAs($this->user, 'merchant')->get('/merchant/links?status=issued')->assertOk()->assertSee('L-0002')->assertDontSee('L-0001</a>', false);
-        $this->actingAs($this->user, 'merchant')->get('/merchant/links/L-0001')->assertOk()->assertSee($l->url());
+        $this->actingAs($this->user, 'merchant')->get('/merchant/links/L-0001')->assertOk()->assertSee($l->url())->assertSee('佐藤 花子 様');
 
         $this->actingAs($this->user, 'merchant')->post('/merchant/links/L-0001/resend')->assertSessionHas('status');
         $this->assertSame(2, $l->fresh()->send_count);

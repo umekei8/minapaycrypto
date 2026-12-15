@@ -106,6 +106,8 @@ foreach (Portal::cases() as $portal) {
 
         if ($portal === Portal::Merchant) {
             // An operator's read-only view of this portal (one-time token from the admin portal).
+            // Hand-over back from the agent portal (an agent that is also this merchant).
+            Route::get('from-agent/{token}', [MerchantSsoController::class, 'fromAgent'])->where('token', '[A-Za-z0-9]{48}')->middleware('throttle:20,1,merchant-sso')->name('agent-return');
             Route::get('view-as/{token}', [AdminViewController::class, 'start'])->where('token', '[A-Za-z0-9]{48}')->middleware('throttle:20,1,admin-view')->name('view-as');
             Route::post('view-as/end', [AdminViewController::class, 'end'])->middleware('auth:merchant')->name('view-as.end');
             // Public application form (no login).
@@ -470,6 +472,7 @@ foreach (Portal::cases() as $portal) {
             }
 
             if ($portal === Portal::Agent) {
+                Route::get('to-merchant', [MerchantSsoController::class, 'toMerchant'])->middleware('throttle:60,1,agent-to-merchant')->name('to-merchant');
                 Route::get('urls', [AgentPagesController::class, 'urls'])->name('urls');
                 Route::get('merchants', [AgentPagesController::class, 'merchants'])->name('merchants.index');
                 Route::get('payments', [AgentPayments::class, 'index'])->name('payments.index');

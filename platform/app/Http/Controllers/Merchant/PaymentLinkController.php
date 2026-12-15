@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Currency;
 use App\Models\Merchant;
+use App\Models\MerchantInvoice;
 use App\Models\MerchantWallet;
 use App\Models\PaymentLink;
 use App\Services\Payments\PaymentLinks;
@@ -20,7 +21,7 @@ use Illuminate\View\View;
 /** メールリンク決済 (merchant): create, send, extend and disable payment links. */
 class PaymentLinkController extends Controller
 {
-    private const LABELS = ['amount_jpy' => '金額（円）', 'title' => '件名・商品名', 'customer_email' => 'お客様のメールアドレス',
+    private const LABELS = ['amount_jpy' => '金額（円）', 'title' => '件名・商品名', 'customer_email' => 'お客様のメールアドレス', 'customer_name' => 'お客様のお名前（宛名）', 'honorific' => '敬称',
         'expires' => '有効期限', 'reusable' => '利用回数', 'message' => 'お客様へのメッセージ'];
 
     public function index(Request $request): View
@@ -52,6 +53,8 @@ class PaymentLinkController extends Controller
             'amount_jpy' => ['required', 'integer', 'min:1', 'max:'.PaymentService::MAX_AMOUNT_JPY],
             'title' => ['required', 'string', 'max:100'],
             'customer_email' => ['nullable', 'email:rfc', 'max:254'],
+            'customer_name' => ['nullable', 'string', 'max:100'],
+            'honorific' => ['nullable', Rule::in(MerchantInvoice::HONORIFICS)],
             'expires' => ['required', Rule::in(array_keys(PaymentLink::EXPIRES))],
             'reusable' => ['required', 'boolean'],
             'message' => ['nullable', 'string', 'max:1000'],

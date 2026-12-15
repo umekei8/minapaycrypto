@@ -12,6 +12,8 @@
     ['reusable', 'boolean', 'true なら何度でも支払える'],
     ['completed_count', 'integer', '完了した支払いの数'],
     ['customer_email', 'string|null', '送付先'],
+    ['customer_name', 'string|null', 'メールの宛名（例：山田 太郎）'],
+    ['honorific', 'string|null', '敬称（様 / 御中）'],
     ['message', 'string|null', 'メッセージ'],
     ['metadata', 'object', '自由項目'],
     ['expires_at / sent_at', 'datetime|null', '有効期限・メール送付日時'],
@@ -24,6 +26,8 @@
     ['reusable', 'boolean', false, '既定 false（1回限り）'],
     ['expires_at', 'datetime', false, '有効期限（未来、作成から30日以内）。既定は7日後'],
     ['customer_email', 'string', false, '指定すると本番ではリンクをメールで送付'],
+    ['customer_name', 'string', false, 'メールの宛名（100文字まで）。省略すると「お客様」'],
+    ['honorific', 'string', false, '様 / 御中（省略時は 様）'],
     ['message', 'string', false, 'メールに添えるメッセージ（1000文字以内）'],
     ['metadata', 'object', false, '自由項目'],
 ]) }}

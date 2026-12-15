@@ -15,6 +15,10 @@
             :hint="$merchant->fee_payer === 'customer' ? 'プラットフォーム利用料はお客様負担の設定です。お客様にはこの金額に利用料（税込）を加えた額が表示されます。' : null" />
           <x-field name="title" label="件名・商品名" :required="true" maxlength="100" placeholder="例：コーヒー豆 定期便（12月分）" />
           <x-field name="customer_email" type="email" label="お客様のメールアドレス" maxlength="254" hint="空欄ならリンクだけ発行してコピーできます。" />
+          <div class="row">
+            <x-field name="customer_name" label="お客様のお名前（宛名）" maxlength="100" placeholder="例：山田 太郎" hint="メールの書き出しが「山田 太郎 様」になります。空欄なら「お客様」。" />
+            <x-select name="honorific" label="敬称" :options="['様' => '様', '御中' => '御中']" value="様" :required="true" />
+          </div>
           <x-select name="expires" label="有効期限" :options="collect(L::EXPIRES)->map(fn ($e) => $e[0])->all()" value="7d" :required="true" />
           <x-select name="reusable" label="利用回数" :options="['0' => '1回のみ', '1' => '何度でも（定額商品向け）']" value="0" :required="true" />
           <div class="f"><label for="f-message">お客様へのメッセージ（任意）</label>

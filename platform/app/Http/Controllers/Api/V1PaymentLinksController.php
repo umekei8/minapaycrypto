@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Api\ApiError;
 use App\Models\AuditLog;
 use App\Models\Currency;
+use App\Models\MerchantInvoice;
 use App\Models\MerchantWallet;
 use App\Models\PaymentLink;
 use App\Services\Payments\PaymentLinks;
@@ -13,6 +14,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 /**
  * Payment links (メールリンク決済) through the API: a fixed-price payment page, once or reusable.
@@ -37,6 +39,8 @@ class V1PaymentLinksController extends V1Controller
                 'reusable' => ['sometimes', 'boolean'],
                 'expires_at' => ['sometimes', 'date', 'after:now', 'before_or_equal:'.now()->addDays(self::MAX_DAYS)->toIso8601String()],
                 'customer_email' => ['sometimes', 'nullable', 'email:rfc', 'max:254'],
+                'customer_name' => ['sometimes', 'nullable', 'string', 'max:100'],
+                'honorific' => ['sometimes', 'nullable', Rule::in(MerchantInvoice::HONORIFICS)],
                 'message' => ['sometimes', 'nullable', 'string', 'max:1000'],
                 'metadata' => ['sometimes', 'nullable', 'array', 'max:50'], 'metadata.*' => ['nullable', 'string', 'max:500'],
             ], ['expires_at.before_or_equal' => 'expires_at は作成から'.self::MAX_DAYS.'日以内にしてください。', 'expires_at.after' => 'expires_at は未来の日時にしてください。']);
@@ -59,7 +63,8 @@ class V1PaymentLinksController extends V1Controller
             }
             $link = $links->create($merchant, [
                 'amount_jpy' => (int) $data['amount_jpy'], 'title' => $data['description'], 'reusable' => (bool) ($data['reusable'] ?? false),
-                'customer_email' => $data['customer_email'] ?? null, 'message' => $data['message'] ?? null, 'metadata' => $data['metadata'] ?? null,
+                'customer_email' => $data['customer_email'] ?? null, 'customer_name' => $data['customer_name'] ?? null, 'honorific' => $data['honorific'] ?? null,
+                'message' => $data['message'] ?? null, 'metadata' => $data['metadata'] ?? null,
                 'expires_at' => isset($data['expires_at']) ? Carbon::parse($data['expires_at'])->setTimezone(config('app.timezone')) : now()->addDays(self::DEFAULT_DAYS),
             ], $request->attributes->get('api_key'), $livemode);
             AuditLog::record('payment_link.created', $request->attributes->get('api_key'), $link, null, $link->only(['number', 'title', 'amount_jpy', 'reusable', 'expires_at']));
@@ -136,6 +141,8 @@ class V1PaymentLinksController extends V1Controller
             'reusable' => (bool) $l->reusable,
             'completed_count' => $l->completedCount(),
             'customer_email' => $l->customer_email,
+            'customer_name' => $l->customer_name,
+            'honorific' => $l->customer_name ? $l->honorific : null,
             'message' => $l->message,
             'metadata' => $l->metadata ?: (object) [],
             'expires_at' => $time($l->expires_at),

@@ -25,7 +25,9 @@ class PaymentLinks
      */
     public function create(Merchant $merchant, array $data, MerchantUser|ApiKey $by, bool $livemode = true): PaymentLink
     {
-        return DB::transaction(function () use ($merchant, $data, $by, $livemode) {
+        $name = trim((string) ($data['customer_name'] ?? '')) ?: null;
+
+        return DB::transaction(function () use ($merchant, $data, $by, $livemode, $name) {
             // Serializes numbering (L-0001 ...) across merchants.
             Merchant::whereKey($merchant->id)->lockForUpdate()->first();
 
@@ -33,7 +35,8 @@ class PaymentLinks
                 'number' => $livemode ? PaymentLink::nextNumber() : 'T-'.strtoupper(Str::random(10)),
                 'token' => PaymentLink::newToken(), 'merchant_id' => $merchant->id, 'livemode' => $livemode,
                 'title' => $data['title'], 'amount_jpy' => $data['amount_jpy'],
-                'customer_email' => $data['customer_email'] ?? null, 'message' => $data['message'] ?? null,
+                'customer_email' => $data['customer_email'] ?? null,
+                'customer_name' => $name, 'honorific' => $name === null ? null : ($data['honorific'] ?? '様'), 'message' => $data['message'] ?? null,
                 'metadata' => $data['metadata'] ?? null, 'reusable' => (bool) $data['reusable'],
                 'expires_at' => $data['expires_at'] ?? now()->addHours(PaymentLink::EXPIRES[$data['expires']][1]),
                 'created_by' => $by instanceof MerchantUser ? $by->id : null, 'api_key_id' => $by instanceof ApiKey ? $by->id : null,

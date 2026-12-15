@@ -180,6 +180,14 @@ class AgentApplicationTest extends TestCase
         $this->get($sso)->assertRedirect('/agent/urls');
         $this->assertSame($agent->id, auth('agent')->user()->agent_id);
         $this->assertDatabaseHas('login_histories', ['user_type' => 'agent', 'method' => 'merchant_sso', 'result' => 'success']);
+        // and back to the merchant portal from the agent menu
+        $this->get('/agent/urls')->assertSee('加盟店管理画面へ');
+        $back = $this->get('/agent/to-merchant')->headers->get('Location');
+        $this->assertMatchesRegularExpression('#/merchant/from-agent/[A-Za-z0-9]{48}$#', $back);
+        auth('merchant')->logout();
+        $this->get($back)->assertRedirect('/merchant');
+        $this->assertSame($owner->id, auth('merchant')->id());
+        $this->get($back)->assertRedirect('/merchant/login');   // one-time
         auth('agent')->logout();
         $this->get($sso)->assertRedirect('/agent/login');   // one-time
         $this->assertNull(auth('agent')->user());

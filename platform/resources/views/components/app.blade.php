@@ -30,6 +30,11 @@
         @endforeach
       </div>
     @endif
+    @if ($portal === \App\Support\Portal::Agent && $user->role === 'owner' && $user->agent?->merchant_id)
+      <div class="grp"><h4>加盟店</h4>
+        <a href="{{ route('agent.to-merchant') }}" title="加盟店管理画面へ">{!! $icon('store') !!}<span>加盟店管理画面へ</span></a>
+      </div>
+    @endif
     <div class="sidefoot">
       <form method="post" action="{{ $portal->route('logout') }}">@csrf<button class="btn w" type="submit">{!! $icon('logout') !!}ログアウト</button></form>
     </div>

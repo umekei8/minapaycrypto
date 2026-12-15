@@ -29,7 +29,7 @@ class PaymentLinkMail extends SystemMail
 
     public static function placeholders(): array
     {
-        return ['店舗名' => '請求元の店舗名', '内容' => 'お支払いの内容', '金額' => '例：¥5,500', '有効期限' => '例：2026-12-31 23:59',
+        return ['宛名' => '例：山田 太郎 様（未入力なら「お客様」）', '店舗名' => '請求元の店舗名', '内容' => 'お支払いの内容', '金額' => '例：¥5,500', '有効期限' => '例：2026-12-31 23:59',
             '支払通貨の案内' => '例：USDC・JPYC でお支払いいただけます。（使える通貨がなければ空）'];
     }
 
@@ -38,13 +38,18 @@ class PaymentLinkMail extends SystemMail
         $l = $this->link;
         $coins = PaymentView::list($l->merchant->enabled_currencies ?? []);
 
-        return ['店舗名' => $l->merchant->store_name, '内容' => $l->title, '金額' => PaymentView::yen($l->amount_jpy),
+        return ['宛名' => $l->addressee() ?? __('お客様'), '店舗名' => $l->merchant->store_name, '内容' => $l->title, '金額' => PaymentView::yen($l->amount_jpy),
             '有効期限' => $l->expires_at?->format('Y-m-d H:i'), '支払通貨の案内' => $coins ? __(':currencies でお支払いいただけます。', ['currencies' => $coins]) : ''];
     }
 
     protected function greeting(): string
     {
-        return __('お客様');
+        $to = $this->link->addressee();
+        if ($to === null) {
+            return __('お客様');
+        }
+
+        return app()->getLocale() === 'en' ? 'Dear '.$to.',' : $to;
     }
 
     protected function intro(): array
