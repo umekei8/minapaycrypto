@@ -539,6 +539,7 @@ Route::get('terms/agent', [TermsPageController::class, 'show'])->defaults('kind'
 Route::get('terms/user', [TermsPageController::class, 'show'])->defaults('kind', 'user')->name('terms.user');
 
 // Public API reference, on every host.
+Route::get('docs/api/openapi.json', [ApiDocsController::class, 'openapi'])->name('docs.api.openapi');
 Route::get('docs/api/{page?}', [ApiDocsController::class, 'show'])
     ->whereIn('page', array_keys(ApiDocsController::PAGES))->name('docs.api');
 

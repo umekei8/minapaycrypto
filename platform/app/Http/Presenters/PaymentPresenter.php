@@ -34,10 +34,11 @@ class PaymentPresenter
             ], fn ($v) => $v !== null) : null,
             'payment_uri' => self::uri($p, $decimals),
             'received_amount' => $p->received_amount !== null ? self::trim($p->received_amount) : null,
-            'confirmations' => ['current' => $p->current_confirmations, 'required' => $p->required_confirmations],
+            // A payment just created has no DB defaults loaded yet: send what a later GET returns.
+            'confirmations' => ['current' => (int) ($p->current_confirmations ?? 0), 'required' => $p->required_confirmations],
             'mode' => $p->mode,
             'platform_fee' => ['payer' => $p->fee_payer, 'amount_jpy' => $p->fee_jpy],
-            'refund_status' => $p->refund_status,
+            'refund_status' => $p->refund_status ?? 'none',
             'description' => $p->description,
             'order_id' => $p->order_id,
             'expires_at' => self::time($p->expires_at),
