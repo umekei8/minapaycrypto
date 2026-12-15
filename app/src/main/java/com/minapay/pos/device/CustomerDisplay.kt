@@ -215,7 +215,7 @@ class CustomerDisplay(private val context: Context) {
             var x = W / 2f - total / 2f + size / 2f
             v.currencies.forEach { coin(c, it, x, y + size / 2f, size); x += size + gap }
         }
-        if (v.storeName.isNotBlank()) c.center(v.storeName, H - 18f, LIGHT, 18f)
+        c.center("\u00A9GANECCI", H - 18f, LIGHT, 18f)
     }
 
     private fun input(c: Canvas, v: CustomerView.Input) {
