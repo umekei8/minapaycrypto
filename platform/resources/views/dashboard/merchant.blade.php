@@ -10,11 +10,7 @@
   @if ($unmatched)
     <div class="alert w" style="margin-bottom:12px">どの決済とも照合できない入金が{{ $unmatched }}件あります（運営で確認しています）。<a href="{{ route('merchant.unmatched.index') }}">確認する</a></div>
   @endif
-  @if ($alerts->isNotEmpty())
-    <div class="alert w" style="margin-bottom:12px"><b>確認が必要な取引があります</b>
-      @foreach ($alerts as $a)<br>{!! $a->badge() !!} <a href="{{ route('merchant.payments.show', $a->payment) }}"><code>{{ $a->payment->public_id }}</code></a> {{ $a->message }}@endforeach
-    </div>
-  @endif
+  @include('partials.merchant-alerts', ['alerts' => $alerts])
   <div class="grid g4">
     <div class="card kpi" style="margin:0"><div class="l">今月の決済件数（完了）</div><div class="v">{{ number_format($s['count']) }}件</div><div class="d">@if ($change)前月同期比 {{ $change }}@else前月同期 {{ number_format($s['prev_count']) }}件@endif</div></div>
     <div class="card kpi" style="margin:0"><div class="l">今月の受取総額（現在レート）</div><div class="v">≒ {{ PV::yen($s['total_yen']) }}</div><div class="d">下の通貨別の合計</div></div>

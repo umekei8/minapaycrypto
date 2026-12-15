@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Merchant;
 
 use App\Http\Controllers\Concerns\ListsPayments;
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\Payment;
+use App\Models\PaymentAlert;
 use App\Models\Terminal;
 use App\Models\UnmatchedTransfer;
 use App\Services\Payments\PaymentException;
@@ -67,6 +69,20 @@ class PaymentController extends Controller
     }
 
     /** 未照合の入金: transfers to the merchant's addresses that no payment claimed (the operator handles them). */
+    /** 確認済みにする: the merchant's own alerts leave its dashboard (the operator's alert stays open). */
+    public function ackAlerts(Request $request): RedirectResponse
+    {
+        $user = $request->user('merchant');
+        $ids = array_map('intval', (array) $request->input('ids', []));
+        $n = PaymentAlert::where('merchant_id', $user->merchant_id)->forMerchants()->whereIn('id', $ids)->whereNull('merchant_ack_at')
+            ->update(['merchant_ack_at' => now(), 'merchant_ack_by' => $user->id]);
+        if ($n) {
+            AuditLog::record('payment_alert.acknowledged', $user, $user->merchant, null, ['alerts' => $ids]);
+        }
+
+        return back()->with('status', $n ? "{$n}件のアラートを確認済みにしました。" : '確認済みにするアラートはありません。');
+    }
+
     public function unmatched(Request $request): View
     {
         return view('merchant.unmatched.index', [

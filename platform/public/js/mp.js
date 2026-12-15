@@ -401,3 +401,26 @@ document.addEventListener('input', e => {
     show(err ? err.id : decodeURIComponent(location.hash.slice(1)));
   });
 })();
+
+/**
+ * Terms to read before agreeing (partials/terms-box): the consent checkbox opens once the terms box was
+ * scrolled to its end or the full text was opened in another tab.
+ */
+(() => {
+  document.querySelectorAll('[data-terms]').forEach(t => {
+    const box = t.querySelector('[data-terms-box]');
+    const cb = t.querySelector('[data-terms-consent]');
+    const flag = t.querySelector('[data-terms-flag]');
+    const note = t.querySelector('[data-terms-note]');
+    const unlock = () => {
+      if (!cb.disabled) return;
+      cb.disabled = false;
+      flag.value = '1';
+      if (note) note.textContent = '最後までお読みいただきました。内容に同意される場合はチェックしてください。';
+    };
+    const atEnd = () => box.scrollTop + box.clientHeight >= box.scrollHeight - 8;
+    box.addEventListener('scroll', () => { if (atEnd()) unlock(); }, { passive: true });
+    t.querySelector('[data-terms-open]')?.addEventListener('click', unlock);
+    if (atEnd()) unlock();   // short enough to be read without scrolling
+  });
+})();

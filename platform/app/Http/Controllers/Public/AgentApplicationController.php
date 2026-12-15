@@ -72,10 +72,13 @@ class AgentApplicationController extends Controller
             'terminal_count' => ['nullable', 'required_if:usage,both', 'integer', 'min:1', 'max:50'],
             ...IdentityDocuments::rules(),
             'consent' => ['accepted'],
+            'consent_read' => ['accepted'],
+            'merchant_terms' => ['accepted'],
+            'merchant_terms_read' => ['accepted'],
             'merchant_review' => ['accepted'],
             'terms_version' => ['required', Rule::in([(string) $terms->id])],
             'merchant_terms_version' => ['required', Rule::in([(string) $merchantTerms->id])],
-        ], ['terms_version.in' => '規約が更新されました。最新の規約を確認して、もう一度お申し込みください。',
+        ], ['terms_version.in' => '規約が更新されました。最新の規約を確認して、もう一度お申し込みください。', 'consent_read.accepted' => '規約を最後までお読みください（規約の枠を一番下までスクロールするか、全文を開いてください）。', 'merchant_terms_read.accepted' => '加盟店規約を最後までお読みください。', 'merchant_terms.accepted' => '加盟店規約への同意が必要です。',
             'merchant_terms_version.in' => '規約が更新されました。最新の規約を確認して、もう一度お申し込みください。',
             'phone.regex' => '電話番号は数字とハイフンで入力してください。', 'postal_code.regex' => '郵便番号は 123-4567 の形式で入力してください。'], self::LABELS);
 

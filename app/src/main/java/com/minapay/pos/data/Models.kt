@@ -92,6 +92,18 @@ data class Payment(
     val isReceived get() = status == "detected"
     val isDone get() = status == "confirmed" || status == "overpaid"
     val isFinalFailure get() = status == "expired" || status == "canceled" || status == "failed"
+
+    /** Amount still missing (underpaid), or null. */
+    val shortfall: String? get() = diff()?.takeIf { it.signum() > 0 }?.toPlainString()
+
+    /** Amount sent beyond the request (overpaid), or null. */
+    val excess: String? get() = diff()?.negate()?.takeIf { it.signum() > 0 }?.toPlainString()
+
+    private fun diff(): java.math.BigDecimal? {
+        val asked = cryptoAmount?.toBigDecimalOrNull() ?: return null
+        val got = receivedAmount?.toBigDecimalOrNull() ?: return null
+        return asked.subtract(got).stripTrailingZeros()
+    }
 }
 
 data class PaymentList(val data: List<Payment>, @SerializedName("has_more") val hasMore: Boolean)

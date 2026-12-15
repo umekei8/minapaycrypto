@@ -87,8 +87,13 @@
         @break
       @case('underpaid')
         <h3 style="text-align:center;color:var(--red-d)">{{ __('送金数量が不足しています') }}</h3>
+        @php($short = (string) \Brick\Math\BigDecimal::of($p->crypto_amount)->minus($p->received_amount ?? '0'))
         <p>{{ __('受け取った数量：:received（必要な数量：:required）。不足分を同じ送金先へ有効期限内にお送りいただくか、:store にお問い合わせください。', [
             'received' => PV::amount($p->received_amount, $c).' '.$c, 'required' => $plain.' '.$c, 'store' => $merchant->store_name]) }}</p>
+        <dl class="kv" style="grid-template-columns:120px minmax(0,1fr)">
+          <dt>{{ __('不足分') }}</dt><dd><b>{{ PV::amount($short, $c) }} {{ $c }}</b> <button type="button" class="btn s" data-copy="{{ $short }}">{{ __('コピー') }}</button></dd>
+        </dl>
+        <p class="hint">{{ __('不足分は、表示の数量ちょうどを送金してください。数量が違うと自動で確認できません。お支払いが完了するまで、この決済は完了になりません。') }}</p>
         @unless ($p->livemode) @include('pay._test') @endunless
         @break
       @case('confirmed')

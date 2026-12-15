@@ -38,8 +38,8 @@
           <x-field name="terminal_count" label="端末の台数" type="number" :value="1" min="1" max="50" hint="端末ありの場合に入力してください。" />
         </div>
         @include('partials.identity-fields')
-        <div class="agree"><label class="chk"><input type="checkbox" name="consent" value="1" @checked(old('consent'))> <a href="{{ route('terms.merchant') }}" target="_blank" rel="noopener">加盟店規約</a>（{{ $terms->version }}）に同意します <span class="req">*</span></label>
-          @error('consent')<div class="err">{{ $message }}</div>@enderror @error('terms_version')<div class="err">{{ $message }}</div>@enderror</div>
+        @include('partials.terms-box', ['terms' => $terms, 'label' => '加盟店規約', 'name' => 'consent', 'url' => route('terms.merchant'), 'text' => '加盟店規約（'.$terms->version.'）に同意します'])
+        @error('terms_version')<div class="err">{{ $message }}</div>@enderror
         <p class="hint" style="margin:0">同意した規約の版と日時を記録します。</p>
         <button class="btn p w" style="height:46px" type="submit">申し込む</button>
       </form>

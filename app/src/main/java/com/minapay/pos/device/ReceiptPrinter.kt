@@ -46,7 +46,7 @@ object Receipts {
         add(ReceiptLine.Separator)
         if (slip) {
             add(ReceiptLine.Text(t("受付控え", "Transfer receipt"), 28, bold = true))
-            add(ReceiptLine.Text(t("承認の確定前です", "Not yet confirmed"), 20))
+            add(ReceiptLine.Text(if (p.status == "underpaid") t("お支払いは完了していません", "Payment not complete") else t("承認の確定前です", "Not yet confirmed"), 20))
             add(ReceiptLine.Separator)
         }
         if (!p.livemode) {
@@ -68,6 +68,11 @@ object Receipts {
         add(ReceiptLine.Row(t("通貨", "Currency"), p.currency ?: "—"))
         add(ReceiptLine.Row(t("数量", "Quantity"), "${Format.crypto(p.cryptoAmount)} ${p.currency ?: ""}"))
         add(ReceiptLine.Row(t("レート", "Rate"), "1 ${p.currency ?: ""} ${Format.rate(p.rateJpy)}"))
+        if (p.status == "overpaid" || p.status == "underpaid") {
+            add(ReceiptLine.Row(t("受取数量", "Received"), "${Format.crypto(p.receivedAmount)} ${p.currency ?: ""}"))
+            p.excess?.let { add(ReceiptLine.Row(t("超過分", "Excess"), "${Format.crypto(it)} ${p.currency ?: ""}")) }
+            p.shortfall?.let { add(ReceiptLine.Row(t("不足分", "Shortfall"), "${Format.crypto(it)} ${p.currency ?: ""}", bold = true)) }
+        }
         add(ReceiptLine.Row(t("状態", "Status"), Format.status(p.status, lang)))
         p.transactions?.firstOrNull()?.let { add(ReceiptLine.Row("TxID", Format.shortHash(it.txHash))) }
         add(ReceiptLine.Separator)

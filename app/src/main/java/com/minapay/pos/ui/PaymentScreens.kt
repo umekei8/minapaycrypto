@@ -172,7 +172,7 @@ fun ResultScreen(s: UiState, vm: AppViewModel) {
                     Text("お支払い完了", fontSize = 24.sp, fontWeight = FontWeight.Bold)
                     CryptoAmount(p.currency ?: "", Format.crypto(p.cryptoAmount))
                     Hint(Format.yen(p.totalJpy))
-                    if (p.status == "overpaid") Hint("指定より多く受け取りました（差額は加盟店管理画面で確認できます）。")
+                    if (p.status == "overpaid") Hint("指定より多く受け取りました（超過 ${Format.crypto(p.excess)} ${p.currency}）。差額の返金は加盟店管理画面の返金管理で記録できます。")
                 }
                 p.isReceived -> {
                     Text("◔", fontSize = 64.sp, color = Info)
@@ -186,7 +186,8 @@ fun ResultScreen(s: UiState, vm: AppViewModel) {
                     Text("送金額が不足しています", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     KeyValue("請求", "${Format.crypto(p.cryptoAmount)} ${p.currency}")
                     KeyValue("受取", "${Format.crypto(p.receivedAmount)} ${p.currency}")
-                    Hint("不足分の扱い（追加の送金・返金）は加盟店管理画面の決済詳細で確認してください。")
+                    p.shortfall?.let { KeyValue("不足", "${Format.crypto(it)} ${p.currency}") }
+                    Hint("お客様に不足分ちょうどを同じ送金先へ追加で送ってもらってください。期限まで自動で確認を続け、届けば完了になります。期限を過ぎた場合は、返金・追加請求を加盟店管理画面で対応してください。", Modifier.padding(horizontal = 8.dp))
                 }
                 else -> {
                     Text("×", fontSize = 64.sp, color = Light)
@@ -195,7 +196,7 @@ fun ResultScreen(s: UiState, vm: AppViewModel) {
                 }
             }
         }
-        if (p.isDone || p.isReceived) {
+        if (p.isDone || p.isReceived || p.status == "underpaid") {
             SecondaryButton(if (p.isDone) "レシートを印刷" else "受付控えを印刷") { vm.print(p) }
         }
         PrimaryButton("次の決済へ") { vm.nextPayment() }

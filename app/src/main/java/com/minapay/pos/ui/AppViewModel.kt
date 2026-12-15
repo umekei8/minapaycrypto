@@ -444,6 +444,7 @@ class AppViewModel(app: Application, background: Boolean) : AndroidViewModel(app
                 p?.currency == null || p.cryptoAmount == null -> idle
                 p.isDone -> CustomerView.Done(p.currency, p.cryptoAmount, lang)
                 p.isReceived -> CustomerView.Received(p.currency, p.cryptoAmount, lang)
+                p.status == "underpaid" && p.shortfall != null -> CustomerView.Short(p.currency, p.shortfall!!, lang)
                 else -> idle
             }
             else -> idle

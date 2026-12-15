@@ -154,6 +154,15 @@ class AlertsAndRefundsTest extends TestCase
         app(Alerts::class)->raise('monitor_error', null, '監視の説明', 'BTC');
         $this->actingAs($this->owner, 'merchant')->get('/merchant/payments')->assertOk()->assertSee('超過の説明')->assertDontSee('監視の説明');
         $this->actingAs($this->owner, 'merchant')->get('/merchant/payments/'.$p->public_id)->assertOk()->assertSee('過剰入金');
+
+        // 確認済みにする: gone from the merchant's lists, still open for the operator
+        $a = PaymentAlert::where('type', 'overpaid')->firstOrFail();
+        $this->actingAs($this->owner, 'merchant')->get('/merchant')->assertSee('確認済みにする');
+        $this->actingAs($this->owner, 'merchant')->post('/merchant/alerts/ack', ['ids' => [$a->id]])->assertSessionHas('status');
+        $this->actingAs($this->owner, 'merchant')->get('/merchant')->assertDontSee('超過の説明');
+        $this->actingAs($this->owner, 'merchant')->get('/merchant/payments')->assertDontSee('超過の説明');
+        $this->assertSame('open', $a->fresh()->status);
+        $this->assertNotNull($a->fresh()->merchant_ack_at);
     }
 
     public function test_admin_alert_list_and_resolution_by_role(): void

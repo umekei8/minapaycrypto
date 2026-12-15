@@ -53,8 +53,9 @@ class AgentController extends Controller
             'agent_rank_id' => ['required', Rule::exists('agent_ranks', 'id')],
             'referrer_code' => ['nullable', 'string', 'max:16'],
             'consent' => ['accepted'],
+            'consent_read' => ['accepted'],
             'terms_version' => ['required', Rule::in([(string) $terms->id])],
-        ], ['terms_version.in' => '規約が更新されました。最新の規約を確認して、もう一度お申し込みください。'],
+        ], ['terms_version.in' => '規約が更新されました。最新の規約を確認して、もう一度お申し込みください。', 'consent_read.accepted' => '規約を最後までお読みください（規約の枠を一番下までスクロールするか、全文を開いてください）。', 'merchant_terms_read.accepted' => '加盟店規約を最後までお読みください。', 'merchant_terms.accepted' => '加盟店規約への同意が必要です。'],
             ['agent_rank_id' => '希望ランク', 'referrer_code' => '紹介者コード', 'consent' => '規約への同意']);
         $referrer = null;
         if (! empty($data['referrer_code'])) {

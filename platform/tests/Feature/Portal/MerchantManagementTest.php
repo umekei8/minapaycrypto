@@ -62,7 +62,7 @@ class MerchantManagementTest extends TestCase
             'business_type' => 'corp', 'company' => '株式会社みなと', 'store_name' => '喫茶みなと', 'industry' => 'food', 'usage' => 'both',
             'representative' => '山田 太郎', 'email' => 'Owner@Example.com', 'phone' => '03-1234-5678', 'postal_code' => '1000001',
             'address' => '東京都千代田区1-1', 'payment_mode' => 'normal', 'fee_payer' => 'merchant',
-            'enabled_currencies' => ['BTC', 'ETH', 'XRP'], 'consent' => '1', 'id_type' => 'mynumber',
+            'enabled_currencies' => ['BTC', 'ETH', 'XRP'], 'consent' => '1', 'consent_read' => '1', 'merchant_terms' => '1', 'merchant_terms_read' => '1', 'id_type' => 'mynumber',
             'identity' => UploadedFile::fake()->create('id.pdf', 100, 'application/pdf'),
         ];
     }

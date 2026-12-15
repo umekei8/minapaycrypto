@@ -20,7 +20,7 @@ class PaymentAlert extends Model
 
     protected $guarded = [];
 
-    protected $casts = ['raised_at' => 'datetime', 'notified_at' => 'datetime', 'resolved_at' => 'datetime'];
+    protected $casts = ['raised_at' => 'datetime', 'notified_at' => 'datetime', 'resolved_at' => 'datetime', 'merchant_ack_at' => 'datetime'];
 
     public function payment(): BelongsTo
     {

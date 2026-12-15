@@ -96,6 +96,8 @@
     "メールアドレス": "email address",
     "下記のとおりご請求申し上げます。": "Please find our invoice below.",
     "不足入金": "Underpaid",
+    "不足分": "Shortfall",
+    "不足分は、表示の数量ちょうどを送金してください。数量が違うと自動で確認できません。お支払いが完了するまで、この決済は完了になりません。": "Send exactly the shortfall shown. A different amount cannot be matched automatically. This payment is not complete until the full amount has arrived.",
     "不足分を送金": "Send the missing amount",
     "件名": "Subject",
     "但し　:forとして<br>上記正に領収いたしました。": "For: :for<br>Received the above amount with thanks.",

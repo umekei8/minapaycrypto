@@ -33,8 +33,8 @@
       <x-select name="agent_rank_id" label="希望ランク" :required="true"
         :options="$ranks->mapWithKeys(fn ($r) => [$r->id => $r->code.' '.$r->name.'（加盟金 '.$yen($r->termsOn()?->join_fee ?? 0).'・月額 '.$yen($r->termsOn()?->monthly_fee ?? 0).'・税込）'])->all()" />
       <x-field name="referrer_code" label="紹介者コード" placeholder="例：A-001" maxlength="16" hint="代理店の紹介を受けた方は入力してください（任意）。" />
-      <div class="agree"><label class="chk"><input type="checkbox" name="consent" value="1" @checked(old('consent'))> <a href="{{ route('terms.agent') }}" target="_blank" rel="noopener">代理店規約</a>（{{ $terms->version }}）に同意します <span class="req">*</span></label>
-        @error('consent')<div class="err">{{ $message }}</div>@enderror @error('terms_version')<div class="err">{{ $message }}</div>@enderror</div>
+      @include('partials.terms-box', ['terms' => $terms, 'label' => '代理店規約', 'name' => 'consent', 'url' => route('terms.agent'), 'text' => '代理店規約（'.$terms->version.'）に同意します'])
+      @error('terms_version')<div class="err">{{ $message }}</div>@enderror
       <p class="hint" style="margin:0">同意した規約の版と日時を記録します。ランクは審査で決定します。</p>
       <div><button class="btn p" type="submit">申し込む</button></div>
     </form>

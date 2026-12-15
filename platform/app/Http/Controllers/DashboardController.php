@@ -78,7 +78,7 @@ class DashboardController extends Controller
         return view('dashboard.merchant', [
             'portal' => Portal::Merchant, 's' => $stats->for($merchantId), 'latest' => $latest,
             'terminals' => Terminal::whereIn('id', $latest->pluck('terminal_id')->filter())->pluck('device_no', 'id'),
-            'alerts' => PaymentAlert::open()->forMerchants()->where('merchant_id', $merchantId)->with('payment')->latest('id')->limit(5)->get(),
+            'alerts' => PaymentAlert::open()->forMerchants()->where('merchant_id', $merchantId)->whereNull('merchant_ack_at')->with('payment')->latest('id')->limit(10)->get(),
             'pendingRefunds' => Refund::where('merchant_id', $merchantId)->where('status', 'pending')->count(),
             'unmatched' => UnmatchedTransfer::where('merchant_id', $merchantId)->where('status', 'open')->count(),
         ]);

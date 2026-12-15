@@ -22,6 +22,7 @@ sealed class CustomerView {
     data class Qr(val price: Price, val currency: String, val cryptoAmount: String, val qr: Bitmap, val hint: String, override val lang: Lang = Lang.JA) : CustomerView()
     data class Received(val currency: String, val cryptoAmount: String, override val lang: Lang = Lang.JA) : CustomerView()
     data class Done(val currency: String, val cryptoAmount: String, override val lang: Lang = Lang.JA) : CustomerView()
+    data class Short(val currency: String, val missing: String, override val lang: Lang = Lang.JA) : CustomerView()
 }
 
 /** Price as the customer sees it. [feeJpy] > 0 only when the customer pays the platform fee. */
@@ -96,6 +97,10 @@ class CustomerDisplay(private val context: Context) {
             is CustomerView.Received -> view.lang.let { l ->
                 result(c, view.currency, view.cryptoAmount, "◔", BLUE, l.t("送金を受け付けました", "Transfer received"),
                     listOf(l.t("ブロックチェーンの承認を確認中です。", "Waiting for blockchain confirmation."), l.t("このままお帰りいただけます。", "You may leave now.")))
+            }
+            is CustomerView.Short -> view.lang.let { l ->
+                result(c, view.currency, view.missing, "!", RED, l.t("送金額が不足しています", "Amount is short"),
+                    listOf(l.t("上の数量ちょうどを追加で送金してください。", "Please send exactly the amount above."), l.t("お支払いはまだ完了していません。", "Payment is not complete yet.")))
             }
             is CustomerView.Done -> result(c, view.currency, view.cryptoAmount, "✓", GREEN, view.lang.t("お支払い完了", "Payment complete"),
                 if (view.lang == Lang.EN) listOf("Thank you") else listOf("ありがとうございました", "Thank you"))

@@ -387,6 +387,7 @@ foreach (Portal::cases() as $portal) {
                 Route::get('payments.csv', [MerchantPayments::class, 'csv'])->middleware('throttle:10,1,payments-csv')->name('payments.csv');
                 Route::get('payments/{payment}', [MerchantPayments::class, 'show'])->name('payments.show');
                 Route::get('unmatched', [MerchantPayments::class, 'unmatched'])->name('unmatched.index');
+                Route::post('alerts/ack', [MerchantPayments::class, 'ackAlerts'])->middleware('throttle:30,1,alerts-ack')->name('alerts.ack');
                 Route::put('payments/{payment}/memo', [MerchantPayments::class, 'memo'])->name('payments.memo');
                 Route::post('payments/{payment}/cancel', [MerchantPayments::class, 'cancel'])->name('payments.cancel');
                 Route::get('payments/{payment}/refunds/create', [MerchantRefunds::class, 'create'])->name('refunds.create');

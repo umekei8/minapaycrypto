@@ -4,10 +4,8 @@
     $url = fn (array $over) => $portal->route('payments.index', array_filter(array_merge(request()->only(['currency', 'channel', 'from', 'to', 'q', 'merchant', 'tab']), $over, ['page' => null])));
 @endphp
 <x-app :portal="$portal" title="取引管理">
-  @if ($portal === \App\Support\Portal::Merchant && ($openAlerts = \App\Models\PaymentAlert::open()->forMerchants()->where('merchant_id', auth('merchant')->user()->merchant_id)->with('payment')->latest('id')->limit(5)->get())->isNotEmpty())
-    <div class="alert w" style="margin-bottom:12px"><b>確認が必要な取引があります</b>
-      @foreach ($openAlerts as $a)<br>{!! $a->badge() !!} <a href="{{ route('merchant.payments.show', $a->payment) }}"><code>{{ $a->payment->public_id }}</code></a> {{ $a->message }}@endforeach
-    </div>
+  @if ($portal === \App\Support\Portal::Merchant)
+    @include('partials.merchant-alerts', ['alerts' => \App\Models\PaymentAlert::open()->forMerchants()->where('merchant_id', auth('merchant')->user()->merchant_id)->whereNull('merchant_ack_at')->with('payment')->latest('id')->limit(10)->get()])
   @endif
   <div class="stat">
     @foreach ($tabs as $key => [$label, $n])

@@ -60,7 +60,7 @@ class AgentManagementTest extends TestCase
         return $over + [
             'agent_rank_id' => AgentRank::orderBy('sort')->value('id'), 'business_type' => 'corp', 'company' => '株式会社リンク',
             'representative' => '佐藤 一郎', 'email' => 'Agent@Example.com', 'phone' => '03-2222-3333', 'postal_code' => '1500001',
-            'address' => '東京都渋谷区1-1', 'consent' => '1', 'merchant_review' => '1', 'id_type' => 'mynumber',
+            'address' => '東京都渋谷区1-1', 'consent' => '1', 'consent_read' => '1', 'merchant_terms' => '1', 'merchant_terms_read' => '1', 'merchant_review' => '1', 'id_type' => 'mynumber',
             'identity' => UploadedFile::fake()->create('id.pdf', 100, 'application/pdf'),
             'usage' => 'online', 'store_name' => '本店', 'industry' => 'service',
         ];

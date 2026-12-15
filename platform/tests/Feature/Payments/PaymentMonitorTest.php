@@ -133,6 +133,20 @@ class PaymentMonitorTest extends TestCase
         $this->assertSame('overpaid', $this->check($q)->status);
     }
 
+    public function test_an_underpaid_payment_is_topped_up_with_the_exact_shortfall_among_other_open_payments(): void
+    {
+        $a = $this->pay(['amount_jpy' => 5000, 'currency' => 'BTC']);
+        $sats = (int) $this->units($a->crypto_amount, 8);
+        $this->fakeBtc([$this->btcTx('short', $sats - 1000, 900000)]);
+        $this->assertSame('underpaid', $this->check($a)->status);   // the only open payment: the short transfer is A's
+
+        $b = $this->pay(['amount_jpy' => 5000, 'currency' => 'BTC']);   // now two open payments on the address
+        $this->fakeBtc([$this->btcTx('short', $sats - 1000, 900001), $this->btcTx('rest', 1000, 900002)]);
+        $this->assertSame('confirmed', $this->check($a)->status);
+        $this->assertSame(['rest', 'short'], $a->transactions()->orderBy('tx_hash')->pluck('tx_hash')->all());
+        $this->assertSame('awaiting_payment', $this->check($b)->status);
+    }
+
     public function test_awaiting_payment_expires_only_after_a_successful_check(): void
     {
         $p = $this->pay(['amount_jpy' => 5000, 'currency' => 'BTC']);

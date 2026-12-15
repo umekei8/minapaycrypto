@@ -56,7 +56,7 @@ class MerchantApplicationTest extends TestCase
             'address' => '東京都渋谷区1-1', 'monthly_volume' => '10to50', 'terminal_count' => '1',
             'id_type' => 'passport', 'identity' => UploadedFile::fake()->create('id.pdf', 200, 'application/pdf'),
             'registration' => UploadedFile::fake()->image('kaigyo.png'),
-            'consent' => '1', 'terms_version' => (string) $terms->id,
+            'consent' => '1', 'consent_read' => '1', 'merchant_terms' => '1', 'merchant_terms_read' => '1', 'terms_version' => (string) $terms->id,
         ];
     }
 
@@ -82,6 +82,8 @@ class MerchantApplicationTest extends TestCase
     {
         $terms = $this->terms();
         $this->post('/merchant/apply', $this->form($terms, ['consent' => null]))->assertSessionHasErrors('consent');
+        $this->post('/merchant/apply', $this->form($terms, ['consent_read' => null]))->assertSessionHasErrors('consent_read');   // terms not read to the end
+        $this->get('/merchant/apply')->assertSee('data-terms-box', false)->assertSee('最後までスクロール');
         $this->post('/merchant/apply', $this->form($terms, ['agent_code' => 'A-999']))->assertSessionHasErrors('agent_code');
         $this->post('/merchant/apply', $this->form($terms, ['terms_version' => '999']))->assertSessionHasErrors('terms_version');
         $this->post('/merchant/apply', $this->form($terms, ['identity' => UploadedFile::fake()->create('x.exe', 10)]))->assertSessionHasErrors('identity');

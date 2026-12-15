@@ -246,10 +246,23 @@ class PaymentMonitor
             return $observed;
         }
         $asked = BigDecimal::of($payment->crypto_amount);
-        $exact = array_values(array_filter($observed, fn ($o) => BigDecimal::of($o->amount)->isEqualTo($asked)
-            && $this->after($o, $payment)));
-        if ($exact) {
+        // Transfers already recorded for this payment stay with it (their confirmations keep updating).
+        $have = $payment->transactions()->get();
+        $known = $have->pluck('tx_hash')->flip();
+        $mine = array_values(array_filter($observed, fn ($o) => isset($known[$o->txHash])));
+        $new = array_values(array_filter($observed, fn ($o) => ! isset($known[$o->txHash]) && $this->after($o, $payment)));
+
+        $exact = array_values(array_filter($new, fn ($o) => BigDecimal::of($o->amount)->isEqualTo($asked)));
+        if ($exact && $have->isEmpty()) {
             return [$exact[0]];
+        }
+        // A top-up of an underpaid payment: a transfer of exactly the missing amount (tails keep it unique).
+        if ($have->isNotEmpty()) {
+            $missing = $asked->minus($have->reduce(fn (BigDecimal $s, $t) => $s->plus($t->amount), BigDecimal::zero()));
+            $topUp = array_values(array_filter($new, fn ($o) => $missing->isPositive() && BigDecimal::of($o->amount)->isEqualTo($missing)));
+            if ($topUp) {
+                return [...$mine, $topUp[0]];
+            }
         }
         $openOnAddress = Payment::where('pay_to_address', $payment->pay_to_address)->where('currency', $payment->currency)
             ->whereIn('status', Payment::OPEN)->count();
@@ -257,7 +270,7 @@ class PaymentMonitor
             return array_values(array_filter($observed, fn ($o) => $o->occurredAt !== null ? $this->after($o, $payment) : true));
         }
 
-        return [];
+        return $mine;
     }
 
     private function after(Observed $o, Payment $payment): bool

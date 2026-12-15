@@ -35,7 +35,7 @@ class AgentApplicationTest extends TestCase
     private function form(array $over = []): array
     {
         return $over + ['agent_rank_id' => AgentRank::orderBy('sort')->skip(1)->value('id'), 'business_type' => 'corp', 'company' => '株式会社モック販売',
-            'representative' => '山田 太郎', 'email' => 'Agent@Example.com', 'phone' => '03-1234-5678', 'address' => '東京都千代田区1-1', 'consent' => '1', 'merchant_review' => '1', 'id_type' => 'license',
+            'representative' => '山田 太郎', 'email' => 'Agent@Example.com', 'phone' => '03-1234-5678', 'address' => '東京都千代田区1-1', 'consent' => '1', 'consent_read' => '1', 'merchant_terms' => '1', 'merchant_terms_read' => '1', 'merchant_review' => '1', 'id_type' => 'license',
             'identity' => UploadedFile::fake()->create('id.pdf', 100, 'application/pdf'), 'registration' => UploadedFile::fake()->create('touki.pdf', 100, 'application/pdf'),
             'usage' => 'online', 'store_name' => 'モック販売 本店', 'industry' => 'retail', 'merchant_terms_version' => TermsVersion::current('merchant')->id];
     }
@@ -154,13 +154,13 @@ class AgentApplicationTest extends TestCase
         $this->actingAs($owner, 'merchant')->get('/merchant/agent')->assertOk()->assertSee('再提出は不要')->assertSee($terms->version);
         $this->actingAs($owner, 'merchant')->post('/merchant/agent', ['agent_rank_id' => AgentRank::orderBy('sort')->value('id'), 'terms_version' => $terms->id])
             ->assertSessionHasErrors('consent');
-        $this->actingAs($owner, 'merchant')->post('/merchant/agent', ['agent_rank_id' => AgentRank::orderBy('sort')->value('id'), 'terms_version' => $terms->id, 'consent' => '1'])
+        $this->actingAs($owner, 'merchant')->post('/merchant/agent', ['agent_rank_id' => AgentRank::orderBy('sort')->value('id'), 'terms_version' => $terms->id, 'consent' => '1', 'consent_read' => '1', 'merchant_terms' => '1', 'merchant_terms_read' => '1'])
             ->assertRedirect('/merchant/agent');
         $app = AgentApplication::firstOrFail();
         $this->assertSame(['merchant', 'review', $merchant->id, '株式会社喫茶', 'cafe@example.com', []], [$app->source, $app->status, $app->merchant_id, $app->company, $app->email, $app->documents]);
         Mail::assertSent(AgentApplicationMail::class, fn ($m) => $m->kind === 'received' && str_contains($m->render(), 'ご登録済みの加盟店情報'));
         $this->actingAs($owner, 'merchant')->get('/merchant/agent')->assertSee('代理店のお申込み（AR-1001）')->assertSee('審査中');
-        $this->actingAs($owner, 'merchant')->post('/merchant/agent', ['agent_rank_id' => AgentRank::orderBy('sort')->value('id'), 'terms_version' => $terms->id, 'consent' => '1'])
+        $this->actingAs($owner, 'merchant')->post('/merchant/agent', ['agent_rank_id' => AgentRank::orderBy('sort')->value('id'), 'terms_version' => $terms->id, 'consent' => '1', 'consent_read' => '1', 'merchant_terms' => '1', 'merchant_terms_read' => '1'])
             ->assertStatus(409);
 
         // step 2 and 3 in the agent review
