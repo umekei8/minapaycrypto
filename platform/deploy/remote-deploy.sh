@@ -66,6 +66,8 @@ fi
 "$PHP" artisan config:cache
 "$PHP" artisan route:cache
 "$PHP" artisan view:cache
+say "Page check (CLI)"
+"$PHP" artisan mp:page-check || echo "WARNING: a page failed to render (details above)"
 
 # ---- where the sites are served from (read-only; helps match docroots to domains) ----
 say "Web folders on this account"

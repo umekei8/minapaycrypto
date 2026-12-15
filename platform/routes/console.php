@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Public\ApiDocsController;
 use App\Models\AppRelease;
 use App\Models\Currency;
 use App\Models\LoginChallenge;
@@ -20,7 +21,9 @@ use App\Services\Rates\RateService;
 use App\Services\Terminals\AppReleases;
 use App\Services\Webhooks\Deliverer;
 use App\Support\Chains;
+use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Foundation\Inspiring;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -185,3 +188,24 @@ Artisan::command('mp:app-release-import {path} {--notes=}', function (AppRelease
 
     return 0;
 })->purpose('Register a signed terminal APK built by CI (pending until published)');
+
+// Renders the public pages through the HTTP kernel and prints each status. A failure shows only the
+// exception class and the first app frame (never the message: deploy logs are public).
+Artisan::command('mp:page-check', function () {
+    $host = parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'localhost';
+    $paths = array_map(fn ($p) => '/docs/api/'.$p, array_keys(ApiDocsController::PAGES));
+    $bad = 0;
+    foreach ($paths as $path) {
+        $response = app(Kernel::class)->handle(Request::create($path, 'GET', [], [], [], ['HTTP_HOST' => $host, 'HTTPS' => 'on']));
+        $line = $path.' '.$response->getStatusCode();
+        if ($response->getStatusCode() >= 500 && ($e = $response->exception ?? null)) {
+            $frame = collect($e->getTrace())->first(fn ($f) => str_contains($f['file'] ?? '', base_path('app')) || str_contains($f['file'] ?? '', 'storage/framework/views'));
+            $line .= ' '.get_class($e).' at '.str_replace(base_path().'/', '', $e->getFile()).':'.$e->getLine()
+                .($frame ? ' (from '.str_replace(base_path().'/', '', $frame['file']).':'.$frame['line'].')' : '');
+            $bad++;
+        }
+        $this->line($line);
+    }
+
+    return $bad ? 1 : 0;
+})->purpose('Render the public docs pages and report failures without messages');
