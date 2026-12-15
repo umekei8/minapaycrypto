@@ -13,6 +13,7 @@ use App\Models\TrustedBrowser;
 use App\Models\WebhookEvent;
 use App\Services\Billing\Dunning;
 use App\Services\Billing\FeeBilling;
+use App\Services\Locations\Geocoder;
 use App\Services\Payments\Alerts;
 use App\Services\Payments\PaymentMonitor;
 use App\Services\Payments\RefundVerifier;
@@ -57,6 +58,7 @@ Artisan::command('mp:rates', function (RateService $rates, Alerts $alerts) {
     $this->info($rates->refresh().' rates stored.');
     $rates->checkSpreads($alerts);
 })->purpose('Fetch exchange rates now');
+Schedule::call(fn (Geocoder $g) => $g->fillMissing())->everyTenMinutes()->name('geocode-merchants')->withoutOverlapping();
 Schedule::command('mp:rates')->everyMinute()->name('rates')->withoutOverlapping();
 Schedule::call(fn () => RateSnapshot::where('fetched_at', '<', now()->subDays(7))->delete())
     ->daily()->name('rates-housekeeping');

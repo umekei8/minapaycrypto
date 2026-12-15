@@ -34,6 +34,31 @@
     </dl>
     <p class="hint" style="margin-bottom:0">業種・ご利用方法（端末のみ／オンラインのみ／両方）も「変更を申請」から変えられます。</p></div>
   </div>
+  <div class="card" id="map"><h3>地図への掲載・店舗の位置</h3>
+    <p class="hint">今後公開する「みなペイ Crypto が使えるお店マップ」のための情報です。掲載するかどうかは選べます（初期設定は掲載しない）。</p>
+    <dl class="kv">
+      <dt>位置（緯度・経度）</dt><dd>
+        @if ($m->latitude !== null)
+          {{ $m->latitude }}, {{ $m->longitude }}（{{ $m->location_source === 'manual' ? '手動で設定' : '住所から自動取得' }}）
+          <a href="https://www.google.com/maps/search/?api=1&query={{ $m->latitude }},{{ $m->longitude }}" target="_blank" rel="noopener">地図で確認</a>
+        @else
+          住所から自動で取得します（取得まで数十分かかることがあります）。
+        @endif</dd>
+    </dl>
+    @if ($isOwner)
+      <form class="form" method="post" action="{{ route('merchant.profile.map') }}">@csrf
+        <label class="chk"><input type="checkbox" name="map_listed" value="1" @checked(old('map_listed', $m->map_listed))> お店マップに掲載する（店舗名・住所・業種・紹介文・営業時間・位置）</label>
+        <x-field name="map_description" label="紹介文（任意）" :value="$m->map_description" maxlength="200" placeholder="例：駅前のカフェです。全メニュー暗号資産でお支払いいただけます。" />
+        <x-field name="map_hours" label="営業時間（任意）" :value="$m->map_hours" maxlength="100" placeholder="例：10:00〜19:00（水曜定休）" />
+        <div class="row">
+          <x-field name="latitude" label="緯度（位置がずれている場合だけ）" :value="$m->latitude" inputmode="decimal" placeholder="例：35.6812362" />
+          <x-field name="longitude" label="経度" :value="$m->longitude" inputmode="decimal" placeholder="例：139.7671248" />
+        </div>
+        <p class="hint">Googleマップで店舗の場所を長押しすると、緯度・経度が表示されます。住所を変更すると、位置は新しい住所から取り直します。</p>
+        <button class="btn p" type="submit">保存する</button>
+      </form>
+    @endif
+  </div>
   @if ($history->isNotEmpty())
     <h2>申請履歴</h2>
     <div class="tw"><table><thead><tr><th>申請日</th><th>項目</th><th>状態</th><th>運営からのコメント</th></tr></thead><tbody>

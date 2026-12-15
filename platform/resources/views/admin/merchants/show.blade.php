@@ -40,6 +40,8 @@
       <dt>連絡先メール</dt><dd>{{ $m->email }}</dd>
       <dt>電話番号</dt><dd>{{ $m->phone }}</dd>
       <dt>住所</dt><dd>@if ($m->postal_code)〒{{ $m->postal_code }} @endif{{ $m->address }}</dd>
+      <dt>位置</dt><dd>@if ($m->latitude !== null){{ $m->latitude }}, {{ $m->longitude }}（{{ $m->location_source === 'manual' ? '加盟店が設定' : '住所から自動取得' }}） <a href="https://www.google.com/maps/search/?api=1&query={{ $m->latitude }},{{ $m->longitude }}" target="_blank" rel="noopener">地図</a>@else 未取得 @endif
+        ・地図掲載：{{ $m->map_listed ? '掲載する' : '掲載しない' }}</dd>
       @if ($m->website)<dt>Webサイト</dt><dd>{{ $m->website }}</dd>@endif
       <dt>業種</dt><dd>{{ M::INDUSTRIES[$m->industry] ?? $m->industry }}</dd>
       <dt>ご利用方法</dt><dd>{{ M::USAGES[$m->usage] ?? $m->usage }}</dd>

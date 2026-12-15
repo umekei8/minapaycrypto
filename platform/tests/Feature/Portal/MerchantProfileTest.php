@@ -44,10 +44,10 @@ class MerchantProfileTest extends TestCase
         $owner = $this->owner;
         $this->actingAs($owner, 'merchant')->post('/merchant/profile/change', $this->form(['usage' => 'online', 'reason' => '端末の利用をやめるため']))
             ->assertRedirect('/merchant/profile');
-        $change = \App\Models\MerchantChangeRequest::latest('id')->firstOrFail();
+        $change = MerchantChangeRequest::latest('id')->firstOrFail();
         $this->assertSame(['usage' => ['both', 'online']], $change->fields);
         $this->actingAs($owner, 'merchant')->get('/merchant/profile')->assertSee('ご利用方法');
-        $admin = \App\Models\AdminUser::create(['name' => 'a', 'email' => 'plan@example.com', 'password' => 'correct-horse-42', 'role' => 'admin']);
+        $admin = AdminUser::create(['name' => 'a', 'email' => 'plan@example.com', 'password' => 'correct-horse-42', 'role' => 'admin']);
         $this->actingAs($admin, 'admin')->get('/admin/reviews/changes/'.$change->id)->assertOk()->assertSee('端末＋オンライン')->assertSee('オンラインのみ');
         $agentId = $this->merchant->agent_id;
         $this->actingAs($admin, 'admin')->post('/admin/reviews/changes/'.$change->id.'/approve')->assertRedirect();

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Locations\Geocoder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -37,7 +38,22 @@ class Merchant extends Model
         return in_array($event, self::NOTIFY_LEVELS[$this->notify_level][1] ?? [], true);
     }
 
-    protected $casts = ['enabled_currencies' => 'array', 'bank_account' => 'encrypted:array'];
+    protected $casts = ['enabled_currencies' => 'array', 'bank_account' => 'encrypted:array', 'map_listed' => 'boolean',
+        'latitude' => 'decimal:7', 'longitude' => 'decimal:7', 'location_checked_at' => 'datetime'];
+
+    protected static function booted(): void
+    {
+        // A new or changed address: the prefecture follows it, and the coordinates are looked up again
+        // in the background (App\Services\Locations\Geocoder, scheduled).
+        static::saving(function (Merchant $m) {
+            if ($m->isDirty('address')) {
+                $m->prefecture = Geocoder::prefecture($m->address);
+                if (! $m->isDirty('latitude')) {
+                    $m->forceFill(['latitude' => null, 'longitude' => null, 'location_source' => null, 'location_checked_at' => null]);
+                }
+            }
+        });
+    }
 
     public function agent(): BelongsTo
     {

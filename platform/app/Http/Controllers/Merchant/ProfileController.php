@@ -99,6 +99,35 @@ class ProfileController extends Controller
         return redirect()->route('merchant.profile')->with('status', '変更を申請しました。運営の確認後に反映し、メールでお知らせします。');
     }
 
+    /**
+     * 地図への掲載: what a future public map may show, and a corrected pin. Public details only, so it is
+     * saved at once (audit-logged) instead of going through a change request.
+     */
+    public function map(Request $request): RedirectResponse
+    {
+        $this->ownerOnly($request);
+        $user = $request->user('merchant');
+        $merchant = $user->merchant;
+        $data = $request->validate([
+            'map_listed' => ['nullable', 'boolean'],
+            'map_description' => ['nullable', 'string', 'max:200'],
+            'map_hours' => ['nullable', 'string', 'max:100'],
+            'latitude' => ['nullable', 'required_with:longitude', 'numeric', 'between:20,46'],
+            'longitude' => ['nullable', 'required_with:latitude', 'numeric', 'between:122,154'],
+        ], ['latitude.between' => '日本国内の緯度（20〜46）を入力してください。', 'longitude.between' => '日本国内の経度（122〜154）を入力してください。'],
+            ['map_description' => '紹介文', 'map_hours' => '営業時間', 'latitude' => '緯度', 'longitude' => '経度']);
+        $before = $merchant->only(['map_listed', 'map_description', 'map_hours', 'latitude', 'longitude']);
+        $values = ['map_listed' => $request->boolean('map_listed'), 'map_description' => $data['map_description'] ?? null, 'map_hours' => $data['map_hours'] ?? null];
+        $lat = $data['latitude'] ?? null;
+        if ($lat !== null && ((string) $lat !== (string) $merchant->latitude || (string) $data['longitude'] !== (string) $merchant->longitude)) {
+            $values += ['latitude' => $lat, 'longitude' => $data['longitude'], 'location_source' => 'manual', 'location_checked_at' => now()];
+        }
+        $merchant->update($values);
+        AuditLog::record('merchant.map_updated', $user, $merchant, $before, $merchant->only(array_keys($before)));
+
+        return redirect()->route('merchant.profile')->with('status', '地図への掲載設定を保存しました。');
+    }
+
     public function cancel(Request $request, Change $change): RedirectResponse
     {
         $this->ownerOnly($request);

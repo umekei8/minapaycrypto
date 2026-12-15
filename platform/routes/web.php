@@ -450,6 +450,7 @@ foreach (Portal::cases() as $portal) {
                 Route::get('profile', [ProfileController::class, 'show'])->name('profile');
                 Route::get('profile/change', [ProfileController::class, 'create'])->name('profile.change');
                 Route::post('profile/change', [ProfileController::class, 'store'])->middleware('throttle:10,1,profile-change-store')->name('profile.change.store');
+                Route::post('profile/map', [ProfileController::class, 'map'])->middleware('throttle:20,1,profile-map')->name('profile.map');
                 Route::post('profile/change/{change}/cancel', [ProfileController::class, 'cancel'])->whereNumber('change')->name('profile.change.cancel');
                 Route::get('settings', [SettingsController::class, 'edit'])->name('settings');
                 Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');
