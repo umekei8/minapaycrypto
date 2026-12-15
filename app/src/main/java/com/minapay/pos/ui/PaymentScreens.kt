@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.minapay.pos.util.Format
+import com.minapay.pos.util.Lang
 import kotlinx.coroutines.delay
 import java.time.Duration
 import java.time.Instant
@@ -52,6 +53,7 @@ fun AmountScreen(s: UiState, vm: AppViewModel) {
         SecondaryButton("設定", modifier = Modifier.weight(1f)) { vm.openSettings() }
     }) {
         if (amount == 0L) UpdateBanner(s) { vm.startUpdate() }
+        CustomerLangSwitch(s.customerLang) { vm.setCustomerLang(it) }
         Hint("お支払い金額（円）")
         Text(
             if (amount > 0) Format.yen(amount) else "¥0", fontSize = 40.sp, fontWeight = FontWeight.Bold,
@@ -130,6 +132,7 @@ fun QrScreen(s: UiState, vm: AppViewModel) {
         SecondaryButton("戻る・取消", enabled = !s.busy, modifier = Modifier.weight(1f)) { confirmCancel = true }
     }) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            CustomerLangSwitch(s.customerLang) { vm.setCustomerLang(it) }
             Hint("${Format.yen(p.totalJpy)} のお支払い")
             CryptoAmount(p.currency ?: "", Format.crypto(p.cryptoAmount), 26)
             val qr = s.qr
@@ -196,5 +199,25 @@ fun ResultScreen(s: UiState, vm: AppViewModel) {
             SecondaryButton(if (p.isDone) "レシートを印刷" else "受付控えを印刷") { vm.print(p) }
         }
         PrimaryButton("次の決済へ") { vm.nextPayment() }
+    }
+}
+
+/** お客様表示 日本語 / English: switches the customer display and the receipt (remembered). */
+@Composable
+fun CustomerLangSwitch(lang: Lang, onChange: (Lang) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+        Hint("お客様表示 ")
+        listOf(Lang.JA to "日本語", Lang.EN to "English").forEach { (l, label) ->
+            val on = l == lang
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = if (on) Ink else Color.White,
+                border = BorderStroke(1.dp, if (on) Ink else Line),
+                modifier = Modifier.padding(start = 6.dp).clickable { onChange(l) },
+            ) {
+                Text(label, color = if (on) Color.White else Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+            }
+        }
     }
 }

@@ -142,10 +142,18 @@ class TerminalApiController
         $data = $request->validate([
             'amount_jpy' => ['required', 'integer'], 'currency' => ['required', 'string', 'max:10'],
             'description' => ['nullable', 'string', 'max:255'], 'order_id' => ['nullable', 'string', 'max:64'],
+            'locale' => ['nullable', 'in:ja,en'],   // language of the customer display (older apps send none)
         ]);
+        $locale = $data['locale'] ?? 'ja';
+        unset($data['locale']);
         $terminal = $this->terminal($request);
         // One transaction: a currency that cannot be priced (no wallet, no rate) leaves no half-made payment.
-        $p = DB::transaction(fn () => $payments->create($terminal->merchant, $data, 'terminal', $terminal->id));
+        $p = DB::transaction(function () use ($payments, $terminal, $data, $locale) {
+            $p = $payments->create($terminal->merchant, $data, 'terminal', $terminal->id);
+            $p->forceFill(['locale' => $locale])->saveQuietly();
+
+            return $p;
+        });
 
         return response()->json(PaymentPresenter::present($p), 201);
     }

@@ -227,4 +227,14 @@ class TerminalApiTest extends TestCase
         $this->assertSame(0, Terminal::count());
         $this->assertSame('key_used', AuditLog::where('action', 'terminal.activation_failed')->first()->after['why']);
     }
+
+    public function test_the_customer_display_language_is_kept_with_the_payment(): void
+    {
+        $h = ['Authorization' => 'Bearer '.$this->token()];
+        $en = $this->postJson(self::API.'/payments', ['amount_jpy' => 1000, 'currency' => 'XRP', 'locale' => 'en'], $h)->assertCreated()->json('id');
+        $old = $this->postJson(self::API.'/payments', ['amount_jpy' => 1000, 'currency' => 'XRP'], $h)->assertCreated()->json('id');
+        $this->postJson(self::API.'/payments', ['amount_jpy' => 1000, 'currency' => 'XRP', 'locale' => 'fr'], $h)->assertUnprocessable();
+        $this->assertSame('en', Payment::where('public_id', $en)->value('locale'));
+        $this->assertSame('ja', Payment::where('public_id', $old)->value('locale'));
+    }
 }

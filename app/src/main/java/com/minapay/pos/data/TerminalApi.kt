@@ -41,8 +41,8 @@ class TerminalApi(private val tokenProvider: () -> String?, private val base: St
 
     suspend fun quote(amountJpy: Long): Quote = call("GET", "quote", query = mapOf("amount_jpy" to amountJpy.toString()))
 
-    suspend fun createPayment(amountJpy: Long, currency: String): Payment =
-        call("POST", "payments", mapOf("amount_jpy" to amountJpy, "currency" to currency))
+    suspend fun createPayment(amountJpy: Long, currency: String, locale: String = "ja"): Payment =
+        call("POST", "payments", mapOf("amount_jpy" to amountJpy, "currency" to currency, "locale" to locale))
 
     suspend fun payment(id: String): Payment = call("GET", "payments/$id")
 

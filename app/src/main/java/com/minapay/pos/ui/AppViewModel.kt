@@ -15,6 +15,7 @@ import com.minapay.pos.device.AppUpdater
 import com.minapay.pos.device.CustomerDisplay
 import com.minapay.pos.device.UpdateEvents
 import com.minapay.pos.device.CustomerView
+import com.minapay.pos.util.Lang
 import com.minapay.pos.device.DeviceInfo
 import com.minapay.pos.device.Price
 import com.minapay.pos.device.PrintResult
@@ -62,6 +63,8 @@ data class UiState(
     val updateProgress: Float? = null,
     // 端末の診断 (settings): what the ZCS SDK reports, shown so it can be read out to support.
     val diagnosis: List<Pair<String, String>>? = null,
+    // Language of what the customer sees (customer display, QR hint, receipt).
+    val customerLang: Lang = Lang.JA,
 )
 
 class AppViewModel(app: Application, background: Boolean) : AndroidViewModel(app) {
@@ -74,7 +77,7 @@ class AppViewModel(app: Application, background: Boolean) : AndroidViewModel(app
     private val display = CustomerDisplay(app)
     private val updater = AppUpdater(app)
 
-    private val _state = MutableStateFlow(UiState())
+    private val _state = MutableStateFlow(UiState(customerLang = Lang.of(session.customerLang)))
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     /** Server time minus device time, from the last heartbeat (for the QR countdown). */
@@ -104,6 +107,12 @@ class AppViewModel(app: Application, background: Boolean) : AndroidViewModel(app
     fun submitLogin(login: String, password: String) {
         if (login.isBlank() || password.isBlank()) return setError("加盟店コードとパスワードを入力してください。")
         _state.update { it.copy(login = login.trim(), password = password, error = null, screen = Screen.ActivationKey) }
+    }
+
+    /** 日本語 / English for the customer display and receipts (the clerk's screens stay Japanese). */
+    fun setCustomerLang(lang: Lang) {
+        session.customerLang = lang.code
+        _state.update { it.copy(customerLang = lang) }
     }
 
     fun backToLogin() = _state.update { it.copy(screen = Screen.Login, password = "", error = null) }
@@ -264,7 +273,7 @@ class AppViewModel(app: Application, background: Boolean) : AndroidViewModel(app
         val amount = s.amount.toLongOrNull() ?: return
         val currency = s.currency ?: return setError("通貨を選んでください。")
         launchBusy {
-            val p = api.createPayment(amount, currency)
+            val p = api.createPayment(amount, currency, _state.value.customerLang.code)
             val qr = p.paymentUri?.let { uri -> withContext(Dispatchers.Default) { QrGenerator.generate(uri, 600) } }
             _state.update { it.copy(payment = p, qr = qr, screen = Screen.Qr) }
             poll(p.id)
@@ -334,7 +343,7 @@ class AppViewModel(app: Application, background: Boolean) : AndroidViewModel(app
         viewModelScope.launch {
             // History rows come without transactions; fetch the full payment for the TxID.
             val full = if (p.transactions == null) runCatching { api.payment(p.id) }.getOrDefault(p) else p
-            report(withContext(Dispatchers.IO) { printer.printPayment(full, config) })
+            report(withContext(Dispatchers.IO) { printer.printPayment(full, config, _state.value.customerLang) })
         }
     }
 
@@ -415,7 +424,8 @@ class AppViewModel(app: Application, background: Boolean) : AndroidViewModel(app
     /** The customer display follows the clerk's screen. */
     private fun syncCustomerDisplay(s: UiState) {
         val config = s.config
-        val idle = CustomerView.Idle(config?.receiptStoreName ?: "", config?.currencies?.map { it.code } ?: emptyList())
+        val lang = s.customerLang
+        val idle = CustomerView.Idle(config?.receiptStoreName ?: "", config?.currencies?.map { it.code } ?: emptyList(), lang)
         val p = s.payment
         val view = when (s.screen) {
             Screen.Amount -> {
@@ -424,16 +434,16 @@ class AppViewModel(app: Application, background: Boolean) : AndroidViewModel(app
                 when {
                     amount == null -> idle
                     q == null || q.amountJpy != amount -> return // wait for the matching quote
-                    else -> CustomerView.Input(priceOf(q), s.currency, s.currency?.let { q.currencies[it]?.cryptoAmount })
+                    else -> CustomerView.Input(priceOf(q), s.currency, s.currency?.let { q.currencies[it]?.cryptoAmount }, lang)
                 }
             }
             Screen.Qr -> if (p != null && s.qr != null && p.currency != null && p.cryptoAmount != null) {
-                CustomerView.Qr(priceOf(p), p.currency, p.cryptoAmount, s.qr, qrHint(p))
+                CustomerView.Qr(priceOf(p), p.currency, p.cryptoAmount, s.qr, qrHint(p, lang), lang)
             } else idle
             Screen.Result -> when {
                 p?.currency == null || p.cryptoAmount == null -> idle
-                p.isDone -> CustomerView.Done(p.currency, p.cryptoAmount)
-                p.isReceived -> CustomerView.Received(p.currency, p.cryptoAmount)
+                p.isDone -> CustomerView.Done(p.currency, p.cryptoAmount, lang)
+                p.isReceived -> CustomerView.Received(p.currency, p.cryptoAmount, lang)
                 else -> idle
             }
             else -> idle
@@ -449,10 +459,10 @@ class AppViewModel(app: Application, background: Boolean) : AndroidViewModel(app
         )
 
         /** How the payment is told apart: exact amount, XRP destination tag or Solana Pay reference. */
-        fun qrHint(p: Payment): String = when {
-            p.payTo?.destinationTag != null -> "数量は端数まで正確に（メモ ${p.payTo.destinationTag}）"
-            p.payTo?.reference != null -> "Solana Pay（reference付き）"
-            else -> "端数まで正確に送金してください"
+        fun qrHint(p: Payment, lang: Lang = Lang.JA): String = when {
+            p.payTo?.destinationTag != null -> lang.t("数量は端数まで正確に（メモ ${p.payTo.destinationTag}）", "Send the exact amount (memo ${p.payTo.destinationTag})")
+            p.payTo?.reference != null -> lang.t("Solana Pay（reference付き）", "Solana Pay (with reference)")
+            else -> lang.t("端数まで正確に送金してください", "Send the exact amount shown")
         }
     }
 }

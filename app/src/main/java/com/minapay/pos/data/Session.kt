@@ -19,10 +19,19 @@ class Session(context: Context) {
         get() = prefs.getString("config", null)?.let { runCatching { gson.fromJson(it, TerminalConfig::class.java) }.getOrNull() }
         set(v) { prefs.edit().putString("config", v?.let(gson::toJson)).apply() }
 
+    /** Language of the customer display and receipts (ja / en); kept across payments and restarts. */
+    var customerLang: String
+        get() = prefs.getString("customer_lang", "ja") ?: "ja"
+        set(v) { prefs.edit().putString("customer_lang", v).apply() }
+
     fun save(token: String, config: TerminalConfig) {
         this.token = token
         this.config = config
     }
 
-    fun clear() = prefs.edit().clear().apply()
+    fun clear() {
+        val lang = customerLang
+        prefs.edit().clear().apply()
+        customerLang = lang
+    }
 }

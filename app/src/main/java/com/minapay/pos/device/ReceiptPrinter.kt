@@ -14,6 +14,7 @@ import com.minapay.pos.R
 import com.minapay.pos.data.Payment
 import com.minapay.pos.data.TerminalConfig
 import com.minapay.pos.util.Format
+import com.minapay.pos.util.Lang
 
 sealed class PrintResult {
     data object Success : PrintResult()
@@ -34,7 +35,8 @@ sealed class ReceiptLine {
  * printed; the platform fee appears only when the customer pays it.
  */
 object Receipts {
-    fun payment(p: Payment, config: TerminalConfig): List<ReceiptLine> = buildList {
+    fun payment(p: Payment, config: TerminalConfig, lang: Lang = Lang.JA): List<ReceiptLine> = buildList {
+        val t = lang::t
         val slip = !p.isDone
         repeat(TOP_LINES) { add(ReceiptLine.Blank) }
         add(ReceiptLine.Logo)
@@ -43,34 +45,34 @@ object Receipts {
         config.merchant.address?.takeIf { it.isNotBlank() }?.let { add(ReceiptLine.Text(it, 20)) }
         add(ReceiptLine.Separator)
         if (slip) {
-            add(ReceiptLine.Text("受付控え", 28, bold = true))
-            add(ReceiptLine.Text("承認の確定前です", 20))
+            add(ReceiptLine.Text(t("受付控え", "Transfer receipt"), 28, bold = true))
+            add(ReceiptLine.Text(t("承認の確定前です", "Not yet confirmed"), 20))
             add(ReceiptLine.Separator)
         }
         if (!p.livemode) {
-            add(ReceiptLine.Text("［テスト決済］", 26, bold = true))
+            add(ReceiptLine.Text(t("［テスト決済］", "[TEST PAYMENT]"), 26, bold = true))
             add(ReceiptLine.Separator)
         }
-        add(ReceiptLine.Row("日時", Format.dateTime(p.confirmedAt ?: p.detectedAt ?: p.created)))
-        add(ReceiptLine.Row("端末", config.terminal.deviceNo))
-        add(ReceiptLine.Row("決済ID", p.id))
+        add(ReceiptLine.Row(t("日時", "Date"), Format.dateTime(p.confirmedAt ?: p.detectedAt ?: p.created)))
+        add(ReceiptLine.Row(t("端末", "Terminal"), config.terminal.deviceNo))
+        add(ReceiptLine.Row(t("決済ID", "Payment ID"), p.id))
         add(ReceiptLine.Separator)
         val fee = p.platformFee
         if (fee != null && fee.payer == "customer" && fee.amountJpy > 0) {
-            add(ReceiptLine.Row("商品代金", Format.yen(p.amountJpy)))
-            add(ReceiptLine.Row("利用料（税込）", Format.yen(fee.amountJpy)))
-            add(ReceiptLine.Row("お支払い合計", Format.yen(p.totalJpy), bold = true))
+            add(ReceiptLine.Row(t("商品代金", "Price"), Format.yen(p.amountJpy)))
+            add(ReceiptLine.Row(t("利用料（税込）", "Fee (incl. tax)"), Format.yen(fee.amountJpy)))
+            add(ReceiptLine.Row(t("お支払い合計", "Total"), Format.yen(p.totalJpy), bold = true))
         } else {
-            add(ReceiptLine.Row("金額", Format.yen(p.totalJpy), bold = true))
+            add(ReceiptLine.Row(t("金額", "Amount"), Format.yen(p.totalJpy), bold = true))
         }
-        add(ReceiptLine.Row("通貨", p.currency ?: "—"))
-        add(ReceiptLine.Row("数量", "${Format.crypto(p.cryptoAmount)} ${p.currency ?: ""}"))
-        add(ReceiptLine.Row("レート", "1 ${p.currency ?: ""} ${Format.rate(p.rateJpy)}"))
-        add(ReceiptLine.Row("状態", Format.status(p.status)))
+        add(ReceiptLine.Row(t("通貨", "Currency"), p.currency ?: "—"))
+        add(ReceiptLine.Row(t("数量", "Quantity"), "${Format.crypto(p.cryptoAmount)} ${p.currency ?: ""}"))
+        add(ReceiptLine.Row(t("レート", "Rate"), "1 ${p.currency ?: ""} ${Format.rate(p.rateJpy)}"))
+        add(ReceiptLine.Row(t("状態", "Status"), Format.status(p.status, lang)))
         p.transactions?.firstOrNull()?.let { add(ReceiptLine.Row("TxID", Format.shortHash(it.txHash))) }
         add(ReceiptLine.Separator)
         add(ReceiptLine.Blank)
-        add(ReceiptLine.Text("ありがとうございました", 28, bold = true))
+        add(ReceiptLine.Text(t("ありがとうございました", "Thank you"), 28, bold = true))
         repeat(FEED_LINES) { add(ReceiptLine.Blank) }
     }
 
@@ -145,7 +147,7 @@ class ReceiptPrinter(private val context: Context) {
         fun isPaperOut(code: Int) = code == 3 || code == -1403
     }
 
-    fun printPayment(p: Payment, config: TerminalConfig): PrintResult = print(Receipts.payment(p, config))
+    fun printPayment(p: Payment, config: TerminalConfig, lang: Lang = Lang.JA): PrintResult = print(Receipts.payment(p, config, lang))
 
     fun printTest(config: TerminalConfig?): PrintResult = print(Receipts.test(config))
 

@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import com.minapay.pos.R
 import com.minapay.pos.util.Format
+import com.minapay.pos.util.Lang
 
 /**
  * What the customer display (480×480 square) shows. Customer-facing: never the merchant's
@@ -15,11 +16,12 @@ import com.minapay.pos.util.Format
  * pays it, as a line of the price breakdown.
  */
 sealed class CustomerView {
-    data class Idle(val storeName: String, val currencies: List<String>) : CustomerView()
-    data class Input(val price: Price, val currency: String?, val estimate: String?) : CustomerView()
-    data class Qr(val price: Price, val currency: String, val cryptoAmount: String, val qr: Bitmap, val hint: String) : CustomerView()
-    data class Received(val currency: String, val cryptoAmount: String) : CustomerView()
-    data class Done(val currency: String, val cryptoAmount: String) : CustomerView()
+    abstract val lang: Lang
+    data class Idle(val storeName: String, val currencies: List<String>, override val lang: Lang = Lang.JA) : CustomerView()
+    data class Input(val price: Price, val currency: String?, val estimate: String?, override val lang: Lang = Lang.JA) : CustomerView()
+    data class Qr(val price: Price, val currency: String, val cryptoAmount: String, val qr: Bitmap, val hint: String, override val lang: Lang = Lang.JA) : CustomerView()
+    data class Received(val currency: String, val cryptoAmount: String, override val lang: Lang = Lang.JA) : CustomerView()
+    data class Done(val currency: String, val cryptoAmount: String, override val lang: Lang = Lang.JA) : CustomerView()
 }
 
 /** Price as the customer sees it. [feeJpy] > 0 only when the customer pays the platform fee. */
@@ -91,9 +93,12 @@ class CustomerDisplay(private val context: Context) {
             is CustomerView.Idle -> idle(c, view)
             is CustomerView.Input -> input(c, view)
             is CustomerView.Qr -> qr(c, view)
-            is CustomerView.Received -> result(c, view.currency, view.cryptoAmount, "◔", BLUE, "送金を受け付けました",
-                listOf("ブロックチェーンの承認を確認中です。", "このままお帰りいただけます。"))
-            is CustomerView.Done -> result(c, view.currency, view.cryptoAmount, "✓", GREEN, "お支払い完了", listOf("ありがとうございました", "Thank you"))
+            is CustomerView.Received -> view.lang.let { l ->
+                result(c, view.currency, view.cryptoAmount, "◔", BLUE, l.t("送金を受け付けました", "Transfer received"),
+                    listOf(l.t("ブロックチェーンの承認を確認中です。", "Waiting for blockchain confirmation."), l.t("このままお帰りいただけます。", "You may leave now.")))
+            }
+            is CustomerView.Done -> result(c, view.currency, view.cryptoAmount, "✓", GREEN, view.lang.t("お支払い完了", "Payment complete"),
+                if (view.lang == Lang.EN) listOf("Thank you") else listOf("ありがとうございました", "Thank you"))
         }
         return bmp
     }
@@ -173,18 +178,18 @@ class CustomerDisplay(private val context: Context) {
     }
 
     /** Breakdown shown only when the customer pays the platform fee. Returns the y below it. */
-    private fun feeRows(c: Canvas, price: Price, top: Float, size: Float): Float {
+    private fun feeRows(c: Canvas, price: Price, top: Float, size: Float, lang: Lang): Float {
         var y = top
         fun row(label: String, value: String, bold: Boolean, sz: Float) {
             c.drawText(label, 60f, y, paint(if (bold) INK else MID, sz, bold, Paint.Align.LEFT))
             c.drawText(value, W - 60f, y, paint(if (bold) INK else MID, sz, bold, Paint.Align.RIGHT))
             y += sz + 8f
         }
-        row("商品代金", Format.yen(price.amountJpy), false, size)
-        row("利用料（税込）", Format.yen(price.feeJpy), false, size)
+        row(lang.t("商品代金", "Price"), Format.yen(price.amountJpy), false, size)
+        row(lang.t("利用料（税込）", "Fee (incl. tax)"), Format.yen(price.feeJpy), false, size)
         c.drawLine(60f, y - size * 0.45f, W - 60f, y - size * 0.45f, Paint().apply { color = LINE; strokeWidth = 1.5f })
         y += size * 0.75f
-        row("お支払い合計", Format.yen(price.totalJpy), true, size * 1.35f)
+        row(lang.t("お支払い合計", "Total"), Format.yen(price.totalJpy), true, size * 1.35f)
         return y
     }
 
@@ -212,16 +217,16 @@ class CustomerDisplay(private val context: Context) {
         header(c)
         var y: Float
         if (v.price.feeJpy > 0) {
-            c.center("お支払い金額", 100f, MID, 22f)
-            y = feeRows(c, v.price, 150f, 24f) + 20f
+            c.center(v.lang.t("お支払い金額", "Amount to pay"), 100f, MID, 22f)
+            y = feeRows(c, v.price, 150f, 24f, v.lang) + 20f
         } else {
-            c.center("お支払い金額", 120f, MID, 24f)
+            c.center(v.lang.t("お支払い金額", "Amount to pay"), 120f, MID, 24f)
             c.center(Format.yen(v.price.totalJpy), 210f, INK, 72f, true)
             y = 260f
         }
         if (v.currency != null) {
             amountLine(c, v.currency, v.estimate?.let(Format::crypto) ?: "—", y + 50f, 36f)
-            c.center("目安の数量です（QR表示時に確定）", y + 90f, LIGHT, 18f)
+            c.center(v.lang.t("目安の数量です（QR表示時に確定）", "Estimate (fixed when the QR code appears)"), y + 90f, LIGHT, 18f)
         }
     }
 
@@ -234,9 +239,9 @@ class CustomerDisplay(private val context: Context) {
         c.drawBitmap(v.qr, null, RectF(left, top, left + size, top + size), Paint().apply { isFilterBitmap = false })
         var y = top + size + 26f
         if (fee) {
-            y = feeRows(c, v.price, y, 17f) + 6f
+            y = feeRows(c, v.price, y, 17f, v.lang) + 6f
         } else {
-            c.center(Format.yen(v.price.totalJpy) + " のお支払い", y + 8f, INK, 30f, true)
+            c.center(v.lang.t(Format.yen(v.price.totalJpy) + " のお支払い", "Pay " + Format.yen(v.price.totalJpy)), y + 8f, INK, 30f, true)
             y += 50f
         }
         amountLine(c, v.currency, Format.crypto(v.cryptoAmount), y + 24f, 32f)

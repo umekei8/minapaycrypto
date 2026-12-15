@@ -38,6 +38,19 @@ object Format {
     fun day(iso: String?): String = instant(iso)?.let(day::format) ?: ""
     fun now(): String = dateTime.format(Instant.now())
 
+    fun status(s: String, lang: Lang): String = if (lang == Lang.JA) status(s) else when (s) {
+        "requires_currency" -> "No currency"
+        "awaiting_payment" -> "Awaiting transfer"
+        "detected" -> "Confirming"
+        "confirmed" -> "Completed"
+        "underpaid" -> "Underpaid"
+        "overpaid" -> "Overpaid"
+        "expired" -> "Expired"
+        "canceled" -> "Canceled"
+        "failed" -> "Failed"
+        else -> s
+    }
+
     fun status(s: String): String = when (s) {
         "requires_currency" -> "通貨未選択"
         "awaiting_payment" -> "送金待ち"
