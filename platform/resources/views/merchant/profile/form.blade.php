@@ -9,6 +9,10 @@
     <x-field name="address" label="住所" :value="$m->address" :required="true" maxlength="255" />
     <x-field name="phone" label="電話番号" type="tel" :value="$m->phone" :required="true" maxlength="32" />
     <x-field name="website" label="ウェブサイト" type="url" :value="$m->website" maxlength="255" />
+    <x-select name="industry" label="業種" :options="\App\Models\Merchant::INDUSTRIES" :value="$m->industry" :required="true" />
+    <h3 style="margin:8px 0 0">ご利用方法（プラン）</h3>
+    <x-select name="usage" label="ご利用方法" :options="\App\Models\Merchant::USAGES" :value="$m->usage" :required="true"
+      hint="端末の利用をやめる・オンライン決済を始めるなど、契約はそのまま（紹介代理店も変わりません）ご利用方法だけを変えられます。端末をやめる場合、端末の停止・返却は運営からご案内します。" />
     <h3 style="margin:8px 0 0">事業者情報</h3>
     <x-field name="company" label="会社名・屋号" :value="$m->company" :required="true" maxlength="255" />
     <x-field name="representative" label="代表者" :value="$m->representative" :required="true" maxlength="100" />

@@ -12,7 +12,18 @@ class MerchantChangeRequest extends Model
     public const FIELDS = [
         'store_name' => '店舗名', 'phone' => '電話番号', 'postal_code' => '郵便番号', 'address' => '住所', 'website' => 'ウェブサイト',
         'email' => '連絡先メール', 'company' => '会社名・屋号', 'representative' => '代表者', 'bank_account' => '振込先口座',
+        'usage' => 'ご利用方法', 'industry' => '業種',
     ];
+
+    /** A stored value as people read it (codes of ご利用方法・業種 become their labels). */
+    public static function display(string $field, ?string $value): ?string
+    {
+        return match ($field) {
+            'usage' => $value === null ? null : (Merchant::USAGES[$value] ?? $value),
+            'industry' => $value === null ? null : (Merchant::INDUSTRIES[$value] ?? $value),
+            default => $value,
+        };
+    }
 
     /** Changes to these need a supporting document (登記事項証明書・本人確認書類・通帳の写しなど). */
     public const NEEDS_DOCUMENT = ['company', 'representative', 'bank_account'];

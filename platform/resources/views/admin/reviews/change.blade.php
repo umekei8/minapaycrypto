@@ -13,9 +13,12 @@
           <tr><td>{{ C::FIELDS[$f] }}</td><td>{{ $old ?? '（なし）' }}</td>
             <td><b>{{ $c->status === 'pending' ? \App\Support\BankAccount::text($c->bank_account) : $new }}</b>@if ($c->status === 'pending')<br><span class="hint">確認書類（通帳の写しなど）と名義・番号が一致するか確かめてください。</span>@endif</td></tr>
         @else
-        <tr><td>{{ C::FIELDS[$f] ?? $f }}</td><td>{{ $old ?? '（なし）' }}
-          @if ($c->status === 'pending' && $m->{$f} !== $old)<br><span class="b w">現在の値：{{ $m->{$f} ?? '（なし）' }}</span>@endif</td>
-          <td><b>{{ $new ?? '（削除）' }}</b></td></tr>
+        <tr><td>{{ C::FIELDS[$f] ?? $f }}</td><td>{{ C::display($f, $old) ?? '（なし）' }}
+          @if ($c->status === 'pending' && $m->{$f} !== $old)<br><span class="b w">現在の値：{{ C::display($f, $m->{$f}) ?? '（なし）' }}</span>@endif</td>
+          <td><b>{{ C::display($f, $new) ?? '（削除）' }}</b>
+            @if ($f === 'usage' && $new === 'online' && $c->status === 'pending' && ($n = \App\Models\Terminal::where('merchant_id', $m->id)->where('status', 'active')->count()))
+              <br><span class="hint">有効な端末が {{ $n }} 台あります。承認後、「加盟店管理」の端末から停止し、返却をご案内してください。</span>
+            @endif</td></tr>
         @endif
       @endforeach
     </tbody></table></div>

@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Merchant;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Public\MerchantApplicationController;
 use App\Models\AuditLog;
+use App\Models\Merchant;
 use App\Models\MerchantChangeRequest as Change;
 use App\Support\BankAccount;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
@@ -56,6 +58,8 @@ class ProfileController extends Controller
             'email' => ['required', 'email', 'max:255'],
             'company' => ['required', 'string', 'max:255'],
             'representative' => ['required', 'string', 'max:100'],
+            'usage' => ['required', Rule::in(array_keys(Merchant::USAGES))],
+            'industry' => ['required', Rule::in(array_keys(Merchant::INDUSTRIES))],
             'reason' => ['nullable', 'string', 'max:500'],
             'document' => ['nullable', ...MerchantApplicationController::FILE_RULE],
             'change_bank' => ['nullable', 'boolean'],

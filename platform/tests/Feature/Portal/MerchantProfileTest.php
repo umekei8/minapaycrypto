@@ -35,7 +35,23 @@ class MerchantProfileTest extends TestCase
 
     private function form(array $over = []): array
     {
-        return $over + $this->merchant->only(['store_name', 'postal_code', 'address', 'phone', 'website', 'company', 'representative', 'email']);
+        return $over + $this->merchant->only(['store_name', 'postal_code', 'address', 'phone', 'website', 'company', 'representative', 'email', 'usage', 'industry']);
+    }
+
+    public function test_plan_change_keeps_the_contract_and_the_referring_agent(): void
+    {
+        $this->merchant->update(['usage' => 'both']);
+        $owner = $this->owner;
+        $this->actingAs($owner, 'merchant')->post('/merchant/profile/change', $this->form(['usage' => 'online', 'reason' => '端末の利用をやめるため']))
+            ->assertRedirect('/merchant/profile');
+        $change = \App\Models\MerchantChangeRequest::latest('id')->firstOrFail();
+        $this->assertSame(['usage' => ['both', 'online']], $change->fields);
+        $this->actingAs($owner, 'merchant')->get('/merchant/profile')->assertSee('ご利用方法');
+        $admin = \App\Models\AdminUser::create(['name' => 'a', 'email' => 'plan@example.com', 'password' => 'correct-horse-42', 'role' => 'admin']);
+        $this->actingAs($admin, 'admin')->get('/admin/reviews/changes/'.$change->id)->assertOk()->assertSee('端末＋オンライン')->assertSee('オンラインのみ');
+        $agentId = $this->merchant->agent_id;
+        $this->actingAs($admin, 'admin')->post('/admin/reviews/changes/'.$change->id.'/approve')->assertRedirect();
+        $this->assertSame(['online', $agentId, $this->merchant->code], [$this->merchant->fresh()->usage, $this->merchant->fresh()->agent_id, $this->merchant->fresh()->code]);
     }
 
     public function test_owner_requests_a_change_and_an_operator_approves_it(): void

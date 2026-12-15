@@ -26,13 +26,13 @@
     </dl></div>
     <div class="card"><h3>店舗情報</h3><dl class="kv">
       <dt>店舗名</dt><dd>{{ $m->store_name }}{!! $tag('store_name') !!}</dd>
-      <dt>業種</dt><dd>{{ M::INDUSTRIES[$m->industry] ?? $m->industry }}</dd>
-      <dt>ご利用方法</dt><dd>{{ M::USAGES[$m->usage] ?? $m->usage }}</dd>
+      <dt>業種</dt><dd>{{ M::INDUSTRIES[$m->industry] ?? $m->industry }}{!! $tag('industry') !!}</dd>
+      <dt>ご利用方法</dt><dd>{{ M::USAGES[$m->usage] ?? $m->usage }}{!! $tag('usage') !!}</dd>
       <dt>住所</dt><dd>@if ($m->postal_code)〒{{ $m->postal_code }} @endif{{ $m->address }}{!! $tag('address') ?: $tag('postal_code') !!}</dd>
       <dt>電話番号</dt><dd>{{ $m->phone }}{!! $tag('phone') !!}</dd>
       <dt>ウェブサイト</dt><dd>{{ $m->website ?: '—' }}{!! $tag('website') !!}</dd>
     </dl>
-    <p class="hint" style="margin-bottom:0">業種・ご利用方法の変更は、{{ config('operator.support_email') }} までご連絡ください。</p></div>
+    <p class="hint" style="margin-bottom:0">業種・ご利用方法（端末のみ／オンラインのみ／両方）も「変更を申請」から変えられます。</p></div>
   </div>
   @if ($history->isNotEmpty())
     <h2>申請履歴</h2>
