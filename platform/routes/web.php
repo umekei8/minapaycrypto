@@ -127,6 +127,8 @@ foreach (Portal::cases() as $portal) {
             Route::delete('security/totp', [SecurityController::class, 'disableTotp'])->name('security.totp.disable');
             Route::post('security/backup-codes', [SecurityController::class, 'regenerateBackupCodes'])->name('security.backup');
             Route::put('security/password', [SecurityController::class, 'updatePassword'])->name('security.password');
+            Route::post('security/two-factor-off', [SecurityController::class, 'turnOff'])->name('security.off');
+            Route::post('security/two-factor-on', [SecurityController::class, 'turnOn'])->name('security.on');
 
             if ($portal === Portal::Admin) {
                 Route::get('merchants.csv', [MerchantController::class, 'csv'])->middleware('throttle:10,1,merchants-csv')->name('merchants.csv');

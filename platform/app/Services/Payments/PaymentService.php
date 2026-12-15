@@ -191,9 +191,8 @@ class PaymentService
         $open = Payment::where('pay_to_address', $wallet->address)->where('currency', $currency->code)
             ->whereIn('status', Payment::OPEN);
 
-        if ($currency->code === 'SOL') {
-            return ['crypto_amount' => (string) $base, 'sol_reference' => Base58::encode(random_bytes(32))];
-        }
+        // SOL: the Solana Pay reference, plus the amount tail below for wallets that send without it.
+        $reference = $currency->code === 'SOL' ? Base58::encode(random_bytes(32)) : null;
         // XRP: a unique destination tag, plus the amount tail below, so a transfer sent without the
         // tag (many wallets do not read it from the QR) is still told apart by its exact amount.
         $tag = null;
@@ -215,6 +214,9 @@ class PaymentService
                     $out = ['crypto_amount' => (string) $amount];
                     if ($tag !== null || $wallet->tag_required) {
                         $out['destination_tag'] = $tag ?? $wallet->destination_tag;
+                    }
+                    if ($reference !== null) {
+                        $out['sol_reference'] = $reference;
                     }
 
                     return $out;

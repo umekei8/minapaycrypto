@@ -93,7 +93,8 @@ class PaymentCreationTest extends TestCase
     {
         $sol = $this->pay(['amount_jpy' => 2000, 'currency' => 'SOL']);
         $this->assertMatchesRegularExpression('/^[1-9A-HJ-NP-Za-km-z]{43,44}$/', $sol->sol_reference);
-        $this->assertSame('0.1000', (string) BigDecimal::of($sol->crypto_amount)->toScale(4));
+        $tail = BigDecimal::of($sol->crypto_amount)->minus('0.1')->multipliedBy(10000)->toInt();   // plus a 1-99 unit tail
+        $this->assertTrue($tail >= 1 && $tail <= 99);
 
         $jpyc = $this->pay(['amount_jpy' => 2000, 'currency' => 'JPYC']);
         $tail = BigDecimal::of($jpyc->crypto_amount)->minus(2000)->multipliedBy(100)->toInt();

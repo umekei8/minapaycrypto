@@ -50,6 +50,13 @@ trait PortalUser
         return TwoFactorSetting::firstOrNew(['user_type' => static::USER_TYPE, 'user_id' => $this->getKey()], ['method' => 'email']);
     }
 
+    /** The user turned the second login step off (only where the portal allows it). */
+    public function twoFactorOff(): bool
+    {
+        return $this->portal()->allowsTwoFactorOff()
+            && TwoFactorSetting::where('user_type', static::USER_TYPE)->where('user_id', $this->getKey())->value('method') === 'off';
+    }
+
     public function usesTotp(): bool
     {
         $tf = TwoFactorSetting::where('user_type', static::USER_TYPE)->where('user_id', $this->getKey())->first();

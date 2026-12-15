@@ -76,6 +76,12 @@ enum Portal: string
         return route($this->value.'.'.$name, $params);
     }
 
+    /** Portals whose users may turn the second login step off for themselves (owner decision, 2026-12). */
+    public function allowsTwoFactorOff(): bool
+    {
+        return $this === self::Admin || $this === self::Merchant;
+    }
+
     /** Days a verified browser may skip the 2FA code. 0 = never (admins). */
     public function trustedBrowserDays(): int
     {

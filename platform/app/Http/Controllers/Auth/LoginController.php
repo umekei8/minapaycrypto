@@ -69,6 +69,9 @@ class LoginController extends Controller
         }
         RateLimiter::clear($key);
 
+        if ($user->twoFactorOff()) {
+            return $this->complete($request, $user, 'password');
+        }
         if ($this->browsers->isTrusted($user, $request)) {
             return $this->complete($request, $user, 'trusted');
         }

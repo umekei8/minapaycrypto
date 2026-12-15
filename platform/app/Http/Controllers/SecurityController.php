@@ -36,7 +36,7 @@ class SecurityController extends Controller
         $pendingSecret = $request->session()->get('totp.pending');
 
         return view('security.show', [
-            'portal' => $portal, 'user' => $user, 'usesTotp' => $user->usesTotp(),
+            'portal' => $portal, 'user' => $user, 'usesTotp' => $user->usesTotp(), 'off' => $user->twoFactorOff(),
             'pendingSecret' => $pendingSecret,
             'qr' => $pendingSecret ? $this->twoFactor->qrSvg($user, $pendingSecret) : null,
             'backupLeft' => count($user->twoFactor()->backup_codes ?? []),
@@ -99,6 +99,38 @@ class SecurityController extends Controller
         $this->twoFactor->notify($user, '2段階認証をメールに戻す');
 
         return redirect($portal->route('security'))->with('status', '2段階認証の方法をメールに戻しました。');
+    }
+
+    /** Turns the second login step off (admin and merchant portals): password (and app code) required. */
+    public function turnOff(Request $request): RedirectResponse
+    {
+        $portal = Portal::fromRequest($request);
+        $user = $this->user($request);
+        abort_unless($portal->allowsTwoFactorOff(), 404);
+        $usesTotp = $user->usesTotp();
+        $request->validate(['current_password' => ['required', 'string'], 'code' => [$usesTotp ? 'required' : 'nullable', 'digits:6']]);
+        $this->confirmIdentity($request, $usesTotp);
+        $before = $user->twoFactor()->method;
+        $user->twoFactor()->fill(['method' => 'off', 'totp_secret' => null, 'totp_confirmed_at' => null, 'totp_last_timestep' => null, 'backup_codes' => null])->save();
+        $this->browsers->forgetAll($user);
+        AuditLog::record('2fa.turned_off', $user, $user, ['method' => $before], ['method' => 'off']);
+        $this->twoFactor->notify($user, '2段階認証をオフ（パスワードだけでログイン）');
+
+        return redirect($portal->route('security'))->with('status', '2段階認証をオフにしました。次回からパスワードだけでログインします。');
+    }
+
+    /** Back on: the e-mail code from the next login. */
+    public function turnOn(Request $request): RedirectResponse
+    {
+        $portal = Portal::fromRequest($request);
+        $user = $this->user($request);
+        $request->validate(['current_password' => ['required', 'string']]);
+        $this->confirmIdentity($request, false);
+        $user->twoFactor()->fill(['method' => 'email'])->save();
+        AuditLog::record('2fa.turned_on', $user, $user, ['method' => 'off'], ['method' => 'email']);
+        $this->twoFactor->notify($user, '2段階認証をオン（メールのコード）');
+
+        return redirect($portal->route('security'))->with('status', '2段階認証をオンにしました。次回からメールの確認コードでログインします。');
     }
 
     public function regenerateBackupCodes(Request $request): RedirectResponse

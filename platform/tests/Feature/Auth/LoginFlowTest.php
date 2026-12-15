@@ -75,6 +75,39 @@ class LoginFlowTest extends TestCase
         $this->assertDatabaseHas('login_histories', ['user_type' => 'merchant', 'user_id' => $user->id, 'method' => 'email', 'result' => 'success']);
     }
 
+    public function test_admin_and_merchant_can_turn_the_second_step_off_and_on(): void
+    {
+        foreach ([[$this->merchantUser(), 'merchant', 'owner@example.com'], [$this->admin(), 'admin', 'sato@example.com']] as [$user, $portal, $login]) {
+            $this->actingAs($user, $portal);
+            $this->post("/{$portal}/security/two-factor-off", ['current_password' => 'wrong-one-123'])->assertSessionHasErrors('current_password');
+            $this->post("/{$portal}/security/two-factor-off", ['current_password' => self::PW])->assertRedirect("/{$portal}/security");
+            $this->assertSame('off', $user->twoFactor()->method);
+            $this->get("/{$portal}/security")->assertOk()->assertSee('2段階認証：オフ');
+            Mail::assertSent(SecurityNoticeMail::class);
+            $this->assertTrue(AuditLog::where('action', '2fa.turned_off')->where('actor_id', $user->id)->exists());
+            $this->post("/{$portal}/logout");
+
+            // password alone logs in
+            $this->post("/{$portal}/login", ['login' => $login, 'password' => self::PW])->assertRedirect("/{$portal}");
+            $this->assertAuthenticatedAs($user, $portal);
+            $this->assertDatabaseHas('login_histories', ['user_type' => $portal, 'user_id' => $user->id, 'method' => 'password', 'result' => 'success']);
+
+            // and back on: the e-mail code is asked again
+            $this->post("/{$portal}/security/two-factor-on", ['current_password' => self::PW])->assertRedirect("/{$portal}/security");
+            $this->post("/{$portal}/logout");
+            $this->post("/{$portal}/login", ['login' => $login, 'password' => self::PW])->assertRedirect("/{$portal}/two-factor");
+            $this->assertGuest($portal);
+        }
+    }
+
+    public function test_agents_cannot_turn_the_second_step_off(): void
+    {
+        $agent = Agent::create(['code' => 'A-001', 'company' => 'X', 'representative' => 'X', 'email' => 'a@example.com', 'phone' => '0', 'agent_rank_id' => AgentRank::first()->id, 'business_type' => 'corp']);
+        $user = AgentUser::create(['agent_id' => $agent->id, 'name' => 'A', 'email' => 'a@example.com', 'password' => self::PW]);
+        $this->actingAs($user, 'agent')->post('/agent/security/two-factor-off', ['current_password' => self::PW])->assertNotFound();
+        $this->assertFalse($user->twoFactorOff());
+    }
+
     public function test_merchant_can_log_in_with_merchant_code(): void
     {
         $this->merchantUser();

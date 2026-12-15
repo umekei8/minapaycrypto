@@ -1,9 +1,19 @@
 @php
-    $methodLabel = ['email' => 'メール', 'totp' => '認証アプリ', 'backup' => 'バックアップコード', 'trusted' => '省略（信頼済みブラウザ）'];
+    $methodLabel = ['password' => 'パスワードのみ（2段階認証オフ）', 'email' => 'メール', 'totp' => '認証アプリ', 'backup' => 'バックアップコード', 'trusted' => '省略（信頼済みブラウザ）'];
     $resultLabel = ['success' => ['完了', 'ok'], 'failed' => ['失敗', 'r'], 'locked' => ['ロック', 'r']];
 @endphp
 <x-app :portal="$portal" title="セキュリティ（ログイン・2段階認証）">
 
+  @if ($off)
+    <div class="card">
+      <h3>2段階認証：オフ</h3>
+      <div class="alert w">いまはパスワードだけでログインします。パスワードが漏れると、そのままログインされます。</div>
+      <form class="form" method="post" action="{{ $portal->route('security.on') }}" style="max-width:420px">@csrf
+        <x-field name="current_password" label="現在のパスワード" type="password" :required="true" autocomplete="current-password" />
+        <button class="btn p" type="submit">2段階認証をオンにする（メールのコード）</button>
+      </form>
+    </div>
+  @else
   <div class="card">
     <h3>2段階認証の方法</h3>
     <div class="opts">
@@ -67,6 +77,18 @@
         <p class="hint">スマホを紛失してコードもバックアップコードも無い場合は、運営にご連絡ください。本人確認のうえメールに戻します。</p>
       </form>
     </div>
+  @endif
+  @if ($portal->allowsTwoFactorOff())
+    <div class="card">
+      <h3>2段階認証をオフにする</h3>
+      <form class="form" method="post" action="{{ $portal->route('security.off') }}" style="max-width:420px" data-confirm="2段階認証をオフにして、パスワードだけでログインする" data-danger>@csrf
+        <x-field name="current_password" label="現在のパスワード" type="password" :required="true" autocomplete="current-password" />
+        @if ($usesTotp)<x-field name="code" label="認証アプリのコード" :required="true" inputmode="numeric" maxlength="6" />@endif
+        <button class="btn o" type="submit">オフにする</button>
+        <p class="hint">オフにすると、確認コードなしでログインできます。安全のため、オンのままにすることをおすすめします。</p>
+      </form>
+    </div>
+  @endif
   @endif
 
   <div class="card">

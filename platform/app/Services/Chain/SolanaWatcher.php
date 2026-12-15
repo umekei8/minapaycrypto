@@ -8,7 +8,8 @@ use Illuminate\Support\Carbon;
 
 /**
  * Solana Pay: the wallet adds the payment's reference key to the transfer, so
- * getSignaturesForAddress(reference) finds exactly this payment's transactions.
+ * getSignaturesForAddress(reference) finds exactly this payment's transactions; a transfer
+ * sent without the reference is matched by its exact amount.
  * The amount is the recipient's balance change (lamports) in that transaction.
  */
 class SolanaWatcher implements ChainWatcher
@@ -21,9 +22,15 @@ class SolanaWatcher implements ChainWatcher
     public function incoming(Payment $payment): array
     {
         $url = config('chains.solana.url');
-        $sigs = $this->rpc($url, 'getSignaturesForAddress', [$payment->sol_reference, ['limit' => 10, 'commitment' => 'confirmed']]);
+        $byReference = $this->rpc($url, 'getSignaturesForAddress', [$payment->sol_reference, ['limit' => 10, 'commitment' => 'confirmed']]) ?? [];
+        // Wallets that do not speak Solana Pay send without the reference: recent transfers to the
+        // address count only with exactly the asked amount (the amount tail keeps it unique).
+        $since = $payment->created_at->getTimestamp() - 120;
+        $known = array_flip(array_column($byReference, 'signature'));
+        $byAddress = array_filter($this->rpc($url, 'getSignaturesForAddress', [$payment->pay_to_address, ['limit' => 20, 'commitment' => 'confirmed']]) ?? [],
+            fn ($s) => ! isset($known[$s['signature']]) && isset($s['blockTime']) && $s['blockTime'] >= $since);
         $out = [];
-        foreach ($sigs ?? [] as $s) {
+        foreach ([...array_map(fn ($s) => [$s, true], $byReference), ...array_map(fn ($s) => [$s, false], $byAddress)] as [$s, $referenced]) {
             if ($s['err'] !== null) {
                 continue;
             }
@@ -40,9 +47,13 @@ class SolanaWatcher implements ChainWatcher
             if ($lamports <= 0) {
                 continue;
             }
+            $amount = (string) BigDecimal::ofUnscaledValue($lamports, 9);
+            if (! $referenced && ! BigDecimal::of($amount)->isEqualTo(BigDecimal::of($payment->crypto_amount))) {
+                continue;
+            }
             $out[] = new Observed(
                 $s['signature'],
-                (string) BigDecimal::ofUnscaledValue($lamports, 9),
+                $amount,
                 $keys[0] ?? null,
                 $tx['slot'] ?? $s['slot'] ?? null,
                 self::DEPTH[$s['confirmationStatus'] ?? 'confirmed'] ?? 1,

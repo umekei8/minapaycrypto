@@ -268,6 +268,11 @@ class PaymentMonitorTest extends TestCase
         $lamports = (int) $this->units($p->crypto_amount, 9);
         Http::fake(['api.mainnet-beta.solana.com' => function ($req) use ($p, $lamports) {
             if ($req['method'] === 'getSignaturesForAddress') {
+                if ($req['params'][0] === 'SoLaddr') {   // the same transfer is listed on the address too
+                    return Http::response(['jsonrpc' => '2.0', 'id' => 1, 'result' => [
+                        ['signature' => 'goodSig', 'slot' => 2, 'err' => null, 'confirmationStatus' => 'confirmed', 'blockTime' => now()->timestamp],
+                    ]]);
+                }
                 $this->assertSame($p->sol_reference, $req['params'][0]);
 
                 return Http::response(['jsonrpc' => '2.0', 'id' => 1, 'result' => [
@@ -286,6 +291,34 @@ class PaymentMonitorTest extends TestCase
         }]);
         $p = $this->check($p);
         $this->assertSame(['confirmed', 1, 'Customer'], [$p->status, $p->current_confirmations, $p->transactions()->first()->from_address]);
+        $this->assertSame(1, $p->transactions()->count());
+    }
+
+    public function test_sol_sent_without_the_reference_is_matched_by_its_exact_amount(): void
+    {
+        $p = $this->pay(['amount_jpy' => 2000, 'currency' => 'SOL']);
+        $other = $this->pay(['amount_jpy' => 2000, 'currency' => 'SOL']);
+        $this->assertNotSame($p->crypto_amount, $other->crypto_amount);
+        $mine = (int) $this->units($p->crypto_amount, 9);
+        $theirs = (int) $this->units($other->crypto_amount, 9);
+        $sig = fn (string $s, int $t) => ['signature' => $s, 'slot' => 2, 'err' => null, 'confirmationStatus' => 'finalized', 'blockTime' => $t];
+        Http::fake(['api.mainnet-beta.solana.com' => function ($req) use ($p, $other, $mine, $theirs, $sig) {
+            if ($req['method'] === 'getSignaturesForAddress') {
+                return Http::response(['jsonrpc' => '2.0', 'id' => 1, 'result' => in_array($req['params'][0], [$p->sol_reference, $other->sol_reference], true) ? []
+                    : [$sig('old', now()->subHours(3)->timestamp), $sig('theirs', now()->timestamp), $sig('mine', now()->timestamp)]]);
+            }
+            $lamports = ['old' => $mine, 'theirs' => $theirs, 'mine' => $mine][$req['params'][0]];
+
+            return Http::response(['jsonrpc' => '2.0', 'id' => 1, 'result' => [
+                'slot' => 2, 'blockTime' => now()->timestamp,
+                'meta' => ['err' => null, 'preBalances' => [9000000000, 0], 'postBalances' => [9000000000 - $lamports - 5000, $lamports]],
+                'transaction' => ['message' => ['accountKeys' => [['pubkey' => 'Customer'], ['pubkey' => 'SoLaddr']]]],
+            ]]);
+        }]);
+        $p = $this->check($p);
+        $this->assertSame(['confirmed', 32], [$p->status, $p->current_confirmations]);
+        $this->assertSame(['mine'], $p->transactions()->pluck('tx_hash')->all());
+        $this->assertSame(['theirs'], $this->check($other)->transactions()->pluck('tx_hash')->all());
     }
 
     public function test_checks_are_throttled(): void
