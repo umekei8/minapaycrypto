@@ -56,3 +56,20 @@ jobs:
           name: minapay-crypto-woocommerce
           path: plugins/woocommerce/minapay-crypto.zip
           retention-days: 90
+
+  eccube:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+      - name: Syntax check (PHP 7.4, the lowest EC-CUBE 4.2 runs on)
+        run: find plugins/eccube/MinaPay -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Build the plugin archive
+        run: cd plugins/eccube/MinaPay && tar czf ../MinaPay.tar.gz *
+      - uses: actions/upload-artifact@v4
+        with:
+          name: minapay-eccube
+          path: plugins/eccube/MinaPay.tar.gz
+          retention-days: 90

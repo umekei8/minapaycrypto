@@ -1,0 +1,12 @@
+{
+    "name": "ec-cube/minapay",
+    "version": "1.0.0",
+    "description": "みなペイ Crypto 決済プラグイン（BTC / ETH / SOL / XRP / JPYC で円建ての支払い）",
+    "type": "eccube-plugin",
+    "require": {
+        "ec-cube/plugin-installer": "^2.0"
+    },
+    "extra": {
+        "code": "MinaPay"
+    }
+}
