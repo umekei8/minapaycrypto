@@ -7,27 +7,40 @@ use App\Models\MerchantChangeRequest;
 /** Tells the merchant that its change request was approved (and applied) or rejected. */
 class ChangeRequestMail extends SystemMail
 {
+    public const LABEL = '加盟店情報の変更申請の結果';
+
+    public const RECIPIENT = '加盟店';
+
     public function __construct(public MerchantChangeRequest $change) {}
 
-    private function approved(): bool
+    public static function texts(): array
     {
-        return $this->change->status === 'approved';
+        return [
+            'approved' => ['label' => '承認', 'subject' => '【みなペイ Crypto】加盟店情報の変更申請を承認しました',
+                'intro' => ['加盟店情報の変更申請を承認し、登録内容に反映しました。'], 'outro' => []],
+            'rejected' => ['label' => '承認できず', 'subject' => '【みなペイ Crypto】加盟店情報の変更申請を承認できませんでした',
+                'intro' => ['加盟店情報の変更申請を確認しましたが、承認できませんでした。内容をご確認のうえ、必要であれば改めて申請してください。'], 'outro' => []],
+        ];
     }
 
-    protected function subjectLine(): string
+    public static function placeholders(): array
     {
-        return '【みなペイ Crypto】加盟店情報の変更申請を'.($this->approved() ? '承認しました' : '承認できませんでした');
+        return ['店舗名' => '加盟店の店舗名', '加盟店コード' => '例：M-0001'];
+    }
+
+    public function variant(): string
+    {
+        return $this->change->status === 'approved' ? 'approved' : 'rejected';
+    }
+
+    protected function vars(): array
+    {
+        return ['店舗名' => $this->change->merchant->store_name, '加盟店コード' => $this->change->merchant->code];
     }
 
     protected function greeting(): string
     {
         return $this->change->merchant->store_name.' 御中';
-    }
-
-    protected function intro(): array
-    {
-        return [$this->approved() ? '加盟店情報の変更申請を承認し、登録内容に反映しました。'
-            : '加盟店情報の変更申請を確認しましたが、承認できませんでした。内容をご確認のうえ、必要であれば改めて申請してください。'];
     }
 
     protected function rows(): array

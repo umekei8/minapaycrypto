@@ -8,21 +8,40 @@ use App\Support\PaymentView;
 /** To the customer: an invoice from the merchant (請求書決済). */
 class MerchantInvoiceMail extends SystemMail
 {
+    public const LABEL = '加盟店からの請求書（請求書決済）';
+
+    public const RECIPIENT = 'お客様';
+
     public function __construct(public MerchantInvoice $invoice) {}
 
-    protected function subjectLine(): string
+    public static function texts(): array
     {
-        return $this->invoice->merchant->store_name.' からの請求書（'.$this->invoice->number.'）';
+        return [
+            'default' => ['label' => '請求書の送付', 'subject' => '{店舗名} からの請求書（{請求番号}）',
+                'intro' => ['{店舗名} から請求書が届いています。下のボタンから請求書の確認とお支払いができます。'],
+                'outro' => ['{支払通貨の案内}お心当たりのない場合は、このメールを破棄してください。',
+                    '請求の内容については、{店舗名} に直接お問い合わせください。']],
+        ];
+    }
+
+    public static function placeholders(): array
+    {
+        return ['店舗名' => '請求元の店舗名', '請求番号' => '例：INV-0001', '件名' => '請求書の件名', '請求額' => '例：¥11,000', '支払期限' => '例：2026-12-31',
+            '支払通貨の案内' => '例：暗号資産（USDC・JPYC）でお支払いいただけます。（使える通貨がなければ空）'];
+    }
+
+    protected function vars(): array
+    {
+        $i = $this->invoice;
+        $coins = implode('・', $i->merchant->enabled_currencies ?? []);
+
+        return ['店舗名' => $i->merchant->store_name, '請求番号' => $i->number, '件名' => $i->title, '請求額' => PaymentView::yen($i->total_jpy),
+            '支払期限' => $i->due_on?->format('Y-m-d'), '支払通貨の案内' => $coins ? '暗号資産（'.$coins.'）でお支払いいただけます。' : ''];
     }
 
     protected function greeting(): string
     {
         return $this->invoice->addressee();
-    }
-
-    protected function intro(): array
-    {
-        return [$this->invoice->merchant->store_name.' から請求書が届いています。下のボタンから請求書の確認とお支払いができます。'];
     }
 
     protected function rows(): array
@@ -35,15 +54,5 @@ class MerchantInvoiceMail extends SystemMail
     protected function button(): ?array
     {
         return ['請求書を確認して支払う', $this->invoice->url()];
-    }
-
-    protected function outro(): array
-    {
-        $coins = implode('・', $this->invoice->merchant->enabled_currencies ?? []);
-
-        return [
-            ($coins ? '暗号資産（'.$coins.'）でお支払いいただけます。' : '').'お心当たりのない場合は、このメールを破棄してください。',
-            '請求の内容については、'.$this->invoice->merchant->store_name.' に直接お問い合わせください。',
-        ];
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Mail;
 
 use App\Models\MailTemplate;
+use Illuminate\Database\QueryException;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
@@ -116,10 +117,16 @@ abstract class SystemMail extends Mailable
     {
         if (! $this->overrideLoaded) {
             $this->overrideLoaded = true;
-            $this->override = isset(static::texts()[$this->variant()])
-                ? MailTemplate::where('mail', class_basename(static::class))->where('variant', $this->variant())
-                    ->where('locale', self::TEMPLATE_LOCALE)->first()
-                : null;
+            try {
+                $this->override = isset(static::texts()[$this->variant()])
+                    ? MailTemplate::where('mail', class_basename(static::class))->where('variant', $this->variant())
+                        ->where('locale', self::TEMPLATE_LOCALE)->first()
+                    : null;
+            } catch (QueryException $e) {
+                // The built-in wording still goes out: a failed lookup must never hold back a mail
+                // such as a login code.
+                report($e);
+            }
         }
 
         return $this->override;

@@ -9,21 +9,33 @@ use App\Support\PaymentView;
 /** To the merchant when a month's cashback is confirmed for transfer (no bank details in the mail). */
 class CashbackMail extends SystemMail
 {
+    public const LABEL = 'キャッシュバックの確定';
+
+    public const RECIPIENT = '加盟店';
+
     public function __construct(public MerchantCashback $cashback) {}
 
-    protected function subjectLine(): string
+    public static function texts(): array
     {
-        return '【みなペイ Crypto】'.MonthClose::label($this->cashback->period).'分キャッシュバックのお知らせ';
+        return [
+            'default' => ['label' => '確定', 'subject' => '【みなペイ Crypto】{対象月}分キャッシュバックのお知らせ',
+                'intro' => ['{対象月}分のキャッシュバックが確定しました。ご登録の口座へお振り込みします。'], 'outro' => []],
+        ];
+    }
+
+    public static function placeholders(): array
+    {
+        return ['店舗名' => '加盟店の店舗名', '対象月' => '例：2026年11月', '明細番号' => 'キャッシュバック明細の番号'];
+    }
+
+    protected function vars(): array
+    {
+        return ['店舗名' => $this->cashback->merchant->store_name, '対象月' => MonthClose::label($this->cashback->period), '明細番号' => $this->cashback->number];
     }
 
     protected function greeting(): string
     {
         return $this->cashback->merchant->store_name.' 御中';
-    }
-
-    protected function intro(): array
-    {
-        return [MonthClose::label($this->cashback->period).'分のキャッシュバックが確定しました。ご登録の口座へお振り込みします。'];
     }
 
     protected function rows(): array

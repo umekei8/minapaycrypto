@@ -15,6 +15,7 @@ use App\Models\Refund;
 use App\Models\Terminal;
 use App\Models\TerminalOrder;
 use App\Models\TerminalShipment;
+use App\Models\UnmatchedTransfer;
 use App\Services\Billing\Revenue;
 use App\Services\Dashboard\Stats;
 use App\Support\Portal;
@@ -42,7 +43,7 @@ class DashboardController extends Controller
         $close = MonthClose::where('period', $last)->first();
 
         return [
-            ['未照合の入金', route('admin.unmatched.index'), \App\Models\UnmatchedTransfer::where('status', 'open')->count()],
+            ['未照合の入金', route('admin.unmatched.index'), UnmatchedTransfer::where('status', 'open')->count()],
             ['加盟店審査（未完了）', route('admin.reviews.index'), MerchantApplication::whereIn('status', MerchantApplication::OPEN)->count()],
             ['加盟店の変更申請', route('admin.reviews.changes.index'), MerchantChangeRequest::where('status', 'pending')->count()],
             ['代理店審査（未完了）', route('admin.agent-reviews.index'), AgentApplication::whereIn('status', AgentApplication::OPEN)->count()],
@@ -79,7 +80,7 @@ class DashboardController extends Controller
             'terminals' => Terminal::whereIn('id', $latest->pluck('terminal_id')->filter())->pluck('device_no', 'id'),
             'alerts' => PaymentAlert::open()->forMerchants()->where('merchant_id', $merchantId)->with('payment')->latest('id')->limit(5)->get(),
             'pendingRefunds' => Refund::where('merchant_id', $merchantId)->where('status', 'pending')->count(),
-            'unmatched' => \App\Models\UnmatchedTransfer::where('merchant_id', $merchantId)->where('status', 'open')->count(),
+            'unmatched' => UnmatchedTransfer::where('merchant_id', $merchantId)->where('status', 'open')->count(),
         ]);
     }
 

@@ -8,21 +8,34 @@ use App\Support\PaymentView;
 /** To the customer when the merchant records a finished refund and asks for the notice (no addresses). */
 class RefundNoticeMail extends SystemMail
 {
+    public const LABEL = '返金のお知らせ';
+
+    public const RECIPIENT = 'お客様';
+
     public function __construct(public Refund $refund) {}
 
-    protected function subjectLine(): string
+    public static function texts(): array
     {
-        return '【'.$this->refund->merchant->store_name.'】返金のお知らせ';
+        return [
+            'default' => ['label' => '返金のお知らせ', 'subject' => '【{店舗名}】返金のお知らせ',
+                'intro' => ['{店舗名} から、次のお支払いの返金を行ったとのご連絡がありました。'],
+                'outro' => ['返金の内容・着金については、{店舗名} に直接お問い合わせください。']],
+        ];
+    }
+
+    public static function placeholders(): array
+    {
+        return ['店舗名' => '返金元の店舗名', '返金額' => '例：¥1,100'];
+    }
+
+    protected function vars(): array
+    {
+        return ['店舗名' => $this->refund->merchant->store_name, '返金額' => PaymentView::yen($this->refund->amount_jpy)];
     }
 
     protected function greeting(): string
     {
         return 'お客様';
-    }
-
-    protected function intro(): array
-    {
-        return [$this->refund->merchant->store_name.' から、次のお支払いの返金を行ったとのご連絡がありました。'];
     }
 
     protected function rows(): array
@@ -39,10 +52,5 @@ class RefundNoticeMail extends SystemMail
             '返金日' => $r->refunded_at?->format('Y-m-d'),
             '決済ID' => $p->public_id,
         ], fn ($v) => $v !== null && $v !== '');
-    }
-
-    protected function outro(): array
-    {
-        return ['返金の内容・着金については、'.$this->refund->merchant->store_name.' に直接お問い合わせください。'];
     }
 }

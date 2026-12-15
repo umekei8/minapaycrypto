@@ -8,21 +8,34 @@ use App\Support\PaymentView;
 /** To the customer when the payment is complete. */
 class PaymentReceiptMail extends SystemMail
 {
+    public const LABEL = 'お支払い完了（領収）';
+
+    public const RECIPIENT = 'お客様';
+
     public function __construct(public Payment $payment) {}
 
-    protected function subjectLine(): string
+    public static function texts(): array
     {
-        return '【'.$this->payment->merchant->store_name.'】お支払いが完了しました';
+        return [
+            'default' => ['label' => 'お支払い完了', 'subject' => '【{店舗名}】お支払いが完了しました',
+                'intro' => ['お支払いを確認しました。ありがとうございました。'],
+                'outro' => ['ご注文の内容については、{店舗名} に直接お問い合わせください。']],
+        ];
+    }
+
+    public static function placeholders(): array
+    {
+        return ['店舗名' => 'お支払い先の店舗名', '金額' => '例：¥1,100', '決済ID' => '例：pay_xxxx'];
+    }
+
+    protected function vars(): array
+    {
+        return ['店舗名' => $this->payment->merchant->store_name, '金額' => PaymentView::yen($this->payment->total_jpy), '決済ID' => $this->payment->public_id];
     }
 
     protected function greeting(): string
     {
         return 'お客様';
-    }
-
-    protected function intro(): array
-    {
-        return ['お支払いを確認しました。ありがとうございました。'];
     }
 
     protected function rows(): array
@@ -42,10 +55,5 @@ class PaymentReceiptMail extends SystemMail
     protected function button(): ?array
     {
         return ['お支払い内容を表示', route('pay.show', $this->payment)];
-    }
-
-    protected function outro(): array
-    {
-        return ['ご注文の内容については、'.$this->payment->merchant->store_name.' に直接お問い合わせください。'];
     }
 }

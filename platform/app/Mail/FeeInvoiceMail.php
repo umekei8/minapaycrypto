@@ -13,36 +13,52 @@ use App\Support\Portal;
  */
 class FeeInvoiceMail extends SystemMail
 {
+    public const LABEL = 'プラットフォーム利用料のご請求・督促';
+
+    public const RECIPIENT = '加盟店';
+
     public function __construct(public FeeInvoice $invoice, public string $kind = 'issued') {}
 
-    protected function subjectLine(): string
+    public static function texts(): array
     {
-        $month = MonthClose::label($this->invoice->period);
+        $where = 'お振込先と明細は、加盟店管理画面の請求書でご確認ください。';
+        $reminder = [$where, '行き違いでお支払い済みの場合は、ご容赦ください。'];
 
-        return '【みなペイ Crypto】'.match ($this->kind) {
-            'due_soon' => $month.'分 プラットフォーム利用料のお支払期限が近づいています',
-            'overdue' => 'お支払期限を過ぎています（'.$month.'分 プラットフォーム利用料）',
-            'final' => '【再送】お支払いのお願い（'.$month.'分 プラットフォーム利用料）',
-            default => $month.'分 プラットフォーム利用料のご請求',
-        }.'（'.$this->invoice->number.'）';
+        return [
+            'issued' => ['label' => '請求書の発行', 'subject' => '【みなペイ Crypto】{対象月}分 プラットフォーム利用料のご請求（{請求番号}）',
+                'intro' => ['{対象月}分のプラットフォーム利用料の請求書を発行しました。'], 'outro' => [$where]],
+            'due_soon' => ['label' => '期限前のお知らせ', 'subject' => '【みなペイ Crypto】{対象月}分 プラットフォーム利用料のお支払期限が近づいています（{請求番号}）',
+                'intro' => ['{対象月}分のプラットフォーム利用料のお支払期限が近づいています。お支払いがまだの場合は、期限までにお振込みください。'], 'outro' => $reminder],
+            'overdue' => ['label' => '期限超過', 'subject' => '【みなペイ Crypto】お支払期限を過ぎています（{対象月}分 プラットフォーム利用料）（{請求番号}）',
+                'intro' => ['下記のご請求について、お支払期限までにご入金を確認できておりません。お手数ですが、お振込みをお願いいたします。'], 'outro' => $reminder],
+            'final' => ['label' => '最終のお願い', 'subject' => '【みなペイ Crypto】【再送】お支払いのお願い（{対象月}分 プラットフォーム利用料）（{請求番号}）',
+                'intro' => ['下記のご請求について、お支払期限を過ぎてもご入金を確認できておりません。至急お振込みをお願いいたします。',
+                    'お支払いの確認ができない状態が続く場合、サービスのご利用を停止させていただくことがあります。'], 'outro' => $reminder],
+        ];
+    }
+
+    public static function placeholders(): array
+    {
+        return ['会社名' => '加盟店の会社名', '加盟店コード' => '例：M-0001', '対象月' => '例：2026年11月', '請求番号' => '例：FI-2026-11-0001',
+            '請求額' => '例：¥3,300', '支払期限' => '例：2026-12-31'];
+    }
+
+    public function variant(): string
+    {
+        return in_array($this->kind, ['due_soon', 'overdue', 'final'], true) ? $this->kind : 'issued';
+    }
+
+    protected function vars(): array
+    {
+        $i = $this->invoice;
+
+        return ['会社名' => $i->merchant->company, '加盟店コード' => $i->merchant->code, '対象月' => MonthClose::label($i->period), '請求番号' => $i->number,
+            '請求額' => PaymentView::yen($i->total_jpy), '支払期限' => $i->due_on?->format('Y-m-d')];
     }
 
     protected function greeting(): string
     {
         return $this->invoice->merchant->company.' 御中';
-    }
-
-    protected function intro(): array
-    {
-        $month = MonthClose::label($this->invoice->period);
-
-        return match ($this->kind) {
-            'due_soon' => [$month.'分のプラットフォーム利用料のお支払期限が近づいています。お支払いがまだの場合は、期限までにお振込みください。'],
-            'overdue' => ['下記のご請求について、お支払期限までにご入金を確認できておりません。お手数ですが、お振込みをお願いいたします。'],
-            'final' => ['下記のご請求について、お支払期限を過ぎてもご入金を確認できておりません。至急お振込みをお願いいたします。',
-                'お支払いの確認ができない状態が続く場合、サービスのご利用を停止させていただくことがあります。'],
-            default => [$month.'分のプラットフォーム利用料の請求書を発行しました。'],
-        };
     }
 
     protected function rows(): array
@@ -54,11 +70,5 @@ class FeeInvoiceMail extends SystemMail
     protected function button(): ?array
     {
         return ['請求書を確認する', Portal::Merchant->route('fee-invoices.show', $this->invoice)];
-    }
-
-    protected function outro(): array
-    {
-        return array_merge(['お振込先と明細は、加盟店管理画面の請求書でご確認ください。'],
-            $this->kind === 'issued' ? [] : ['行き違いでお支払い済みの場合は、ご容赦ください。']);
     }
 }

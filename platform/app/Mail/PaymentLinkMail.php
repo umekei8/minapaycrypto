@@ -8,11 +8,38 @@ use App\Support\PaymentView;
 /** To the customer: the merchant asks for a payment (メールリンク決済). */
 class PaymentLinkMail extends SystemMail
 {
+    public const LABEL = '加盟店からのお支払いのお願い（メールリンク決済）';
+
+    public const RECIPIENT = 'お客様';
+
     public function __construct(public PaymentLink $link) {}
 
-    protected function subjectLine(): string
+    /**
+     * The opening stays in code (not editable): it is followed by the merchant's own message,
+     * one paragraph per line, which a single placeholder could not reproduce.
+     */
+    public static function texts(): array
     {
-        return $this->link->merchant->store_name.' からのお支払いのお願い';
+        return [
+            'default' => ['label' => 'お支払いのお願い', 'subject' => '{店舗名} からのお支払いのお願い',
+                'outro' => ['{支払通貨の案内}お心当たりのない場合は、このメールを破棄してください。',
+                    'ご注文の内容については、{店舗名} に直接お問い合わせください。']],
+        ];
+    }
+
+    public static function placeholders(): array
+    {
+        return ['店舗名' => '請求元の店舗名', '内容' => 'お支払いの内容', '金額' => '例：¥5,500', '有効期限' => '例：2026-12-31 23:59',
+            '支払通貨の案内' => '例：USDC・JPYC でお支払いいただけます。（使える通貨がなければ空）'];
+    }
+
+    protected function vars(): array
+    {
+        $l = $this->link;
+        $coins = implode('・', $l->merchant->enabled_currencies ?? []);
+
+        return ['店舗名' => $l->merchant->store_name, '内容' => $l->title, '金額' => PaymentView::yen($l->amount_jpy),
+            '有効期限' => $l->expires_at?->format('Y-m-d H:i'), '支払通貨の案内' => $coins ? $coins.' でお支払いいただけます。' : ''];
     }
 
     protected function greeting(): string
@@ -41,15 +68,5 @@ class PaymentLinkMail extends SystemMail
     protected function button(): ?array
     {
         return ['お支払いはこちら', $this->link->url()];
-    }
-
-    protected function outro(): array
-    {
-        $coins = implode('・', $this->link->merchant->enabled_currencies ?? []);
-
-        return [
-            ($coins ? $coins.' でお支払いいただけます。' : '').'お心当たりのない場合は、このメールを破棄してください。',
-            'ご注文の内容については、'.$this->link->merchant->store_name.' に直接お問い合わせください。',
-        ];
     }
 }
