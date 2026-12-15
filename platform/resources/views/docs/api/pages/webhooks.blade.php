@@ -7,7 +7,7 @@
 
 <h2>署名の検証</h2>
 <p><code>MinaPay-Signature</code> ヘッダーは <code>t=（Unix 秒）,v1=（署名）</code> の形です。署名は、<code>t</code> と受け取った本文（生のバイト列）を <code>.</code> でつないだ文字列の HMAC-SHA256（鍵は送信先の署名鍵 <code>whsec_…</code>）を16進で表したものです。署名鍵を再発行した直後の24時間は、新旧それぞれの鍵の <code>v1</code> が並びます。どれか1つが一致すれば正しい通知です。<code>t</code> が古すぎるもの（例：5分以上前）は捨てると、再送攻撃を防げます。</p>
-{{ $pre("<?php\n\$body = file_get_contents('php://input');\n\$header = \$_SERVER['HTTP_MINAPAY_SIGNATURE'] ?? '';\n\$t = null; \$sigs = [];\nforeach (explode(',', \$header) as \$part) {\n    [\$k, \$v] = array_pad(explode('=', \$part, 2), 2, '');\n    if (\$k === 't') { \$t = \$v; } elseif (\$k === 'v1') { \$sigs[] = \$v; }\n}\n\$expected = hash_hmac('sha256', \$t.'.'.\$body, getenv('MINAPAY_WEBHOOK_SECRET'));\n\$ok = \$t !== null && abs(time() - (int) \$t) < 300\n    && array_filter(\$sigs, fn (\$s) => hash_equals(\$expected, \$s));\nif (! \$ok) { http_response_code(400); exit; }\n\$event = json_decode(\$body, true);\nhttp_response_code(200);") }}
+{{ $pre("<"."?php\n\$body = file_get_contents('php://input');\n\$header = \$_SERVER['HTTP_MINAPAY_SIGNATURE'] ?? '';\n\$t = null; \$sigs = [];\nforeach (explode(',', \$header) as \$part) {\n    [\$k, \$v] = array_pad(explode('=', \$part, 2), 2, '');\n    if (\$k === 't') { \$t = \$v; } elseif (\$k === 'v1') { \$sigs[] = \$v; }\n}\n\$expected = hash_hmac('sha256', \$t.'.'.\$body, getenv('MINAPAY_WEBHOOK_SECRET'));\n\$ok = \$t !== null && abs(time() - (int) \$t) < 300\n    && array_filter(\$sigs, fn (\$s) => hash_equals(\$expected, \$s));\nif (! \$ok) { http_response_code(400); exit; }\n\$event = json_decode(\$body, true);\nhttp_response_code(200);") }}
 
 <h2>応答と再送</h2>
 <ul>
