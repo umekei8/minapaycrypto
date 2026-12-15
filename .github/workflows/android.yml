@@ -66,9 +66,9 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/release.jks"
 
-      # Signed builds of the deployed branch go to 端末アプリ配信 on each server as "pending":
-      # nothing reaches a terminal until the operator presses 公開. Uses the deploy SSH key.
-      - name: Register the APKs on the servers (pending)
+      # Signed builds of the deployed branch are published in 端末アプリ配信 on each server at once:
+      # terminals install them at their next idle check (配信停止 there stops it). Uses the deploy SSH key.
+      - name: Publish the APKs on the servers
         if: steps.sign.outputs.signed == 'true' && github.ref == 'refs/heads/claude/platform'
         env:
           SSH_KEY: ${{ secrets.XSERVER_SSH_KEY || secrets.SSH_PRIVATE_KEY || secrets.DEPLOY_SSH_KEY || secrets.SSH_KEY }}

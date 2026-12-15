@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs ON THE SERVER (Xserver), called by the android workflow after a signed build.
 # Usage: remote-app-release.sh <app-base-dir> <apk-path> [notes]
-# Registers the APK in 端末アプリ配信 as "pending" (the operator publishes it), then removes the upload.
+# Registers the APK in 端末アプリ配信 and publishes it (terminals install it when idle), then removes the upload.
 set -euo pipefail
 
 BASE="$1"; APK="$2"; NOTES="${3:-}"
@@ -13,6 +13,6 @@ done
 [ -n "$PHP" ] || { echo "PHP 8.4 was not found."; exit 1; }
 
 status=0
-(cd "$BASE/current" && "$PHP" artisan mp:app-release-import "$APK" --notes="$NOTES") || status=$?
+(cd "$BASE/current" && "$PHP" artisan mp:app-release-import "$APK" --notes="$NOTES" --publish) || status=$?
 rm -f "$APK"
 exit $status

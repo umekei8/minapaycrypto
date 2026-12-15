@@ -164,9 +164,10 @@ Artisan::command('mp:terminal-key {merchant_code}', function (string $merchant_c
     $this->info(TerminalActivationKey::issue($merchant).'  (valid '.TerminalActivationKey::VALID_HOURS.' h, one use)');
 })->purpose('Issue a terminal activation key for a merchant');
 
-// CI (android workflow) copies each signed APK to the server and registers it here, waiting for
-// the operator to publish it in 端末アプリ配信. A version already registered is skipped.
-Artisan::command('mp:app-release-import {path} {--notes=}', function (AppReleases $releases) {
+// CI (android workflow) copies each signed APK to the server and registers it here. With --publish it
+// goes out at once (terminals install it at their next idle check); without, it waits as pending for
+// 公開 in 端末アプリ配信. A version already registered is skipped; an older one is refused.
+Artisan::command('mp:app-release-import {path} {--notes=} {--publish}', function (AppReleases $releases) {
     $path = (string) $this->argument('path');
     if (! is_file($path)) {
         $this->error('No such file.');
@@ -179,17 +180,19 @@ Artisan::command('mp:app-release-import {path} {--notes=}', function (AppRelease
 
         return 0;
     }
+    $publish = (bool) $this->option('publish');
     try {
-        $r = $releases->register($path, basename($path), null, null, $this->option('notes') ?: null, null, 'pending');
+        $r = $releases->register($path, basename($path), null, null, $this->option('notes') ?: null, null, $publish ? 'active' : 'pending');
     } catch (ValidationException $e) {
         $this->error(collect($e->errors())->flatten()->implode(' '));
 
         return 1;
     }
-    $this->info("Registered {$r->version_name} ({$r->version_code}) as pending: publish it in 端末アプリ配信.");
+    $this->info($publish ? "Published {$r->version_name} ({$r->version_code}): terminals update at their next check."
+        : "Registered {$r->version_name} ({$r->version_code}) as pending: publish it in 端末アプリ配信.");
 
     return 0;
-})->purpose('Register a signed terminal APK built by CI (pending until published)');
+})->purpose('Register a signed terminal APK built by CI (published at once with --publish)');
 
 // Renders the public pages through the HTTP kernel and prints each status. A failure shows only the
 // exception class and the first app frame (never the message: deploy logs are public).

@@ -192,9 +192,26 @@ class AppViewModel(app: Application, background: Boolean) : AndroidViewModel(app
         try {
             val latest = api.appUpdate().latest
             _state.update { it.copy(update = latest?.takeIf(updater::isNewer)) }
+            autoUpdate()
         } catch (e: ApiException) {
             handle(e, quiet = true)
         }
+    }
+
+    // The version code tried automatically, so a failing download is not retried every 5 minutes.
+    private var autoTried: Long? = null
+
+    /**
+     * A newer version installs by itself while the terminal is idle: the amount screen with nothing typed
+     * (no payment open). Otherwise the 更新 button stays on offer until the next check finds it idle.
+     */
+    private fun autoUpdate() {
+        val s = _state.value
+        val r = s.update ?: return
+        val idle = (s.screen == Screen.Amount || s.screen == Screen.Ready) && s.amount.isEmpty() && !s.busy
+        if (!idle || s.updateProgress != null || autoTried == r.versionCode || !updater.canInstall()) return
+        autoTried = r.versionCode
+        startUpdate()
     }
 
     /** 更新: download, verify, then let Android install it. Only offered while no payment is open. */

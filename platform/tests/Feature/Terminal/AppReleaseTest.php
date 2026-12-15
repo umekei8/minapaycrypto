@@ -110,6 +110,16 @@ class AppReleaseTest extends TestCase
         $this->getJson(self::API.'/app-update', $h)->assertJsonPath('latest.version_code', 216);
         $this->actingAs($this->admin, 'admin')->post("/admin/app-releases/{$r->id}/publish")->assertStatus(409);
 
+        // CI publishes at once; an older version is refused.
+        file_put_contents($next = sys_get_temp_dir().'/minapay-terminal-production-2.0.0-218.apk', "PK\x03\x04ci-build-218");
+        $this->artisan('mp:app-release-import', ['path' => $next, '--publish' => true])->expectsOutputToContain('Published')->assertExitCode(0);
+        $this->getJson(self::API.'/app-update', $h)->assertJsonPath('latest.version_code', 218);
+        file_put_contents($old = sys_get_temp_dir().'/minapay-terminal-production-2.0.0-215.apk', "PK\x03\x04ci-build-215");
+        $this->artisan('mp:app-release-import', ['path' => $old, '--publish' => true])->assertExitCode(1);
+        $this->assertFalse(AppRelease::where('version_code', 215)->exists());
+        @unlink($next);
+        @unlink($old);
+
         file_put_contents($bad = sys_get_temp_dir().'/minapay-terminal-production-2.0.0-217.apk', 'not a zip');
         $this->artisan('mp:app-release-import', ['path' => $bad])->assertExitCode(1);
         @unlink($file);
