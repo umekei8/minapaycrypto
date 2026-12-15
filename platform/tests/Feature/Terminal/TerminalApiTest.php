@@ -9,6 +9,7 @@ use App\Models\Payment;
 use App\Models\Setting;
 use App\Models\Terminal;
 use App\Models\TerminalActivationKey;
+use App\Models\WebhookEvent;
 use Brick\Math\BigDecimal;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -188,5 +189,42 @@ class TerminalApiTest extends TestCase
         $this->assertSame(['2.0.1', ['printer' => 'ok']], [$t->app_version, $t->last_status]);
         $this->postJson(self::API.'/logout', [], $h)->assertOk();
         $this->getJson(self::API.'/config', $h)->assertStatus(401);
+    }
+
+    public function test_a_refused_currency_leaves_no_half_made_payment(): void
+    {
+        $h = ['Authorization' => 'Bearer '.$this->token()];
+        MerchantWallet::where('currency', 'ETH')->delete();
+        $this->postJson(self::API.'/payments', ['amount_jpy' => 1000, 'currency' => 'ETH'], $h)->assertStatus(422);
+        $this->postJson(self::API.'/payments', ['amount_jpy' => 1000, 'currency' => 'DOGE'], $h)
+            ->assertStatus(422)->assertJsonPath('error.code', 'currency_not_available');
+        $this->postJson(self::API.'/payments', ['amount_jpy' => 0, 'currency' => 'BTC'], $h)
+            ->assertStatus(422)->assertJsonPath('error.code', 'invalid_amount');
+        $this->postJson(self::API.'/payments', ['amount_jpy' => '1000.5', 'currency' => 'BTC'], $h)->assertStatus(422);
+        $this->assertSame(0, Payment::count());
+        $this->assertSame(0, WebhookEvent::count());
+        $this->getJson(self::API.'/payments', $h)->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    public function test_list_cursor_must_be_one_of_the_terminals_payments(): void
+    {
+        $h = ['Authorization' => 'Bearer '.$this->token()];
+        $mine = $this->postJson(self::API.'/payments', ['amount_jpy' => 1000, 'currency' => 'BTC'], $h)->json('id');
+        $other = $this->pay(['amount_jpy' => 1000, 'currency' => 'BTC']);   // a later payment, not from this terminal
+        $this->getJson(self::API.'/payments?starting_after='.$other->public_id, $h)->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson(self::API.'/payments?starting_after='.$mine, $h)->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson(self::API.'/payments', $h)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $mine);
+    }
+
+    public function test_a_key_used_by_a_concurrent_activation_is_refused(): void
+    {
+        $key = TerminalActivationKey::issue($this->merchant);
+        // Another activation uses the key between this request's lookup and its claim.
+        TerminalActivationKey::retrieved(function (TerminalActivationKey $k) {
+            TerminalActivationKey::whereKey($k->id)->update(['used_at' => now()]);
+        });
+        $this->activate(['activation_key' => $key])->assertStatus(422)->assertJsonPath('error.code', 'activation_failed');
+        $this->assertSame(0, Terminal::count());
+        $this->assertSame('key_used', AuditLog::where('action', 'terminal.activation_failed')->first()->after['why']);
     }
 }

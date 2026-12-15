@@ -8,6 +8,7 @@ use App\Models\WebhookEndpoint;
 use App\Services\Webhooks\HostResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Tests\Feature\Payments\PaymentFixtures;
 use Tests\TestCase;
 
@@ -104,5 +105,18 @@ class WebhookEndpointApiTest extends TestCase
         $this->api($this->live)->postJson('/api/v1/webhook_endpoints', ['url' => 'https://shop.example.com/x', 'enabled_events' => ['*']])
             ->assertStatus(400)->assertJsonPath('error.code', 'webhook_endpoint_limit');
         $this->api($this->test)->postJson('/api/v1/webhook_endpoints', ['url' => 'https://shop.example.com/x', 'enabled_events' => ['*']])->assertCreated();
+    }
+
+    public function test_the_signing_secret_is_not_kept_in_plain_text_for_idempotent_replays(): void
+    {
+        $res = $this->api($this->test)->withHeaders(['Idempotency-Key' => 'we-secret'])->postJson('/api/v1/webhook_endpoints',
+            ['url' => 'https://shop.example.com/h', 'enabled_events' => ['*']])->assertCreated();
+        $secret = $res->json('secret');
+        $this->assertStringStartsWith('whsec_', $secret);
+        $this->assertStringNotContainsString($secret, (string) DB::table('api_idempotency_keys')->value('response'));
+        $this->api($this->test)->withHeaders(['Idempotency-Key' => 'we-secret'])->postJson('/api/v1/webhook_endpoints',
+            ['url' => 'https://shop.example.com/h', 'enabled_events' => ['*']])->assertCreated()
+            ->assertHeader('Idempotent-Replayed', 'true')->assertJsonPath('secret', $secret);
+        $this->assertSame(1, WebhookEndpoint::count());
     }
 }

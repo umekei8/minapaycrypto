@@ -16,7 +16,8 @@ class ApiDocsTest extends TestCase
             $this->get('/docs/api/'.$page)->assertOk()->assertSee(ApiDocsController::PAGES[$page]);
         }
         $this->get('/docs/api/payments')->assertSee('requires_currency')->assertSee('platform_fee_payer')->assertSee('refund_status');
-        $this->get('/docs/api/errors')->assertSee('invalid_api_key')->assertSee('idempotency_conflict');
+        $this->get('/docs/api/errors')->assertSee('invalid_api_key')->assertSee('idempotency_conflict')
+            ->assertSee('idempotency_key_in_use')->assertSee('method_not_allowed')->assertSee('internal_error');
         $this->get('/docs/api/webhooks')->assertSee('MinaPay-Signature')->assertSee('hash_hmac');
         $this->get('/docs/api/terminal')->assertNotFound();
         $this->get('/docs/api/nope')->assertNotFound();

@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Http\Api\ApiError;
 use App\Models\Setting;
 use App\Support\Portal;
 use Closure;
@@ -34,7 +35,11 @@ class CheckMaintenance
             return $next($request);
         }
         $message = trim((string) $state['message']) ?: 'ただいまメンテナンス中です。しばらくしてから、もう一度お試しください。';
-        if ($request->is('api/*', 'terminal/*', 'v1/*') || $request->expectsJson()) {
+        if ($request->is('api/v1', 'api/v1/*', 'v1', 'v1/*')) {
+            // Merchant API: the documented error shape (with type).
+            return ApiError::make('maintenance', $message, 503)->header('Retry-After', '600');
+        }
+        if ($request->is('api/*', 'terminal/*') || $request->expectsJson()) {
             return response()->json(['error' => ['code' => 'maintenance', 'message' => $message]], 503, ['Retry-After' => '600']);
         }
 

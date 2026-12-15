@@ -14,10 +14,12 @@ use App\Services\Payments\PaymentMonitor;
 use App\Services\Payments\PaymentService;
 use App\Services\Payments\TestPayments;
 use App\Services\Rates\RateService;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -26,6 +28,8 @@ use Illuminate\Validation\Rule;
 class V1Controller
 {
     private const IDEMPOTENCY_HOURS = 24;
+
+    private const IDEMPOTENCY_STALE_SECONDS = 120;
 
     public function createPayment(Request $request, PaymentService $payments): JsonResponse
     {
@@ -249,6 +253,10 @@ class V1Controller
     /**
      * Idempotency-Key: the same key returns the first result for 24 hours; the same key with
      * different parameters is refused. Server errors (5xx) are not kept, so they can be retried.
+     *
+     * The key is reserved (status 0) before the request runs, so a retry that arrives while the
+     * first request is still running gets 409 idempotency_key_in_use instead of running twice.
+     * Stored responses are encrypted: some carry secrets (a webhook endpoint's signing secret).
      */
     protected function idempotent(Request $request, \Closure $run): JsonResponse
     {
@@ -263,24 +271,47 @@ class V1Controller
         $hash = hash('sha256', $request->method().' '.$request->path().' '.$request->getContent());
         // Test and live keys never share idempotency records.
         $key = ($this->livemode($request) ? 'live:' : 'test:').hash('sha256', $key);
-        DB::table('api_idempotency_keys')->where('created_at', '<', now()->subHours(self::IDEMPOTENCY_HOURS))->delete();
-        $seen = DB::table('api_idempotency_keys')->where('merchant_id', $merchant->id)->where('idem_key', $key)->first();
-        if ($seen) {
-            return $seen->request_hash === $hash
-                ? response()->json(json_decode($seen->response, true), $seen->status)->header('Idempotent-Replayed', 'true')
-                : ApiError::make('idempotency_conflict', '同じ Idempotency-Key で、別の内容のリクエストが送られました。', 409);
+        $table = fn () => DB::table('api_idempotency_keys');
+        $mine = fn () => $table()->where('merchant_id', $merchant->id)->where('idem_key', $key);
+        $table()->where('created_at', '<', now()->subHours(self::IDEMPOTENCY_HOURS))->delete();
+        // A reservation whose request died (fatal error, killed worker) frees the key after a while.
+        $mine()->where('status', 0)->where('created_at', '<', now()->subSeconds(self::IDEMPOTENCY_STALE_SECONDS))->delete();
+        try {
+            $table()->insert(['merchant_id' => $merchant->id, 'idem_key' => $key, 'request_hash' => $hash,
+                'status' => 0, 'response' => '', 'created_at' => now()]);
+        } catch (UniqueConstraintViolationException) {
+            return $this->replay($mine()->first(), $hash);
         }
-        $response = $run();
+        try {
+            $response = $run();
+        } catch (\Throwable $e) {
+            $mine()->delete();
+            throw $e;
+        }
         if ($response->getStatusCode() < 500) {
-            try {
-                DB::table('api_idempotency_keys')->insert(['merchant_id' => $merchant->id, 'idem_key' => $key, 'request_hash' => $hash,
-                    'status' => $response->getStatusCode(), 'response' => $response->getContent(), 'created_at' => now()]);
-            } catch (UniqueConstraintViolationException) {
-                // A concurrent request with the same key stored its result first.
-            }
+            $mine()->update(['status' => $response->getStatusCode(), 'response' => Crypt::encryptString((string) $response->getContent())]);
+        } else {
+            $mine()->delete();
         }
 
         return $response;
+    }
+
+    private function replay(?object $seen, string $hash): JsonResponse
+    {
+        if ($seen && $seen->request_hash !== $hash) {
+            return ApiError::make('idempotency_conflict', '同じ Idempotency-Key で、別の内容のリクエストが送られました。', 409);
+        }
+        if (! $seen || (int) $seen->status === 0) {
+            return ApiError::make('idempotency_key_in_use', '同じ Idempotency-Key のリクエストを処理中です。少し待ってから再試行してください。', 409);
+        }
+        try {
+            $body = Crypt::decryptString($seen->response);
+        } catch (DecryptException) {
+            $body = $seen->response;   // stored before responses were encrypted
+        }
+
+        return response()->json(json_decode($body, true), (int) $seen->status)->header('Idempotent-Replayed', 'true');
     }
 
     protected function merchant(Request $request): Merchant

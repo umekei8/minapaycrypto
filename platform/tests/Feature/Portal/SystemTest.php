@@ -31,7 +31,7 @@ class SystemTest extends TestCase
 
         $this->actingAs($user, 'merchant')->get('/merchant/payments')->assertStatus(503)->assertSee('12/10 2:00〜4:00 メンテナンス');
         $this->flushHeaders()->withHeaders(['Authorization' => 'Bearer '.$key, 'Accept' => 'application/json'])->getJson('/api/v1/payments')
-            ->assertStatus(503)->assertJsonPath('error.code', 'maintenance');
+            ->assertStatus(503)->assertJsonPath('error.code', 'maintenance')->assertJsonPath('error.type', 'api_error')->assertHeader('Retry-After', '600');
         $this->flushHeaders()->actingAs($admin, 'admin')->get('/admin/system')->assertOk()->assertSee('settings.maintenance')->assertSee('佐藤');
 
         $this->actingAs($super, 'admin')->put('/admin/system/maintenance', ['enabled' => '0'])->assertSessionHas('status');

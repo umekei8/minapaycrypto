@@ -8,8 +8,10 @@ use App\Models\Merchant;
 use App\Models\MerchantUser;
 use App\Models\Payment;
 use App\Models\RateSnapshot;
+use App\Services\Payments\PaymentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\Feature\Payments\PaymentFixtures;
 use Tests\TestCase;
@@ -208,5 +210,84 @@ class MerchantApiTest extends TestCase
         $id2 = $this->api($key)->postJson('/api/v1/payments', ['amount_jpy' => 100, 'cancel_url' => 'https://shop.example.com/cart'])->json('id');
         $this->post('/pay/'.$id2.'/cancel')->assertRedirect('https://shop.example.com/cart');
         $this->assertSame('canceled', Payment::where('public_id', $id2)->value('status'));
+    }
+
+    public function test_idempotency_reservations_stop_concurrent_duplicates_and_responses_are_encrypted(): void
+    {
+        $key = $this->key();
+        // A request with the same key is still running: the retry is refused instead of creating a second payment.
+        DB::table('api_idempotency_keys')->insert(['merchant_id' => $this->merchant->id, 'idem_key' => 'live:'.hash('sha256', 'order-1'),
+            'request_hash' => hash('sha256', 'POST api/v1/payments '.json_encode(['amount_jpy' => 5500])), 'status' => 0, 'response' => '', 'created_at' => now()]);
+        $this->api($key)->withHeaders(['Idempotency-Key' => 'order-1'])->postJson('/api/v1/payments', ['amount_jpy' => 5500])
+            ->assertStatus(409)->assertJsonPath('error.code', 'idempotency_key_in_use');
+        $this->assertSame(0, Payment::count());
+        // A reservation left by a request that died frees the key after two minutes.
+        $this->travel(3)->minutes();
+        $id = $this->api($key)->withHeaders(['Idempotency-Key' => 'order-1'])->postJson('/api/v1/payments', ['amount_jpy' => 5500])
+            ->assertCreated()->json('id');
+        $row = DB::table('api_idempotency_keys')->where('merchant_id', $this->merchant->id)->first();
+        $this->assertSame(201, (int) $row->status);
+        $this->assertStringNotContainsString($id, $row->response);   // stored encrypted
+        $this->api($key)->withHeaders(['Idempotency-Key' => 'order-1'])->postJson('/api/v1/payments', ['amount_jpy' => 5500])
+            ->assertCreated()->assertHeader('Idempotent-Replayed', 'true')->assertJsonPath('id', $id);
+        $this->assertSame(1, Payment::count());
+
+        // Server errors are not kept: the same key can be retried.
+        Http::fake(['*' => Http::response('', 500)]);
+        RateSnapshot::query()->delete();
+        $this->api($key)->withHeaders(['Idempotency-Key' => 'order-2'])->postJson('/api/v1/payments', ['amount_jpy' => 1000, 'currency' => 'BTC'])->assertStatus(503);
+        $this->assertSame(1, DB::table('api_idempotency_keys')->count());
+    }
+
+    public function test_every_error_has_the_documented_shape(): void
+    {
+        $key = $this->key();
+        $this->api($key)->getJson('/api/v1/nope')->assertStatus(404)
+            ->assertJsonPath('error.type', 'invalid_request_error')->assertJsonPath('error.code', 'resource_missing');
+        $this->api($key)->getJson('/api/v1/payments/pay_x/cancel')->assertStatus(405)
+            ->assertJsonPath('error.type', 'invalid_request_error')->assertJsonPath('error.code', 'method_not_allowed');
+        // An unexpected failure is a 500 api_error without internals, and is still logged without the body.
+        $this->app->bind(PaymentService::class, fn () => throw new \RuntimeException('secret detail'));
+        $res = $this->api($key)->postJson('/api/v1/payments', ['amount_jpy' => 1000])->assertStatus(500)
+            ->assertJsonPath('error.type', 'api_error')->assertJsonPath('error.code', 'internal_error');
+        $this->assertStringNotContainsString('secret detail', $res->getContent());
+        $log = ApiRequest::latest('id')->first();
+        $this->assertSame([500, 'internal_error'], [(int) $log->status, $log->error_code]);
+    }
+
+    public function test_amount_and_currency_validation(): void
+    {
+        $key = $this->key();
+        foreach ([0, -1, 10_000_001, '1000.5', 'abc', 1.5] as $bad) {
+            $code = $this->api($key)->postJson('/api/v1/payments', ['amount_jpy' => $bad])->assertStatus(400)->json('error.code');
+            $this->assertContains($code, ['parameter_invalid', 'invalid_amount'], (string) $bad);
+        }
+        $this->merchant->update(['enabled_currencies' => ['BTC']]);
+        $this->api($key)->postJson('/api/v1/payments', ['amount_jpy' => 1000, 'currency' => 'ETH'])->assertStatus(400)->assertJsonPath('error.code', 'currency_not_available');
+        $this->api($key)->postJson('/api/v1/payments', ['amount_jpy' => 1000, 'expires_in' => 60])->assertStatus(400)->assertJsonPath('error.code', 'invalid_request');
+        $this->api($key)->postJson('/api/v1/payments', ['amount_jpy' => 1000, 'metadata' => ['a' => ['nested' => 1]]])->assertStatus(400);
+        $this->assertSame(0, Payment::count());
+        $this->api($key)->postJson('/api/v1/payments', ['amount_jpy' => '1000', 'currency' => 'btc'])->assertCreated()->assertJsonPath('currency', 'BTC');
+    }
+
+    public function test_merchants_and_modes_never_see_each_others_objects(): void
+    {
+        $other = Merchant::create(['code' => 'M-0002', 'business_type' => 'corp', 'company' => '別会社', 'store_name' => '別の店', 'industry' => 'retail',
+            'usage' => 'both', 'representative' => '佐藤', 'email' => 'other@example.com', 'phone' => '03-1111-1111', 'enabled_currencies' => ['BTC']]);
+        $mine = $this->key();
+        $theirs = $this->key($other);
+        $test = ApiKey::issue($this->merchant, null, false)[1];
+        $id = $this->api($mine)->postJson('/api/v1/payments', ['amount_jpy' => 1000])->json('id');
+        Payment::anyMode()->where('public_id', $id)->update(['status' => 'confirmed', 'received_amount' => '0.0001']);
+        foreach ([$theirs, $test] as $k) {
+            $this->flushHeaders();
+            $this->api($k)->getJson("/api/v1/payments/{$id}")->assertNotFound()->assertJsonPath('error.code', 'resource_missing');
+            $this->api($k)->postJson("/api/v1/payments/{$id}/cancel")->assertNotFound();
+            $this->api($k)->postJson("/api/v1/payments/{$id}/refunds", ['amount_jpy' => 100, 'method' => 'cash'])->assertNotFound();
+            $this->api($k)->getJson("/api/v1/payments?starting_after={$id}")->assertNotFound();
+            $this->api($k)->getJson('/api/v1/payments')->assertOk()->assertJsonCount(0, 'data');
+        }
+        $this->flushHeaders();
+        $this->api($mine)->postJson("/api/v1/payments/{$id}/refunds", ['amount_jpy' => 100, 'method' => 'cash'])->assertCreated();
     }
 }

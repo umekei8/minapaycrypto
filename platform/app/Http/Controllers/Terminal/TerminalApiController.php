@@ -30,6 +30,8 @@ use Illuminate\Support\Facades\Storage;
  */
 class TerminalApiController
 {
+    private const ACTIVATION_FAILED = 'アクティベートキー、ログインID、パスワードのいずれかが正しくないか、キーが使用済み・有効期限（24時間）切れです。';
+
     public function activate(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -51,7 +53,7 @@ class TerminalApiController
         if ($why) {
             $this->activationFailed($why, $key ?? ($why === 'bad_login' ? null : $user), $data);
 
-            return AuthenticateTerminal::error('activation_failed', 'アクティベートキー、ログインID、パスワードのいずれかが正しくないか、キーが使用済み・有効期限（24時間）切れです。', 422);
+            return AuthenticateTerminal::error('activation_failed', self::ACTIVATION_FAILED, 422);
         }
         $existing = Terminal::where('serial', $data['serial'])->first();
         if ($existing && $existing->merchant_id && (int) $existing->merchant_id !== (int) $key->merchant_id && $existing->status === 'active') {
@@ -61,6 +63,10 @@ class TerminalApiController
         }
 
         [$terminal, $token] = DB::transaction(function () use ($existing, $data, $key, $user) {
+            // Claim the key atomically: two activations racing with one key cannot both succeed.
+            if (! TerminalActivationKey::whereKey($key->id)->whereNull('used_at')->update(['used_at' => now()])) {
+                return [null, null];
+            }
             $terminal = $existing ?? new Terminal(['serial' => $data['serial'], 'device_no' => Terminal::nextDeviceNo()]);
             $terminal->fill(['merchant_id' => $key->merchant_id, 'status' => 'active', 'activated_at' => now(),
                 'app_version' => $data['app_version'] ?? $terminal->app_version])->save();
@@ -70,6 +76,11 @@ class TerminalApiController
 
             return [$terminal, TerminalToken::issue($terminal)];
         });
+        if (! $terminal) {
+            $this->activationFailed('key_used', $key, $data);
+
+            return AuthenticateTerminal::error('activation_failed', self::ACTIVATION_FAILED, 422);
+        }
 
         return response()->json(['token' => $token, 'config' => $this->configFor($terminal->fresh())], 201);
     }
@@ -133,7 +144,8 @@ class TerminalApiController
             'description' => ['nullable', 'string', 'max:255'], 'order_id' => ['nullable', 'string', 'max:64'],
         ]);
         $terminal = $this->terminal($request);
-        $p = $payments->create($terminal->merchant, $data, 'terminal', $terminal->id);
+        // One transaction: a currency that cannot be priced (no wallet, no rate) leaves no half-made payment.
+        $p = DB::transaction(fn () => $payments->create($terminal->merchant, $data, 'terminal', $terminal->id));
 
         return response()->json(PaymentPresenter::present($p), 201);
     }
@@ -150,9 +162,11 @@ class TerminalApiController
     public function index(Request $request): JsonResponse
     {
         $limit = min(max((int) $request->query('limit', 20), 1), 100);
-        $q = Payment::where('terminal_id', $this->terminal($request)->id)->orderByDesc('id');
+        $mine = fn () => Payment::where('terminal_id', $this->terminal($request)->id);
+        $q = $mine()->orderByDesc('id');
         if ($after = $request->query('starting_after')) {
-            $q->where('id', '<', Payment::where('public_id', $after)->value('id') ?? 0);
+            // The cursor must be one of this terminal's payments (another's id gives an empty page).
+            $q->where('id', '<', $mine()->where('public_id', (string) $after)->value('id') ?? 0);
         }
         $rows = $q->limit($limit + 1)->get();
 

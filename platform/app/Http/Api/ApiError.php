@@ -10,7 +10,7 @@ use Illuminate\Validation\Validator;
 class ApiError
 {
     public const TYPES = [400 => 'invalid_request_error', 401 => 'authentication_error', 403 => 'permission_error',
-        404 => 'invalid_request_error', 409 => 'idempotency_error', 422 => 'payment_state_error', 429 => 'rate_limit_error'];
+        404 => 'invalid_request_error', 405 => 'invalid_request_error', 409 => 'idempotency_error', 422 => 'payment_state_error', 429 => 'rate_limit_error'];
 
     public static function make(string $code, string $message, int $status, ?string $param = null, ?string $type = null): JsonResponse
     {
