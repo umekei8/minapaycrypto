@@ -26,6 +26,8 @@ data class MerchantInfo(
     val code: String,
     @SerializedName("store_name") val storeName: String,
     val address: String? = null,
+    /** Printed under the address on receipts; null from older servers. */
+    val phone: String? = null,
 )
 
 data class CurrencyInfo(

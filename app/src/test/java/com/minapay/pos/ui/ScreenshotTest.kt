@@ -45,7 +45,7 @@ class ScreenshotTest {
     private val out = System.getenv("SCREENSHOT_DIR")?.let(::File)
 
     private val config = TerminalConfig(
-        TerminalInfo("T-00228", "Z108-0001"), MerchantInfo("M-0001", "喫茶みなと", "東京都港区海岸1-2-3"), "normal", "merchant",
+        TerminalInfo("T-00228", "Z108-0001"), MerchantInfo("M-0001", "喫茶みなと", "東京都港区海岸1-2-3", "03-1234-5678"), "normal", "merchant",
         listOf("BTC" to 8, "ETH" to 6, "SOL" to 4, "XRP" to 4, "JPYC" to 2).map { (c, d) ->
             CurrencyInfo(c, c, null, d, 1, WalletInfo("addr"))
         },

@@ -22,10 +22,16 @@ sealed class PrintResult {
 }
 
 /** One line of a receipt; the same list is printed and drawn as a preview. */
+/** Text sizes (dots) on the 384-dot line: the details are small so the amounts stand out. */
+const val ROW_SIZE = 22
+const val SMALL_SIZE = 19
+const val BIG_SIZE = 30
+
 sealed class ReceiptLine {
     data object Logo : ReceiptLine()
     data class Text(val text: String, val size: Int, val bold: Boolean = false) : ReceiptLine()
-    data class Row(val left: String, val right: String, val bold: Boolean = false) : ReceiptLine()
+    /** A label and a value; [size] is the value's size (the label stays at the row size). */
+    data class Row(val left: String, val right: String, val bold: Boolean = false, val size: Int = ROW_SIZE) : ReceiptLine()
     data object Separator : ReceiptLine()
     data object Blank : ReceiptLine()
 }
@@ -41,8 +47,7 @@ object Receipts {
         repeat(TOP_LINES) { add(ReceiptLine.Blank) }
         add(ReceiptLine.Logo)
         add(ReceiptLine.Blank)
-        add(ReceiptLine.Text(config.receiptStoreName, 26, bold = true))
-        config.merchant.address?.takeIf { it.isNotBlank() }?.let { add(ReceiptLine.Text(it, 20)) }
+        storeHeader(config)
         add(ReceiptLine.Separator)
         if (slip) {
             add(ReceiptLine.Text(t("受付控え", "Transfer receipt"), 28, bold = true))
@@ -53,28 +58,29 @@ object Receipts {
             add(ReceiptLine.Text(t("［テスト決済］", "[TEST PAYMENT]"), 26, bold = true))
             add(ReceiptLine.Separator)
         }
-        add(ReceiptLine.Row(t("日時", "Date"), Format.dateTime(p.confirmedAt ?: p.detectedAt ?: p.created)))
-        add(ReceiptLine.Row(t("端末", "Terminal"), config.terminal.deviceNo))
-        add(ReceiptLine.Row(t("決済ID", "Payment ID"), p.id))
+        add(ReceiptLine.Row(t("日時", "Date"), Format.dateTime(p.confirmedAt ?: p.detectedAt ?: p.created), size = SMALL_SIZE))
+        add(ReceiptLine.Row(t("端末", "Terminal"), config.terminal.deviceNo, size = SMALL_SIZE))
+        add(ReceiptLine.Row(t("決済ID", "Payment ID"), p.id, size = SMALL_SIZE))
         add(ReceiptLine.Separator)
         val fee = p.platformFee
         if (fee != null && fee.payer == "customer" && fee.amountJpy > 0) {
             add(ReceiptLine.Row(t("商品代金", "Price"), Format.yen(p.amountJpy)))
             add(ReceiptLine.Row(t("利用料（税込）", "Fee (incl. tax)"), Format.yen(fee.amountJpy)))
-            add(ReceiptLine.Row(t("お支払い合計", "Total"), Format.yen(p.totalJpy), bold = true))
+            add(ReceiptLine.Row(t("お支払い合計", "Total"), Format.yen(p.totalJpy), bold = true, size = BIG_SIZE))
         } else {
-            add(ReceiptLine.Row(t("金額", "Amount"), Format.yen(p.totalJpy), bold = true))
+            add(ReceiptLine.Row(t("金額", "Amount"), Format.yen(p.totalJpy), bold = true, size = BIG_SIZE))
         }
-        add(ReceiptLine.Row(t("通貨", "Currency"), p.currency ?: "—"))
-        add(ReceiptLine.Row(t("数量", "Quantity"), "${Format.crypto(p.cryptoAmount)} ${p.currency ?: ""}"))
-        add(ReceiptLine.Row(t("レート", "Rate"), "1 ${p.currency ?: ""} ${Format.rate(p.rateJpy)}"))
+        add(ReceiptLine.Separator)
+        add(ReceiptLine.Row(t("通貨", "Currency"), p.currency ?: "—", bold = true))
+        add(ReceiptLine.Row(t("数量", "Quantity"), "${Format.crypto(p.cryptoAmount)} ${p.currency ?: ""}", bold = true))
+        add(ReceiptLine.Row(t("レート", "Rate"), "1 ${p.currency ?: ""} ${Format.rate(p.rateJpy)}", size = SMALL_SIZE))
         if (p.status == "overpaid" || p.status == "underpaid") {
             add(ReceiptLine.Row(t("受取数量", "Received"), "${Format.crypto(p.receivedAmount)} ${p.currency ?: ""}"))
             p.excess?.let { add(ReceiptLine.Row(t("超過分", "Excess"), "${Format.crypto(it)} ${p.currency ?: ""}")) }
             p.shortfall?.let { add(ReceiptLine.Row(t("不足分", "Shortfall"), "${Format.crypto(it)} ${p.currency ?: ""}", bold = true)) }
         }
-        add(ReceiptLine.Row(t("状態", "Status"), Format.status(p.status, lang)))
-        p.transactions?.firstOrNull()?.let { add(ReceiptLine.Row("TxID", Format.shortHash(it.txHash))) }
+        add(ReceiptLine.Row(t("状態", "Status"), Format.status(p.status, lang), bold = true))
+        p.transactions?.firstOrNull()?.let { add(ReceiptLine.Row("TxID", Format.shortHash(it.txHash), size = SMALL_SIZE)) }
         add(ReceiptLine.Separator)
         add(ReceiptLine.Blank)
         add(ReceiptLine.Text(t("ありがとうございました", "Thank you"), 28, bold = true))
@@ -85,15 +91,21 @@ object Receipts {
         repeat(TOP_LINES) { add(ReceiptLine.Blank) }
         add(ReceiptLine.Logo)
         add(ReceiptLine.Blank)
+        config?.let { storeHeader(it) }
+        add(ReceiptLine.Separator)
         add(ReceiptLine.Text("テスト印刷", 28, bold = true))
         add(ReceiptLine.Separator)
-        config?.let {
-            add(ReceiptLine.Row("店舗", it.receiptStoreName))
-            add(ReceiptLine.Row("端末", it.terminal.deviceNo))
-        }
+        config?.let { add(ReceiptLine.Row("端末", it.terminal.deviceNo)) }
         add(ReceiptLine.Row("日時", now))
         add(ReceiptLine.Separator)
         repeat(FEED_LINES) { add(ReceiptLine.Blank) }
+    }
+
+    /** Under the logo: the store name (large), then the address and the phone number (small). */
+    private fun MutableList<ReceiptLine>.storeHeader(config: TerminalConfig) {
+        add(ReceiptLine.Text(config.receiptStoreName, 28, bold = true))
+        config.merchant.address?.takeIf { it.isNotBlank() }?.let { add(ReceiptLine.Text(it, SMALL_SIZE)) }
+        config.merchant.phone?.takeIf { it.isNotBlank() }?.let { add(ReceiptLine.Text("TEL $it", SMALL_SIZE)) }
     }
 
     /** Blank lines before the logo (top margin). */
@@ -127,7 +139,6 @@ class ReceiptPrinter(private val context: Context) {
         private const val WEIGHT_ROW_LEFT = 19
         private const val WEIGHT_ROW_RIGHT = 25
         private const val WEIGHT_TEXT = 44
-        private const val ROW_SIZE = 22
         private const val SEPARATOR = "------------------------------"
 
         /** Column widths in dots, computed as the SDK does. */
@@ -226,10 +237,10 @@ class ReceiptPrinter(private val context: Context) {
                     arrayOf(" ", line.left, line.right, " "),
                     intArrayOf(WEIGHT_MARGIN, WEIGHT_ROW_LEFT, WEIGHT_ROW_RIGHT, WEIGHT_MARGIN),
                     listOf(
-                        fmt(ROW_SIZE, Layout.Alignment.ALIGN_NORMAL, false),
-                        fmt(ROW_SIZE, Layout.Alignment.ALIGN_NORMAL, line.bold),
-                        fmt(ROW_SIZE, Layout.Alignment.ALIGN_OPPOSITE, line.bold),
-                        fmt(ROW_SIZE, Layout.Alignment.ALIGN_NORMAL, false),
+                        fmt(line.size, Layout.Alignment.ALIGN_NORMAL, false),
+                        fmt(labelSize(line), Layout.Alignment.ALIGN_NORMAL, line.bold),
+                        fmt(line.size, Layout.Alignment.ALIGN_OPPOSITE, line.bold),
+                        fmt(line.size, Layout.Alignment.ALIGN_NORMAL, false),
                     ),
                 )
                 ReceiptLine.Separator -> padded(SEPARATOR, 24, false)
@@ -278,8 +289,8 @@ class ReceiptPrinter(private val context: Context) {
                     listOf(Layout.Alignment.ALIGN_CENTER), line.bold,
                 )
                 is ReceiptLine.Row -> columnsBitmap(
-                    listOf(line.left, line.right), intArrayOf(WEIGHT_MARGIN, WEIGHT_ROW_LEFT, WEIGHT_ROW_RIGHT, WEIGHT_MARGIN), ROW_SIZE,
-                    listOf(Layout.Alignment.ALIGN_NORMAL, Layout.Alignment.ALIGN_OPPOSITE), line.bold,
+                    listOf(line.left, line.right), intArrayOf(WEIGHT_MARGIN, WEIGHT_ROW_LEFT, WEIGHT_ROW_RIGHT, WEIGHT_MARGIN), line.size,
+                    listOf(Layout.Alignment.ALIGN_NORMAL, Layout.Alignment.ALIGN_OPPOSITE), line.bold, sizes = listOf(labelSize(line), line.size),
                 )
                 ReceiptLine.Separator -> columnsBitmap(
                     listOf(SEPARATOR), intArrayOf(WEIGHT_MARGIN, WEIGHT_TEXT, WEIGHT_MARGIN), 24,
@@ -299,6 +310,9 @@ class ReceiptPrinter(private val context: Context) {
         return out
     }
 
+    /** The label of a row: the row size, or the value's size when that is smaller. */
+    private fun labelSize(line: ReceiptLine.Row) = minOf(line.size, ROW_SIZE)
+
     private fun layout(text: String, size: Int, ali: Layout.Alignment, bold: Boolean, width: Int): StaticLayout {
         val paint = TextPaint().apply {
             color = Color.BLACK
@@ -312,10 +326,14 @@ class ReceiptPrinter(private val context: Context) {
     }
 
     /** Inner columns between the two margin columns, as the SDK lays them out side by side. */
-    private fun columnsBitmap(texts: List<String>, weights: IntArray, size: Int, alis: List<Layout.Alignment>, bold: Boolean): Bitmap {
+    private fun columnsBitmap(
+        texts: List<String>, weights: IntArray, size: Int, alis: List<Layout.Alignment>, bold: Boolean,
+        sizes: List<Int> = texts.map { size },
+    ): Bitmap {
         val dots = columnDots(weights)
-        val layouts = texts.mapIndexed { i, t -> layout(t, size, alis[i], bold, dots[i + 1]) }
-        val b = Bitmap.createBitmap(PAPER_DOTS, maxOf(layouts.maxOf { it.height }, 1), Bitmap.Config.ARGB_8888)
+        val layouts = texts.mapIndexed { i, t -> layout(t, sizes[i], alis[i], bold, dots[i + 1]) }
+        val height = layouts.maxOf { it.height }
+        val b = Bitmap.createBitmap(PAPER_DOTS, maxOf(height, 1), Bitmap.Config.ARGB_8888)
         Canvas(b).apply {
             drawColor(Color.WHITE)
             var x = dots[0]
