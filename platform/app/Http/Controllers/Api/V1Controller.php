@@ -359,7 +359,7 @@ class V1Controller
     }
 
     /** Currencies the merchant can take now: enabled in the master and by the merchant, with a wallet (not needed in test mode). */
-    private function currencies(Merchant $m, bool $livemode = true)
+    protected function currencies(Merchant $m, bool $livemode = true)
     {
         return Currency::where('enabled', true)->whereIn('code', $m->enabled_currencies ?? [])->orderBy('sort')->get()
             ->filter(fn (Currency $c) => ! $livemode || MerchantWallet::activeFor($m->id, $c->code) !== null)->values();

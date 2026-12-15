@@ -79,3 +79,16 @@
 <h2>決済を取り消す</h2>
 {{ $ep('POST', '/v1/payments/{id}/cancel', '送金の検知前だけ取り消せます') }}
 <p>送金を検知した後は <code>422 payment_not_cancelable</code>。返金が必要な場合は、お客様へ返金してから<a href="{{ route('docs.api', 'refunds') }}">返金記録</a>を登録してください。</p>
+
+<h2>決済を変更する</h2>
+{{ $ep('POST', '/v1/payments/{id}', '説明・メタデータの変更、通貨の選択') }}
+{{ $params([
+    ['currency', 'string', false, '通貨を選んでいない決済（requires_currency）だけ。選ぶと金額・送金先が決まり、15分のレート固定が始まります。選んだ後は 422'],
+    ['description', 'string|null', false, '255文字以内'],
+    ['metadata', 'object', false, '既存の metadata に上書きでまとめます。値を null または "" にしたキーは削除。合計50件まで'],
+]) }}
+<p>どれも指定しないと <code>400 parameter_missing</code>。<code>Idempotency-Key</code> に対応します。</p>
+
+<h2>決済のQRコード</h2>
+{{ $ep('GET', '/v1/payments/{id}/qr', 'payment_uri のQRコードを SVG で返す（size 120〜1024、margin 0〜8）') }}
+<p>自社の決済画面にQRコードを出すときに使えます。通貨を選ぶ前や、テストモードの決済（送金先がない）では <code>409</code>。レスポンスは <code>image/svg+xml</code> です。</p>

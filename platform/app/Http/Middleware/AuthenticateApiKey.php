@@ -30,7 +30,8 @@ class AuthenticateApiKey
         }
         $merchant = $key->merchant;
         $limiter = 'api:'.$merchant->id.($key->livemode ? '' : ':test');
-        if (RateLimiter::tooManyAttempts($limiter, $key->livemode ? self::PER_SECOND : self::TEST_PER_SECOND)) {
+        $max = $key->livemode ? self::PER_SECOND : self::TEST_PER_SECOND;
+        if (RateLimiter::tooManyAttempts($limiter, $max)) {
             $response = ApiError::make('rate_limited', '回数制限を超えました。少し待ってから再試行してください。', 429);
         } elseif (! $key->allowsIp($request->ip())) {
             $response = ApiError::make('ip_not_allowed', 'このAPIキーは、登録されたIPアドレスからだけ利用できます。加盟店管理画面の「API・開発者」で許可するIPアドレスを確認してください。', 403);
@@ -52,6 +53,12 @@ class AuthenticateApiKey
             'path' => mb_substr('/'.ltrim($request->path(), '/'), 0, 255), 'status' => $response->getStatusCode(),
             'error_code' => is_string($error) ? mb_substr($error, 0, 64) : null, 'ip' => $request->ip(), 'created_at' => now(),
         ]);
+
+        $response->headers->set('X-RateLimit-Limit', (string) $max);
+        $response->headers->set('X-RateLimit-Remaining', (string) max(0, RateLimiter::remaining($limiter, $max)));
+        if ($response->getStatusCode() === 429) {
+            $response->headers->set('Retry-After', (string) max(1, RateLimiter::availableIn($limiter)));
+        }
 
         return $this->tag($response, $requestId);
     }

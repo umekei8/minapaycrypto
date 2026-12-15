@@ -38,3 +38,9 @@
 {{ $ep('POST', '/v1/webhook_endpoints/{id}', '変更（url・description・enabled_events、disabled: true で停止 / false で再開）') }}
 {{ $ep('POST', '/v1/webhook_endpoints/{id}/rotate_secret', '署名鍵の再発行（旧鍵も24時間有効）') }}
 {{ $ep('DELETE', '/v1/webhook_endpoints/{id}', '削除') }}
+
+<h2>送信履歴と再送</h2>
+{{ $ep('GET', '/v1/webhook_endpoints/{id}/deliveries', '送信履歴（新しい順。limit 1〜100、status = pending / succeeded / failed）') }}
+<p>1件ごとに <code>event</code>・<code>type</code>・<code>status</code>・<code>attempts</code>（試行回数）・<code>response_status</code>（相手のHTTPステータス）・<code>error</code>・<code>duration_ms</code>・<code>last_attempt_at</code>・<code>next_attempt_at</code>（再送予定）を返します。送った本文・相手の応答本文は保存しません。</p>
+{{ $ep('POST', '/v1/events/{id}/redeliver', 'イベントを今すぐ再送（{"endpoint": "we_…"} で送信先を1つに絞れます）') }}
+<p>そのイベントを送った送信先に、すぐにもう一度送ります。結果は送信履歴と同じ形で返します。受信側の不具合を直した後の確認に使えます。</p>

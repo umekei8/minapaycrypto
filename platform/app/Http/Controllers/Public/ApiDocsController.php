@@ -15,7 +15,7 @@ class ApiDocsController extends Controller
         'payments' => '決済 Payment',
         'refunds' => '返金記録 Refund',
         'links' => '決済リンク・請求書',
-        'rates' => 'レート・イベント・アカウント',
+        'rates' => 'レート・見積もり・集計・イベント',
         'webhooks' => 'Webhook',
         'sandbox' => 'テストモード',
     ];
