@@ -202,6 +202,9 @@ Artisan::command('mp:page-check', function () {
             $frame = collect($e->getTrace())->first(fn ($f) => str_contains($f['file'] ?? '', base_path('app')) || str_contains($f['file'] ?? '', 'storage/framework/views'));
             $line .= ' '.get_class($e).' at '.str_replace(base_path().'/', '', $e->getFile()).':'.$e->getLine()
                 .($frame ? ' (from '.str_replace(base_path().'/', '', $frame['file']).':'.$frame['line'].')' : '');
+            for ($p = $e->getPrevious(); $p; $p = $p->getPrevious()) {
+                $line .= ' <- '.get_class($p).' at '.str_replace(base_path().'/', '', $p->getFile()).':'.$p->getLine();
+            }
             $bad++;
         }
         $this->line($line);
