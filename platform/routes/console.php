@@ -14,6 +14,7 @@ use App\Services\Billing\FeeBilling;
 use App\Services\Payments\Alerts;
 use App\Services\Payments\PaymentMonitor;
 use App\Services\Payments\RefundVerifier;
+use App\Services\Payments\UnmatchedScanner;
 use App\Services\Rates\RateService;
 use App\Services\Webhooks\Deliverer;
 use App\Support\Chains;
@@ -97,6 +98,9 @@ Schedule::call(function (PaymentMonitor $monitor) {
             $monitor->checkLate($p);
         });
 })->everyFiveMinutes()->name('payments-late-watch')->withoutOverlapping();
+
+// Money that no payment claimed (wrong amount, missing tag / reference …) is recorded so it is never unseen.
+Schedule::call(fn (UnmatchedScanner $scanner) => $scanner->run())->everyFiveMinutes()->name('payments-unmatched-scan')->withoutOverlapping();
 
 // Approval delay: detected for longer than the currency's alert time.
 Schedule::call(fn (Alerts $alerts) => $alerts->scanDelays())->everyFiveMinutes()->name('payments-delay-alerts')->withoutOverlapping();

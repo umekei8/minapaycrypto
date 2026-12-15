@@ -15,6 +15,7 @@ class PaymentAlert extends Model
         'late_payment' => ['期限後入金', 'r', true],
         'monitor_error' => ['監視エラー', 'i', false],
         'rate_spread' => ['レート乖離', 'r', false],
+        'unmatched' => ['未照合の入金', 'r', false],   // shown to merchants on their own page, not as an alert
     ];
 
     protected $guarded = [];

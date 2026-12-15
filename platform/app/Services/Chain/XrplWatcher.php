@@ -75,4 +75,26 @@ class XrplWatcher implements ChainWatcher
         }
         throw new ChainUnavailable("xrpl: {$last}");
     }
+
+    public function allIncoming(string $currency, string $address, Carbon $since): array
+    {
+        $out = [];
+        foreach ($this->accountTx($address)['transactions'] ?? [] as $entry) {
+            $tx = $entry['tx_json'] ?? $entry['tx'] ?? [];
+            $meta = $entry['meta'] ?? [];
+            $delivered = $meta['delivered_amount'] ?? null;
+            if (($tx['TransactionType'] ?? null) !== 'Payment' || ($tx['Destination'] ?? null) !== $address || ! ($entry['validated'] ?? false)
+                || ($meta['TransactionResult'] ?? null) !== 'tesSUCCESS' || ! is_string($delivered) || ! isset($tx['date'])) {
+                continue;
+            }
+            $at = Carbon::createFromTimestamp($tx['date'] + self::RIPPLE_EPOCH);
+            if ($at->lt($since)) {
+                continue;
+            }
+            $out[] = new Observed($entry['hash'] ?? $tx['hash'], (string) BigDecimal::ofUnscaledValue($delivered, 6), $tx['Account'] ?? null,
+                isset($tx['ledger_index']) ? (int) $tx['ledger_index'] : ($entry['ledger_index'] ?? null), 1, $at);
+        }
+
+        return $out;
+    }
 }

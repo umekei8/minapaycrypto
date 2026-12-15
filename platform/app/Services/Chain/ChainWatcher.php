@@ -3,6 +3,7 @@
 namespace App\Services\Chain;
 
 use App\Models\Payment;
+use Illuminate\Support\Carbon;
 
 interface ChainWatcher
 {
@@ -15,4 +16,14 @@ interface ChainWatcher
      * @throws ChainUnavailable
      */
     public function incoming(Payment $payment): array;
+
+    /**
+     * Every successful incoming transfer to the address since $since, whatever its tag, reference
+     * or amount (used to find transfers that no payment claimed). Unconfirmed ones may be left out.
+     *
+     * @return list<Observed>
+     *
+     * @throws ChainUnavailable
+     */
+    public function allIncoming(string $currency, string $address, Carbon $since): array;
 }

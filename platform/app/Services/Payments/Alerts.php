@@ -22,16 +22,17 @@ class Alerts
 {
     public const MONITOR_GRACE = 300;
 
-    public function raise(string $type, ?Payment $payment, string $message, ?string $currency = null): PaymentAlert
+    public function raise(string $type, ?Payment $payment, string $message, ?string $currency = null, ?int $merchantId = null): PaymentAlert
     {
         $open = PaymentAlert::open()->where('type', $type)
-            ->when($payment, fn ($q) => $q->where('payment_id', $payment->id), fn ($q) => $q->whereNull('payment_id')->where('currency', $currency))
+            ->when($payment, fn ($q) => $q->where('payment_id', $payment->id), fn ($q) => $q->whereNull('payment_id')->where('currency', $currency)
+                ->when($merchantId, fn ($q) => $q->where('merchant_id', $merchantId), fn ($q) => $q->whereNull('merchant_id')))
             ->first();
         if ($open) {
             return $open;
         }
         $alert = PaymentAlert::create([
-            'type' => $type, 'payment_id' => $payment?->id, 'merchant_id' => $payment?->merchant_id,
+            'type' => $type, 'payment_id' => $payment?->id, 'merchant_id' => $payment?->merchant_id ?? $merchantId,
             'currency' => $payment?->currency ?? $currency, 'message' => mb_substr($message, 0, 255), 'raised_at' => now(),
         ]);
         if ($payment && PaymentAlert::TYPES[$type][2]) {

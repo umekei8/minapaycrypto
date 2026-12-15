@@ -5,6 +5,7 @@ namespace App\Services\Payments;
 use App\Mail\PaymentNoticeMail;
 use App\Models\Payment;
 use App\Models\PaymentTransaction;
+use App\Models\UnmatchedTransfer;
 use App\Services\Chain\BitcoinWatcher;
 use App\Services\Chain\ChainUnavailable;
 use App\Services\Chain\ChainWatcher;
@@ -68,6 +69,7 @@ class PaymentMonitor
                 return $payment;
             }
             foreach ($this->belonging($payment, $observed) as $o) {
+                UnmatchedTransfer::claimed($payment->currency, $o->txHash, $payment->id);
                 PaymentTransaction::updateOrCreate(
                     ['payment_id' => $payment->id, 'tx_hash' => $o->txHash],
                     ['amount' => $o->amount, 'from_address' => $o->from, 'block_height' => $o->blockHeight,
@@ -124,7 +126,7 @@ class PaymentMonitor
     }
 
     /** Statuses an operator may complete by hand (money has arrived but the automatic rules did not finish it). */
-    public const MANUAL_COMPLETABLE = ['detected', 'underpaid', 'expired', 'failed'];
+    public const MANUAL_COMPLETABLE = ['detected', 'underpaid', 'expired', 'failed', 'canceled'];
 
     /**
      * 手動で完了にする (mockup a-tx-detail): the operator confirms a payment with the amount actually received.
@@ -216,6 +218,7 @@ class PaymentMonitor
         return DB::transaction(function () use ($payment, $fresh) {
             $received = BigDecimal::of($payment->received_amount);
             foreach ($fresh as $o) {
+                UnmatchedTransfer::claimed($payment->currency, $o->txHash, $payment->id);
                 $payment->transactions()->create(['tx_hash' => $o->txHash, 'amount' => $o->amount, 'from_address' => $o->from,
                     'block_height' => $o->blockHeight, 'confirmations' => $o->confirmations, 'detected_at' => $o->occurredAt ?? now(), 'status' => 'late']);
                 $received = $received->plus($o->amount);

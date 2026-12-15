@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\ListsPayments;
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
 use App\Models\Terminal;
+use App\Models\UnmatchedTransfer;
 use App\Services\Payments\PaymentException;
 use App\Services\Payments\PaymentService;
 use App\Support\Portal;
@@ -63,5 +64,14 @@ class PaymentController extends Controller
         }
 
         return back()->with('status', '決済を取り消しました。');
+    }
+
+    /** 未照合の入金: transfers to the merchant's addresses that no payment claimed (the operator handles them). */
+    public function unmatched(Request $request): View
+    {
+        return view('merchant.unmatched.index', [
+            'rows' => UnmatchedTransfer::with('payment')->where('merchant_id', $request->user('merchant')->merchant_id)
+                ->latest('occurred_at')->limit(100)->get(),
+        ]);
     }
 }

@@ -12,6 +12,7 @@ use App\Services\Chain\SolanaWatcher;
 use App\Services\Chain\XrplWatcher;
 use App\Services\Payments\PaymentMonitor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 /**
@@ -37,6 +38,11 @@ class PaymentModeMatrixTest extends TestCase
             public function incoming(Payment $payment): array
             {
                 return [new Observed('tx-'.$payment->public_id, (string) $payment->crypto_amount, 'sender', 1, $this->test->depth(), now())];
+            }
+
+            public function allIncoming(string $currency, string $address, Carbon $since): array
+            {
+                return [];
             }
         };
         foreach ([BitcoinWatcher::class, EthereumWatcher::class, SolanaWatcher::class, XrplWatcher::class] as $class) {

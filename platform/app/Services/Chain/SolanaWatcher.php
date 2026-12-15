@@ -63,4 +63,31 @@ class SolanaWatcher implements ChainWatcher
 
         return $out;
     }
+
+    /** $skip: signatures already known (claimed or recorded), so their transactions are not fetched again. */
+    public function allIncoming(string $currency, string $address, Carbon $since, array $skip = []): array
+    {
+        $url = config('chains.solana.url');
+        $skip = array_flip($skip);
+        $out = [];
+        foreach ($this->rpc($url, 'getSignaturesForAddress', [$address, ['limit' => 20, 'commitment' => 'confirmed']]) ?? [] as $s) {
+            if ($s['err'] !== null || ! isset($s['blockTime']) || $s['blockTime'] < $since->getTimestamp() || isset($skip[$s['signature']])) {
+                continue;
+            }
+            $tx = $this->rpc($url, 'getTransaction', [$s['signature'], ['encoding' => 'jsonParsed', 'commitment' => 'confirmed', 'maxSupportedTransactionVersion' => 0]]);
+            if (! $tx || ($tx['meta']['err'] ?? null) !== null) {
+                continue;
+            }
+            $keys = array_map(fn ($k) => is_array($k) ? $k['pubkey'] : $k, $tx['transaction']['message']['accountKeys'] ?? []);
+            $i = array_search($address, $keys, true);
+            $lamports = $i === false ? 0 : (int) $tx['meta']['postBalances'][$i] - (int) $tx['meta']['preBalances'][$i];
+            if ($lamports <= 0) {
+                continue;
+            }
+            $out[] = new Observed($s['signature'], (string) BigDecimal::ofUnscaledValue($lamports, 9), $keys[0] ?? null,
+                $tx['slot'] ?? $s['slot'] ?? null, self::DEPTH[$s['confirmationStatus'] ?? 'confirmed'] ?? 1, Carbon::createFromTimestamp($s['blockTime']));
+        }
+
+        return $out;
+    }
 }

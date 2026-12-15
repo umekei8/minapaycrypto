@@ -60,4 +60,11 @@ class EthereumWatcher implements ChainWatcher
     {
         return (int) hexdec(substr($v, 2));
     }
+
+    public function allIncoming(string $currency, string $address, Carbon $since): array
+    {
+        $probe = new Payment(['currency' => $currency, 'pay_to_address' => $address]);
+
+        return array_values(array_filter($this->incoming($probe), fn (Observed $o) => $o->occurredAt !== null && $o->occurredAt->gte($since)));
+    }
 }

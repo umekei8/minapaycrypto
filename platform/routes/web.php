@@ -29,6 +29,7 @@ use App\Http\Controllers\Admin\SystemController;
 use App\Http\Controllers\Admin\TerminalController as AdminTerminals;
 use App\Http\Controllers\Admin\TerminalOrderController as AdminTerminalOrders;
 use App\Http\Controllers\Admin\TermsController;
+use App\Http\Controllers\Admin\UnmatchedTransferController;
 use App\Http\Controllers\Admin\UpdateController;
 use App\Http\Controllers\Agent\AgentPagesController;
 use App\Http\Controllers\Agent\PaymentController as AgentPayments;
@@ -338,6 +339,11 @@ foreach (Portal::cases() as $portal) {
                     Route::get('{invoice}', 'show')->name('show');
                 });
                 Route::get('alerts', [AlertController::class, 'index'])->name('alerts.index');
+                Route::get('unmatched', [UnmatchedTransferController::class, 'index'])->name('unmatched.index');
+                Route::middleware('admin.role:super,admin')->group(function () {
+                    Route::post('unmatched/{transfer}/assign', [UnmatchedTransferController::class, 'assign'])->whereNumber('transfer')->name('unmatched.assign');
+                    Route::post('unmatched/{transfer}/dismiss', [UnmatchedTransferController::class, 'dismiss'])->whereNumber('transfer')->name('unmatched.dismiss');
+                });
                 Route::post('alerts/{alert}/resolve', [AlertController::class, 'resolve'])->middleware('admin.role:super,admin')->whereNumber('alert')->name('alerts.resolve');
                 Route::get('rates', [RateController::class, 'index'])->name('rates.index');
                 Route::post('rates/refresh', [RateController::class, 'refresh'])->middleware(['admin.role:super,admin,accounting', 'throttle:6,1,rates-refresh'])->name('rates.refresh');
@@ -369,6 +375,7 @@ foreach (Portal::cases() as $portal) {
                 Route::get('payments', [MerchantPayments::class, 'index'])->name('payments.index');
                 Route::get('payments.csv', [MerchantPayments::class, 'csv'])->middleware('throttle:10,1,payments-csv')->name('payments.csv');
                 Route::get('payments/{payment}', [MerchantPayments::class, 'show'])->name('payments.show');
+                Route::get('unmatched', [MerchantPayments::class, 'unmatched'])->name('unmatched.index');
                 Route::put('payments/{payment}/memo', [MerchantPayments::class, 'memo'])->name('payments.memo');
                 Route::post('payments/{payment}/cancel', [MerchantPayments::class, 'cancel'])->name('payments.cancel');
                 Route::get('payments/{payment}/refunds/create', [MerchantRefunds::class, 'create'])->name('refunds.create');
