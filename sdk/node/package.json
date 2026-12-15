@@ -1,0 +1,14 @@
+{
+  "name": "@minapay/minapay",
+  "version": "1.0.0",
+  "description": "Node.js client for the MinaPay Crypto merchant API (crypto payments in JPY: BTC, ETH, SOL, XRP, JPYC)",
+  "type": "module",
+  "main": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "exports": { ".": { "types": "./src/index.d.ts", "default": "./src/index.js" } },
+  "files": ["src", "README.md"],
+  "engines": { "node": ">=18" },
+  "scripts": { "test": "node --test test/*.test.js" },
+  "keywords": ["minapay", "crypto", "payments", "bitcoin", "jpyc", "webhook"],
+  "license": "MIT"
+}

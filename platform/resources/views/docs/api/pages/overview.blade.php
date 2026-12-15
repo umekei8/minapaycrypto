@@ -7,6 +7,7 @@
   <dt>金額</dt><dd>円は整数（<code>"amount_jpy": 5500</code>）、暗号資産の数量は精度を保つため<b>文字列</b>（<code>"0.00037811"</code>）</dd>
   <dt>ID</dt><dd><code>pay_</code> 決済、<code>RF-</code> 返金記録、<code>plink_</code> 決済リンク、<code>inv_</code> 請求書、<code>evt_</code> イベント、<code>we_</code> Webhook 送信先</dd>
   <dt>OpenAPI</dt><dd><a href="{{ route('docs.api.openapi') }}">openapi.json</a>（OpenAPI 3.1）。Postman・Insomnia への読み込みや、クライアントコードの自動生成に使えます</dd>
+  <dt>SDK</dt><dd>PHP（<code>minapay/minapay-php</code>）・Node.js（<code>@minapay/minapay</code>）。決済の作成、ページ送り、Idempotency-Key の自動付与と再試行、Webhook 署名の検証に対応しています</dd>
 </dl></div>
 <h2>リソースと主なエンドポイント</h2>
 {{ $table(['リソース', 'エンドポイント', '説明'], [
