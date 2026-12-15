@@ -158,6 +158,8 @@ class UnmatchedTransferTest extends TestCase
 
         $owner = MerchantUser::create(['merchant_id' => $this->merchant->id, 'name' => '山田', 'email' => 'shop@example.com', 'password' => 'correct-horse-42']);
         $this->actingAs($owner, 'merchant')->get('/merchant/unmatched')->assertOk()->assertSee('stray-3');
+        $this->actingAs($owner, 'merchant')->get('/merchant')->assertOk()->assertSee('どの決済とも照合できない入金が1件');
+        $this->actingAs($this->admin('super'), 'admin')->get('/admin')->assertOk()->assertSee('未照合の入金');
 
         $this->actingAs($this->admin(), 'admin')->post("/admin/unmatched/{$row->id}/dismiss", ['reason' => '加盟店の自己送金'])->assertSessionHas('status');
         $this->assertSame('dismissed', $row->fresh()->status);

@@ -7,6 +7,9 @@
   @if ($s['detected'])
     <div class="alert w" style="margin-bottom:12px">承認待ちの決済が{{ $s['detected'] }}件あります。<a href="{{ route('merchant.payments.index', ['tab' => 'detected']) }}">確認する</a></div>
   @endif
+  @if ($unmatched)
+    <div class="alert w" style="margin-bottom:12px">どの決済とも照合できない入金が{{ $unmatched }}件あります（運営で確認しています）。<a href="{{ route('merchant.unmatched.index') }}">確認する</a></div>
+  @endif
   @if ($alerts->isNotEmpty())
     <div class="alert w" style="margin-bottom:12px"><b>確認が必要な取引があります</b>
       @foreach ($alerts as $a)<br>{!! $a->badge() !!} <a href="{{ route('merchant.payments.show', $a->payment) }}"><code>{{ $a->payment->public_id }}</code></a> {{ $a->message }}@endforeach

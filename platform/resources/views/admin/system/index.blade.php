@@ -15,6 +15,7 @@
       <li><a href="{{ route('admin.terms.index') }}">規約の管理</a>（加盟店規約・代理店規約・利用規約。改定は新しい版として登録）</li>
       <li><a href="{{ route('admin.masters.index') }}">料率・ランクマスタ</a>（利用料率・税率・端末価格・送料・送料の地域設定・代理店ランク）</li>
       <li><a href="{{ route('admin.mail-logs.index') }}">メール送信履歴</a>（送ったメールとメールサーバーの応答・テスト送信）</li>
+      <li><a href="{{ route('admin.mail-templates.index') }}">メールテンプレート</a>（システムが送るメールの件名・本文の文面）</li>
       <li><a href="{{ route('admin.app-releases.index') }}">端末アプリ配信</a>（端末アプリの新しい版を登録すると、端末が自動で更新を案内）</li>
       <li><a href="{{ route('admin.exchange-addresses.index') }}">取引所アドレス一覧</a>（受取ウォレット登録時の警告に使う既知の取引所アドレス）</li>
       <li><a href="{{ route('admin.agent-settlements.source') }}">振込元口座</a>（総合振込データの依頼人情報）</li>

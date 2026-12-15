@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\ExchangeAddressController;
 use App\Http\Controllers\Admin\FeeInvoiceController as AdminFeeInvoices;
 use App\Http\Controllers\Admin\JoinFeeController;
 use App\Http\Controllers\Admin\MailLogController;
+use App\Http\Controllers\Admin\MailTemplateController;
 use App\Http\Controllers\Admin\MapController;
 use App\Http\Controllers\Admin\MasterController;
 use App\Http\Controllers\Admin\MerchantController;
@@ -184,6 +185,12 @@ foreach (Portal::cases() as $portal) {
                         Route::put('{terms}', 'update')->name('update');
                     });
                     Route::get('{terms}', 'show')->whereNumber('terms')->name('show');
+                });
+                Route::prefix('mail-templates')->name('mail-templates.')->controller(MailTemplateController::class)->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::get('{mail}/{variant}', 'edit')->where(['mail' => '[A-Za-z]+', 'variant' => '[a-z_]+'])->name('edit');
+                    Route::put('{mail}/{variant}', 'update')->where(['mail' => '[A-Za-z]+', 'variant' => '[a-z_]+'])
+                        ->middleware('admin.role:super,admin')->name('update');
                 });
                 Route::prefix('shipping')->name('shipping.')->controller(AdminShipments::class)->group(function () {
                     Route::get('/', 'index')->name('index');

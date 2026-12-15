@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Models\MailTemplate;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
@@ -14,15 +15,58 @@ use Illuminate\Mail\Mailables\Envelope;
  */
 abstract class SystemMail extends Mailable
 {
+    /** Name and recipient shown in the admin portal's mail templates. */
+    public const LABEL = '';
+
+    public const RECIPIENT = '';
+
+    /** Wording edited in the admin portal is looked up in this language (one language for now). */
+    public const TEMPLATE_LOCALE = 'ja';
+
+    private ?MailTemplate $override = null;
+
+    private bool $overrideLoaded = false;
+
+    /**
+     * Built-in wording: variant => ['label' => …, 'subject' => '…', 'intro' => ['…'], 'outro' => ['…']].
+     * {名前} placeholders are filled from vars(); a paragraph that comes out empty is left out.
+     * The operator can replace the parts listed here, per variant, in the admin portal.
+     */
+    public static function texts(): array
+    {
+        return [];
+    }
+
+    /** Placeholder name => what it holds (help text in the admin portal). */
+    public static function placeholders(): array
+    {
+        return [];
+    }
+
+    /** Which entry of texts() this mail uses. */
+    public function variant(): string
+    {
+        return 'default';
+    }
+
+    /** Placeholder values. */
+    protected function vars(): array
+    {
+        return [];
+    }
+
     /** Greeting line, e.g. "山田 様" or "喫茶みなと 御中". */
     abstract protected function greeting(): string;
 
-    abstract protected function subjectLine(): string;
+    protected function subjectLine(): string
+    {
+        return $this->fill((string) (static::texts()[$this->variant()]['subject'] ?? ''));
+    }
 
     /** Paragraphs before the table. */
     protected function intro(): array
     {
-        return [];
+        return $this->paragraphs(static::texts()[$this->variant()]['intro'] ?? []);
     }
 
     /** [label => value] rows. */
@@ -40,7 +84,7 @@ abstract class SystemMail extends Mailable
     /** Paragraphs after the button. */
     protected function outro(): array
     {
-        return [];
+        return $this->paragraphs(static::texts()[$this->variant()]['outro'] ?? []);
     }
 
     /** Large code shown in a box (one-time codes). */
@@ -51,14 +95,60 @@ abstract class SystemMail extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: $this->subjectLine());
+        $own = $this->override()?->subject;
+
+        return new Envelope(subject: $own !== null ? $this->fill($own) : $this->subjectLine());
     }
 
     public function content(): Content
     {
+        $o = $this->override();
+
         return new Content(html: 'mail.layout', text: 'mail.layout-text', with: [
-            'greeting' => $this->greeting(), 'intro' => $this->intro(), 'rows' => $this->rows(),
-            'button' => $this->button(), 'outro' => $this->outro(), 'code' => $this->code(),
+            'greeting' => $this->greeting(), 'rows' => $this->rows(), 'button' => $this->button(), 'code' => $this->code(),
+            'intro' => $o?->intro !== null ? $this->paragraphs(self::split($o->intro)) : $this->intro(),
+            'outro' => $o?->outro !== null ? $this->paragraphs(self::split($o->outro)) : $this->outro(),
         ]);
+    }
+
+    /** The operator's wording for this mail and variant, if any (only for parts this mail lets be edited). */
+    private function override(): ?MailTemplate
+    {
+        if (! $this->overrideLoaded) {
+            $this->overrideLoaded = true;
+            $this->override = isset(static::texts()[$this->variant()])
+                ? MailTemplate::where('mail', class_basename(static::class))->where('variant', $this->variant())
+                    ->where('locale', self::TEMPLATE_LOCALE)->first()
+                : null;
+        }
+
+        return $this->override;
+    }
+
+    protected function fill(string $text): string
+    {
+        $vars = [];
+        foreach ($this->vars() as $k => $v) {
+            $vars['{'.$k.'}'] = (string) $v;
+        }
+
+        return trim(strtr($text, $vars));
+    }
+
+    /** @param list<string> $paragraphs */
+    protected function paragraphs(array $paragraphs): array
+    {
+        return array_values(array_filter(array_map(fn ($p) => $this->fill($p), $paragraphs), fn ($p) => $p !== ''));
+    }
+
+    /** Paragraphs typed in a text area: separated by an empty line. */
+    public static function split(string $text): array
+    {
+        return array_values(array_filter(array_map('trim', preg_split('/\R\s*\R/u', str_replace("\r\n", "\n", $text))), fn ($p) => $p !== ''));
+    }
+
+    public static function join(array $paragraphs): string
+    {
+        return implode("\n\n", $paragraphs);
     }
 }
