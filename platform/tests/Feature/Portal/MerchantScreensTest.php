@@ -88,6 +88,23 @@ class MerchantScreensTest extends TestCase
         return $code;
     }
 
+    public function test_one_wallet_serves_several_merchants_and_payments_stay_apart(): void
+    {
+        Mail::fake();
+        $other = $this->other();
+        MerchantWallet::create(['merchant_id' => $other->id, 'currency' => 'BTC', 'address' => self::BTC]);
+
+        $code = $this->startWallet('BTC', ['address' => self::BTC]);
+        $this->actingAs($this->owner, 'merchant')->get('/merchant/wallets/BTC/confirm')->assertOk()->assertSee('他の加盟店（店舗）でも登録されているアドレスです');
+        $this->actingAs($this->owner, 'merchant')->post('/merchant/wallets/BTC', ['code' => $code, 'own_wallet' => 1, 'understood' => 1])->assertRedirect('/merchant/wallets');
+        $this->assertSame(self::BTC, MerchantWallet::activeFor($this->merchant->id, 'BTC')->address);
+
+        // Same address, same yen amount, two merchants: each payment gets its own exact amount.
+        $amounts = collect(range(1, 6))->map(fn ($i) => app(PaymentService::class)->create($i % 2 ? $this->merchant : $other, ['amount_jpy' => 1000, 'currency' => 'BTC'], 'terminal'))
+            ->each(fn ($p) => $this->assertSame(self::BTC, $p->pay_to_address))->map(fn ($p) => $p->crypto_amount);
+        $this->assertSame(6, $amounts->unique()->count());
+    }
+
     public function test_wallet_change_needs_a_valid_address_the_mailed_code_and_both_declarations(): void
     {
         Mail::fake();

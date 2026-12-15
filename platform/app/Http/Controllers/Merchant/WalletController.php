@@ -80,11 +80,14 @@ class WalletController extends Controller
         if ($current && strcasecmp($current->address, $address) === 0 && $current->destination_tag === $tag) {
             throw ValidationException::withMessages(['address' => '現在登録されているアドレスと同じです。']);
         }
-        if (MerchantWallet::where('merchant_id', '!=', $merchantId)->where('status', 'active')->where('address', $address)->exists()) {
-            throw ValidationException::withMessages(['address' => 'このアドレスは登録できません。運営にお問い合わせください。']);
-        }
+        // One wallet may serve several merchants (an operator with several stores). Payments to a shared
+        // address are told apart across all its merchants (PaymentService::identification), so this is a notice only.
+        $shared = MerchantWallet::where('merchant_id', '!=', $merchantId)->where('currency', $c->code)->where('status', 'active')->where('address', $address)->exists();
 
         $checks = [['アドレスの形式・チェックサム', 'ok', '正しい形式です']];
+        if ($shared) {
+            $checks[] = ['他の加盟店での登録', 'i', '他の加盟店（店舗）でも登録されているアドレスです。同じ事業者の複数店舗で使う場合は問題ありません。入金は決済ごとに見分けられます'];
+        }
         if ($c->code === 'XRP') {
             $state = $xrpl->check($address);
             if ($state === null) {

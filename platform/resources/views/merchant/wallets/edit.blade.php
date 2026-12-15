@@ -6,6 +6,15 @@
       <form class="form" method="post" action="{{ route('merchant.wallets.check', $c->code) }}">@csrf
         <x-field name="address" :label="$c->code.' 受取アドレス'" required autocomplete="off" spellcheck="false"
           :hint="match ($c->code) { 'BTC' => 'bc1… / 1… / 3… で始まるメインネットのアドレス', 'ETH', 'JPYC' => '0x で始まる42文字（Ethereum メインネット）', 'SOL' => 'Solana のウォレットアドレス', 'XRP' => 'r で始まるアドレス', default => null }" />
+        <div class="f" data-wallet-scan="{{ $c->code }}">
+          <div class="row" style="flex-wrap:wrap">
+            <button type="button" class="btn" data-scan-start>カメラでQRコードを読み取る</button>
+            <button type="button" class="btn" data-scan-stop hidden>読み取りをやめる</button>
+            <label class="btn">QRコードの画像から読み取る<input type="file" accept="image/*" data-scan-file hidden></label>
+          </div>
+          <video hidden muted playsinline style="width:100%;max-width:360px;margin-top:8px;border-radius:8px;background:#000"></video>
+          <div data-scan-msg class="hint" role="status" aria-live="polite">ウォレットアプリの「受け取る」画面のQRコードを読み取ると、アドレスが入ります。</div>
+        </div>
         @if ($c->code === 'XRP')
           <x-field name="destination_tag" label="宛先タグ（取引所など、タグが必須のアドレスの場合だけ）" type="number" min="0" max="4294967295"
             hint="通常は空欄にしてください。空欄の場合、決済ごとに別の宛先タグを自動で割り当てます。" />
@@ -24,4 +33,6 @@
       <div class="alert w" style="margin-top:12px">アドレスを誤ると受け取れません。ノンカストディのため、運営は誤送金を取り戻せません。ウォレットアプリからコピーして貼り付けてください。</div>
     </div>
   </div>
+  <script src="{{ asset('js/vendor/jsQR.min.js') }}" defer></script>
+  <script src="{{ asset('js/wallet-scan.js') }}?v={{ filemtime(public_path('js/wallet-scan.js')) }}" defer></script>
 </x-app>

@@ -145,9 +145,10 @@ class PaymentService
         $base = BigDecimal::of($payment->total_jpy)->dividedBy($applied, $currency->decimals, RoundingMode::Up);
 
         return DB::transaction(function () use ($payment, $currency, $wallet, $rate, $applied, $base, $source) {
-            // One payment at a time per wallet picks its identification (serializes tails and tags).
+            // One payment at a time per receiving address picks its identification (serializes tails and tags),
+            // across every merchant that registered the same address.
             if ($wallet) {
-                MerchantWallet::whereKey($wallet->id)->lockForUpdate()->first();
+                MerchantWallet::where('currency', $wallet->currency)->where('address', $wallet->address)->orderBy('id')->lockForUpdate()->get();
             }
             $fresh = Payment::anyMode()->whereKey($payment->id)->lockForUpdate()->first();
             if ($fresh->status !== 'requires_currency' || $fresh->expires_at->isPast()) {
