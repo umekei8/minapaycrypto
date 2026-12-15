@@ -53,9 +53,21 @@ final class PaymentView
 
     public static function badge(string $status): string
     {
-        [$label, $class] = self::STATUS[$status] ?? [$status, ''];
+        $class = self::STATUS[$status][1] ?? '';
 
-        return '<span class="b '.$class.'">'.e($label).'</span>';
+        return '<span class="b '.$class.'">'.e(self::label($status)).'</span>';
+    }
+
+    /** Status label in the current language (the constants keep the Japanese used elsewhere). */
+    public static function label(string $status): string
+    {
+        return isset(self::STATUS[$status]) ? (string) __(self::STATUS[$status][0]) : $status;
+    }
+
+    /** A list of short items (currencies) joined the way the current language writes it. */
+    public static function list(array $items): string
+    {
+        return implode(app()->getLocale() === 'en' ? ', ' : '・', $items);
     }
 
     public static function coinIcon(?string $currency, int $size = 18): string
@@ -113,11 +125,11 @@ final class PaymentView
             return '<span class="hint">—</span><br>';
         }
         if ($need === 0) {
-            return '<span class="hint">検知で完了</span><br>';
+            return '<span class="hint">'.e(__('検知で完了')).'</span><br>';
         }
         $cur = min((int) $p->current_confirmations, $need);
         $pct = (int) round($cur / $need * 100);
 
-        return '<div style="min-width:110px"><div class="bar"><i style="width:'.$pct.'%"></i></div><span class="hint">'.$cur.' / '.$need.' 承認</span></div>';
+        return '<div style="min-width:110px"><div class="bar"><i style="width:'.$pct.'%"></i></div><span class="hint">'.e(__(':current / :required 承認', ['current' => $cur, 'required' => $need])).'</span></div>';
     }
 }

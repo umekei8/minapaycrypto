@@ -35,7 +35,7 @@ class RefundNoticeMail extends SystemMail
 
     protected function greeting(): string
     {
-        return 'お客様';
+        return __('お客様');
     }
 
     protected function rows(): array
@@ -44,13 +44,13 @@ class RefundNoticeMail extends SystemMail
         $p = $r->payment;
 
         return array_filter([
-            '返金元' => $r->merchant->store_name,
-            '元のお支払い' => trim(($p->description ?? '').' '.PaymentView::yen($p->total_jpy)),
-            '返金額' => PaymentView::yen($r->amount_jpy),
-            '返金数量' => $r->isCrypto() && $r->crypto_amount !== null ? PaymentView::amount($r->crypto_amount, $r->currency).' '.$r->currency : null,
-            '返金方法' => Refund::METHODS[$r->method] ?? null,
-            '返金日' => $r->refunded_at?->format('Y-m-d'),
-            '決済ID' => $p->public_id,
+            __('返金元') => $r->merchant->store_name,
+            __('元のお支払い') => trim(($p->description ?? '').' '.PaymentView::yen($p->total_jpy)),
+            __('返金額') => PaymentView::yen($r->amount_jpy),
+            __('返金数量') => $r->isCrypto() && $r->crypto_amount !== null ? PaymentView::amount($r->crypto_amount, $r->currency).' '.$r->currency : null,
+            __('返金方法') => isset(Refund::METHODS[$r->method]) ? __(Refund::METHODS[$r->method]) : null,
+            __('返金日') => $r->refunded_at?->format('Y-m-d'),
+            __('決済ID') => $p->public_id,
         ], fn ($v) => $v !== null && $v !== '');
     }
 }

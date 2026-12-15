@@ -95,7 +95,7 @@ class MerchantInvoices
         return DB::transaction(function () use ($invoice, $currency) {
             $invoice = MerchantInvoice::anyMode()->whereKey($invoice->id)->lockForUpdate()->first();
             if (! $invoice->acceptsPayments()) {
-                throw new PaymentException('invoice_unavailable', 'この請求書ではお支払いいただけません。', 409);
+                throw new PaymentException('invoice_unavailable', __('この請求書ではお支払いいただけません。'), 409);
             }
             $waiting = $invoice->payments()->where('status', 'awaiting_payment')->where('expires_at', '>', now())->latest('id')->first();
             if ($waiting) {

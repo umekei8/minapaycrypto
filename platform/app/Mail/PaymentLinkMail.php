@@ -36,22 +36,23 @@ class PaymentLinkMail extends SystemMail
     protected function vars(): array
     {
         $l = $this->link;
-        $coins = implode('・', $l->merchant->enabled_currencies ?? []);
+        $coins = PaymentView::list($l->merchant->enabled_currencies ?? []);
 
         return ['店舗名' => $l->merchant->store_name, '内容' => $l->title, '金額' => PaymentView::yen($l->amount_jpy),
-            '有効期限' => $l->expires_at?->format('Y-m-d H:i'), '支払通貨の案内' => $coins ? $coins.' でお支払いいただけます。' : ''];
+            '有効期限' => $l->expires_at?->format('Y-m-d H:i'), '支払通貨の案内' => $coins ? __(':currencies でお支払いいただけます。', ['currencies' => $coins]) : ''];
     }
 
     protected function greeting(): string
     {
-        return 'お客様';
+        return __('お客様');
     }
 
     protected function intro(): array
     {
-        $out = [$this->link->merchant->store_name.' から、お支払いのお願いが届いています。'];
+        $store = $this->link->merchant->store_name;
+        $out = [__(':store から、お支払いのお願いが届いています。', ['store' => $store])];
         if ($this->link->message) {
-            $out[] = '【'.$this->link->merchant->store_name.' からのメッセージ】';
+            $out[] = __('【:store からのメッセージ】', ['store' => $store]);
             foreach (preg_split('/\R/u', trim($this->link->message)) as $line) {
                 $out[] = $line;
             }
@@ -62,11 +63,11 @@ class PaymentLinkMail extends SystemMail
 
     protected function rows(): array
     {
-        return ['内容' => $this->link->title, '金額' => PaymentView::yen($this->link->amount_jpy), '有効期限' => $this->link->expires_at->format('Y-m-d H:i')];
+        return [__('内容') => $this->link->title, __('金額') => PaymentView::yen($this->link->amount_jpy), __('有効期限') => $this->link->expires_at->format('Y-m-d H:i')];
     }
 
     protected function button(): ?array
     {
-        return ['お支払いはこちら', $this->link->url()];
+        return [__('お支払いはこちら'), $this->link->url()];
     }
 }

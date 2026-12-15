@@ -33,26 +33,27 @@ class MerchantInvoiceMail extends SystemMail
     protected function vars(): array
     {
         $i = $this->invoice;
-        $coins = implode('・', $i->merchant->enabled_currencies ?? []);
+        $coins = PaymentView::list($i->merchant->enabled_currencies ?? []);
 
         return ['店舗名' => $i->merchant->store_name, '請求番号' => $i->number, '件名' => $i->title, '請求額' => PaymentView::yen($i->total_jpy),
-            '支払期限' => $i->due_on?->format('Y-m-d'), '支払通貨の案内' => $coins ? '暗号資産（'.$coins.'）でお支払いいただけます。' : ''];
+            '支払期限' => $i->due_on?->format('Y-m-d'), '支払通貨の案内' => $coins ? __('暗号資産（:currencies）でお支払いいただけます。', ['currencies' => $coins]) : ''];
     }
 
     protected function greeting(): string
     {
-        return $this->invoice->addressee();
+        // English opens with "Dear" and the name alone (addressee() leaves the Japanese honorific out in English).
+        return app()->getLocale() === 'en' ? 'Dear '.$this->invoice->addressee().',' : $this->invoice->addressee();
     }
 
     protected function rows(): array
     {
         $i = $this->invoice;
 
-        return ['請求番号' => $i->number, '件名' => $i->title, 'ご請求金額（税込）' => PaymentView::yen($i->total_jpy), 'お支払期限' => $i->due_on->format('Y-m-d')];
+        return [__('請求番号') => $i->number, __('件名') => $i->title, __('ご請求金額（税込）') => PaymentView::yen($i->total_jpy), __('お支払期限') => $i->due_on->format('Y-m-d')];
     }
 
     protected function button(): ?array
     {
-        return ['請求書を確認して支払う', $this->invoice->url()];
+        return [__('請求書を確認して支払う'), $this->invoice->url()];
     }
 }

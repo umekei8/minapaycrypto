@@ -61,7 +61,7 @@ class PaymentLinks
         return DB::transaction(function () use ($link, $currency) {
             $link = PaymentLink::anyMode()->whereKey($link->id)->lockForUpdate()->first();
             if (! $link->acceptsPayments()) {
-                throw new PaymentException('link_unavailable', 'このリンクではお支払いいただけません。', 409);
+                throw new PaymentException('link_unavailable', __('このリンクではお支払いいただけません。'), 409);
             }
             if (! $link->reusable) {
                 $waiting = $link->payments()->where('status', 'awaiting_payment')->where('expires_at', '>', now())->latest('id')->first();

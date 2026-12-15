@@ -106,9 +106,10 @@ class MerchantInvoice extends Model
         return $this->number ?? '下書き';
     }
 
+    /** "株式会社サンプル 御中"; in English the name alone (the honorific is a Japanese convention). */
     public function addressee(): string
     {
-        return $this->customer_name.' '.$this->honorific;
+        return app()->getLocale() === 'en' ? (string) $this->customer_name : $this->customer_name.' '.$this->honorific;
     }
 
     public function status(): string

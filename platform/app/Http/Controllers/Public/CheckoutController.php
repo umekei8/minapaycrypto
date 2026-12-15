@@ -106,7 +106,7 @@ class CheckoutController extends Controller
     {
         $data = $request->validate(['currency' => ['required', 'string', 'max:10']]);
         if (! $button->acceptsPayments()) {
-            return $this->button($button, 'このボタンでは現在お支払いいただけません。');
+            return $this->button($button, __('このボタンでは現在お支払いいただけません。'));
         }
         try {
             // One transaction: a currency that cannot be priced leaves no half-made payment behind.
@@ -228,10 +228,10 @@ class CheckoutController extends Controller
         $this->publicOnly($payment);
         abort_unless(in_array($payment->status, PaymentLink::COMPLETED, true) && ! $payment->receipt_sent_at, 409);
         if (! $payment->livemode) {
-            return redirect()->route('pay.show', $payment)->with('status', 'テストモードのため、メールは送信しません。');
+            return redirect()->route('pay.show', $payment)->with('status', __('テストモードのため、メールは送信しません。'));
         }
         // Back to the payment page explicitly: inside an iframe there is neither a referrer nor a session.
-        $v = Validator::make($request->all(), ['email' => ['required', 'email:rfc', 'max:254']], [], ['email' => 'メールアドレス']);
+        $v = Validator::make($request->all(), ['email' => ['required', 'email:rfc', 'max:254']], [], ['email' => __('メールアドレス')]);
         if ($v->fails()) {
             return redirect()->route('pay.show', $payment)->withErrors($v)->withInput();
         }
@@ -239,7 +239,7 @@ class CheckoutController extends Controller
         $payment->forceFill(['customer_email' => $data['email']])->save();
         $links->sendReceipt($payment);
 
-        return redirect()->route('pay.show', $payment)->with('status', '領収のメールを送信しました。');
+        return redirect()->route('pay.show', $payment)->with('status', __('領収のメールを送信しました。'));
     }
 
     /** A printable receipt issued by the merchant; the customer types the addressee. */

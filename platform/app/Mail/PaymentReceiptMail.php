@@ -35,7 +35,7 @@ class PaymentReceiptMail extends SystemMail
 
     protected function greeting(): string
     {
-        return 'お客様';
+        return __('お客様');
     }
 
     protected function rows(): array
@@ -43,17 +43,17 @@ class PaymentReceiptMail extends SystemMail
         $p = $this->payment;
 
         return array_filter([
-            'お支払い先' => $p->merchant->store_name,
-            '内容' => $p->description,
-            '金額' => PaymentView::yen($p->total_jpy),
-            'お支払い数量' => PaymentView::amount($p->received_amount, $p->currency).' '.$p->currency,
-            '決済ID' => $p->public_id,
-            '完了日時' => $p->confirmed_at?->copy()->setTimezone('Asia/Tokyo')->format('Y-m-d H:i'),
+            __('お支払い先') => $p->merchant->store_name,
+            __('内容') => $p->description,
+            __('金額') => PaymentView::yen($p->total_jpy),
+            __('お支払い数量') => PaymentView::amount($p->received_amount, $p->currency).' '.$p->currency,
+            __('決済ID') => $p->public_id,
+            __('完了日時') => $p->confirmed_at?->copy()->setTimezone('Asia/Tokyo')->format('Y-m-d H:i'),
         ], fn ($v) => $v !== null && $v !== '');
     }
 
     protected function button(): ?array
     {
-        return ['お支払い内容を表示', route('pay.show', $this->payment)];
+        return [__('お支払い内容を表示'), route('pay.show', $this->payment)];
     }
 }

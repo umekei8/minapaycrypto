@@ -22,9 +22,9 @@ class TestPayments
     /** A transfer arrives (default: what is still missing; less = underpaid, more = overpaid). */
     public function detect(Payment $payment, ?string $amount, string $source): Payment
     {
-        $p = $this->lock($payment, ['awaiting_payment', 'detected', 'underpaid'], '送金を検知できるのは、送金待ち・検知済み・不足入金の決済です。');
+        $p = $this->lock($payment, ['awaiting_payment', 'detected', 'underpaid'], __('送金を検知できるのは、送金待ち・検知済み・不足入金の決済です。'));
         if ($p->expires_at->isPast()) {
-            throw new PaymentException('invalid_state', 'この決済は有効期限が切れています。', 409);
+            throw new PaymentException('invalid_state', __('この決済は有効期限が切れています。'), 409);
         }
         $decimals = (int) Currency::where('code', $p->currency)->value('decimals');
         $missing = BigDecimal::of($p->crypto_amount)->minus(BigDecimal::of($p->received_amount ?? '0'));
@@ -46,7 +46,7 @@ class TestPayments
     /** The transfers reach the required confirmations (a full transfer is detected first if none was). */
     public function confirm(Payment $payment, string $source): Payment
     {
-        $p = $this->lock($payment, ['awaiting_payment', 'detected'], '確定できるのは、送金待ち・検知済みの決済です（不足入金は、不足分を検知させてから確定してください）。');
+        $p = $this->lock($payment, ['awaiting_payment', 'detected'], __('確定できるのは、送金待ち・検知済みの決済です（不足入金は、不足分を検知させてから確定してください）。'));
         if ($p->status === 'awaiting_payment') {
             $p = $this->detect($p, null, $source);
             if ($p->status !== 'detected') {
@@ -69,7 +69,7 @@ class TestPayments
     /** Confirmations take longer than usual: sends payment.confirmation_delayed (the payment stays detected). */
     public function delay(Payment $payment): Payment
     {
-        $p = $this->lock($payment, ['detected'], '承認の遅延を再現できるのは、検知済み（承認待ち）の決済です。');
+        $p = $this->lock($payment, ['detected'], __('承認の遅延を再現できるのは、検知済み（承認待ち）の決済です。'));
         app(Alerts::class)->delayed($p);
 
         return $p;
@@ -78,7 +78,7 @@ class TestPayments
     /** The payment runs out of time now. */
     public function expire(Payment $payment, string $source): Payment
     {
-        $p = $this->lock($payment, ['requires_currency', 'awaiting_payment', 'underpaid'], '期限切れにできるのは、通貨選択前・送金待ち・不足入金の決済です。');
+        $p = $this->lock($payment, ['requires_currency', 'awaiting_payment', 'underpaid'], __('期限切れにできるのは、通貨選択前・送金待ち・不足入金の決済です。'));
 
         return DB::transaction(function () use ($p, $source) {
             if ($p->status === 'requires_currency') {
@@ -95,7 +95,7 @@ class TestPayments
     private function lock(Payment $payment, array $allowed, string $message): Payment
     {
         if ($payment->livemode) {
-            throw new PaymentException('livemode_not_allowed', 'テスト操作はテストモードの決済にだけ使えます。');
+            throw new PaymentException('livemode_not_allowed', __('テスト操作はテストモードの決済にだけ使えます。'));
         }
         $p = Payment::anyMode()->whereKey($payment->id)->first();
         if (! in_array($p->status, $allowed, true)) {

@@ -8,6 +8,9 @@ use Illuminate\Support\Facades\DB;
 
 abstract class TestCase extends BaseTestCase
 {
+    /** Symfony's test requests say "Accept-Language: en-us" by default; a Japanese browser is the usual case. */
+    protected $serverVariables = ['HTTP_ACCEPT_LANGUAGE' => 'ja'];
+
     protected function setUp(): void
     {
         parent::setUp();

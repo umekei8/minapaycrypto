@@ -1,4 +1,11 @@
 /*
+ * Wording used on the customer payment pages, which can be shown in English (<html lang="en">).
+ * The portals stay in Japanese.
+ */
+const MP_EN = document.documentElement.lang === 'en';
+const mpT = (ja, en) => (MP_EN ? en : ja);
+
+/*
  * In-app confirmation dialog (no browser confirm()). A form with
  *   data-confirm="label"   asks before submitting
  *   data-danger            uses the red "danger" style
@@ -19,11 +26,11 @@
     const danger = form.hasAttribute('data-danger'), reason = form.hasAttribute('data-reason');
     host.innerHTML = `<div class="modal-bg"><div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="cfmT">
       <div class="dlg-ic ${danger ? 'r' : ''}">${icon(danger ? ALERT : CHECK)}</div>
-      <h3 id="cfmT">${danger ? 'この操作を実行しますか？' : '内容を確認してください'}</h3>
-      <p>「${esc(label)}」を実行します。</p>
-      ${reason ? '<div class="f" style="text-align:left;margin-top:12px"><label for="cfmR">理由（必須・操作ログに記録）</label><textarea id="cfmR" maxlength="255"></textarea></div>' : ''}
-      <div class="row" style="justify-content:flex-end;margin-top:16px"><button type="button" class="btn" data-cf="no">キャンセル</button>
-      <button type="button" class="btn ${danger ? 'o' : 'p'}" data-cf="ok" ${danger ? 'style="background:var(--red);color:#fff"' : ''}>${danger ? '実行する' : 'OK'}</button></div></div></div>`;
+      <h3 id="cfmT">${danger ? mpT('この操作を実行しますか？', 'Continue with this action?') : mpT('内容を確認してください', 'Please confirm')}</h3>
+      <p>${MP_EN ? esc(label) : `「${esc(label)}」を実行します。`}</p>
+      ${reason ? '<div class="f" style="text-align:left;margin-top:12px"><label for="cfmR">' + mpT('理由（必須・操作ログに記録）', 'Reason (required, recorded in the log)') + '</label><textarea id="cfmR" maxlength="255"></textarea></div>' : ''}
+      <div class="row" style="justify-content:flex-end;margin-top:16px"><button type="button" class="btn" data-cf="no">${mpT('キャンセル', 'Cancel')}</button>
+      <button type="button" class="btn ${danger ? 'o' : 'p'}" data-cf="ok" ${danger ? 'style="background:var(--red);color:#fff"' : ''}>${danger ? mpT('実行する', 'Continue') : 'OK'}</button></div></div></div>`;
     const ok = host.querySelector('[data-cf=ok]'), ta = host.querySelector('textarea');
     if (ta) { ok.disabled = true; ta.addEventListener('input', () => { ok.disabled = !ta.value.trim(); }); ta.focus(); } else ok.focus();
     host.querySelector('[data-cf=no]').onclick = close;
@@ -77,8 +84,8 @@
     e.preventDefault();
     const label = b.dataset.label || b.textContent;
     b.dataset.label = label;
-    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'コピーしました'; }
-    catch { b.textContent = 'コピーできません'; }
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = mpT('コピーしました', 'Copied'); }
+    catch { b.textContent = mpT('コピーできません', 'Cannot copy'); }
     setTimeout(() => { b.textContent = label; }, 1500);
   });
 })();

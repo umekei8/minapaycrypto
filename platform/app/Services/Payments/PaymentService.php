@@ -48,21 +48,21 @@ class PaymentService
     public function create(Merchant $merchant, array $input, string $channel, ?int $terminalId = null): Payment
     {
         if (! $merchant->isActive()) {
-            throw new PaymentException('merchant_suspended', 'この加盟店は現在停止中のため、決済を作成できません。', 403);
+            throw new PaymentException('merchant_suspended', __('この加盟店は現在停止中のため、決済を作成できません。'), 403);
         }
         $amount = (int) $input['amount_jpy'];
         if ($amount < 1 || $amount > self::MAX_AMOUNT_JPY) {
-            throw new PaymentException('invalid_amount', '金額は1円以上、'.number_format(self::MAX_AMOUNT_JPY).'円以下で指定してください。');
+            throw new PaymentException('invalid_amount', __('金額は1円以上、:max円以下で指定してください。', ['max' => number_format(self::MAX_AMOUNT_JPY)]));
         }
         $mode = $input['mode'] ?? $merchant->payment_mode;
         $feePayer = $input['fee_payer'] ?? $merchant->fee_payer;
         if (! in_array($mode, ['speed', 'normal', 'security'], true) || ! in_array($feePayer, ['merchant', 'customer'], true)) {
-            throw new PaymentException('invalid_request', '決済モードまたは利用料の負担者の指定が正しくありません。');
+            throw new PaymentException('invalid_request', __('決済モードまたは利用料の負担者の指定が正しくありません。'));
         }
         ['fee_rate' => $feeRate, 'tax_rate' => $taxRate, 'fee_jpy' => $feeJpy] = self::quote($amount, $feePayer);
         $expiresIn = (int) ($input['expires_in'] ?? self::DEFAULT_EXPIRES_IN);
         if ($expiresIn < 300 || $expiresIn > 86400) {
-            throw new PaymentException('invalid_request', '有効期限は300秒から86400秒の間で指定してください。');
+            throw new PaymentException('invalid_request', __('有効期限は300秒から86400秒の間で指定してください。'));
         }
 
         $payment = DB::transaction(function () use ($merchant, $input, $channel, $terminalId, $amount, $mode, $feePayer, $feeRate, $taxRate, $feeJpy, $expiresIn) {
@@ -129,17 +129,17 @@ class PaymentService
         $merchant = $payment->merchant;
         $currency = Currency::where('code', $code)->where('enabled', true)->first();
         if (! $currency || ! in_array($code, $merchant->enabled_currencies ?? [], true)) {
-            throw new PaymentException('currency_not_available', "{$code} はこの加盟店では利用できません。");
+            throw new PaymentException('currency_not_available', __(':code はこの加盟店では利用できません。', ['code' => $code]));
         }
         // Test payments never use a real wallet: nothing can be sent to them by mistake.
         $test = ! $payment->livemode;
         $wallet = $test ? null : MerchantWallet::activeFor($merchant->id, $code);
         if (! $test && ! $wallet) {
-            throw new PaymentException('wallet_not_registered', "{$code} の受取ウォレットが登録されていません。加盟店管理画面で登録してください。");
+            throw new PaymentException('wallet_not_registered', __(':code の受取ウォレットが登録されていません。加盟店管理画面で登録してください。', ['code' => $code]));
         }
         $rate = $this->rates->currentOrFetch($code);
         if (! $rate) {
-            throw new PaymentException('rate_unavailable', '為替レートを取得できませんでした。しばらくしてからもう一度お試しください。', 503);
+            throw new PaymentException('rate_unavailable', __('為替レートを取得できませんでした。しばらくしてからもう一度お試しください。'), 503);
         }
         $applied = self::appliedRate($rate['rate']);
         $base = BigDecimal::of($payment->total_jpy)->dividedBy($applied, $currency->decimals, RoundingMode::Up);
@@ -151,7 +151,7 @@ class PaymentService
             }
             $fresh = Payment::anyMode()->whereKey($payment->id)->lockForUpdate()->first();
             if ($fresh->status !== 'requires_currency' || $fresh->expires_at->isPast()) {
-                throw new PaymentException('invalid_state', 'この決済は通貨を選べる状態ではありません。', 409);
+                throw new PaymentException('invalid_state', __('この決済は通貨を選べる状態ではありません。'), 409);
             }
             $id = $wallet ? $this->identification($currency, $wallet, $base) : ['crypto_amount' => (string) $base]
                 + ($currency->code === 'SOL' ? ['sol_reference' => Base58::encode(random_bytes(32))] : []);
@@ -174,9 +174,9 @@ class PaymentService
             $fresh = Payment::anyMode()->whereKey($payment->id)->lockForUpdate()->first();
             if (! in_array($fresh->status, Payment::CANCELABLE, true)) {
                 throw new PaymentException('invalid_state', match ($fresh->status) {
-                    'canceled' => 'この決済はすでに取り消されています。',
-                    'expired', 'failed' => 'この決済はすでに終了しています。',
-                    default => '送金を検知した後の決済は取り消せません。返金が必要な場合は返金記録を登録してください。',
+                    'canceled' => __('この決済はすでに取り消されています。'),
+                    'expired', 'failed' => __('この決済はすでに終了しています。'),
+                    default => __('送金を検知した後の決済は取り消せません。返金が必要な場合は返金記録を登録してください。'),
                 }, 409);
             }
             $fresh->moveTo('canceled', $source);
@@ -223,6 +223,6 @@ class PaymentService
                 }
             }
         }
-        throw new PaymentException('too_many_open_payments', '同じウォレットへの未完了の決済が多すぎます。しばらくしてからお試しください。', 503);
+        throw new PaymentException('too_many_open_payments', __('同じウォレットへの未完了の決済が多すぎます。しばらくしてからお試しください。'), 503);
     }
 }
