@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Api\ApiError;
+use App\Http\Api\NotBoolean;
 use App\Models\AuditLog;
 use App\Models\Currency;
 use App\Models\MerchantInvoice;
@@ -34,10 +35,10 @@ class V1PaymentLinksController extends V1Controller
     {
         return $this->idempotent($request, function () use ($request, $links) {
             $v = Validator::make($request->json()->all(), [
-                'amount_jpy' => ['required', 'integer', 'min:1', 'max:'.PaymentService::MAX_AMOUNT_JPY],
+                'amount_jpy' => ['required', 'integer', new NotBoolean, 'min:1', 'max:'.PaymentService::MAX_AMOUNT_JPY],
                 'description' => ['required', 'string', 'max:100'],
                 'reusable' => ['sometimes', 'boolean'],
-                'expires_at' => ['sometimes', 'date', 'after:now', 'before_or_equal:'.now()->addDays(self::MAX_DAYS)->toIso8601String()],
+                'expires_at' => ['bail', 'sometimes', 'string', 'date', 'after:now', 'before_or_equal:'.now()->addDays(self::MAX_DAYS)->toIso8601String()],
                 'customer_email' => ['sometimes', 'nullable', 'email:rfc', 'max:254'],
                 'customer_name' => ['sometimes', 'nullable', 'string', 'max:100'],
                 'honorific' => ['sometimes', 'nullable', Rule::in(MerchantInvoice::HONORIFICS)],

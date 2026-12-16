@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Terminal;
 
+use App\Http\Api\NotBoolean;
 use App\Http\Middleware\AuthenticateTerminal;
 use App\Http\Presenters\PaymentPresenter;
 use App\Models\AppRelease;
@@ -140,7 +141,7 @@ class TerminalApiController
     public function store(Request $request, PaymentService $payments): JsonResponse
     {
         $data = $request->validate([
-            'amount_jpy' => ['required', 'integer'], 'currency' => ['required', 'string', 'max:10'],
+            'amount_jpy' => ['required', 'integer', new NotBoolean], 'currency' => ['required', 'string', 'max:10'],
             'description' => ['nullable', 'string', 'max:255'], 'order_id' => ['nullable', 'string', 'max:64'],
             'locale' => ['nullable', 'in:ja,en'],   // language of the customer display (older apps send none)
         ]);

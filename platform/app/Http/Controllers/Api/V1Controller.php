@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Api\ApiError;
+use App\Http\Api\NotBoolean;
 use App\Http\Presenters\PaymentPresenter;
 use App\Models\Currency;
 use App\Models\Merchant;
@@ -36,7 +37,7 @@ class V1Controller
         return $this->idempotent($request, function () use ($request, $payments) {
             $merchant = $this->merchant($request);
             $v = Validator::make($request->json()->all(), [
-                'amount_jpy' => ['required', 'integer'],
+                'amount_jpy' => ['required', 'integer', new NotBoolean],
                 'currency' => ['nullable', 'string', 'max:10'],
                 'mode' => ['nullable', Rule::in(['speed', 'normal', 'security'])],
                 'platform_fee_payer' => ['nullable', Rule::in(['merchant', 'customer'])],
@@ -45,7 +46,7 @@ class V1Controller
                 'customer_email' => ['nullable', 'email:rfc', 'max:254'],
                 'success_url' => ['nullable', 'url:http,https', 'max:2000'],
                 'cancel_url' => ['nullable', 'url:http,https', 'max:2000'],
-                'expires_in' => ['nullable', 'integer'],
+                'expires_in' => ['nullable', 'integer', new NotBoolean],
                 'metadata' => ['nullable', 'array', 'max:50'],
                 'metadata.*' => ['nullable', 'string', 'max:500'],
             ], [], ['amount_jpy' => 'amount_jpy']);

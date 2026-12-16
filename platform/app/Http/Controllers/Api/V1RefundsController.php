@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Api\ApiError;
+use App\Http\Api\NotBoolean;
 use App\Http\Presenters\RefundPresenter;
 use App\Models\Payment;
 use App\Models\Refund;
@@ -205,12 +206,12 @@ class V1RefundsController extends V1Controller
     private function rules(bool $creating, bool $live): array
     {
         return [
-            'amount_jpy' => [$creating ? 'required' : 'nullable', 'integer', 'min:1', 'max:10000000'],
+            'amount_jpy' => [$creating ? 'required' : 'nullable', 'integer', new NotBoolean, 'min:1', 'max:10000000'],
             'status' => ['nullable', Rule::in(['pending', 'succeeded'])],
             'reason' => ['nullable', Rule::in(array_values(RefundPresenter::REASON))],
             'memo' => ['nullable', 'string', 'max:2000'],
             'notify_customer' => ['nullable', 'boolean'],
-            'refunded_at' => ['nullable', 'date', 'before_or_equal:today'],
+            'refunded_at' => ['bail', 'nullable', 'string', 'date', 'before_or_equal:today'],
             'metadata' => ['nullable', 'array', 'max:50'], 'metadata.*' => ['nullable', 'string', 'max:500'],
             'crypto' => ['nullable', 'array'],
             'crypto.to_address' => ['nullable', 'string', 'max:128'],

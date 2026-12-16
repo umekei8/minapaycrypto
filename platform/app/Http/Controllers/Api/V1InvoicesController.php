@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Api\ApiError;
+use App\Http\Api\NotBoolean;
 use App\Http\Presenters\InvoicePresenter;
 use App\Models\AuditLog;
 use App\Models\Currency;
@@ -220,12 +221,12 @@ class V1InvoicesController extends V1Controller
             'title' => ['sometimes', 'nullable', 'string', 'max:100'],
             'lines' => [$req, 'array', 'min:1', 'max:'.MerchantInvoice::MAX_LINES],
             'lines.*.description' => ['required', 'string', 'max:100'],
-            'lines.*.quantity' => ['required', 'integer', 'min:1', 'max:99999'],
-            'lines.*.unit_amount_jpy' => ['required', 'integer', 'min:0', 'max:'.PaymentService::MAX_AMOUNT_JPY],
+            'lines.*.quantity' => ['required', 'integer', new NotBoolean, 'min:1', 'max:99999'],
+            'lines.*.unit_amount_jpy' => ['required', 'integer', new NotBoolean, 'min:0', 'max:'.PaymentService::MAX_AMOUNT_JPY],
             'lines.*.tax_rate' => ['required', Rule::in(array_keys(MerchantInvoice::TAX_RATES))],
             'prices_include_tax' => ['sometimes', 'boolean'],
-            'due_date' => [$req, 'date_format:Y-m-d', 'after_or_equal:today'],
-            'issued_on' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'due_date' => ['bail', $req, 'string', 'date_format:Y-m-d', 'after_or_equal:today'],
+            'issued_on' => ['sometimes', 'nullable', 'string', 'date_format:Y-m-d'],
             'registration_number' => ['sometimes', 'nullable', 'regex:/^T\d{13}$/'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:1000'],
             'metadata' => ['sometimes', 'nullable', 'array', 'max:50'], 'metadata.*' => ['nullable', 'string', 'max:500'],
