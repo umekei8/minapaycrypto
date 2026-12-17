@@ -26,8 +26,8 @@ class MerchantInvoiceMail extends SystemMail
 
     public static function placeholders(): array
     {
-        return ['店舗名' => '請求元の店舗名', '請求番号' => '例：INV-0001', '件名' => '請求書の件名', '請求額' => '例：¥11,000', '支払期限' => '例：2026-12-31',
-            '支払通貨の案内' => '例：暗号資産（USDC・JPYC）でお支払いいただけます。（使える通貨がなければ空）'];
+        return ['店舗名' => '請求元の店舗名', '請求番号' => '例：MP-INV-0001', '件名' => '請求書の件名', '請求額' => '例：¥11,000', '支払期限' => '例：2026-12-31',
+            '支払通貨の案内' => '例：暗号資産（BTC・JPYC）でお支払いいただけます。（使える通貨がなければ空）'];
     }
 
     protected function vars(): array

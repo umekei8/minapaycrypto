@@ -221,7 +221,7 @@ class V1ToolsController extends V1Controller
     public function redeliver(Request $request, string $id, Deliverer $deliverer): JsonResponse
     {
         $event = WebhookEvent::where('merchant_id', $this->merchant($request)->id)->where('livemode', $this->livemode($request))
-            ->where('public_id', $id)->where('created_at', '>=', now()->subDays(WebhookEvent::KEEP_DAYS))->first();
+            ->where('public_id', $id)->where('type', '!=', 'ping')->where('created_at', '>=', now()->subDays(WebhookEvent::KEEP_DAYS))->first();
         if (! $event) {
             return ApiError::make('resource_missing', "イベント {$id} は見つかりません。", 404, 'id');
         }

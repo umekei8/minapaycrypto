@@ -30,7 +30,7 @@ class PaymentLinkMail extends SystemMail
     public static function placeholders(): array
     {
         return ['宛名' => '例：山田 太郎 様（未入力なら「お客様」）', '店舗名' => '請求元の店舗名', '内容' => 'お支払いの内容', '金額' => '例：¥5,500', '有効期限' => '例：2026-12-31 23:59',
-            '支払通貨の案内' => '例：USDC・JPYC でお支払いいただけます。（使える通貨がなければ空）'];
+            '支払通貨の案内' => '例：BTC・JPYC でお支払いいただけます。（使える通貨がなければ空）'];
     }
 
     protected function vars(): array

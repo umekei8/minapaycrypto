@@ -24,7 +24,7 @@ class WalletCodeMail extends SystemMail
 
     public static function placeholders(): array
     {
-        return ['名前' => '受信者の名前', '通貨' => '例：USDC', '有効期限' => 'コードの有効期限（分）。例：10'];
+        return ['名前' => '受信者の名前', '通貨' => '例：BTC', '有効期限' => 'コードの有効期限（分）。例：10'];
     }
 
     protected function vars(): array

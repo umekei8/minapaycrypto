@@ -266,7 +266,7 @@ class ApiReference
                     ['sdk' => ['rates', [], 'rates']], [200, 'RateSet']),
                 self::endpoint('quote', 'GET', '/v1/quote', '見積もり', '決済を作らずに、利用料と通貨ごとの数量の目安を返します。商品ページやカートで「BTC で約 0.0004」と出すときに使えます。レートを取得できない通貨は <code>null</code> です。', [
                     ['amount_jpy', 'integer', true, '金額（円）。1〜10,000,000'], ['platform_fee_payer', 'enum', false, 'merchant / customer'],
-                ], ['query' => ['amount_jpy' => 5500], 'sdk' => ['quote', [5500], 'quote']], [200, 'Quote'], ['invalid_amount', 'parameter_invalid'], in: 'query'),
+                ], ['query' => ['amount_jpy' => 5500], 'sdk' => ['quote', [5500], 'quote']], [200, 'Quote'], ['parameter_invalid'], in: 'query'),
                 self::endpoint('reports.summary', 'GET', '/v1/reports/summary', '売上集計', '完了した決済（confirmed / overpaid）を完了日（日本時間）で集計します。<code>received</code> は通貨ごとの受取数量、<code>refunds</code> は期間中の返金記録（取消を除く）です。', [
                     ['from', 'date', true, '開始日（YYYY-MM-DD）'], ['to', 'date', true, '終了日（最大366日）'], ['group_by', 'enum', false, 'none / day / currency（既定 none）'],
                 ], ['query' => ['from' => '2026-12-01', 'to' => '2026-12-31', 'group_by' => 'day'], 'sdk' => ['summary', ['2026-12-01', '2026-12-31', 'day'], 'summary']], [200, 'ReportSummary'], in: 'query'),
