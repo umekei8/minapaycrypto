@@ -1,10 +1,10 @@
 <p>みなペイ Crypto API は REST 形式の API です。自社のサイト・業務システムから、暗号資産（BTC・ETH・SOL・XRP・JPYC）での支払いの作成と状態の確認、返金の記録、決済リンク・請求書の発行、Webhook の設定ができます。お客様の資金を当社が預かることはなく、代金は加盟店のウォレットに直接届きます。</p>
 <ul class="facts">
-  <li><b>ベース URL</b><code>{{ $base }}</code></li>
-  <li><b>形式</b>HTTPS・JSON（UTF-8）。リクエストは <code>Content-Type: application/json</code></li>
-  <li><b>日時</b>ISO 8601（日本時間 +09:00 付き）</li>
-  <li><b>金額</b>円は整数（<code>5500</code>）、暗号資産の数量は精度を保つため<b>文字列</b>（<code>"0.00037811"</code>）</li>
-  <li><b>ID</b><code>pay_</code> 決済・<code>RF-</code> 返金記録・<code>plink_</code> 決済リンク・<code>inv_</code> 請求書・<code>evt_</code> イベント・<code>we_</code> Webhook 送信先</li>
+  <li><b>ベース URL</b><span><code>{{ $base }}</code></span></li>
+  <li><b>形式</b><span>HTTPS・JSON（UTF-8）。リクエストは <code>Content-Type: application/json</code></span></li>
+  <li><b>日時</b><span>ISO 8601（日本時間 +09:00 付き）</span></li>
+  <li><b>金額</b><span>円は整数（<code>5500</code>）、暗号資産の数量は精度を保つため<b>文字列</b>（<code>"0.00037811"</code>）</span></li>
+  <li><b>ID</b><span><code>pay_</code> 決済・<code>RF-</code> 返金記録・<code>plink_</code> 決済リンク・<code>inv_</code> 請求書・<code>evt_</code> イベント・<code>we_</code> Webhook 送信先</span></li>
 </ul>
 <h3>はじめての連携</h3>
 <ol class="steps">
