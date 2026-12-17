@@ -251,11 +251,20 @@ class HostileInputTest extends TestCase
             foreach (['limit=0', 'limit=101', 'limit=-1', 'limit=abc', 'limit=1.5', 'limit[]=1'] as $q) {
                 $this->assertJsonError($this->api($this->test)->getJson("/api/v1/$list?$q"), "$list?$q", 400);
             }
-            foreach (['starting_after=nope', 'starting_after[]=x', 'ending_before=nope', 'status[]=x', 'type[]=x', 'currency[]=x',
-                'created=x', 'created[gte]=garbage', 'created[gte][]=1', 'created[lt]=99999999999999999999', 'order_id[]=1'] as $q) {
+            // A filter the list supports is validated (bad value 400, unknown cursor 404);
+            // a parameter the list does not support is ignored (200), as documented.
+            $supported = [
+                'payments' => ['ending_before', 'status', 'currency', 'created', 'order_id'],
+                'refunds' => ['status'], 'invoices' => ['status'], 'payment_links' => [], 'events' => ['type'],
+            ][$list];
+            foreach (['starting_after=nope' => 404, 'starting_after[]=x' => 400, 'ending_before=nope' => 404, 'status[]=x' => 400,
+                'type[]=x' => 400, 'currency[]=x' => 400, 'created=x' => 400, 'created[gte]=garbage' => 400, 'created[gte][]=1' => 400,
+                'created[lt]=99999999999999999999' => 400, 'order_id[]=1' => 400] as $q => $code) {
+                $param = strtok($q, '[=');
+                $expected = $param === 'starting_after' || in_array($param, $supported, true) ? $code : 200;
                 $r = $this->api($this->test)->getJson("/api/v1/$list?$q");
-                $this->assertJsonError($r, "$list?$q");
-                $this->assertContains($r->getStatusCode(), [200, 400, 404], "$list?$q");
+                $this->assertJsonError($r, "$list?$q", $expected === 200 ? null : $expected);
+                $this->assertSame($expected, $r->getStatusCode(), "$list?$q");
             }
         }
         foreach (['amount_jpy=-1', 'amount_jpy=0', 'amount_jpy=1e9', 'amount_jpy[]=1', 'amount_jpy=100&platform_fee_payer=nobody', 'amount_jpy=100&platform_fee_payer[]=customer', 'amount_jpy=99999999999999999999'] as $q) {

@@ -75,7 +75,8 @@ class Receivables
         }
         $done = DB::transaction(function () use ($type, $doc, $paidOn, $note, $by) {
             $doc = $doc::lockForUpdate()->find($doc->getKey());
-            if (! $doc || $doc->status !== 'unpaid') {
+            // A payout statement is money the operator owes the agent: an incoming transfer can never settle it.
+            if (! $doc || $doc->status !== 'unpaid' || ($type === 'settlement' && $doc->kind !== 'invoice')) {
                 return null;
             }
             $doc->update(['status' => 'paid', 'paid_on' => $paidOn, 'payment_note' => $note]);

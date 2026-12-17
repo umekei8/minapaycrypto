@@ -119,6 +119,11 @@ class PaymentOpsTest extends TestCase
         $this->actingAs($agentUser, 'agent')->get('/agent/payments')->assertOk()->assertSee('CSVダウンロード');
         $a = $this->actingAs($agentUser, 'agent')->get('/agent/payments.csv')->streamedContent();
         $this->assertStringContainsString('M-0001', $a);
-        $this->assertStringContainsString('5,000', str_replace('5000', '5,000', $a));
+        $rows = array_map('str_getcsv', array_filter(explode("\n", trim(preg_replace('/^\xEF\xBB\xBF/', '', $a)))));
+        $head = array_shift($rows);
+        $line = collect($rows)->map(fn ($r) => array_combine($head, $r))->firstWhere('通貨', 'BTC');
+        $this->assertNotNull($line, 'the confirmed payment of the referred merchant is in the agent CSV');
+        $this->assertSame(['M-0001', '5000', rtrim(rtrim((string) $btc->crypto_amount, '0'), '.'), '完了'],
+            [$line['加盟店コード'], $line['決済額（円）'], $line['受取数量'], $line['状態']]);
     }
 }

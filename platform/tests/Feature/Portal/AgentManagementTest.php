@@ -72,7 +72,7 @@ class AgentManagementTest extends TestCase
             'company' => "代理店{$code}", 'representative' => 'x', 'email' => $email, 'phone' => '03-0000-0000']);
     }
 
-    public function test_proxy_registration_creates_the_agent_and_its_owner_and_sends_the_invitation(): void
+    public function test_proxy_registration_creates_the_agent_and_its_owner_and_sends_the_start_mail(): void
     {
         Notification::fake();
         $admin = $this->admin();
@@ -96,7 +96,9 @@ class AgentManagementTest extends TestCase
         $this->assertSame(['A-001', 'agent@example.com', '150-0001', 'active'], [$a->code, $a->email, $a->postal_code, $a->status]);
         $owner = AgentUser::firstOrFail();
         $this->assertSame(['agent@example.com', 'owner', $a->id], [$owner->email, $owner->role, $owner->agent_id]);
+        // an agent that is also a merchant logs in through the merchant portal: the start mail, no password invitation
         Mail::assertSent(AgentEnabledMail::class, fn ($m) => $m->hasTo('agent@example.com'));
+        Notification::assertNothingSentTo($owner);
         $this->assertSame($a->merchant_id, Merchant::where('email', 'agent@example.com')->value('id'));
         $this->assertTrue(AuditLog::where('action', 'agent.created')->first()->after['terms_consent']['proxy']);
 

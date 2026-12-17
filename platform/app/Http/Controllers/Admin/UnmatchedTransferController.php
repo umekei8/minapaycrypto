@@ -47,7 +47,11 @@ class UnmatchedTransferController extends Controller
             throw ValidationException::withMessages(['payment' => 'この決済はすでに完了または取消済みのため、割り当てられません。']);
         }
         $payment = DB::transaction(function () use ($transfer, $payment, $data, $request, $monitor) {
+            // Two operators may submit at the same moment: re-check both rows under lock.
+            $transfer = UnmatchedTransfer::lockForUpdate()->findOrFail($transfer->id);
+            abort_unless($transfer->status === 'open', 409);
             $payment = Payment::lockForUpdate()->findOrFail($payment->id);
+            abort_unless(in_array($payment->status, ['awaiting_payment', 'detected', 'underpaid', 'expired', 'failed', 'canceled'], true), 409);
             $payment->transactions()->create(['tx_hash' => $transfer->tx_hash, 'amount' => $transfer->amount, 'from_address' => $transfer->from_address,
                 'confirmations' => $payment->required_confirmations, 'detected_at' => $transfer->occurred_at, 'status' => 'confirmed']);
             $transfer->update(['status' => 'assigned', 'payment_id' => $payment->id, 'resolved_by' => $request->user('admin')->id,
@@ -72,7 +76,11 @@ class UnmatchedTransferController extends Controller
     {
         abort_unless($transfer->status === 'open', 409);
         $data = $request->validate(['reason' => ['required', 'string', 'max:255']], [], ['reason' => '理由']);
-        $transfer->update(['status' => 'dismissed', 'resolved_by' => $request->user('admin')->id, 'note' => $data['reason'], 'resolved_at' => now()]);
+        // Conditional update: of two simultaneous submits only one can move it out of 'open'.
+        $updated = UnmatchedTransfer::whereKey($transfer->id)->where('status', 'open')
+            ->update(['status' => 'dismissed', 'resolved_by' => $request->user('admin')->id, 'note' => $data['reason'], 'resolved_at' => now()]);
+        abort_unless($updated === 1, 409);
+        $transfer->refresh();
         AuditLog::record('unmatched.dismissed', $request->user('admin'), $transfer->merchant, null, ['tx_hash' => $transfer->tx_hash], $data['reason']);
         $this->resolveAlert($transfer);
 

@@ -176,9 +176,16 @@ class TerminalApiTest extends TestCase
     public function test_terminals_only_see_their_own_payments(): void
     {
         $h = ['Authorization' => 'Bearer '.$this->token()];
+        $mine = $this->postJson(self::API.'/payments', ['amount_jpy' => 1200, 'currency' => 'BTC'], $h)->assertCreated()->json('id');
         $other = $this->pay(['amount_jpy' => 1000, 'currency' => 'BTC']);   // created without a terminal
+        $this->getJson(self::API."/payments/{$mine}", $h)->assertOk()->assertJsonPath('id', $mine);
         $this->getJson(self::API."/payments/{$other->public_id}", $h)->assertStatus(404);
-        $this->assertSame(0, Payment::whereNotNull('terminal_id')->count());
+        $this->postJson(self::API."/payments/{$other->public_id}/cancel", [], $h)->assertStatus(404);
+        $list = $this->getJson(self::API.'/payments', $h)->assertOk()->json('data');
+        $this->assertSame([$mine], array_column($list, 'id'));
+        // a cursor taken from a payment of no terminal gives an empty page, not that payment's neighbours
+        $this->assertSame([], $this->getJson(self::API.'/payments?starting_after='.$other->public_id, $h)->assertOk()->json('data'));
+        $this->assertSame('awaiting_payment', $other->fresh()->status);
     }
 
     public function test_heartbeat_and_logout(): void
