@@ -52,6 +52,14 @@ class PaymentMonitorTest extends TestCase
 
     private bool $faked = false;
 
+    private int $lookup = 404;
+
+    private const TX1 = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1';
+
+    private const TXA = 'b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2';
+
+    private const TXB = 'c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3';
+
     private function fakeBtc(array|int $txs): void
     {
         $this->btcTxs = $txs;
@@ -87,6 +95,61 @@ class PaymentMonitorTest extends TestCase
         $this->assertSame(BigDecimal::of($p->crypto_amount)->toScale(8)->__toString(), (string) BigDecimal::of($p->received_amount)->toScale(8));
         $this->assertSame(['requires_currency', 'awaiting_payment', 'detected', 'confirmed'], $p->statusLogs()->orderBy('id')->pluck('to')->all());
         $this->assertSame('bc1qcustomer', $p->transactions()->first()->from_address);
+    }
+
+    public function test_btc_transfer_that_vanishes_from_the_chain_fails_the_payment(): void
+    {
+        $p = $this->pay(['amount_jpy' => 5000, 'currency' => 'BTC']);
+        $sats = (int) $this->units($p->crypto_amount, 8);
+        $this->lookup = 404;   // what mempool.space /tx/{id} answers
+        $this->btcTxs = [$this->btcTx(self::TX1, $sats)];
+        Http::fake([
+            'mempool.space/api/blocks/tip/height' => fn () => Http::response('900000'),
+            'mempool.space/api/address/*' => fn () => Http::response($this->btcTxs),
+            'mempool.space/api/tx/*' => fn () => $this->lookup === 200 ? Http::response($this->btcTx(self::TX1, $sats)) : Http::response('Transaction not found', $this->lookup),
+        ]);
+        $this->assertSame('detected', $this->check($p)->status);
+
+        // Gone from the address list (replaced or evicted): not given up at once.
+        $this->btcTxs = [];
+        $this->assertSame('detected', $this->check($p)->status);
+        // Still in the node's mempool after the grace period: kept.
+        $this->travel(PaymentMonitor::DROP_AFTER_MINUTES + 1)->minutes();
+        $this->lookup = 200;
+        $this->assertSame('detected', $this->check($p)->status);
+        // A provider error changes nothing.
+        $this->lookup = 503;
+        $this->assertSame('detected', $this->check($p)->status);
+        // Unknown to the chain after the grace period: the payment fails.
+        $this->lookup = 404;
+        $p = $this->check($p);
+        $this->assertSame('failed', $p->status);
+        $this->assertSame('0', rtrim(rtrim((string) $p->received_amount, '0'), '.') ?: '0');
+        $this->assertSame('dropped', $p->transactions()->first()->status);
+        $this->assertDatabaseHas('payment_alerts', ['payment_id' => $p->id, 'type' => 'tx_failed']);
+        $this->assertDatabaseHas('events', ['type' => 'payment.failed']);
+        // A failed payment is no longer watched.
+        $this->assertSame('failed', $this->check($p)->status);
+    }
+
+    public function test_one_of_two_transfers_vanishing_leaves_the_payment_underpaid(): void
+    {
+        $p = $this->pay(['amount_jpy' => 5000, 'currency' => 'BTC']);
+        $sats = (int) $this->units($p->crypto_amount, 8);
+        $half = intdiv($sats, 2);
+        $this->btcTxs = [$this->btcTx(self::TXA, $half, 900000), $this->btcTx(self::TXB, $sats - $half)];
+        Http::fake([
+            'mempool.space/api/blocks/tip/height' => fn () => Http::response('900000'),
+            'mempool.space/api/address/*' => fn () => Http::response($this->btcTxs),
+            'mempool.space/api/tx/*' => fn () => Http::response('Transaction not found', 404),
+        ]);
+        $this->assertSame('detected', $this->check($p)->status);
+        $this->btcTxs = [$this->btcTx(self::TXA, $half, 900000)];
+        $this->travel(PaymentMonitor::DROP_AFTER_MINUTES + 1)->minutes();
+        $p = $this->check($p);
+        $this->assertSame('expired', $p->status);   // past its deadline with only half received
+        $this->assertSame([self::TXA => 'confirmed', self::TXB => 'dropped'], $p->transactions()->pluck('status', 'tx_hash')->all());
+        $this->assertSame((string) BigDecimal::of($half)->withPointMovedLeft(8)->toScale(8), (string) BigDecimal::of($p->received_amount)->toScale(8));
     }
 
     public function test_merchant_is_mailed_per_notification_level(): void

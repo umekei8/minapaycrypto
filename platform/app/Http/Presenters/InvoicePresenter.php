@@ -21,7 +21,7 @@ class InvoicePresenter
             'status' => self::status($i, $state),
             'past_due' => $state === 'overdue',
             'title' => $i->title,
-            'customer' => ['name' => $i->customer_name, 'honorific' => $i->honorific, 'contact' => $i->customer_contact, 'email' => $i->customer_email, 'address' => $i->customer_address],
+            'customer' => ['name' => $i->customer_name, 'honorific' => $i->honorific, 'contact' => $i->customer_contact, 'email' => $i->customer_email, 'address' => $i->customer_address, 'locale' => $i->locale ?: 'ja'],
             'lines' => collect($i->lines)->map(fn ($l) => [
                 'description' => $l['description'], 'quantity' => (int) $l['quantity'],
                 'unit_amount_jpy' => (int) $l['unit_price'], 'tax_rate' => (string) $l['tax_rate'],

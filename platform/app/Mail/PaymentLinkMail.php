@@ -73,6 +73,6 @@ class PaymentLinkMail extends SystemMail
 
     protected function button(): ?array
     {
-        return [__('お支払いはこちら'), $this->link->url()];
+        return [__('お支払いはこちら'), $this->link->url().(app()->getLocale() === 'en' ? '?lang=en' : '')];
     }
 }

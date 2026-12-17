@@ -38,7 +38,7 @@ class TerminalActivationKey extends Model
     public const FAILURES = [
         'key_unknown' => 'キーが見つかりません（入力の誤り）', 'key_used' => 'キーは使用済みです', 'key_expired' => 'キーの有効期限（24時間）切れ',
         'bad_login' => 'ログインIDまたはパスワードの誤り', 'login_disabled' => 'ログインできないユーザー（停止中など）',
-        'other_merchant' => 'キーとログインの加盟店が違います', 'terminal_in_use' => 'この端末は別の加盟店で使用中',
+        'other_merchant' => 'キーとログインの加盟店が違います', 'terminal_in_use' => 'この端末は別の加盟店で使用中', 'terminal_retired' => 'この端末は廃棄済み',
     ];
 
     /** Why a key that findUsable() did not return cannot be used. */

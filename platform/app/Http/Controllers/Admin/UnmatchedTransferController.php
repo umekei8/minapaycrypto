@@ -61,7 +61,7 @@ class UnmatchedTransferController extends Controller
                 return $monitor->settle($payment, 'admin');
             }
             // Expired / failed / canceled: the amount is recorded; the operator completes it on the payment page.
-            $received = $payment->transactions()->get()->reduce(fn ($s, $t) => $s->plus($t->amount), BigDecimal::zero());
+            $received = $payment->transactions()->where('status', '!=', 'dropped')->get()->reduce(fn ($s, $t) => $s->plus($t->amount), BigDecimal::zero());
             $payment->forceFill(['received_amount' => (string) $received])->save();
 
             return $payment;

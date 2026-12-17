@@ -213,6 +213,7 @@ foreach (Portal::cases() as $portal) {
                         Route::post('/', 'store')->name('store');
                         Route::put('{terminal}', 'update')->name('update');
                         Route::post('{terminal}/stop', 'stop')->name('stop');
+                        Route::post('{terminal}/retire', 'retire')->name('retire');
                     });
                 });
                 Route::prefix('terminal-orders')->name('terminal-orders.')->controller(AdminTerminalOrders::class)->group(function () {
@@ -345,6 +346,7 @@ foreach (Portal::cases() as $portal) {
                         Route::post('close/{close}/confirm', 'confirm')->name('confirm');
                         Route::post('{invoice}/paid', 'markPaid')->name('paid');
                         Route::post('{invoice}/unpaid', 'markUnpaid')->name('unpaid');
+                        Route::post('{invoice}/void', 'void')->name('void');
                         Route::post('{invoice}/resend', 'resend')->name('resend');
                     });
                     Route::get('{invoice}', 'show')->name('show');

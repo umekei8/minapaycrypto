@@ -57,4 +57,17 @@ class ConfirmationDelayTest extends TestCase
             ->assertJsonPath('data.0.data.object.id', $id);
         $this->get("/pay/{$id}")->assertSee('承認の遅延を通知');
     }
+
+    public function test_test_mode_fail_action(): void
+    {
+        $key = ApiKey::issue($this->merchant, null, false)[1];
+        $h = ['Authorization' => 'Bearer '.$key, 'Accept' => 'application/json'];
+        $id = $this->withHeaders($h)->postJson('/api/v1/payments', ['amount_jpy' => 5000, 'currency' => 'BTC'])->json('id');
+        $this->withHeaders($h)->postJson("/api/v1/test/payments/{$id}/fail")->assertStatus(422)->assertJsonPath('error.code', 'invalid_state');
+        $this->withHeaders($h)->postJson("/api/v1/test/payments/{$id}/detect")->assertOk()->assertJsonPath('status', 'detected');
+        $this->withHeaders($h)->postJson("/api/v1/test/payments/{$id}/fail")->assertOk()->assertJsonPath('status', 'failed')
+            ->assertJsonPath('transactions.0.status', 'dropped');
+        $this->withHeaders($h)->getJson('/api/v1/events?type=payment.failed')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.data.object.id', $id);
+        $this->withHeaders($h)->postJson("/api/v1/test/payments/{$id}/fail")->assertStatus(422);
+    }
 }

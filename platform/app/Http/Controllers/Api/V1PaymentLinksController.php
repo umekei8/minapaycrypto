@@ -43,6 +43,7 @@ class V1PaymentLinksController extends V1Controller
                 'customer_name' => ['sometimes', 'nullable', 'string', 'max:100'],
                 'honorific' => ['sometimes', 'nullable', Rule::in(MerchantInvoice::HONORIFICS)],
                 'message' => ['sometimes', 'nullable', 'string', 'max:1000'],
+                'locale' => ['sometimes', Rule::in(['ja', 'en'])],
                 'metadata' => ['sometimes', 'nullable', 'array', 'max:50'], 'metadata.*' => ['nullable', 'string', 'max:500'],
             ], ['expires_at.before_or_equal' => 'expires_at は作成から'.self::MAX_DAYS.'日以内にしてください。', 'expires_at.after' => 'expires_at は未来の日時にしてください。']);
             if ($v->fails()) {
@@ -65,7 +66,7 @@ class V1PaymentLinksController extends V1Controller
             $link = $links->create($merchant, [
                 'amount_jpy' => (int) $data['amount_jpy'], 'title' => $data['description'], 'reusable' => (bool) ($data['reusable'] ?? false),
                 'customer_email' => $data['customer_email'] ?? null, 'customer_name' => $data['customer_name'] ?? null, 'honorific' => $data['honorific'] ?? null,
-                'message' => $data['message'] ?? null, 'metadata' => $data['metadata'] ?? null,
+                'message' => $data['message'] ?? null, 'metadata' => $data['metadata'] ?? null, 'locale' => $data['locale'] ?? 'ja',
                 'expires_at' => isset($data['expires_at']) ? Carbon::parse($data['expires_at'])->setTimezone(config('app.timezone')) : now()->addDays(self::DEFAULT_DAYS),
             ], $request->attributes->get('api_key'), $livemode);
             AuditLog::record('payment_link.created', $request->attributes->get('api_key'), $link, null, $link->only(['number', 'title', 'amount_jpy', 'reusable', 'expires_at']));
@@ -142,6 +143,7 @@ class V1PaymentLinksController extends V1Controller
             'reusable' => (bool) $l->reusable,
             'completed_count' => $l->completedCount(),
             'customer_email' => $l->customer_email,
+            'locale' => $l->locale ?: 'ja',
             'customer_name' => $l->customer_name,
             'honorific' => $l->customer_name ? $l->honorific : null,
             'message' => $l->message,

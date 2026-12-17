@@ -46,7 +46,7 @@ class ApiReference
             ['title' => '決済', 'items' => [
                 self::object('payment', 'Payment オブジェクト', 'Payment', '1回の支払いです。お客様は決済ページ（<code>checkout_url</code>）で通貨を選び、表示された数量を送金します。当社がチェーンを見張り、必要な承認数に達すると <code>confirmed</code> になります。', [
                     ['id', 'string', 'pay_ で始まる ID'],
-                    ['status', 'enum', 'requires_currency（通貨の選択待ち）/ awaiting_payment（送金待ち。レート固定中）/ detected（送金を検知。承認待ち）/ confirmed（確定）/ underpaid（不足入金）/ overpaid（過剰入金で確定）/ expired / canceled / failed（チェーン上で無効）'],
+                    ['status', 'enum', 'requires_currency（通貨の選択待ち）/ awaiting_payment（送金待ち。レート固定中）/ detected（送金を検知。承認待ち）/ confirmed（確定）/ underpaid（不足入金）/ overpaid（過剰入金で確定）/ expired / canceled / failed（検知した送金がチェーン上で無効になった。取り消し、または承認されないまま消失）'],
                     ['amount_jpy', 'integer', '商品代金（円）'],
                     ['total_jpy', 'integer', 'お客様の支払額（円）。利用料をお客様が負担するときは amount_jpy + platform_fee.amount_jpy'],
                     ['currency', 'string', 'BTC / ETH / SOL / XRP / JPYC。お客様が選ぶまでは null'],
@@ -67,7 +67,7 @@ class ApiReference
                     ['detected_at · confirmed_at', 'datetime', '送金の検知・確定の日時'],
                     ['metadata', 'object', '自由項目'],
                     ['livemode', 'boolean', '本番なら true'],
-                    ['transactions', 'array', 'tx_hash, amount, from, confirmations, detected_at（一覧では空）'],
+                    ['transactions', 'array', 'tx_hash, amount, from, confirmations, status（pending 承認待ち / confirmed 承認済み / dropped チェーン上で無効）, detected_at（一覧では空）'],
                     ['channel', 'enum', '作成元：api / link / invoice / tag / terminal'],
                     ['checkout_url', 'string', '決済ページの URL（端末決済では null）'],
                     ['customer_email', 'string', '支払い完了メールの送付先'],
@@ -104,7 +104,7 @@ class ApiReference
                 ], ['path' => ['id' => $pay], 'body' => ['currency' => 'BTC'], 'sdk' => ['payments.update', ['{id}', '{body}'], 'payment']], [200, 'Payment@awaiting'], ['parameter_missing', 'invalid_state']),
                 self::endpoint('payments.cancel', 'POST', '/v1/payments/{id}/cancel', '決済を取り消す', '送金を検知する前だけ取り消せます。検知した後は <code>422 payment_not_cancelable</code>。返金が必要なときは、お客様に返金してから返金記録を登録してください。', [],
                     ['path' => ['id' => $pay], 'sdk' => ['payments.cancel', ['{id}'], 'payment']], [200, 'Payment@canceled'], ['payment_not_cancelable']),
-                self::endpoint('payments.qr', 'GET', '/v1/payments/{id}/qr', '支払いQRコード', '<code>payment_uri</code> のQRコードを SVG（<code>image/svg+xml</code>）で返します。自社の画面にQRコードを出すときに使えます。通貨を選ぶ前や、テストモードの決済では <code>409</code>。', [
+                self::endpoint('payments.qr', 'GET', '/v1/payments/{id}/qr', '支払いQRコード', '<code>payment_uri</code> のQRコードを SVG（<code>image/svg+xml</code>）で返します。自社の画面にQRコードを出すときに使えます。通貨を選ぶ前や、テストモードの決済では <code>422 payment_unexpected_state</code>。', [
                     ['size', 'integer', false, '120〜1024（既定 320）'], ['margin', 'integer', false, '0〜8（既定 2）'],
                 ], ['path' => ['id' => $pay], 'query' => ['size' => 320], 'sdk' => ['payments.qrSvg', ['{id}'], 'svg']], [200, null], in: 'query'),
             ]],
@@ -159,7 +159,7 @@ class ApiReference
                     ['status', 'enum', 'active / paying（支払い中）/ completed / expired / deactivated'],
                     ['amount_jpy', 'integer', '金額（円）'], ['description', 'string', '内容（お客様に表示）'],
                     ['reusable', 'boolean', 'true なら何度でも支払える'], ['completed_count', 'integer', '完了した支払いの数'],
-                    ['customer_email · customer_name · honorific', 'string', '送付先・メールの宛名・敬称（様 / 御中）'],
+                    ['customer_email · customer_name · honorific', 'string', '送付先・メールの宛名・敬称（様 / 御中）'], ['locale', 'enum', 'メールと支払いページの言語（ja / en）'],
                     ['message', 'string', 'メールに添えるメッセージ'], ['expires_at · sent_at', 'datetime', '有効期限・メール送付日時'],
                     ['payments', 'array', 'このリンクからの決済（1件取得のときだけ）'],
                 ], 'PaymentLink'),
@@ -167,7 +167,7 @@ class ApiReference
                     ['amount_jpy', 'integer', true, '1〜10,000,000'], ['description', 'string', true, '100文字まで'],
                     ['reusable', 'boolean', false, '既定 false（1回限り）'], ['expires_at', 'datetime', false, '有効期限（未来、作成から30日以内）。既定は7日後'],
                     ['customer_email', 'string', false, '送付先'], ['customer_name', 'string', false, 'メールの宛名（100文字まで）。省略すると「お客様」'],
-                    ['honorific', 'enum', false, '様 / 御中（既定 様）'], ['message', 'string', false, 'メールに添えるメッセージ（1,000文字まで）'], ['metadata', 'object', false, '自由項目'],
+                    ['honorific', 'enum', false, '様 / 御中（既定 様）'], ['locale', 'enum', false, 'メールと支払いページの言語。ja / en（既定 ja）'], ['message', 'string', false, 'メールに添えるメッセージ（1,000文字まで）'], ['metadata', 'object', false, '自由項目'],
                 ], ['idem' => 'lesson-2026-12-hanako', 'body' => ['amount_jpy' => 12000, 'description' => '12月分 レッスン料', 'customer_email' => 'hanako@example.com',
                     'customer_name' => '山田 花子', 'message' => 'いつもありがとうございます。'], 'sdk' => ['paymentLinks.create', ['{body}', '{idem}'], 'link']],
                     [201, 'PaymentLink'], ['online_not_enabled', 'wallet_not_registered']),
@@ -183,7 +183,7 @@ class ApiReference
                 self::object('invoice', 'Invoice オブジェクト', 'Invoice', '下書き（draft）→ 確定（open。番号と支払いページが付く）→ 支払い済み（paid）／無効（void）の順に進みます。印刷・PDF 保存は <code>hosted_invoice_url</code> のページから行えます。テストキーでは番号が TEST- で始まり、メールは送りません。', [
                     ['id', 'string', 'inv_ で始まる ID'], ['number', 'string', '請求書番号（確定後）'], ['status', 'enum', 'draft / open / paid / void'],
                     ['past_due', 'boolean', '支払期限を過ぎた未払い'], ['title', 'string', '件名'],
-                    ['customer', 'object', 'name, honorific（御中 / 様）, contact, email, address'],
+                    ['customer', 'object', 'name, honorific（御中 / 様）, contact, email, address, locale（メールと請求書ページの言語 ja / en）'],
                     ['lines', 'array', 'description, quantity, unit_amount_jpy, tax_rate（"10" / "8" / "0"）'],
                     ['prices_include_tax', 'boolean', '単価が税込か'], ['subtotal_jpy · tax · total_jpy', 'integer', '小計・税率ごとの税額（rate, base_jpy, tax_jpy）・合計'],
                     ['issued_on · due_date', 'date', '発行日・支払期限'], ['hosted_invoice_url', 'string', '請求書・支払いページ（void では null）'],
@@ -192,7 +192,7 @@ class ApiReference
                 ], 'Invoice'),
                 self::endpoint('invoices.create', 'POST', '/v1/invoices', '請求書を作成', '下書きを作ります。<code>send: true</code> を付けると、確定してメールで送るところまで行います。合計は1円〜10,000,000円にしてください。', [
                     ['customer.name · customer.email', 'string', true, '宛名（100文字まで）・送付先'], ['customer.honorific', 'enum', false, '御中 / 様（既定 御中）'],
-                    ['customer.contact · customer.address', 'string', false, '担当者（60文字）・住所（200文字）'],
+                    ['customer.contact · customer.address', 'string', false, '担当者（60文字）・住所（200文字）'], ['customer.locale', 'enum', false, 'メールと請求書ページの言語。ja / en（既定 ja）'],
                     ['lines', 'array', true, '1〜20行。description（100文字）, quantity（1〜99,999）, unit_amount_jpy, tax_rate'],
                     ['due_date', 'date', true, '支払期限（YYYY-MM-DD、今日以降）'], ['title', 'string', false, '件名（既定「請求書」）'],
                     ['prices_include_tax', 'boolean', false, '既定 false（税抜）'], ['issued_on', 'date', false, '発行日'],
@@ -255,7 +255,7 @@ class ApiReference
                     ['query' => ['type' => 'payment.confirmed'], 'sdk' => ['events.all', ['{query}'], 'events']], [200, 'list:Event|/v1/events'], in: 'query'),
                 self::endpoint('events.retrieve', 'GET', '/v1/events/{id}', 'イベントを取得', '1件を取得します。', [],
                     ['path' => ['id' => 'evt_6Tz1Hk8QwM2rBv4Nc9Xp3Ka'], 'sdk' => ['events.retrieve', ['{id}'], 'event']], [200, 'Event']),
-                self::endpoint('events.redeliver', 'POST', '/v1/events/{id}/redeliver', 'イベントを再送', 'そのイベントを送った送信先に、今すぐもう一度送ります。受信側の不具合を直した後の確認に使えます。結果は送信履歴と同じ形です。', [
+                self::endpoint('events.redeliver', 'POST', '/v1/events/{id}/redeliver', 'イベントを再送', 'そのイベントを送った送信先に、今すぐもう一度送ります。受信側の不具合を直した後の確認に使えます。結果は送信履歴と同じ形です。一度も送っていないイベントは <code>422 invalid_state</code>。', [
                     ['endpoint', 'string', false, '送信先を1つに絞る（we_…）'],
                 ], ['path' => ['id' => 'evt_6Tz1Hk8QwM2rBv4Nc9Xp3Ka'], 'body' => ['endpoint' => 'we_5Kd8Rt2YpN3vXa7Qm1Lc'], 'sdk' => ['events.redeliver', ['{id}', 'we_5Kd8Rt2YpN3vXa7Qm1Lc'], 'deliveries']],
                     [200, 'list:WebhookDelivery|/v1/events/evt_6Tz1Hk8QwM2rBv4Nc9Xp3Ka/redeliver']),
@@ -275,8 +275,8 @@ class ApiReference
             ]],
 
             ['title' => 'テスト', 'items' => [
-                self::endpoint('test.payments', 'POST', '/v1/test/payments/{id}/{action}', 'テスト操作', 'チェーン上の動きを再現します（テストキー・テストの決済だけ）。本番キーでは <code>400 livemode_not_allowed</code>、その状態でできない操作は <code>422 invalid_state</code>。<br><b>detect</b>：送金が届く（amount で数量を指定。足りなければ underpaid、多ければ overpaid）／<b>confirm</b>：必要な承認数に到達／<b>expire</b>：今すぐ期限切れ／<b>delay</b>：承認の遅延を通知（detected のときだけ）', [
-                    ['action', 'enum', true, 'detect / confirm / expire / delay（パスの一部）'], ['amount', 'string', false, 'detect で届く数量（省略すると不足分ちょうど）'],
+                self::endpoint('test.payments', 'POST', '/v1/test/payments/{id}/{action}', 'テスト操作', 'チェーン上の動きを再現します（テストキー・テストの決済だけ）。本番キーでは <code>400 livemode_not_allowed</code>、その状態でできない操作は <code>422 invalid_state</code>。<br><b>detect</b>：送金が届く（amount で数量を指定。足りなければ underpaid、多ければ overpaid）／<b>confirm</b>：必要な承認数に到達／<b>expire</b>：今すぐ期限切れ／<b>delay</b>：承認の遅延を通知（detected のときだけ）／<b>fail</b>：届いた送金がチェーン上で無効になる（detected・underpaid のときだけ。failed になります）', [
+                    ['action', 'enum', true, 'detect / confirm / expire / delay / fail（パスの一部）'], ['amount', 'string', false, 'detect で届く数量（省略すると不足分ちょうど）'],
                 ], ['path' => ['id' => $pay, 'action' => 'confirm'], 'body' => [], 'sdk' => ['testPayment', ['{id}', 'confirm'], 'payment']], [200, 'Payment@confirmed'], ['livemode_not_allowed', 'invalid_state']),
             ]],
         ];

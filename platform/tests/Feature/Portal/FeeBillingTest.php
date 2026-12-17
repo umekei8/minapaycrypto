@@ -10,6 +10,7 @@ use App\Models\MerchantUser;
 use App\Models\MonthClose;
 use App\Models\Payment;
 use App\Models\Setting;
+use App\Services\Billing\Dunning;
 use App\Services\Billing\FeeBilling;
 use App\Services\Payments\PaymentMonitor;
 use Brick\Math\BigDecimal;
@@ -135,6 +136,19 @@ class FeeBillingTest extends TestCase
 
         $this->travelTo(Carbon::parse('2027-02-05 09:00:00'));
         $this->actingAs($viewer, 'admin')->get('/admin/fee-invoices?status=overdue')->assertOk()->assertSee('INV-2612-0001')->assertSee('期限超過');
+
+        // 取消: unpaid only, with a reason; it leaves dunning and the merchant's list.
+        $this->actingAs($viewer, 'admin')->post('/admin/fee-invoices/INV-2612-0001/void', ['reason' => '免除'])->assertForbidden();
+        $this->actingAs($acc, 'admin')->post('/admin/fee-invoices/INV-2612-0001/void')->assertSessionHasErrors('reason');
+        $this->actingAs($acc, 'admin')->post('/admin/fee-invoices/INV-2612-0001/void', ['reason' => '初月の利用料を免除'])->assertRedirect();
+        $this->assertSame('void', FeeInvoice::first()->status);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'fee_invoice.voided', 'reason' => '初月の利用料を免除']);
+        $this->actingAs($acc, 'admin')->post('/admin/fee-invoices/INV-2612-0001/void', ['reason' => '二重'])->assertStatus(409);
+        $this->actingAs($acc, 'admin')->post('/admin/fee-invoices/INV-2612-0001/paid', ['paid_on' => '2027-02-01'])->assertStatus(409);
+        $this->actingAs($acc, 'admin')->get('/admin/fee-invoices/INV-2612-0001')->assertOk()->assertSee('取り消した')->assertDontSee('入金済にする');
+        $this->actingAs($viewer, 'admin')->get('/admin/fee-invoices?status=void')->assertOk()->assertSee('INV-2612-0001');
+        $this->actingAs($this->owner, 'merchant')->get('/merchant/fee-invoices')->assertOk()->assertDontSee('INV-2612-0001');
+        $this->assertSame(0, app(Dunning::class)->run());
     }
 
     public function test_merchant_sees_estimate_its_invoices_and_csv_only(): void

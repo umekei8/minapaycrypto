@@ -118,6 +118,17 @@ class FeeInvoiceController extends Controller
         return back()->with('status', '未入金に戻しました。');
     }
 
+    /** 取消: an unpaid invoice that should not be collected (e.g. waived). It leaves dunning, bank matching and revenue. */
+    public function void(Request $request, FeeInvoice $invoice): RedirectResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'max:255']], [], ['reason' => '取消の理由']);
+        $done = FeeInvoice::whereKey($invoice->id)->where('status', 'unpaid')->update(['status' => 'void']);
+        abort_unless($done === 1, 409);
+        AuditLog::record('fee_invoice.voided', $request->user('admin'), $invoice, ['status' => 'unpaid'], ['status' => 'void'], $data['reason']);
+
+        return back()->with('status', '請求書を取り消しました。');
+    }
+
     public function resend(Request $request, FeeInvoice $invoice, FeeBilling $billing): RedirectResponse
     {
         abort_if($invoice->status === 'void', 409);

@@ -136,7 +136,7 @@ class V1ToolsController extends V1Controller
         }
         $uri = $this->present($p, false)['payment_uri'] ?? null;
         if (! $uri) {
-            return ApiError::make('payment_unexpected_state', 'QRコードは、通貨を選んだ後（送金待ち）の決済で作れます。', 409);
+            return ApiError::make('payment_unexpected_state', 'QRコードは、通貨を選んだ後（送金待ち）の決済で作れます。', 422);
         }
         $svg = (new Writer(new ImageRenderer(new RendererStyle((int) $request->query('size', 320), (int) $request->query('margin', 2)), new SvgImageBackEnd)))->writeString($uri);
 
@@ -236,7 +236,7 @@ class V1ToolsController extends V1Controller
         }
         $deliveries = $q->get();
         if ($deliveries->isEmpty()) {
-            return ApiError::make('payment_unexpected_state', 'このイベントの送信先がありません。', 409);
+            return ApiError::make('invalid_state', 'このイベントの送信先がありません。', 422);
         }
 
         return response()->json(['object' => 'list', 'data' => $deliveries->map(fn ($d) => $this->deliveryObject($deliverer->attempt($d, true)))->values(), 'has_more' => false]);

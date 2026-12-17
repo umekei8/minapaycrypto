@@ -109,7 +109,7 @@ export declare class MinaPay {
   quote(amountJpy: number, platformFeePayer?: 'merchant' | 'customer'): Promise<ApiObject>;
   summary(from: string, to: string, groupBy?: 'none' | 'day' | 'currency'): Promise<ApiObject>;
   account(): Promise<ApiObject>;
-  testPayment(id: string, action: 'detect' | 'confirm' | 'expire' | 'delay', amount?: string): Promise<Payment>;
+  testPayment(id: string, action: 'detect' | 'confirm' | 'expire' | 'delay' | 'fail', amount?: string): Promise<Payment>;
   paginate<T = ApiObject>(path: string, params?: Record<string, unknown>): AsyncGenerator<T>;
   request(method: string, path: string, opts?: { query?: Record<string, unknown>; body?: unknown; idempotencyKey?: string; raw?: boolean }): Promise<any>;
 }

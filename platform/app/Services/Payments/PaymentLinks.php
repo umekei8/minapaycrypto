@@ -35,7 +35,7 @@ class PaymentLinks
                 'number' => $livemode ? PaymentLink::nextNumber() : 'T-'.strtoupper(Str::random(10)),
                 'token' => PaymentLink::newToken(), 'merchant_id' => $merchant->id, 'livemode' => $livemode,
                 'title' => $data['title'], 'amount_jpy' => $data['amount_jpy'],
-                'customer_email' => $data['customer_email'] ?? null,
+                'customer_email' => $data['customer_email'] ?? null, 'locale' => $data['locale'] ?? 'ja',
                 'customer_name' => $name, 'honorific' => $name === null ? null : ($data['honorific'] ?? '様'), 'message' => $data['message'] ?? null,
                 'metadata' => $data['metadata'] ?? null, 'reusable' => (bool) $data['reusable'],
                 'expires_at' => $data['expires_at'] ?? now()->addHours(PaymentLink::EXPIRES[$data['expires']][1]),
@@ -46,7 +46,7 @@ class PaymentLinks
 
     public function send(PaymentLink $link): void
     {
-        Mail::to($link->customer_email)->send(new PaymentLinkMail($link));
+        Mail::to($link->customer_email)->locale($link->locale ?: 'ja')->send(new PaymentLinkMail($link));
         $link->forceFill(['sent_at' => now(), 'send_count' => $link->send_count + 1])->save();
     }
 
@@ -75,7 +75,7 @@ class PaymentLinks
 
             return $this->payments->create($link->merchant, [
                 'amount_jpy' => $link->amount_jpy, 'currency' => $currency, 'description' => $link->title,
-                'customer_email' => $link->customer_email, 'payment_link_id' => $link->id, 'livemode' => (bool) $link->livemode,
+                'customer_email' => $link->customer_email, 'locale' => $link->locale, 'payment_link_id' => $link->id, 'livemode' => (bool) $link->livemode,
             ], 'link');
         });
     }

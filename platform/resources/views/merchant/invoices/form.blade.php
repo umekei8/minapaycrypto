@@ -15,6 +15,7 @@
         <x-select name="honorific" label="敬称" :options="array_combine(I::HONORIFICS, I::HONORIFICS)" :value="$invoice->honorific" :required="true" />
         <x-field name="customer_contact" label="ご担当者（任意）" maxlength="60" :value="$invoice->customer_contact" />
         <x-field name="customer_email" type="email" label="メールアドレス（請求書の送付先）" :required="true" maxlength="254" :value="$invoice->customer_email" />
+        <x-select name="locale" label="メールの言語" :options="['ja' => '日本語', 'en' => 'English']" :value="$invoice->locale ?: 'ja'" :required="true" hint="お客様に届くメールと、開いたときの請求書ページの言語です。" />
         <x-field name="customer_address" label="住所（任意）" maxlength="200" :value="$invoice->customer_address" />
       </div></div>
       <div class="card"><h3>条件</h3><div class="form">

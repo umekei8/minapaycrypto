@@ -109,7 +109,7 @@ class ApiExamples
             'transactions' => in_array($status, ['detected', 'confirmed'], true) ? [[
                 'tx_hash' => '9b1c4e0f3a7d2b6c8e5f1a0d4c7b3e9f2a6d8c1b5e0f4a7d3c9b2e6f8a1d5c0e',
                 'amount' => '0.00037811', 'from' => 'bc1q9h7garjr4kxsd7jg0v5u3pc8yq6r2gfh0n5ewx',
-                'confirmations' => $status === 'confirmed' ? 1 : 0, 'detected_at' => '2026-12-08T14:05:41+09:00',
+                'confirmations' => $status === 'confirmed' ? 1 : 0, 'status' => $status === 'confirmed' ? 'confirmed' : 'pending', 'detected_at' => '2026-12-08T14:05:41+09:00',
             ]] : [],
             'channel' => 'api',
             'checkout_url' => route('pay.show', 'pay_3fQ9xKc2LmT8xVwN7aRb'),
@@ -142,7 +142,7 @@ class ApiExamples
             'id' => 'plink_8Hk2Vb6QnR1sTq4xLm2C', 'object' => 'payment_link', 'number' => 'L-0123',
             'url' => route('pay.link', '9fKq2mXv7TbWc4Lp8sNd1zYh'), 'status' => 'active', 'amount_jpy' => 12000, 'description' => '12月分 レッスン料',
             'reusable' => false, 'completed_count' => 0, 'customer_email' => 'hanako@example.com', 'customer_name' => '山田 花子',
-            'honorific' => '様', 'message' => 'いつもありがとうございます。', 'metadata' => [],
+            'honorific' => '様', 'locale' => 'ja', 'message' => 'いつもありがとうございます。', 'metadata' => [],
             'expires_at' => '2026-12-15T14:00:00+09:00', 'sent_at' => '2026-12-08T14:00:02+09:00', 'livemode' => true,
             'created' => '2026-12-08T14:00:00+09:00',
         ];
@@ -155,7 +155,7 @@ class ApiExamples
         return [
             'id' => 'inv_7Qm2Lx9TzK4wHc3Np6Vd', 'object' => 'invoice', 'number' => $open ? 'MP-INV-0042' : null, 'status' => $status,
             'past_due' => false, 'title' => '請求書',
-            'customer' => ['name' => '株式会社サンプル', 'honorific' => '御中', 'contact' => '経理部 佐藤様', 'email' => 'billing@example.co.jp', 'address' => '東京都千代田区丸の内1-1-1'],
+            'customer' => ['name' => '株式会社サンプル', 'honorific' => '御中', 'contact' => '経理部 佐藤様', 'email' => 'billing@example.co.jp', 'address' => '東京都千代田区丸の内1-1-1', 'locale' => 'ja'],
             'lines' => [
                 ['description' => 'Web制作（12月分）', 'quantity' => 1, 'unit_amount_jpy' => 100000, 'tax_rate' => '10'],
                 ['description' => '保守費', 'quantity' => 2, 'unit_amount_jpy' => 5000, 'tax_rate' => '10'],

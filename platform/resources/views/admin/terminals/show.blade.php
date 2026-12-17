@@ -1,7 +1,7 @@
 @php
     use App\Support\PaymentView as PV;
     $portal = \App\Support\Portal::Admin;
-    $ACT = ['terminal.registered' => '運営の在庫に登録', 'terminal.updated' => '情報を変更', 'terminal.activated' => 'アクティベート', 'terminal.stopped' => '停止'];
+    $ACT = ['terminal.registered' => '運営の在庫に登録', 'terminal.updated' => '情報を変更', 'terminal.activated' => 'アクティベート', 'terminal.stopped' => '停止', 'terminal.retired' => '廃棄'];
     $who = fn ($l) => match ($l->actor_type) { 'admin' => $admins[$l->actor_id] ?? '運営', 'merchant' => '加盟店', 'agent' => '代理店', default => 'システム' };
 @endphp
 <x-app :portal="$portal" :title="'端末詳細：'.$t->device_no" :crumbs="[['端末管理', route('admin.terminals.index')]]">
@@ -12,8 +12,12 @@
     @if ($canEdit && $t->status === 'active')
       <form method="post" action="{{ route('admin.terminals.stop', $t) }}" data-confirm="端末 {{ $t->device_no }} を停止する" data-danger data-reason>@csrf<button class="btn o" type="submit">遠隔停止</button></form>
     @endif
+    @if ($canEdit && $t->status !== 'retired')
+      <form method="post" action="{{ route('admin.terminals.retire', $t) }}" data-confirm="端末 {{ $t->device_no }} を廃棄にする（元に戻せません。この端末はアクティベートできなくなります）" data-danger data-reason>@csrf<button class="btn o" type="submit">廃棄にする</button></form>
+    @endif
   </div>
   @if ($t->status === 'stopped' && $t->stop_reason)<div class="alert r">停止中：{{ $t->stop_reason }}</div>@endif
+  @if ($t->status === 'retired')<div class="alert">廃棄済み@if ($t->stop_reason)：{{ $t->stop_reason }}@endif</div>@endif
   <div class="sec">
     <div class="card"><h3>端末情報</h3><dl class="kv">
       <dt>端末番号</dt><dd>{{ $t->device_no }}</dd><dt>シリアル</dt><dd>{{ $t->serial }}</dd>

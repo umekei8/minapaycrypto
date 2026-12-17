@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Terminal;
 
+use App\Models\AdminUser;
 use App\Models\ApiKey;
 use App\Models\Merchant;
 use App\Models\MerchantUser;
+use App\Models\Terminal;
 use App\Models\TerminalActivationKey;
 use App\Services\Webhooks\HostResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -184,6 +186,30 @@ class HostileTerminalAndCheckoutTest extends TestCase
         Cache::flush();
         $this->postJson(self::API.'/activate', ['activation_key' => TerminalActivationKey::issue($other), 'login' => 'M-0002',
             'password' => 'correct-horse-42', 'serial' => 'Z108-0001'])->assertStatus(409)->assertJsonPath('error.code', 'terminal_in_use');
+    }
+
+    public function test_retired_terminal_is_cut_off_and_cannot_be_activated_again(): void
+    {
+        $token = $this->token();
+        $terminal = Terminal::where('serial', 'Z108-0001')->first();
+        $viewer = AdminUser::create(['name' => '閲覧', 'email' => 'viewer@example.com', 'password' => 'correct-horse-42', 'role' => 'viewer']);
+        $admin = AdminUser::create(['name' => '運営', 'email' => 'admin@example.com', 'password' => 'correct-horse-42', 'role' => 'admin']);
+
+        $this->actingAs($viewer, 'admin')->post("/admin/terminals/{$terminal->id}/retire", ['reason' => '故障'])->assertForbidden();
+        $this->actingAs($admin, 'admin')->post("/admin/terminals/{$terminal->id}/retire")->assertSessionHasErrors('reason');
+        $this->actingAs($admin, 'admin')->post("/admin/terminals/{$terminal->id}/retire", ['reason' => '水没のため廃棄'])->assertRedirect();
+        $this->assertSame('retired', $terminal->fresh()->status);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'terminal.retired', 'reason' => '水没のため廃棄']);
+        $this->actingAs($admin, 'admin')->post("/admin/terminals/{$terminal->id}/retire", ['reason' => '二重'])->assertStatus(409);
+        $this->actingAs($admin, 'admin')->get("/admin/terminals/{$terminal->id}")->assertOk()->assertSee('廃棄済み')->assertDontSee('廃棄にする');
+
+        // The old token stops working at once, and the serial cannot be activated again by anyone.
+        Cache::flush();
+        $this->flushHeaders()->withToken($token)->getJson(self::API.'/payments')->assertUnauthorized();
+        Cache::flush();
+        $this->flushHeaders()->postJson(self::API.'/activate', ['activation_key' => TerminalActivationKey::issue($this->merchant), 'login' => 'M-0001',
+            'password' => 'correct-horse-42', 'serial' => 'Z108-0001'])->assertStatus(409)->assertJsonPath('error.code', 'terminal_retired');
+        $this->assertSame('retired', $terminal->fresh()->status);
     }
 
     public function test_customer_pages_survive_hostile_input(): void

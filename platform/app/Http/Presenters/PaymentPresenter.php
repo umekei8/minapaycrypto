@@ -52,7 +52,7 @@ class PaymentPresenter
         if ($withTransactions) {
             $out['transactions'] = $p->transactions()->orderBy('id')->get()->map(fn ($t) => [
                 'tx_hash' => $t->tx_hash, 'amount' => self::trim($t->amount), 'from' => $t->from_address,
-                'confirmations' => $t->confirmations, 'detected_at' => self::time($t->detected_at),
+                'confirmations' => $t->confirmations, 'status' => $t->status, 'detected_at' => self::time($t->detected_at),
             ])->all();
         }
 

@@ -54,6 +54,6 @@ class MerchantInvoiceMail extends SystemMail
 
     protected function button(): ?array
     {
-        return [__('請求書を確認して支払う'), $this->invoice->url()];
+        return [__('請求書を確認して支払う'), $this->invoice->url().(app()->getLocale() === 'en' ? '?lang=en' : '')];
     }
 }

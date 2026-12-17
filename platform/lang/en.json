@@ -116,6 +116,7 @@
     "品目": "Item",
     "商品代金": "Price",
     "失敗": "Failed",
+    "失敗を再現できるのは、検知済み・不足入金の決済です。": "Only a detected or underpaid payment can be made to fail.",
     "完了": "Complete",
     "完了日時": "Completed at",
     "宛名を反映": "Apply",

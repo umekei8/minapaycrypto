@@ -11,7 +11,9 @@ use App\Services\Chain\ChainUnavailable;
 use App\Services\Chain\ChainWatcher;
 use App\Services\Chain\EthereumWatcher;
 use App\Services\Chain\Observed;
+use App\Services\Chain\SentTx;
 use App\Services\Chain\SolanaWatcher;
+use App\Services\Chain\TxLookup;
 use App\Services\Chain\XrplWatcher;
 use App\Support\PaymentView;
 use Brick\Math\BigDecimal;
@@ -25,6 +27,7 @@ use Throwable;
  *   awaiting_payment → detected → confirmed / overpaid
  *   awaiting_payment / detected → underpaid (less than asked; more may follow until expiry)
  *   awaiting_payment / underpaid → expired (checked on chain first)
+ *   detected / underpaid → failed (every transfer it counted was reverted or vanished from the chain)
  *
  * Which transfers belong to the payment:
  *  - XRP with its own destination tag, SOL with its reference: every transfer the watcher returns;
@@ -38,6 +41,12 @@ class PaymentMonitor
 
     /** How long an expired payment's address is still watched for a late transfer. */
     public const LATE_WATCH_HOURS = 24;
+
+    /**
+     * An unconfirmed transfer the chain no longer knows (dropped from the mempool, replaced, or
+     * reorganised away) is given up after this long; a reverted one at once.
+     */
+    public const DROP_AFTER_MINUTES = 180;
 
     public function __construct(private Alerts $alerts) {}
 
@@ -62,8 +71,9 @@ class PaymentMonitor
             return $this->expireIfDue($payment, $source, nothingSeen: false);
         }
         $this->alerts->chainOk($payment->currency);
+        $vanished = $this->vanished($payment, $observed);
 
-        return DB::transaction(function () use ($payment, $observed, $source) {
+        return DB::transaction(function () use ($payment, $observed, $source, $vanished) {
             $payment = Payment::anyMode()->whereKey($payment->id)->lockForUpdate()->first();
             if (! in_array($payment->status, self::MONITORED, true)) {
                 return $payment;
@@ -78,8 +88,42 @@ class PaymentMonitor
                 );
             }
 
+            if ($vanished) {
+                PaymentTransaction::whereIn('id', $vanished)->where('status', 'pending')->update(['status' => 'dropped']);
+            }
+
             return $this->advance($payment, $source);
         });
+    }
+
+    /**
+     * Recorded transfers, not yet confirmed, that the watcher no longer returns: each is looked up
+     * by its hash. Returns the ids of those that failed on chain or stayed unknown for DROP_AFTER_MINUTES.
+     * A lookup that cannot be made changes nothing.
+     *
+     * @param  list<Observed>  $observed
+     * @return list<int>
+     */
+    private function vanished(Payment $payment, array $observed): array
+    {
+        $seen = array_flip(array_map(fn ($o) => $o->txHash, $observed));
+        $gone = [];
+        foreach ($payment->transactions()->where('status', 'pending')->get() as $t) {
+            if (isset($seen[$t->tx_hash])) {
+                continue;
+            }
+            try {
+                $tx = app(TxLookup::class)->find($payment->currency, $t->tx_hash);
+            } catch (ChainUnavailable) {
+                continue;
+            }
+            if ($tx->state === SentTx::FAILED
+                || ($tx->state === SentTx::MISSING && $t->created_at->lte(now()->subMinutes(self::DROP_AFTER_MINUTES)))) {
+                $gone[] = $t->id;
+            }
+        }
+
+        return $gone;
     }
 
     /** Re-reads the payment's recorded transfers and moves it on (used by test mode). */
@@ -90,8 +134,14 @@ class PaymentMonitor
 
     private function advance(Payment $payment, string $source): Payment
     {
-        $txs = $payment->transactions()->get();
+        $all = $payment->transactions()->get();
+        $txs = $all->where('status', '!=', 'dropped');
         if ($txs->isEmpty()) {
+            if ($all->isNotEmpty()) {
+                // Everything that had arrived turned out invalid on chain.
+                return $this->move($payment, 'failed', $source, ['received_amount' => '0', 'current_confirmations' => 0]);
+            }
+
             return $this->expireIfDue($payment, $source, nothingSeen: true);
         }
         $received = $txs->reduce(fn (BigDecimal $s, $t) => $s->plus($t->amount), BigDecimal::zero());
@@ -161,6 +211,7 @@ class PaymentMonitor
             $status === 'overpaid' => $this->alerts->raise('overpaid', $payment, "請求 {$asked} に対し {$got} を受け取りました（超過）"),
             $status === 'expired' && BigDecimal::of($payment->received_amount)->isPositive() => $this->alerts->raise('underpaid', $payment,
                 "期限までに不足分が届きませんでした（請求 {$asked}、受取 {$got}）"),
+            $status === 'failed' => $this->alerts->raise('tx_failed', $payment, '検知した送金がチェーン上で無効になりました（取り消し、または承認されないまま消失）'),
             default => null,
         };
         if (in_array($status, ['confirmed', 'overpaid'], true)) {
@@ -247,8 +298,9 @@ class PaymentMonitor
         }
         $asked = BigDecimal::of($payment->crypto_amount);
         // Transfers already recorded for this payment stay with it (their confirmations keep updating).
-        $have = $payment->transactions()->get();
-        $known = $have->pluck('tx_hash')->flip();
+        $recorded = $payment->transactions()->get();
+        $have = $recorded->where('status', '!=', 'dropped');
+        $known = $recorded->pluck('tx_hash')->flip();
         $mine = array_values(array_filter($observed, fn ($o) => isset($known[$o->txHash])));
         $new = array_values(array_filter($observed, fn ($o) => ! isset($known[$o->txHash]) && $this->after($o, $payment)));
 

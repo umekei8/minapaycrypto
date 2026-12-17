@@ -75,6 +75,15 @@ class TestPayments
         return $p;
     }
 
+    /** The transfers turn out invalid on chain (reverted, or dropped before confirmation): sends payment.failed. */
+    public function fail(Payment $payment, string $source): Payment
+    {
+        $p = $this->lock($payment, ['detected', 'underpaid'], __('失敗を再現できるのは、検知済み・不足入金の決済です。'));
+        $p->transactions()->update(['status' => 'dropped']);
+
+        return $this->monitor->settle($p, $source);
+    }
+
     /** The payment runs out of time now. */
     public function expire(Payment $payment, string $source): Payment
     {

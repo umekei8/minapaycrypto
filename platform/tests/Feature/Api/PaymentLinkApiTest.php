@@ -58,6 +58,8 @@ class PaymentLinkApiTest extends TestCase
         $this->api($this->live)->withHeaders(['Idempotency-Key' => 'pl-1'])->postJson($url, ['amount_jpy' => 3000, 'description' => 'オリジナルTシャツ',
             'customer_email' => 'buyer@example.com', 'customer_name' => '株式会社テスト', 'honorific' => '御中', 'message' => 'ご注文ありがとうございます', 'metadata' => ['order' => '10023']])->assertHeader('Idempotent-Replayed', 'true');
         Mail::assertSent(PaymentLinkMail::class, 1);
+        Mail::assertSent(PaymentLinkMail::class, fn ($m) => $m->locale === 'ja');
+        $this->assertSame('ja', $res->json('locale'));
 
         // The customer pays through the link page.
         $link = PaymentLink::first();
@@ -98,5 +100,19 @@ class PaymentLinkApiTest extends TestCase
 
         // Live numbering is not affected by test links.
         $this->api($this->live)->postJson('/api/v1/payment_links', ['amount_jpy' => 100, 'description' => 'x'])->assertJsonPath('number', 'L-0001');
+    }
+
+    public function test_link_mail_in_english(): void
+    {
+        Mail::fake();
+        $url = '/api/v1/payment_links';
+        // English: the mail and the page it opens.
+        $this->api($this->live)->postJson($url, ['amount_jpy' => 3000, 'description' => 'T-shirt', 'customer_email' => 'en@example.com', 'locale' => 'fr'])
+            ->assertStatus(400)->assertJsonPath('error.param', 'locale');
+        $en = $this->api($this->live)->postJson($url, ['amount_jpy' => 3000, 'description' => 'T-shirt', 'customer_email' => 'en@example.com', 'locale' => 'en'])
+            ->assertCreated()->assertJsonPath('locale', 'en');
+        Mail::assertSent(PaymentLinkMail::class, fn ($m) => $m->hasTo('en@example.com') && $m->locale === 'en'
+            && str_contains($m->render(), 'Pay now') && str_contains($m->render(), '?lang=en') && ! str_contains($m->render(), 'お支払いはこちら'));
+        $this->get(parse_url($en->json('url'), PHP_URL_PATH).'?lang=en')->assertOk()->assertSee('lang="en"', false);
     }
 }

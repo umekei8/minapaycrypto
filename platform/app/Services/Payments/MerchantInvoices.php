@@ -29,6 +29,7 @@ class MerchantInvoices
             'registration_number' => $data['registration_number'] ?? null, 'notes' => $data['notes'] ?? null,
             'price_mode' => $data['price_mode'], 'lines' => $data['lines'],
             ...(array_key_exists('metadata', $data) ? ['metadata' => $data['metadata']] : []),
+            ...(array_key_exists('locale', $data) ? ['locale' => $data['locale']] : []),
             ...MerchantInvoice::totals($data['lines'], $data['price_mode']),
         ];
         if ($invoice) {
@@ -67,7 +68,7 @@ class MerchantInvoices
     public function send(MerchantInvoice $invoice): void
     {
         if ($invoice->livemode) {   // test invoices never e-mail anyone
-            Mail::to($invoice->customer_email)->send(new MerchantInvoiceMail($invoice));
+            Mail::to($invoice->customer_email)->locale($invoice->locale ?: 'ja')->send(new MerchantInvoiceMail($invoice));
         }
         $invoice->forceFill(['sent_at' => now(), 'send_count' => $invoice->send_count + 1])->save();
         app(Events::class)->invoice($invoice, 'invoice.sent');

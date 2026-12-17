@@ -215,6 +215,7 @@ class V1Controller
                 'confirm' => $tests->confirm($p, 'api'),
                 'expire' => $tests->expire($p, 'api'),
                 'delay' => $tests->delay($p),
+                'fail' => $tests->fail($p, 'api'),
             };
         } catch (PaymentException $e) {
             return ApiError::payment($e);

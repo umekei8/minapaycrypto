@@ -21,7 +21,7 @@ use Illuminate\View\View;
 /** メールリンク決済 (merchant): create, send, extend and disable payment links. */
 class PaymentLinkController extends Controller
 {
-    private const LABELS = ['amount_jpy' => '金額（円）', 'title' => '件名・商品名', 'customer_email' => 'お客様のメールアドレス', 'customer_name' => 'お客様のお名前（宛名）', 'honorific' => '敬称',
+    private const LABELS = ['amount_jpy' => '金額（円）', 'title' => '件名・商品名', 'customer_email' => 'お客様のメールアドレス', 'customer_name' => 'お客様のお名前（宛名）', 'honorific' => '敬称', 'locale' => 'メールの言語',
         'expires' => '有効期限', 'reusable' => '利用回数', 'message' => 'お客様へのメッセージ'];
 
     public function index(Request $request): View
@@ -58,6 +58,7 @@ class PaymentLinkController extends Controller
             'expires' => ['required', Rule::in(array_keys(PaymentLink::EXPIRES))],
             'reusable' => ['required', 'boolean'],
             'message' => ['nullable', 'string', 'max:1000'],
+            'locale' => ['sometimes', Rule::in(['ja', 'en'])],
             'action' => ['required', Rule::in(['send', 'link'])],
         ], [], self::LABELS);
         if ($data['action'] === 'send' && empty($data['customer_email'])) {

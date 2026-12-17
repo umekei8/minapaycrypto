@@ -13,6 +13,7 @@ class PaymentAlert extends Model
         'underpaid' => ['不足入金', 'r', true],
         'overpaid' => ['過剰入金', 'w', true],
         'late_payment' => ['期限後入金', 'r', true],
+        'tx_failed' => ['送金無効', 'r', true],
         'monitor_error' => ['監視エラー', 'i', false],
         'rate_spread' => ['レート乖離', 'r', false],
         'unmatched' => ['未照合の入金', 'r', false],   // shown to merchants on their own page, not as an alert

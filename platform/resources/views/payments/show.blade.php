@@ -65,7 +65,7 @@
           @foreach ($txs as $t)
             <tr><td>@if ($u = PV::explorer($cur, $t->tx_hash))<a href="{{ $u }}" target="_blank" rel="noopener noreferrer"><code>{{ PV::shortAddress($t->tx_hash) }}</code></a>@else<code>{{ PV::shortAddress($t->tx_hash) }}</code>@endif
               @if ($t->from_address)<br><span class="hint">送金元 {{ PV::shortAddress($t->from_address) }}</span>@endif</td>
-              <td class="n">{{ PV::amount($t->amount, $cur) }}</td><td>{{ $t->confirmations }}</td><td>{{ $t->detected_at->format('m-d H:i') }}</td></tr>
+              <td class="n">{{ PV::amount($t->amount, $cur) }}</td><td>@if ($t->status === 'dropped')<span class="b r">無効</span>@else{{ $t->confirmations }}@endif</td><td>{{ $t->detected_at->format('m-d H:i') }}</td></tr>
           @endforeach
         </tbody></table></div>
       @else

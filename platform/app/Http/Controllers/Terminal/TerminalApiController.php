@@ -57,6 +57,11 @@ class TerminalApiController
             return AuthenticateTerminal::error('activation_failed', self::ACTIVATION_FAILED, 422);
         }
         $existing = Terminal::where('serial', $data['serial'])->first();
+        if ($existing?->status === 'retired') {
+            $this->activationFailed('terminal_retired', $key, $data);
+
+            return AuthenticateTerminal::error('terminal_retired', 'この端末は使用できません（廃棄済み）。運営にお問い合わせください。', 409);
+        }
         if ($existing && $existing->merchant_id && (int) $existing->merchant_id !== (int) $key->merchant_id && $existing->status === 'active') {
             $this->activationFailed('terminal_in_use', $key, $data);
 

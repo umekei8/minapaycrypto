@@ -104,6 +104,23 @@ class InvoiceApiTest extends TestCase
         $this->api($this->test)->getJson("{$u}/{$id}")->assertNotFound();
     }
 
+    public function test_invoice_mail_in_the_customers_language(): void
+    {
+        Mail::fake();
+        $u = '/api/v1/invoices';
+        $body = ['customer' => ['locale' => 'en'] + self::BODY['customer'], 'send' => true] + self::BODY;
+        $this->api($this->live)->postJson($u, ['customer' => ['locale' => 'de'] + self::BODY['customer']] + self::BODY)
+            ->assertStatus(400)->assertJsonPath('error.param', 'customer.locale');
+        $id = $this->api($this->live)->postJson($u, $body)->assertCreated()->assertJsonPath('customer.locale', 'en')->json('id');
+        Mail::assertSent(MerchantInvoiceMail::class, fn ($m) => $m->locale === 'en' && str_contains($m->render(), 'View and pay invoice') && str_contains($m->render(), '?lang=en'));
+        // Updating without customer keeps it; the default is Japanese.
+        $draft = $this->api($this->live)->postJson($u, self::BODY)->assertCreated()->assertJsonPath('customer.locale', 'ja')->json('id');
+        $this->api($this->live)->postJson("{$u}/{$draft}", ['title' => '変更'])->assertOk()->assertJsonPath('customer.locale', 'ja');
+        $this->api($this->live)->postJson("{$u}/{$draft}", ['customer' => ['locale' => 'en'] + self::BODY['customer']])->assertOk()->assertJsonPath('customer.locale', 'en');
+        $this->api($this->live)->postJson("{$u}/{$draft}", ['title' => '変更2'])->assertOk()->assertJsonPath('customer.locale', 'en');
+        $this->assertNotNull($id);
+    }
+
     public function test_test_invoices_are_not_mailed_and_stay_out_of_the_portal(): void
     {
         $res = $this->api($this->test)->postJson('/api/v1/invoices', ['send' => true] + self::BODY)->assertCreated()->assertJson(['livemode' => false, 'status' => 'open']);

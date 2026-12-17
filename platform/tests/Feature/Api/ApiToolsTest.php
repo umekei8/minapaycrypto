@@ -58,7 +58,7 @@ class ApiToolsTest extends TestCase
     public function test_update_currency_metadata_and_qr(): void
     {
         $id = $this->api($this->test)->postJson('/api/v1/payments', ['amount_jpy' => 3000, 'metadata' => ['order' => '1', 'tmp' => 'x']])->assertCreated()->json('id');
-        $this->api($this->test)->getJson("/api/v1/payments/{$id}/qr")->assertStatus(409);
+        $this->api($this->test)->getJson("/api/v1/payments/{$id}/qr")->assertStatus(422)->assertJsonPath('error.type', 'payment_state_error')->assertJsonPath('error.code', 'payment_unexpected_state');
         $this->api($this->test)->postJson("/api/v1/payments/{$id}", [])->assertStatus(400)->assertJsonPath('error.code', 'parameter_missing');
         $this->api($this->test)->postJson("/api/v1/payments/{$id}", ['currency' => 'DOGE'])->assertStatus(400);
 
@@ -72,7 +72,7 @@ class ApiToolsTest extends TestCase
         $this->api($this->test)->postJson("/api/v1/payments/{$id}", ['currency' => 'BTC'])->assertStatus(422);
         $this->api($this->test)->postJson("/api/v1/payments/{$id}", ['metadata' => ['note' => 'a']])->assertOk()->assertJsonPath('metadata.note', 'a');
 
-        $this->api($this->test)->getJson("/api/v1/payments/{$id}/qr")->assertStatus(409);   // test payments have no payment URI
+        $this->api($this->test)->getJson("/api/v1/payments/{$id}/qr")->assertStatus(422)->assertJsonPath('error.type', 'payment_state_error')->assertJsonPath('error.code', 'payment_unexpected_state');   // test payments have no payment URI
         $id = $this->api($this->live)->postJson('/api/v1/payments', ['amount_jpy' => 3000, 'currency' => 'BTC'])->assertCreated()->json('id');
         $qr = $this->api($this->live)->get("/api/v1/payments/{$id}/qr?size=200")->assertOk()->assertHeader('Content-Type', 'image/svg+xml');
         $this->assertStringContainsString('<svg', $qr->getContent());
@@ -120,6 +120,10 @@ class ApiToolsTest extends TestCase
         $up = true;
         $event = WebhookDelivery::first()->event->public_id;
         $this->api($this->test)->postJson("/api/v1/events/{$event}/redeliver", ['endpoint' => 'we_nope'])->assertNotFound();
+        // An endpoint added after the event never received it: nothing to resend.
+        $later = $this->api($this->test)->postJson('/api/v1/webhook_endpoints', ['url' => 'https://shop.example.com/h2', 'enabled_events' => ['*']])->assertCreated()->json('id');
+        $this->api($this->test)->postJson("/api/v1/events/{$event}/redeliver", ['endpoint' => $later])->assertStatus(422)
+            ->assertJsonPath('error.type', 'payment_state_error')->assertJsonPath('error.code', 'invalid_state');
         $this->api($this->test)->postJson("/api/v1/events/{$event}/redeliver")->assertOk()
             ->assertJson(['data' => [['status' => 'succeeded', 'attempts' => 2, 'response_status' => 200]]]);
         $this->api($this->live)->postJson("/api/v1/events/{$event}/redeliver")->assertNotFound();

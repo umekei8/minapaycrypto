@@ -23,7 +23,7 @@ use Illuminate\View\View;
 class InvoiceController extends Controller
 {
     private const LABELS = [
-        'customer_name' => '会社名・氏名', 'honorific' => '敬称', 'customer_contact' => 'ご担当者', 'customer_email' => 'メールアドレス',
+        'customer_name' => '会社名・氏名', 'honorific' => '敬称', 'customer_contact' => 'ご担当者', 'customer_email' => 'メールアドレス', 'locale' => 'メールの言語',
         'customer_address' => '住所', 'title' => '件名', 'issued_on' => '発行日', 'due_on' => '支払期限',
         'registration_number' => '登録番号', 'notes' => '備考', 'price_mode' => '単価の入力', 'lines' => '明細',
         'lines.*.description' => '品目', 'lines.*.quantity' => '数量', 'lines.*.unit_price' => '単価', 'lines.*.tax_rate' => '税率',
@@ -180,6 +180,7 @@ class InvoiceController extends Controller
             'honorific' => ['required', Rule::in(MerchantInvoice::HONORIFICS)],
             'customer_contact' => ['nullable', 'string', 'max:60'],
             'customer_email' => ['required', 'email:rfc', 'max:254'],
+            'locale' => ['sometimes', Rule::in(['ja', 'en'])],
             'customer_address' => ['nullable', 'string', 'max:200'],
             'title' => ['required', 'string', 'max:100'],
             'issued_on' => ['nullable', 'date'],

@@ -1,5 +1,5 @@
 @php
-    $ACT = ['fee_invoice.paid' => '入金済にした', 'fee_invoice.unpaid' => '未入金に戻した', 'fee_invoice.mailed' => 'メールを再送', 'fee_invoice.reminded' => '入金のお願いを自動送信'];
+    $ACT = ['fee_invoice.paid' => '入金済にした', 'fee_invoice.unpaid' => '未入金に戻した', 'fee_invoice.mailed' => 'メールを再送', 'fee_invoice.voided' => '取り消した', 'fee_invoice.reminded' => '入金のお願いを自動送信'];
     $admins = \App\Models\AdminUser::whereIn('id', $logs->pluck('actor_id'))->pluck('name', 'id');
 @endphp
 <x-app :portal="$portal" :title="'請求書：'.$inv->number" :crumbs="[['利用料の月次請求', route('admin.fee-invoices.index')]]">
@@ -14,6 +14,7 @@
     <form class="card form" method="post" action="{{ route('admin.fee-invoices.paid', $inv) }}" style="margin-bottom:16px">@csrf<h3>入金の記録</h3>
       <div class="sec"><x-field name="paid_on" label="入金日" type="date" :value="today()->toDateString()" :required="true" /><x-field name="note" label="メモ（振込名義など）" /></div>
       <div class="row"><button class="btn p" type="submit">入金済にする</button></div></form>
+    <form method="post" action="{{ route('admin.fee-invoices.void', $inv) }}" data-confirm="この請求書を取り消す（督促・入金消込の対象から外れます）" data-danger data-reason style="margin:-4px 0 16px">@csrf<button class="btn o" type="submit">請求書を取り消す</button></form>
   @elseif ($canEdit && $inv->status === 'paid')
     <form method="post" action="{{ route('admin.fee-invoices.unpaid', $inv) }}" data-confirm="未入金に戻す" data-reason style="margin-bottom:16px">@csrf<button class="btn o" type="submit">未入金に戻す</button></form>
   @endif

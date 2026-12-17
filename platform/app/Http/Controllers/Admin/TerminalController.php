@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Models\Merchant;
 use App\Models\Payment;
 use App\Models\Terminal;
+use App\Models\TerminalToken;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -105,5 +106,18 @@ class TerminalController extends Controller
         AuditLog::record('terminal.stopped', $request->user('admin'), $terminal, ['status' => 'active'], ['status' => 'stopped'], $data['reason']);
 
         return back()->with('status', '端末を停止しました。端末からの決済・通信はすぐに使えなくなります。再開するには、加盟店がアクティベートし直します。');
+    }
+
+    /** 廃棄: the unit is out of service for good (broken, lost, scrapped). Its token is revoked and its serial cannot be activated again. */
+    public function retire(Request $request, Terminal $terminal): RedirectResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'max:255']], [], ['reason' => '理由']);
+        abort_if($terminal->status === 'retired', 409);
+        $before = $terminal->status;
+        $terminal->forceFill(['status' => 'retired', 'stop_reason' => $data['reason']])->save();
+        TerminalToken::where('terminal_id', $terminal->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
+        AuditLog::record('terminal.retired', $request->user('admin'), $terminal, ['status' => $before], ['status' => 'retired'], $data['reason']);
+
+        return back()->with('status', '端末を廃棄にしました。この端末はアクティベートできなくなります。');
     }
 }
