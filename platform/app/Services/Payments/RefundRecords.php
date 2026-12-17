@@ -53,12 +53,11 @@ class RefundRecords
     /** @param  array<string, mixed>  $data  validated columns */
     public function create(Payment $payment, array $data, MerchantUser|ApiKey $actor): Refund
     {
-        if (! self::refundable($payment)) {
-            throw new PaymentException('payment_not_refundable', '送金を受け取った決済（確定・過剰入金・不足入金・期限切れ）だけ、返金を記録できます。', 409);
-        }
-
         return DB::transaction(function () use ($payment, $data, $actor) {
             $payment = Payment::anyMode()->whereKey($payment->id)->lockForUpdate()->first();   // one record at a time per payment
+            if (! self::refundable($payment)) {   // checked on the locked row
+                throw new PaymentException('payment_not_refundable', '送金を受け取った決済（確定・過剰入金・不足入金・期限切れ）だけ、返金を記録できます。', 409);
+            }
             $this->ensureFits($payment, (int) $data['amount_jpy']);
             $refund = Refund::create($data + [
                 'public_id' => Refund::nextId(), 'payment_id' => $payment->id, 'merchant_id' => $payment->merchant_id, 'livemode' => (bool) $payment->livemode,

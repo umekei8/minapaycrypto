@@ -36,7 +36,20 @@ class UnmatchedTransfer extends Model
     /** A payment claimed the transfer on its own (a late match): the record is closed. */
     public static function claimed(string $currency, string $txHash, int $paymentId): void
     {
+        $merchants = static::where('currency', $currency)->where('tx_hash', $txHash)->where('status', 'open')->pluck('merchant_id')->unique();
         static::where('currency', $currency)->where('tx_hash', $txHash)->where('status', 'open')
             ->update(['status' => 'matched', 'payment_id' => $paymentId, 'resolved_at' => now()]);
+        foreach ($merchants as $merchantId) {
+            static::resolveAlertIfDone((int) $merchantId, $currency);
+        }
+    }
+
+    /** The merchant's unmatched-transfer alert for this currency closes once nothing is left open. */
+    public static function resolveAlertIfDone(int $merchantId, string $currency): void
+    {
+        if (static::where('merchant_id', $merchantId)->where('currency', $currency)->where('status', 'open')->doesntExist()) {
+            PaymentAlert::open()->where('type', 'unmatched')->where('merchant_id', $merchantId)->where('currency', $currency)
+                ->update(['status' => 'resolved', 'resolved_at' => now(), 'resolution' => '未照合の入金をすべて対応済み']);
+        }
     }
 }

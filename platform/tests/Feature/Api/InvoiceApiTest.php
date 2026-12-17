@@ -140,4 +140,15 @@ class InvoiceApiTest extends TestCase
         $this->actingAs($this->owner, 'merchant')->get('/merchant/invoices/'.$i->id)->assertNotFound();
         $this->api($this->live)->postJson('/api/v1/invoices', ['send' => true] + self::BODY)->assertJsonPath('number', 'MP-INV-0001');
     }
+
+    public function test_a_failed_mail_keeps_the_issued_invoice_and_a_retry_does_not_make_a_second_one(): void
+    {
+        Mail::shouldReceive('to')->andThrow(new \RuntimeException('smtp refused'));
+        $u = '/api/v1/invoices';
+        $this->api($this->live)->withHeaders(['Idempotency-Key' => 'inv-mail-fail'])->postJson($u, ['send' => true] + self::BODY)
+            ->assertCreated()->assertJson(['status' => 'open', 'sent_at' => null]);
+        $this->api($this->live)->withHeaders(['Idempotency-Key' => 'inv-mail-fail'])->postJson($u, ['send' => true] + self::BODY)
+            ->assertCreated()->assertHeader('Idempotent-Replayed', 'true');
+        $this->assertSame(1, MerchantInvoice::anyMode()->count());
+    }
 }

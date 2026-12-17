@@ -29,7 +29,7 @@
       <dt>加盟店</dt><dd><a href="{{ route('admin.merchants.show', $m) }}">{{ $m->code }} {{ $m->store_name }}</a></dd>
       <dt>申請日時</dt><dd>{{ $c->created_at->format('Y-m-d H:i') }}</dd>
       <dt>申請者</dt><dd>{{ $c->requester?->name }}（{{ $c->requester?->email }}）</dd>
-      <dt>確認書類</dt><dd>@if ($c->document_path)<a href="{{ route('admin.reviews.changes.document', $c) }}" target="_blank" rel="noopener">{{ $c->document_name }}</a>@else なし @endif</dd>
+      <dt>確認書類</dt><dd>@if ($c->document_path)@if (auth('admin')->user()?->hasRole('super', 'admin', 'reviewer'))<a href="{{ route('admin.reviews.changes.document', $c) }}" target="_blank" rel="noopener">{{ $c->document_name }}</a>@else{{ $c->document_name }} <span class="hint">（表示はスーパー管理者・管理者・審査担当のみ）</span>@endif@else なし @endif</dd>
       @if ($c->decided_at && $c->status !== 'canceled')<dt>処理</dt><dd>{{ $admins[$c->decided_by] ?? '—' }}（{{ $c->decided_at->format('Y-m-d H:i') }}）</dd>@endif
       @if ($c->comment)<dt>コメント</dt><dd>{{ $c->comment }}</dd>@endif
     </dl></div>

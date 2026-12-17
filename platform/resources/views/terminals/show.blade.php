@@ -48,7 +48,7 @@
     </div>
   </div>
   <h2>最近の取引</h2>
-  <div class="tw"><table><thead><tr><th>日時</th><th>決済ID</th><th class="n">請求額</th><th>受取数量</th><th>状態</th></tr></thead><tbody>
+  <div class="tw"><table><thead><tr><th>日時</th><th>決済ID</th><th class="n">請求額</th><th>請求数量</th><th>状態</th></tr></thead><tbody>
     @forelse ($recent as $p)
       <tr><td>{{ $p->created_at->format('m-d H:i') }}</td><td><a href="{{ $portal->route('payments.show', $p) }}"><code>{{ $p->public_id }}</code></a></td><td class="n">{{ PV::yen($p->total_jpy) }}</td>
         <td>@if ($p->currency){!! PV::coinIcon($p->currency) !!}{{ PV::amount($p->crypto_amount, $p->currency) }} {{ $p->currency }}@else—@endif</td><td>{!! PV::badge($p->status) !!}</td></tr>

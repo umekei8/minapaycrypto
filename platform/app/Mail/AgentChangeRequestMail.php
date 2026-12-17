@@ -26,7 +26,7 @@ class AgentChangeRequestMail extends SystemMail
 
     public static function placeholders(): array
     {
-        return ['代理店名' => '代理店の会社名', '代理店コード' => '例：A-0001'];
+        return ['代理店名' => '代理店の会社名', '代理店コード' => '例：A-001'];
     }
 
     public function variant(): string

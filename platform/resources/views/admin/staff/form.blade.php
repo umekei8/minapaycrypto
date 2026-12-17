@@ -40,7 +40,7 @@
   @unless ($isNew)
     <div class="card">
       <h3>ログインのサポート</h3>
-      <dl class="kv"><dt>最終ログイン</dt><dd>{{ $staff->last_login_at?->format('Y-m-d H:i') ?? '未ログイン' }}</dd><dt>2段階認証</dt><dd>{{ $usesTotp ? '認証アプリ' : 'メール' }}</dd></dl>
+      <dl class="kv"><dt>最終ログイン</dt><dd>{{ $staff->last_login_at?->format('Y-m-d H:i') ?? '未ログイン' }}</dd><dt>2段階認証</dt><dd>{{ $usesTotp ? '認証アプリ' : ($staff->twoFactorOff() ? 'オフ' : 'メール') }}</dd></dl>
       <div class="row" style="margin-top:12px">
         <form method="post" action="{{ route('admin.staff.invitation', $staff) }}" data-confirm="パスワード設定メールの再送">@csrf<button class="btn" type="submit">パスワード設定メールを再送</button></form>
         @if ($usesTotp && ! $self)

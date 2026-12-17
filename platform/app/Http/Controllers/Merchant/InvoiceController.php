@@ -147,6 +147,7 @@ class InvoiceController extends Controller
     public function duplicate(Request $request, MerchantInvoice $invoice, MerchantInvoices $invoices): RedirectResponse
     {
         $this->own($request, $invoice);
+        abort_if($invoice->issued_at === null, 409);   // the screen offers it on issued invoices only; a draft is edited instead
         $copy = $invoices->duplicate($invoice, $request->user('merchant'));
         AuditLog::record('merchant_invoice.created', $request->user('merchant'), $copy, null, ['copied_from' => $invoice->id]);
 

@@ -9,14 +9,15 @@ use App\Models\ExchangeAddress;
 use App\Models\MerchantWallet;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Illuminate\View\View;
-
 /**
  * 取引所アドレス一覧: the operator's list of known exchange deposit addresses. Merchants registering one get a
  * warning (never a refusal); merchant wallets already on a listed address are shown here.
  */
+use Illuminate\View\View;
+
 class ExchangeAddressController extends Controller
 {
     private const MAX_IMPORT = 2000;
@@ -66,10 +67,12 @@ class ExchangeAddressController extends Controller
         if (count($rows) > self::MAX_IMPORT) {
             throw ValidationException::withMessages(['lines' => '一度に登録できるのは'.self::MAX_IMPORT.'件までです。']);
         }
-        foreach ($rows as [$cur, $addr, $name, $memo]) {
-            $this->save($cur, $addr, $name, $memo, $request);
-        }
-        AuditLog::record('exchange_address.imported', $request->user('admin'), null, null, ['count' => count($rows)]);
+        DB::transaction(function () use ($rows, $request) {   // all lines or none
+            foreach ($rows as [$cur, $addr, $name, $memo]) {
+                $this->save($cur, $addr, $name, $memo, $request);
+            }
+            AuditLog::record('exchange_address.imported', $request->user('admin'), null, null, ['count' => count($rows)]);
+        });
 
         return redirect()->route('admin.exchange-addresses.index')->with('status', count($rows).'件を登録しました（同じアドレスは上書き）。');
     }

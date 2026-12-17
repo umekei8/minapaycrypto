@@ -198,10 +198,10 @@ class PaymentService
         // tag (many wallets do not read it from the QR) is still told apart by its exact amount.
         $tag = null;
         if ($currency->code === 'XRP' && ! $wallet->tag_required) {
-            $usedTags = (clone $open)->pluck('destination_tag')->filter()->flip();
+            // Unique among all payments to this address (any status), the same rule the monitor uses to trust a tag.
             do {
                 $tag = random_int(1, 4_294_967_295);
-            } while (isset($usedTags[$tag]));
+            } while (Payment::anyMode()->where('pay_to_address', $wallet->address)->where('destination_tag', $tag)->exists());
         }
 
         // Amount tail in the smallest displayed unit: 1–99 units, widened only if all are taken.

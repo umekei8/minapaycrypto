@@ -4,7 +4,7 @@
     $new = ! $a->exists;
 @endphp
 <x-app :portal="$portal" :title="$new ? '代理店の代理登録' : '代理店情報の編集：'.$a->code" :crumbs="$new ? [['代理店管理', route('admin.agents.index')]] : [['代理店管理', route('admin.agents.index')], [$a->code, route('admin.agents.show', $a)]]">
-  @if ($new)<div class="alert i">契約済みの代理店を、運営が代わりに登録します。登録するとすぐに利用できる状態になり、入力したメールアドレスにパスワード設定の案内メールが届きます。</div>@endif
+  @if ($new)<div class="alert i">代理店の申込内容を、運営が代わりに入力します。送信すると申込として受け付け、代理店審査と加盟店審査に回ります（入力したメールアドレスに申込受付のメールが届きます）。加盟店審査の承認後、代理店審査のステップ3で代理店コードを発行します。</div>@endif
   <form method="post" @if ($new) enctype="multipart/form-data" @endif action="{{ $new ? route('admin.agents.store') : route('admin.agents.update', $a) }}">@csrf @unless ($new) @method('PUT') @endunless
     <div class="sec">
       <div class="card form"><h3>事業者</h3>

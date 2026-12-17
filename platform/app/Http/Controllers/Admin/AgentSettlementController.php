@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Models\MonthClose;
 use App\Models\Setting;
 use App\Services\Agents\Settlements;
+use App\Support\BankAccount;
 use App\Support\PaymentView;
 use App\Support\Portal;
 use App\Support\Zengin;
@@ -65,7 +66,7 @@ class AgentSettlementController extends Controller
     public static function transferRows(string $period): array
     {
         $rows = AgentSettlement::with('agent')->where('period', $period)->where('kind', 'payout')->where('status', 'unpaid')->orderBy('number')->get();
-        $ok = fn (AgentSettlement $s) => ($b = $s->agent->bank_account) && ! empty($b['bank_code']) && ! empty($b['branch_code']) && Zengin::kana((string) $b['holder']) !== null;
+        $ok = fn (AgentSettlement $s) => BankAccount::ready($s->agent->bank_account);
 
         return [$rows->filter($ok)->values(), $rows->reject($ok)->values()];
     }

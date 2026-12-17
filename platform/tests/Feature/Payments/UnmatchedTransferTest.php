@@ -113,12 +113,14 @@ class UnmatchedTransferTest extends TestCase
         $this->chain = [new Observed('late-1', (string) $p->crypto_amount, 'SoLsender', 1, 1, now())];
         $this->travel(UnmatchedScanner::GRACE_MINUTES + 1)->minutes();
         $this->assertSame(1, $this->scan());
+        $this->assertTrue(PaymentAlert::open()->where('type', 'unmatched')->exists());
 
         $this->matched = $this->chain;
         app(PaymentMonitor::class)->check($p->fresh(), 'test');
 
         $this->assertSame('confirmed', $p->fresh()->status);
         $this->assertSame('matched', UnmatchedTransfer::firstOrFail()->status);
+        $this->assertFalse(PaymentAlert::open()->where('type', 'unmatched')->exists(), 'nothing is left open, so the alert closes');
     }
 
     public function test_the_operator_assigns_a_transfer_and_the_payment_completes(): void

@@ -16,12 +16,13 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
-
 /**
  * Invoices (請求書決済) through the API: draft → open (finalized: numbered, payable page) → paid / void.
  * The same invoices as the portal's. Test keys make test invoices: TEST-… numbers, no e-mail,
  * test payments. The printable invoice is the hosted_invoice_url page (print or save as PDF there).
  */
+use Throwable;
+
 class V1InvoicesController extends V1Controller
 {
     public function store(Request $request, MerchantInvoices $invoices): JsonResponse
@@ -38,7 +39,14 @@ class V1InvoicesController extends V1Controller
                 if ($error = $this->finalizeError($request, $invoice)) {
                     return $error;   // the draft stays (it can be finalized later)
                 }
-                $invoice = $this->issueNow($request, $invoices, $invoice, true);
+                $invoice = $this->issueNow($request, $invoices, $invoice, false);
+                try {
+                    $invoices->send($invoice);
+                } catch (Throwable $e) {
+                    // The invoice is issued: answer 201 with sent_at null (send it again with /send) rather than an
+                    // error a retry would turn into a second invoice.
+                    report($e);
+                }
             }
 
             return response()->json(InvoicePresenter::present($invoice->fresh()), 201);
@@ -64,9 +72,9 @@ class V1InvoicesController extends V1Controller
         }
         $limit = (int) $request->query('limit', 20);
         $status = $request->query('status');
-        // Status comes from the payments, so filter after loading (a merchant has few invoices).
-        $rows = $q->with('payments:id,merchant_invoice_id,status')->orderByDesc('id')->get()
-            ->filter(fn ($i) => ! $status || InvoicePresenter::status($i) === $status)->values();
+        // Status comes from the payments, so filter while reading newest first, 100 at a time, and stop at one past the page.
+        $rows = $q->with('payments:id,merchant_invoice_id,status')->lazyByIdDesc(100)
+            ->filter(fn ($i) => ! $status || InvoicePresenter::status($i) === $status)->take($limit + 1)->values()->collect();
 
         return response()->json(['object' => 'list', 'data' => $rows->take($limit)->map(fn ($i) => InvoicePresenter::present($i))->values(),
             'has_more' => $rows->count() > $limit, 'url' => '/v1/invoices']);

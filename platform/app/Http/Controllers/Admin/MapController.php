@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Merchant;
 use App\Services\Marketing\LiveMap;
+use App\Support\Csv;
 use App\Support\PaymentView;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -28,9 +29,9 @@ class MapController extends Controller
         return response()->streamDownload(function () use ($rows) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['完了日時', '決済ID', '加盟店コード', '店舗名', '都道府県', '業種', 'チャネル', '通貨', '受取数量', '請求額（円）']);
+            Csv::put($out, ['完了日時', '決済ID', '加盟店コード', '店舗名', '都道府県', '業種', 'チャネル', '通貨', '受取数量', '請求額（円）']);
             foreach ($rows as $r) {
-                fputcsv($out, [$r->confirmed_at->format('Y-m-d H:i:s'), $r->public_id, $r->merchant_code, $r->store_name, $r->prefecture,
+                Csv::put($out, [$r->confirmed_at->format('Y-m-d H:i:s'), $r->public_id, $r->merchant_code, $r->store_name, $r->prefecture,
                     Merchant::INDUSTRIES[$r->industry] ?? $r->industry, PaymentView::CHANNEL[$r->channel] ?? $r->channel, $r->currency,
                     PaymentView::amount($r->received_amount, $r->currency), $r->total_jpy]);
             }

@@ -158,5 +158,12 @@ class StaffManagementTest extends TestCase
         $this->actingAs($super, 'admin')->post("/admin/staff/{$staff->id}/two-factor-reset", ['reason' => '電話で本人確認済み'])->assertSessionHasNoErrors();
         $this->assertFalse($staff->fresh()->usesTotp());
         $this->assertDatabaseHas('audit_logs', ['action' => 'staff.2fa_reset', 'reason' => '電話で本人確認済み']);
+
+        // nothing to reset when no authenticator app is in use (e-mail, or 2FA switched off)
+        $this->actingAs($super, 'admin')->post("/admin/staff/{$staff->id}/two-factor-reset", ['reason' => '再度'])->assertSessionHasErrors('reason');
+        TwoFactorSetting::where('user_id', $staff->id)->update(['method' => 'off']);
+        $this->actingAs($super, 'admin')->post("/admin/staff/{$staff->id}/two-factor-reset", ['reason' => '再度'])->assertSessionHasErrors('reason');
+        $this->assertSame('off', TwoFactorSetting::where('user_id', $staff->id)->value('method'));
+        $this->assertSame(1, AuditLog::where('action', 'staff.2fa_reset')->count());
     }
 }

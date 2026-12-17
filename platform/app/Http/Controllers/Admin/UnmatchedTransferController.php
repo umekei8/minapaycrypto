@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Payment;
-use App\Models\PaymentAlert;
 use App\Models\UnmatchedTransfer;
 use App\Services\Payments\PaymentMonitor;
 use Brick\Math\BigDecimal;
@@ -87,12 +86,8 @@ class UnmatchedTransferController extends Controller
         return back()->with('status', '対象外にしました。');
     }
 
-    /** The merchant's alert for this currency closes once nothing is left open. */
     private function resolveAlert(UnmatchedTransfer $transfer): void
     {
-        if (UnmatchedTransfer::where('merchant_id', $transfer->merchant_id)->where('currency', $transfer->currency)->where('status', 'open')->doesntExist()) {
-            PaymentAlert::open()->where('type', 'unmatched')->where('merchant_id', $transfer->merchant_id)->where('currency', $transfer->currency)
-                ->update(['status' => 'resolved', 'resolved_at' => now(), 'resolution' => '未照合の入金をすべて対応済み']);
-        }
+        UnmatchedTransfer::resolveAlertIfDone((int) $transfer->merchant_id, $transfer->currency);
     }
 }

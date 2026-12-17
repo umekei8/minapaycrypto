@@ -133,6 +133,29 @@ class AlertsAndRefundsTest extends TestCase
         $this->assertSame(1, app(Alerts::class)->scanDelays());
         app(Alerts::class)->scanDelays();
         $this->assertSame(1, PaymentAlert::where('type', 'delay')->count());
+
+        // staff closed it: the next scans do not raise (and mail) it again
+        PaymentAlert::where('type', 'delay')->update(['status' => 'resolved', 'resolved_at' => now(), 'resolution' => '確認済み']);
+        $this->travel(10)->minutes();
+        $this->assertSame(0, app(Alerts::class)->scanDelays());
+        $this->assertSame(1, PaymentAlert::where('type', 'delay')->count());
+    }
+
+    public function test_delay_after_an_underpayment_counts_from_the_top_up(): void
+    {
+        $p = $this->pay(['amount_jpy' => 5000, 'currency' => 'BTC']);
+        $half = intdiv($this->sats($p), 2);
+        $this->btcTxs = [$this->tx('part-1', $half, false)];
+        $this->assertSame('underpaid', $this->check($p)->status);
+        $limit = (int) Currency::where('code', 'BTC')->value('delay_alert_minutes');
+        $this->travel(10)->minutes();
+        $this->btcTxs = [$this->tx('part-1', $half, false), $this->tx('part-2', $this->sats($p) - $half, false)];
+        $p = $this->check($p->fresh());
+        $this->assertSame('detected', $p->status);
+        $this->travel($limit - 5)->minutes();   // over the limit since the first transfer, not since the top-up
+        $this->assertSame(0, app(Alerts::class)->scanDelays());
+        $this->travel(10)->minutes();
+        $this->assertSame(1, app(Alerts::class)->scanDelays());
     }
 
     public function test_monitor_error_after_the_grace_time_and_auto_recovery(): void

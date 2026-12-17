@@ -16,11 +16,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
-
 /**
  * Payment links (メールリンク決済) through the API: a fixed-price payment page, once or reusable.
  * Same links as the portal's; test keys make test links whose payments use no chain and no mail.
  */
+use Throwable;
+
 class V1PaymentLinksController extends V1Controller
 {
     /** Without expires_at a link is valid this long; at most MAX_DAYS (the portal's longest choice). */
@@ -70,8 +71,13 @@ class V1PaymentLinksController extends V1Controller
                 'expires_at' => isset($data['expires_at']) ? Carbon::parse($data['expires_at'])->setTimezone(config('app.timezone')) : now()->addDays(self::DEFAULT_DAYS),
             ], $request->attributes->get('api_key'), $livemode);
             AuditLog::record('payment_link.created', $request->attributes->get('api_key'), $link, null, $link->only(['number', 'title', 'amount_jpy', 'reusable', 'expires_at']));
-            if ($link->customer_email && $livemode) {
-                $links->send($link);   // test links never e-mail anyone
+            if ($link->customer_email && $livemode) {   // test links never e-mail anyone
+                try {
+                    $links->send($link);
+                } catch (Throwable $e) {
+                    // The link exists: answer 201 with sent_at null rather than an error a retry would turn into a second link.
+                    report($e);
+                }
             }
 
             return response()->json($this->linkObject($link->fresh()), 201);

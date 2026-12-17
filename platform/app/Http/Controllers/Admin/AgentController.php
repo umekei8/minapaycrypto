@@ -24,6 +24,7 @@ use App\Models\TerminalShipment;
 use App\Models\TermsVersion;
 use App\Services\Agents\JoinFees;
 use App\Services\Agents\Onboarding;
+use App\Services\Agents\Welcome;
 use App\Services\Auth\Invitations;
 use App\Support\Csv;
 use App\Support\IdentityDocuments;
@@ -36,12 +37,12 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use Throwable;
-
 /**
  * 代理店管理 and 代理店の代理登録 (applications from the web form are approved in 代理店審査).
  * The owner gets the password-setup e-mail.
  */
+use Throwable;
+
 class AgentController extends Controller
 {
     private const LABELS = [
@@ -229,10 +230,15 @@ class AgentController extends Controller
     {
         abort_unless((int) $user->agent_id === (int) $agent->id, 404);
         abort_if($agent->status === 'awaiting_fee', 409, '加盟金の入金確認後に案内メールを送ります。');
-        $this->invitations->send($user);
+        // An agent that is also a merchant signs in through the merchant portal: it gets the start notice again, not a password link.
+        if ($agent->merchant_id) {
+            abort_unless(app(Welcome::class)->send($agent, $user), 503, '案内メールを送れませんでした。時間をおいてもう一度お試しください。');
+        } else {
+            $this->invitations->send($user);
+        }
         AuditLog::record('agent.invitation_resent', $request->user('admin'), $agent, null, ['email' => $user->email]);
 
-        return back()->with('status', $user->email.' にパスワード設定の案内メールを再送しました。');
+        return back()->with('status', $user->email.' に'.($agent->merchant_id ? '利用開始のお知らせメール' : 'パスワード設定の案内メール').'を再送しました。');
     }
 
     private function setStatus(Request $request, Agent $agent, string $status): RedirectResponse
@@ -246,7 +252,9 @@ class AgentController extends Controller
             abort_unless($status === 'active', 409);
             $sent = app(JoinFees::class)->activate($agent, $request->user('admin'), $data['reason']);
 
-            return back()->with('status', '利用を開始しました。'.($sent ? 'パスワード設定の案内メールを送りました。' : '案内メールを送れませんでした。ユーザー欄から再送してください。'));
+            $mail = $agent->merchant_id ? '利用開始のお知らせメール' : 'パスワード設定の案内メール';
+
+            return back()->with('status', '利用を開始しました。'.($sent ? "{$mail}を送りました。" : '案内メールを送れませんでした。ユーザー欄から再送してください。'));
         }
         $agent->update(['status' => $status, 'suspend_reason' => $status === 'suspended' ? $data['reason'] : null]);
         AuditLog::record($status === 'suspended' ? 'agent.suspended' : 'agent.resumed', $request->user('admin'), $agent,

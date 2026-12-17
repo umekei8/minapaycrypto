@@ -213,6 +213,7 @@ class ReviewController extends Controller
 
     public function assign(Request $request, MerchantApplication $application): RedirectResponse
     {
+        abort_unless($application->isOpen(), 409);   // a finished application keeps its assignee
         $application->update(['assignee_id' => $request->user('admin')->id]);
         AuditLog::record('application.assigned', $request->user('admin'), $application);
 

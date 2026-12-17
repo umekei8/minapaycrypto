@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Concerns;
 
 use App\Models\Merchant;
 use App\Models\Payment;
+use App\Support\Csv;
 use App\Support\PaymentView;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -72,7 +73,7 @@ trait ListsPayments
         return response()->streamDownload(function () use ($q, $withMerchant) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, array_merge(['決済ID', '作成日時', '完了日時'], $withMerchant ? ['加盟店コード', '店舗名', '代理店コード'] : [],
+            Csv::put($out, array_merge(['決済ID', '作成日時', '完了日時'], $withMerchant ? ['加盟店コード', '店舗名', '代理店コード'] : [],
                 ['チャネル', '注文番号', '状態', 'モード', '通貨', '請求数量', '受取数量', '金額（円）', '請求額（円）', '決済時レート（円）', '利用料（暗号資産）', '利用料の負担', 'TxID']));
             $merchants = [];
             $q->with('transactions:id,payment_id,tx_hash')->chunkById(500, function ($rows) use ($out, $withMerchant, &$merchants) {
@@ -82,7 +83,7 @@ trait ListsPayments
                 }
                 foreach ($rows as $p) {
                     $m = $merchants[$p->merchant_id] ?? null;
-                    fputcsv($out, array_merge([$p->public_id, $p->created_at->format('Y-m-d H:i:s'), $p->confirmed_at?->format('Y-m-d H:i:s')],
+                    Csv::put($out, array_merge([$p->public_id, $p->created_at->format('Y-m-d H:i:s'), $p->confirmed_at?->format('Y-m-d H:i:s')],
                         $withMerchant ? [$m?->code, $m?->store_name, $m?->agent?->code] : [],
                         [PaymentView::CHANNEL[$p->channel] ?? $p->channel, $p->order_id, PaymentView::STATUS[$p->status][0] ?? $p->status,
                             PaymentView::MODE[$p->mode] ?? $p->mode, $p->currency,

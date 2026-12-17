@@ -120,4 +120,15 @@ class PaymentLinkApiTest extends TestCase
         $this->rate('BTC', '15000000');
         $this->assertSame('en', app(PaymentLinks::class)->start($link, 'BTC')->locale);
     }
+
+    public function test_a_failed_mail_keeps_the_link_and_a_retry_does_not_make_a_second_one(): void
+    {
+        Mail::shouldReceive('to')->andThrow(new \RuntimeException('smtp refused'));
+        $body = ['amount_jpy' => 3000, 'description' => 'Tシャツ', 'customer_email' => 'buyer@example.com'];
+        $this->api($this->live)->withHeaders(['Idempotency-Key' => 'mail-fail'])->postJson('/api/v1/payment_links', $body)
+            ->assertCreated()->assertJsonPath('sent_at', null);
+        $this->api($this->live)->withHeaders(['Idempotency-Key' => 'mail-fail'])->postJson('/api/v1/payment_links', $body)
+            ->assertCreated()->assertHeader('Idempotent-Replayed', 'true');
+        $this->assertSame(1, PaymentLink::count());
+    }
 }

@@ -118,11 +118,15 @@ class MerchantApplicationTest extends TestCase
         $this->get("/admin/reviews/{$app->public_id}/documents/{$id->id}")->assertRedirect();
         $viewer = $this->admin('viewer');
         $this->actingAs($viewer, 'admin')->get("/admin/reviews/{$app->public_id}")->assertOk()->assertSee('ネイルサロン凪')->assertDontSee('ステップ1を確定');
-        $this->actingAs($viewer, 'admin')->get("/admin/reviews/{$app->public_id}/documents/{$id->id}")->assertOk();
+        // identity documents: super, admin and reviewer only, the same as on the merchant and agent screens
+        $this->actingAs($viewer, 'admin')->get("/admin/reviews/{$app->public_id}/documents/{$id->id}")->assertForbidden();
+        $this->actingAs($this->admin('accounting'), 'admin')->get("/admin/reviews/{$app->public_id}/documents/{$id->id}")->assertForbidden();
+        $this->assertFalse(AuditLog::where('action', 'application.document_viewed')->exists());
+        $admin = $this->admin();
+        $this->actingAs($admin, 'admin')->get("/admin/reviews/{$app->public_id}/documents/{$id->id}")->assertOk();
         $this->assertTrue(AuditLog::where('action', 'application.document_viewed')->exists());
         $this->actingAs($viewer, 'admin')->post("/admin/reviews/{$app->public_id}/documents", ['doc' => [$id->id => 'accepted', $reg->id => 'accepted']])->assertForbidden();
 
-        $admin = $this->admin();
         $this->actingAs($admin, 'admin')->post("/admin/reviews/{$app->public_id}/documents", ['doc' => [$id->id => 'accepted']])->assertSessionHasErrors('doc');
         $this->actingAs($admin, 'admin')->post("/admin/reviews/{$app->public_id}/documents", ['doc' => [$id->id => 'accepted', $reg->id => 'returned']])->assertSessionHasErrors('reason');
         $this->actingAs($admin, 'admin')->post("/admin/reviews/{$app->public_id}/documents", ['doc' => [$id->id => 'accepted', $reg->id => 'returned'], 'reason' => '文字が読めません']);

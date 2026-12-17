@@ -37,7 +37,7 @@ class AgentReviewController extends Controller
         return view('admin.agent-reviews.index', ['portal' => Portal::Admin, 'status' => $status,
             'counts' => AgentApplication::toBase()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status'),
             'apps' => AgentApplication::with('rank', 'referrer')->when($status, fn ($q, $s) => $q->where('status', $s))
-                ->orderByRaw("case when status in ('documents','incomplete','review','contract') then 0 else 1 end")->orderByDesc('id')->simplePaginate(50)->withQueryString()]);
+                ->orderByRaw('case when status in ('.implode(',', array_fill(0, count(AgentApplication::OPEN), '?')).') then 0 else 1 end', AgentApplication::OPEN)->orderByDesc('id')->simplePaginate(50)->withQueryString()]);
     }
 
     public function show(Request $request, AgentApplication $application): View

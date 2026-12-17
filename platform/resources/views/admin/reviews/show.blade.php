@@ -50,7 +50,7 @@
       <form method="post" action="{{ route('admin.reviews.documents', $a) }}">@csrf
         <div class="tw"><table><thead><tr><th>書類</th><th>状態</th>@if ($canCheck)<th>確認結果</th>@endif</tr></thead><tbody>
           @foreach ($docs as $d)
-            <tr><td><a href="{{ route('admin.reviews.document', [$a, $d]) }}" target="_blank" rel="noopener">{{ $d->label() }}</a><br><span class="hint">{{ $d->original_name }}（{{ number_format(max(1, ceil($d->size / 1024))) }}KB）</span></td>
+            <tr><td>@if (auth('admin')->user()?->hasRole('super', 'admin', 'reviewer'))<a href="{{ route('admin.reviews.document', [$a, $d]) }}" target="_blank" rel="noopener">{{ $d->label() }}</a>@else{{ $d->label() }}@endif<br><span class="hint">{{ $d->original_name }}（{{ number_format(max(1, ceil($d->size / 1024))) }}KB）</span></td>
               <td>@php([$dl, $dc] = Doc::STATUS[$d->status] ?? [$d->status, ''])<span class="b {{ $dc }}">{{ $dl }}</span></td>
               @if ($canCheck)<td style="white-space:nowrap"><label class="chk"><input type="radio" name="doc[{{ $d->id }}]" value="accepted" @checked(old('doc.'.$d->id) === 'accepted')> 確認済</label>
                 <label class="chk"><input type="radio" name="doc[{{ $d->id }}]" value="returned" @checked(old('doc.'.$d->id) === 'returned')> 再提出</label></td>@endif</tr>
@@ -85,7 +85,7 @@
   @if ($a->status === 'contract')
     <div class="card" style="margin-top:16px"><h3>ステップ3：契約・アカウント発行</h3>
       <p>加盟店コードを発行し、加盟店を「稼働中」で登録します。オーナー（{{ $a->representative }}・{{ $a->email }}）にパスワード設定の案内メールを送ります。利用する通貨は、いま有効なすべての通貨で登録します（加盟店詳細で変更できます）。</p>
-      @if ($a->usage === 'both')<div class="alert i">端末ありのお申込みです。アカウントを発行すると出荷指示が作られます（「出荷指示」で手配してください）。</div>@endif
+      @if (in_array($a->usage, ['terminal', 'both'], true))<div class="alert i">端末ありのお申込みです。アカウントを発行すると出荷指示が作られます（「出荷指示」で手配してください）。</div>@endif
       @if ($canAct)<form method="post" action="{{ route('admin.reviews.approve', $a) }}" data-confirm="{{ $a->store_name }} の加盟店アカウントを発行する">@csrf<button class="btn p" type="submit" @disabled($emailTaken)>加盟店コードを発行する</button></form>@endif
     </div>
   @endif

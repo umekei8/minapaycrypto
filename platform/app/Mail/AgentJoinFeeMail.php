@@ -33,7 +33,7 @@ class AgentJoinFeeMail extends SystemMail
 
     public static function placeholders(): array
     {
-        return ['代理店名' => '代理店の会社名', '請求番号' => '例：JF-2026-0001', '請求額' => '例：¥110,000', '支払期限' => '例：2026-12-31'];
+        return ['代理店名' => '代理店の会社名', '請求番号' => '例：JF-0001', '請求額' => '例：¥110,000', '支払期限' => '例：2026-12-31'];
     }
 
     public function variant(): string

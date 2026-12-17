@@ -56,7 +56,7 @@ class MerchantController extends Controller
     {
         $f = $this->listFilters($request);
         $merchants = $this->listQuery($f)->with('agent')->orderBy('code')->simplePaginate(50)->withQueryString();
-        $monthCounts = Payment::whereIn('merchant_id', $merchants->pluck('id'))->where('created_at', '>=', now()->startOfMonth())
+        $monthCounts = Payment::whereIn('merchant_id', $merchants->pluck('id'))->where('confirmed_at', '>=', now()->startOfMonth())
             ->whereIn('status', ['confirmed', 'overpaid'])->toBase()->selectRaw('merchant_id, count(*) as n')->groupBy('merchant_id')->pluck('n', 'merchant_id');
 
         return view('admin.merchants.index', [
@@ -76,7 +76,7 @@ class MerchantController extends Controller
         return Csv::download('merchants', ['加盟店コード', '店舗名', '会社名・屋号', '法人／個人', '業種', 'ご利用方法', '代表者', 'メール', '電話番号', '郵便番号', '住所',
             'ウェブサイト', '紹介代理店', '決済モード', '利用料の負担', '使う通貨', '状態', '停止理由', '登録日', '今月の完了件数'], function ($write) use ($q) {
                 $q->orderBy('code')->chunkById(500, function ($rows) use ($write) {
-                    $counts = Payment::whereIn('merchant_id', $rows->pluck('id'))->where('created_at', '>=', now()->startOfMonth())
+                    $counts = Payment::whereIn('merchant_id', $rows->pluck('id'))->where('confirmed_at', '>=', now()->startOfMonth())
                         ->whereIn('status', ['confirmed', 'overpaid'])->toBase()->selectRaw('merchant_id, count(*) as n')->groupBy('merchant_id')->pluck('n', 'merchant_id');
                     foreach ($rows as $m) {
                         $write([$m->code, $m->store_name, $m->company, Merchant::BUSINESS_TYPES[$m->business_type] ?? $m->business_type,
@@ -171,7 +171,7 @@ class MerchantController extends Controller
 
     public function show(Request $request, Merchant $merchant): View
     {
-        $month = Payment::where('merchant_id', $merchant->id)->where('created_at', '>=', now()->startOfMonth())
+        $month = Payment::where('merchant_id', $merchant->id)->where('confirmed_at', '>=', now()->startOfMonth())
             ->whereIn('status', ['confirmed', 'overpaid'])->get()->groupBy('currency');
 
         return view('admin.merchants.show', [

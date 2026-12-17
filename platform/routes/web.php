@@ -159,7 +159,7 @@ foreach (Portal::cases() as $portal) {
                 Route::prefix('reviews/changes')->name('reviews.changes.')->controller(ChangeRequestController::class)->group(function () {
                     Route::get('/', 'index')->name('index');
                     Route::get('{change}', 'show')->whereNumber('change')->name('show');
-                    Route::get('{change}/document', 'document')->whereNumber('change')->name('document');
+                    Route::get('{change}/document', 'document')->whereNumber('change')->middleware('admin.role:super,admin,reviewer')->name('document');
                     Route::middleware('admin.role:super,admin,reviewer')->group(function () {
                         Route::post('{change}/approve', 'approve')->whereNumber('change')->name('approve');
                         Route::post('{change}/reject', 'reject')->whereNumber('change')->name('reject');
@@ -168,7 +168,7 @@ foreach (Portal::cases() as $portal) {
                 Route::prefix('reviews')->name('reviews.')->controller(ReviewController::class)->group(function () {
                     Route::get('/', 'index')->name('index');
                     Route::get('{application}', 'show')->name('show');
-                    Route::get('{application}/documents/{document}', 'document')->name('document');
+                    Route::get('{application}/documents/{document}', 'document')->middleware('admin.role:super,admin,reviewer')->name('document');
                     Route::middleware('admin.role:super,admin,reviewer')->group(function () {
                         Route::post('{application}/assign', 'assign')->name('assign');
                         Route::get('{application}/edit', 'edit')->name('edit');
@@ -294,7 +294,7 @@ foreach (Portal::cases() as $portal) {
                 Route::prefix('agent-changes')->name('agent-changes.')->controller(AgentChangeController::class)->group(function () {
                     Route::get('/', 'index')->name('index');
                     Route::get('{change}', 'show')->whereNumber('change')->name('show');
-                    Route::get('{change}/document', 'document')->whereNumber('change')->name('document');
+                    Route::get('{change}/document', 'document')->whereNumber('change')->middleware('admin.role:super,admin,reviewer')->name('document');
                     Route::middleware('admin.role:super,admin,reviewer')->group(function () {
                         Route::post('{change}/approve', 'approve')->whereNumber('change')->name('approve');
                         Route::post('{change}/reject', 'reject')->whereNumber('change')->name('reject');
@@ -303,7 +303,7 @@ foreach (Portal::cases() as $portal) {
                 Route::prefix('agent-reviews')->name('agent-reviews.')->controller(AgentReviewController::class)->group(function () {
                     Route::get('/', 'index')->name('index');
                     Route::get('{application}', 'show')->name('show');
-                    Route::get('{application}/documents/{kind}', 'document')->whereIn('kind', ['identity', 'identity_back', 'registration'])->name('document');
+                    Route::get('{application}/documents/{kind}', 'document')->whereIn('kind', ['identity', 'identity_back', 'registration'])->middleware('admin.role:super,admin,reviewer')->name('document');
                     Route::middleware('admin.role:super,admin,reviewer')->group(function () {
                         Route::post('{application}/assign', 'assign')->name('assign');
                         Route::post('{application}/documents', 'checkDocuments')->name('documents');

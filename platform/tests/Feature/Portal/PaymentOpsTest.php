@@ -109,6 +109,10 @@ class PaymentOpsTest extends TestCase
         $this->assertStringNotContainsString('bc1qtest', $csv);   // no receiving addresses
         $this->assertDatabaseHas('audit_logs', ['action' => 'payments.exported']);
 
+        // an order number typed by a merchant or a shop system must not run as a spreadsheet formula
+        $btc->forceFill(['order_id' => '=HYPERLINK("x")'])->save();
+        $this->assertStringContainsString("\"'=HYPERLINK(\"\"x\"\")\"", $this->actingAs($admin, 'admin')->get('/admin/payments.csv?currency=BTC')->streamedContent());
+
         $owner = MerchantUser::create(['merchant_id' => $this->merchant->id, 'name' => 'o', 'email' => 'owner@example.com', 'password' => 'correct-horse-42']);
         $m = $this->actingAs($owner, 'merchant')->get('/merchant/payments.csv')->streamedContent();
         $this->assertStringContainsString($xrp->public_id, $m);

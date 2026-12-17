@@ -7,6 +7,7 @@ use App\Models\FeeInvoice;
 use App\Models\MonthClose;
 use App\Models\Payment;
 use App\Services\Billing\FeeBilling;
+use App\Support\Csv;
 use App\Support\PaymentView;
 use App\Support\Portal;
 use Illuminate\Http\Request;
@@ -41,11 +42,11 @@ class FeeInvoiceController extends Controller
         return response()->streamDownload(function () use ($invoice, $from, $to) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['完了日時', '決済ID', 'チャネル', '通貨', '請求額（円）', '受取数量', '利用料率（税抜）', '利用料（暗号資産建て・税抜）', '状態']);
+            Csv::put($out, ['完了日時', '決済ID', 'チャネル', '通貨', '請求額（円）', '受取数量', '利用料率（税抜）', '利用料（暗号資産建て・税抜）', '状態']);
             Payment::where('merchant_id', $invoice->merchant_id)->whereIn('status', ['confirmed', 'overpaid'])
                 ->where('confirmed_at', '>=', $from)->where('confirmed_at', '<', $to)->orderBy('confirmed_at')
                 ->each(function (Payment $p) use ($out) {
-                    fputcsv($out, [$p->confirmed_at->format('Y-m-d H:i:s'), $p->public_id, PaymentView::CHANNEL[$p->channel] ?? $p->channel, $p->currency,
+                    Csv::put($out, [$p->confirmed_at->format('Y-m-d H:i:s'), $p->public_id, PaymentView::CHANNEL[$p->channel] ?? $p->channel, $p->currency,
                         $p->total_jpy, PaymentView::amount($p->received_amount, $p->currency), rtrim(rtrim((string) $p->fee_rate, '0'), '.'),
                         rtrim(rtrim((string) $p->fee_crypto, '0'), '.'), PaymentView::STATUS[$p->status][0] ?? $p->status]);
                 });

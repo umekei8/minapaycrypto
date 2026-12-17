@@ -25,7 +25,7 @@ class AgentEnabledMail extends SystemMail
 
     public static function placeholders(): array
     {
-        return ['代理店名' => '代理店の会社名', '代表者名' => '代理店の代表者名', '代理店コード' => '例：A-0001'];
+        return ['代理店名' => '代理店の会社名', '代表者名' => '代理店の代表者名', '代理店コード' => '例：A-001'];
     }
 
     protected function vars(): array

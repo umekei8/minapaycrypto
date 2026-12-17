@@ -103,6 +103,11 @@ class Payment extends Model
         return $this->hasMany(PaymentTransaction::class);
     }
 
+    public function alerts(): HasMany
+    {
+        return $this->hasMany(PaymentAlert::class);
+    }
+
     public function statusLogs(): HasMany
     {
         return $this->hasMany(PaymentStatusLog::class);

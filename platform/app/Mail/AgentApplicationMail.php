@@ -35,7 +35,7 @@ class AgentApplicationMail extends SystemMail
 
     public static function placeholders(): array
     {
-        return ['申込ID' => '例：AA-0001', '会社名' => '申込者の会社名・屋号', '代表者名' => '申込者の代表者名', '問い合わせ先' => '運営のサポート用メールアドレス'];
+        return ['申込ID' => '例：AR-1001', '会社名' => '申込者の会社名・屋号', '代表者名' => '申込者の代表者名', '問い合わせ先' => '運営のサポート用メールアドレス'];
     }
 
     public function variant(): string

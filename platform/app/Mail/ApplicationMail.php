@@ -30,7 +30,7 @@ class ApplicationMail extends SystemMail
 
     public static function placeholders(): array
     {
-        return ['申込ID' => '例：MA-0001', '店舗名' => '申込者の店舗名', '代表者名' => '申込者の代表者名', '問い合わせ先' => '運営のサポート用メールアドレス'];
+        return ['申込ID' => '例：R-1001', '店舗名' => '申込者の店舗名', '代表者名' => '申込者の代表者名', '問い合わせ先' => '運営のサポート用メールアドレス'];
     }
 
     public function variant(): string

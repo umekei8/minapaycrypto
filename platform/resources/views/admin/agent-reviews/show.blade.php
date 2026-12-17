@@ -49,7 +49,7 @@
       <form method="post" action="{{ route('admin.agent-reviews.documents', $a) }}">@csrf
         <div class="tw"><table><thead><tr><th>書類</th><th>状態</th>@if ($canCheck)<th>確認結果</th>@endif</tr></thead><tbody>
           @foreach ($a->documents as $d)
-            <tr><td><a href="{{ route('admin.agent-reviews.document', [$a, $d['kind']]) }}" target="_blank" rel="noopener">{{ ID::label($d['kind'], $d['id_type'] ?? null) }}</a><br><span class="hint">{{ $d['name'] }}（{{ number_format(max(1, ceil($d['size'] / 1024))) }}KB）</span></td>
+            <tr><td>@if (auth('admin')->user()?->hasRole('super', 'admin', 'reviewer'))<a href="{{ route('admin.agent-reviews.document', [$a, $d['kind']]) }}" target="_blank" rel="noopener">{{ ID::label($d['kind'], $d['id_type'] ?? null) }}</a>@else{{ ID::label($d['kind'], $d['id_type'] ?? null) }}@endif<br><span class="hint">{{ $d['name'] }}（{{ number_format(max(1, ceil($d['size'] / 1024))) }}KB）</span></td>
               <td>@php([$dl, $dc] = A::DOC_STATUS[$d['status'] ?? 'pending'] ?? ['—', ''])<span class="b {{ $dc }}">{{ $dl }}</span></td>
               @if ($canCheck)<td style="white-space:nowrap"><label class="chk"><input type="radio" name="doc[{{ $d['kind'] }}]" value="accepted" @checked(old('doc.'.$d['kind']) === 'accepted')> 確認済</label>
                 <label class="chk"><input type="radio" name="doc[{{ $d['kind'] }}]" value="returned" @checked(old('doc.'.$d['kind']) === 'returned')> 再提出</label></td>@endif</tr>

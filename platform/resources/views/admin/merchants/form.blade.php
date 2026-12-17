@@ -5,7 +5,7 @@
     $enabled = old('enabled_currencies', $m->enabled_currencies ?? []);
 @endphp
 <x-app :portal="$portal" :title="$new ? '加盟店の代理登録' : '加盟店情報の編集：'.$m->code" :crumbs="$new ? [['加盟店管理', route('admin.merchants.index')]] : [['加盟店管理', route('admin.merchants.index')], [$m->code, route('admin.merchants.show', $m)]]">
-  @if ($new)<div class="alert i">申込者に代わって登録します。審査（本人確認・書類確認）は、登録の前に運営で済ませてください。登録するとすぐに利用できる状態になり、入力したメールアドレスにパスワード設定の案内メールが届きます。</div>@endif
+  @if ($new)<div class="alert i">申込者に代わって申込内容を入力します。送信すると申込として受け付け、新規審査に回ります（入力したメールアドレスに申込受付のメールが届きます）。書類確認・審査を経て承認したときに、アカウントを発行します。</div>@endif
   <form method="post" @if ($new) enctype="multipart/form-data" @endif action="{{ $new ? route('admin.merchants.store') : route('admin.merchants.update', $m) }}">@csrf @unless ($new) @method('PUT') @endunless
     <div class="sec">
       <div class="card form"><h3>事業者</h3>

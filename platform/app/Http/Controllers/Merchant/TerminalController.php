@@ -51,7 +51,7 @@ class TerminalController extends Controller
     public function show(Request $request, Terminal $terminal): View
     {
         $this->own($request, $terminal);
-        $month = Payment::where('terminal_id', $terminal->id)->where('created_at', '>=', now()->startOfMonth())
+        $month = Payment::where('terminal_id', $terminal->id)->where('confirmed_at', '>=', now()->startOfMonth())
             ->whereIn('status', ['confirmed', 'overpaid'])->get()->groupBy('currency');
 
         return view('terminals.show', [

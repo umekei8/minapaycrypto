@@ -8,6 +8,7 @@ use App\Models\Payment;
 use App\Models\PaymentAlert;
 use App\Models\WebhookEvent;
 use App\Services\Webhooks\Events;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -48,7 +49,11 @@ class Alerts
             ->update(['status' => 'resolved', 'resolved_at' => now(), 'resolution' => $note]);
     }
 
-    /** Raises a delay alert for each payment detected longer than its currency's alert time. */
+    /**
+     * Raises a delay alert for each payment waiting for confirmations longer than its currency's alert time,
+     * counted from when it last became detected (a payment that was underpaid first waits from the top-up).
+     * One delay alert per payment: once staff close it, it is not raised again.
+     */
     public function scanDelays(): int
     {
         $limits = Currency::pluck('delay_alert_minutes', 'code')->map(fn ($m) => (int) $m);
@@ -56,9 +61,11 @@ class Alerts
             return 0;
         }
         $raised = 0;
-        Payment::where('status', 'detected')->whereNotNull('detected_at')->where('detected_at', '<', now()->subMinutes($limits->min()))->get()
+        Payment::where('status', 'detected')->whereNotNull('detected_at')->where('detected_at', '<', now()->subMinutes($limits->min()))
+            ->whereDoesntHave('alerts', fn ($q) => $q->where('type', 'delay')->where('status', '!=', 'open'))->get()
             ->each(function (Payment $p) use ($limits, &$raised) {
-                $minutes = (int) $p->detected_at->diffInMinutes(now());
+                $since = $p->statusLogs()->where('to', 'detected')->max('at');
+                $minutes = (int) ($since ? Carbon::parse($since) : $p->detected_at)->diffInMinutes(now());
                 if ($minutes >= ($limits[$p->currency] ?? 120)) {
                     $this->raise('delay', $p, "受付から{$minutes}分経過（{$p->current_confirmations} / {$p->required_confirmations} 承認）");
                     $this->delayed($p);

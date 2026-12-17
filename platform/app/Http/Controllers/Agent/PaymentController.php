@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\MonthClose;
 use App\Models\Payment;
 use App\Services\Agents\Rewards;
+use App\Support\Csv;
 use App\Support\PaymentView;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -37,10 +38,10 @@ class PaymentController extends Controller
         return response()->streamDownload(function () use ($q) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['決済日時', '完了日時', '加盟店コード', '店舗名', 'チャネル', '通貨', '受取数量', '決済額（円）', '状態']);
+            Csv::put($out, ['決済日時', '完了日時', '加盟店コード', '店舗名', 'チャネル', '通貨', '受取数量', '決済額（円）', '状態']);
             $q->chunkById(500, function ($rows) use ($out) {
                 foreach ($rows as $p) {
-                    fputcsv($out, [$p->created_at->format('Y-m-d H:i:s'), $p->confirmed_at?->format('Y-m-d H:i:s'), $p->merchant?->code, $p->merchant?->store_name,
+                    Csv::put($out, [$p->created_at->format('Y-m-d H:i:s'), $p->confirmed_at?->format('Y-m-d H:i:s'), $p->merchant?->code, $p->merchant?->store_name,
                         PaymentView::CHANNEL[$p->channel] ?? $p->channel, $p->currency, PaymentView::amount($p->received_amount, $p->currency), $p->total_jpy,
                         PaymentView::STATUS[$p->status][0] ?? $p->status]);
                 }

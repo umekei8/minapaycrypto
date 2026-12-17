@@ -30,7 +30,7 @@ class AgentStatusMail extends SystemMail
 
     public static function placeholders(): array
     {
-        return ['代理店名' => '代理店の会社名', '代理店コード' => '例：A-0001', '問い合わせ先' => '運営のサポート用メールアドレス'];
+        return ['代理店名' => '代理店の会社名', '代理店コード' => '例：A-001', '問い合わせ先' => '運営のサポート用メールアドレス'];
     }
 
     public function variant(): string

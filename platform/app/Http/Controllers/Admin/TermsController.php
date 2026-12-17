@@ -51,14 +51,14 @@ class TermsController extends Controller
 
     public function edit(TermsVersion $terms): View
     {
-        abort_if($terms->effective_at->isPast(), 409, 'A version in force cannot be changed.');
+        abort_if($terms->effective_at->isPast(), 409, '施行済みの規約は変更できません。新しい版を作成してください。');
 
         return view('admin.terms.form', ['t' => $terms]);
     }
 
     public function update(Request $request, TermsVersion $terms): RedirectResponse
     {
-        abort_if($terms->effective_at->isPast(), 409, 'A version in force cannot be changed.');
+        abort_if($terms->effective_at->isPast(), 409, '施行済みの規約は変更できません。新しい版を作成してください。');
         $data = $this->validated($request, $terms);
         $terms->update($data);
         AuditLog::record('terms.updated', $request->user('admin'), $terms, null, ['kind' => $terms->kind, 'version' => $terms->version, 'effective_at' => $terms->effective_at->toIso8601String()]);

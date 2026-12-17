@@ -93,6 +93,10 @@ class StaffController extends Controller
         if ($staff->is($request->user('admin'))) {
             throw ValidationException::withMessages(['reason' => '自分自身の2段階認証はリセットできません。']);
         }
+        if (! $staff->usesTotp()) {
+            // Only an authenticator app can be lost; resetting e-mail or switched-off 2FA would turn it on or change nothing.
+            throw ValidationException::withMessages(['reason' => 'この担当者は認証アプリを使っていないため、リセットする必要はありません。']);
+        }
         TwoFactorSetting::where('user_type', 'admin')->where('user_id', $staff->id)
             ->update(['method' => 'email', 'totp_secret' => null, 'totp_confirmed_at' => null, 'totp_last_timestep' => null, 'backup_codes' => null]);
         $this->browsers->forgetAll($staff);
