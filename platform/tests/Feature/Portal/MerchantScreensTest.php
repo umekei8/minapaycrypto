@@ -178,6 +178,7 @@ class MerchantScreensTest extends TestCase
 
         $this->actingAs($this->owner, 'merchant')->put("/merchant/terminals/{$t->id}", ['location' => 'レジ1', 'receipt_name' => 'テスト店 2号店'])->assertRedirect();
         $this->assertSame(['レジ1', 'テスト店 2号店'], [$t->fresh()->location, $t->fresh()->receipt_name]);
+        $this->assertSame(['location' => 'レジ1', 'receipt_name' => 'テスト店 2号店'], AuditLog::where('action', 'terminal.updated')->latest('id')->first()->after);
         $this->actingAs($this->owner, 'merchant')->get("/merchant/terminals/{$t->id}")->assertSee('レシートに印字する店舗名')->assertSee('テスト店 2号店');
         $this->actingAs($this->owner, 'merchant')->post("/merchant/terminals/{$t->id}/stop")->assertRedirect();
         $this->assertSame('stopped', $t->fresh()->status);

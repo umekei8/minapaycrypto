@@ -69,6 +69,7 @@ class AgentSettlementTest extends TestCase
         $this->assertSame(['PN-2612-0001', 'payout', 20000, 30, 3000, 17030, '2027-01-31', 'unpaid'],
             [$s->number, $s->kind, $s->terminal_amount, $s->continuing_amount, $s->monthly_fee, $s->net, $s->due_on->toDateString(), $s->status]);
         $this->assertSame('1234567', $s->bank['number']);
+        $this->assertStringNotContainsString('1234567', (string) \Illuminate\Support\Facades\DB::table('agent_settlements')->where('id', $s->id)->value('bank'));   // stored encrypted
         $i = AgentSettlement::where('agent_id', $this->idle->id)->firstOrFail();
         $this->assertSame(['PN-2612-0002', 'invoice', -3000, 3000], [$i->number, $i->kind, $i->net, $i->amount()]);
         $this->assertSame(2, AgentSettlement::count());

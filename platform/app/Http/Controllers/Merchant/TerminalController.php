@@ -67,7 +67,13 @@ class TerminalController extends Controller
         $this->ensureOwner($request);
         $data = $request->validate(['location' => ['nullable', 'string', 'max:64'], 'receipt_name' => ['nullable', 'string', 'max:64']],
             [], ['location' => '設置場所', 'receipt_name' => 'レシートに印字する店舗名']);
-        $terminal->update(['location' => $data['location'] ?? null, 'receipt_name' => $data['receipt_name'] ?? null]);
+        $new = ['location' => $data['location'] ?? null, 'receipt_name' => $data['receipt_name'] ?? null];
+        $before = $terminal->only(array_keys($new));
+        $changed = array_keys(array_diff_assoc(array_map('strval', $new), array_map('strval', $before)));
+        $terminal->update($new);
+        if ($changed) {
+            AuditLog::record('terminal.updated', $request->user('merchant'), $terminal, array_intersect_key($before, array_flip($changed)), array_intersect_key($new, array_flip($changed)));
+        }
 
         return back()->with('status', '保存しました。');
     }

@@ -67,7 +67,7 @@ class ApiReference
                     ['detected_at · confirmed_at', 'datetime', '送金の検知・確定の日時'],
                     ['metadata', 'object', '自由項目'],
                     ['livemode', 'boolean', '本番なら true'],
-                    ['transactions', 'array', 'tx_hash, amount, from, confirmations, status（pending 承認待ち / confirmed 承認済み / dropped チェーン上で無効）, detected_at。決済の取得・作成・更新で返し、一覧（GET /v1/payments）には含みません'],
+                    ['transactions', 'array', 'tx_hash, amount, from, confirmations, status（pending 承認待ち / confirmed 承認済み / late 期限切れ後の入金 / dropped チェーン上で無効）, detected_at。決済の取得・作成・更新で返し、一覧（GET /v1/payments）には含みません'],
                     ['channel', 'enum', '作成元：api / link / invoice / tag / terminal'],
                     ['checkout_url', 'string', '決済ページの URL（端末決済では null）'],
                     ['customer_email', 'string', '支払い完了メールの送付先'],

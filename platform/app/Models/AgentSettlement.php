@@ -13,7 +13,7 @@ class AgentSettlement extends Model
 
     protected $guarded = [];
 
-    protected $casts = ['rank' => 'array', 'details' => 'array', 'issuer' => 'array', 'bank' => 'array',
+    protected $casts = ['rank' => 'array', 'details' => 'array', 'issuer' => 'array', 'bank' => 'encrypted:array',
         'issued_on' => 'date', 'due_on' => 'date', 'paid_on' => 'date', 'notified_at' => 'datetime'];
 
     public function getRouteKeyName(): string

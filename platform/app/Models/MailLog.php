@@ -43,7 +43,7 @@ class MailLog extends Model
             $to = implode(', ', array_map(fn (Address $a) => $a->getAddress(), $message->getTo()));
             $log = static::create([
                 'mailable' => isset($data['__laravel_mailable']) ? class_basename($data['__laravel_mailable']) : null,
-                'to' => mb_substr($to, 0, 254), 'subject' => mb_substr((string) $message->getSubject(), 0, 255), 'status' => 'sending',
+                'to' => mb_substr($to, 0, 254), 'subject' => mb_substr((string) $message->getSubject(), 0, 255), 'status' => 'sending', 'created_at' => now(),
             ]);
             $message->getHeaders()->addTextHeader(self::HEADER, (string) $log->id);
             self::$current = $log->id;

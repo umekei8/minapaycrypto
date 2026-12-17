@@ -212,7 +212,7 @@ class OpenApiSpec
                 'description' => $nstr, 'order_id' => $nstr, 'expires_at' => $dt, 'rate_locked_until' => $ndt,
                 'detected_at' => $ndt, 'confirmed_at' => $ndt, 'metadata' => $meta, 'livemode' => $bool, 'created' => $dt,
                 'transactions' => ['type' => 'array', 'items' => $obj(['tx_hash' => $str, 'amount' => $dec, 'from' => $nstr, 'confirmations' => $int,
-                    'status' => $enum(['pending', 'confirmed', 'dropped']), 'detected_at' => $dt])],
+                    'status' => $enum(['pending', 'confirmed', 'late', 'dropped']), 'detected_at' => $dt])],
                 'channel' => $enum(['api', 'link', 'invoice', 'tag', 'terminal']),
                 'checkout_url' => $nstr, 'customer_email' => $nstr, 'success_url' => $nstr, 'cancel_url' => $nstr,
             ], ['id', 'object', 'status', 'amount_jpy', 'total_jpy', 'livemode']),
