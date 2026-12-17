@@ -253,6 +253,9 @@ class AgentApplicationTest extends TestCase
         $this->assertSame(19900 - $r['monthly_fee'] + $r['terminal']['amount'] + $r['continuing']['amount'], $r['net']);
         $this->actingAs($refUser, 'agent')->get('/agent/referrals')->assertSee('¥19,900')->assertSee('加盟金入金済');
         $this->actingAs($refUser, 'agent')->get('/agent/rewards')->assertSee('株式会社モック販売');
+        // a suspended referral shows as suspended, not by its fee
+        $fee->agent->update(['status' => 'suspended']);
+        $this->actingAs($refUser, 'agent')->get('/agent/referrals')->assertSee('停止中')->assertDontSee('加盟金入金済');
         $this->actingAs($admin, 'admin')->post('/admin/join-fees/JF-0001/paid', ['paid_on' => today()->toDateString()])->assertStatus(409);
     }
 

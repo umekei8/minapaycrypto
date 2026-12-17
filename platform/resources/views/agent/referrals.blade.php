@@ -20,7 +20,7 @@
       <tr><td>{{ $a->created_at->format('Y-m-d') }}</td><td>{{ $a->company }} <span class="hint">{{ $a->code }}</span></td><td>{{ $a->rank->code }} {{ $a->rank->name }}</td>
         <td class="n">{{ $f ? PV::yen($f->amount_jpy) : '—' }}</td>
         <td class="n">@if ($f?->referral_amount !== null){{ PV::yen($f->referral_amount) }}<br><span class="hint">{{ $f->paid_on->format('Y年n月') }}分</span>@elseif ($f)<span class="hint">入金確認後</span>@else—@endif</td>
-        <td>@if ($f){!! $f->status === 'paid' ? '<span class="b ok">加盟金入金済</span>' : '<span class="b w">加盟金入金待ち</span>' !!}@else<span class="b ok">稼働中</span>@endif</td></tr>
+        <td>@if ($a->status !== 'suspended' && $f){!! $f->status === 'paid' ? '<span class="b ok">加盟金入金済</span>' : '<span class="b w">加盟金入金待ち</span>' !!}@else<span class="b {{ \App\Models\Agent::STATUS[$a->status][1] ?? 'w' }}">{{ \App\Models\Agent::STATUS[$a->status][0] ?? $a->status }}</span>@endif</td></tr>
     @endforeach
     @if ($applications->isEmpty() && $agents->isEmpty())
       <tr><td colspan="6" class="hint" style="text-align:center;padding:20px">紹介した代理店はまだありません。</td></tr>
