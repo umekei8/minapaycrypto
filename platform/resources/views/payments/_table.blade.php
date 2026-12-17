@@ -3,7 +3,7 @@
     $admin = $portal === \App\Support\Portal::Admin;
 @endphp
   <div class="tw"><table>
-    <thead><tr><th>日時</th><th>決済ID・状態</th>@if ($admin)<th>加盟店</th>@endif<th>チャネル</th><th class="n">請求額</th><th>受取数量</th><th>承認状況・モード</th></tr></thead>
+    <thead><tr><th>日時</th><th>決済ID・状態</th>@if ($admin)<th>加盟店</th>@endif<th>チャネル</th><th class="n">請求額</th><th>送金数量</th><th>承認状況・モード</th></tr></thead>
     <tbody>
     @forelse ($payments as $p)
       <tr>

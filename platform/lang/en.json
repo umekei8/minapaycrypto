@@ -38,7 +38,7 @@
     "お支払い内容を表示": "View payment",
     "お支払い合計": "Total",
     "お支払い完了のメールを送信しました。": "A confirmation email has been sent.",
-    "お支払い完了メールの送付先（任意）": "Email for the payment confirmation (optional)",
+    "お支払い完了メールの送付先": "Email for the payment confirmation",
     "お支払い数量": "Amount paid",
     "お支払い方法": "Payment method",
     "お支払い方法：暗号資産（みなペイ Crypto）": "Payment method: cryptocurrency (MinaPay Crypto)",

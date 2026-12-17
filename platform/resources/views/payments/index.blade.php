@@ -32,5 +32,5 @@
       @if ($payments->hasMorePages())<a class="btn s" href="{{ $payments->nextPageUrl() }}">次へ →</a>@endif
     </div>
   @endif
-  <p class="hint">請求額は円、受取数量はお客様が送る暗号資産の数量です（識別用の端数を含みます）。日時は日本時間です。</p>
+  <p class="hint">請求額は円、送金数量はお客様に送っていただく暗号資産の数量です（識別用の端数を含みます）。日時は日本時間です。</p>
 </x-app>

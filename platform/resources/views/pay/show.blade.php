@@ -109,7 +109,7 @@
           <p class="hint" style="margin-top:10px">{{ __('お支払い完了のメールを送信しました。') }}</p>
         @else
           <form class="form" method="post" action="{{ route('pay.receipt', $p) }}" style="margin-top:12px">@csrf
-            <x-field name="email" type="email" :label="__('お支払い完了メールの送付先（任意）')" autocomplete="email" />
+            <x-field name="email" type="email" :label="__('お支払い完了メールの送付先')" autocomplete="email" :required="true" />
             <button class="btn" type="submit">{{ __('メールを送る') }}</button>
           </form>
         @endif

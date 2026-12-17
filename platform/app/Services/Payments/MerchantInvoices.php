@@ -83,7 +83,7 @@ class MerchantInvoices
     public function duplicate(MerchantInvoice $invoice, MerchantUser $by): MerchantInvoice
     {
         return MerchantInvoice::create([
-            ...$invoice->only(['merchant_id', 'customer_name', 'honorific', 'customer_contact', 'customer_email', 'customer_address',
+            ...$invoice->only(['merchant_id', 'customer_name', 'honorific', 'customer_contact', 'customer_email', 'locale', 'customer_address',
                 'title', 'registration_number', 'notes', 'price_mode', 'lines', 'tax', 'subtotal_jpy', 'total_jpy']),
             'due_on' => today()->addDays(max(1, $invoice->issued_on ? (int) $invoice->issued_on->diffInDays($invoice->due_on) : 14)),
             'created_by' => $by->id,

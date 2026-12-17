@@ -27,7 +27,8 @@ final class PaymentView
 
     public const MODE = ['speed' => 'スピード', 'normal' => 'ノーマル', 'security' => 'セキュリティ'];
 
-    public const SOURCE = ['chain' => 'ブロックチェーン', 'cron' => '自動処理', 'api' => 'API', 'terminal' => '端末', 'admin' => '運営', 'checkout' => '支払画面', 'merchant' => '加盟店'];
+    public const SOURCE = ['chain' => 'ブロックチェーン', 'cron' => '自動処理', 'api' => 'API', 'terminal' => '端末', 'admin' => '運営', 'checkout' => '支払画面', 'merchant' => '加盟店',
+        'link' => '決済リンク', 'invoice' => '請求書', 'tag' => 'HTMLタグ'];
 
     /** Public block explorers, transaction pages. */
     private const EXPLORER = [
