@@ -19,7 +19,7 @@ class OpenApiSpec
             'info' => [
                 'title' => 'MinaPay Crypto API', 'version' => '1',
                 'description' => '暗号資産決済（BTC / ETH / SOL / XRP / JPYC）の加盟店API。本番キー sk_live_… とテストキー sk_test_… は同じURLで使い分けます。'
-                    ."\n日時は日本時間の ISO 8601、暗号資産の数量は文字列（10進）です。POST はすべて Idempotency-Key ヘッダーに対応します。",
+                    ."\n日時は日本時間の ISO 8601、暗号資産の数量は文字列（10進）です。作成・変更の POST は Idempotency-Key ヘッダーに対応します（イベントの再送とテスト用の操作を除く）。",
             ],
             'servers' => [['url' => rtrim($server, '/')]],
             'security' => [['bearerAuth' => []]],
@@ -147,10 +147,13 @@ class OpenApiSpec
         ]];
         $ok['content'] = $raw ?? ['application/json' => ['schema' => is_string($result) ? ['$ref' => '#/components/schemas/'.$result] : $result]];
         $op = ['tags' => [$tag], 'operationId' => $id, 'summary' => $summary];
+        $idempotent = ! in_array($id, ['redeliverEvent', 'testPaymentAction'], true);
         if ($body !== null) {
-            $params[] = ['$ref' => '#/components/parameters/IdempotencyKey'];
+            if ($idempotent) {
+                $params[] = ['$ref' => '#/components/parameters/IdempotencyKey'];
+            }
             $op['requestBody'] = ['required' => $bodyRequired, 'content' => ['application/json' => ['schema' => is_string($body) ? ['$ref' => '#/components/schemas/'.$body] : $body]]];
-        } elseif (str_starts_with($id, 'create') || in_array($id, ['cancelPayment', 'deactivatePaymentLink', 'finalizeInvoice', 'sendInvoice', 'voidInvoice', 'rotateWebhookSecret'], true)) {
+        } elseif ($idempotent && str_starts_with($id, 'create') || in_array($id, ['cancelPayment', 'deactivatePaymentLink', 'finalizeInvoice', 'sendInvoice', 'voidInvoice', 'rotateWebhookSecret'], true)) {
             $params[] = ['$ref' => '#/components/parameters/IdempotencyKey'];
         }
         if ($params) {
@@ -200,7 +203,7 @@ class OpenApiSpec
                 'id' => $str + ['description' => 'pay_…'], 'object' => $const('payment'), 'status' => $ref('PaymentStatus'),
                 'amount_jpy' => $int, 'total_jpy' => $int, 'currency' => ['type' => ['string', 'null'], 'enum' => ['BTC', 'ETH', 'SOL', 'XRP', 'JPYC', null]],
                 'crypto_amount' => $ndec, 'rate_jpy' => $ndec, 'network' => $nstr,
-                'pay_to' => ['type' => ['object', 'null'], 'properties' => ['address' => $str, 'destination_tag' => $str, 'reference' => $str]],
+                'pay_to' => ['type' => ['object', 'null'], 'properties' => ['address' => $str, 'destination_tag' => ['type' => ['integer', 'null']], 'reference' => $str]],
                 'payment_uri' => $nstr, 'received_amount' => $ndec,
                 'confirmations' => $obj(['current' => $int, 'required' => ['type' => ['integer', 'null'], 'description' => '通貨を選ぶまでは null']]),
                 'mode' => $enum(['speed', 'normal', 'security']),

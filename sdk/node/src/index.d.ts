@@ -15,7 +15,7 @@ export interface Payment {
   id: string; object: 'payment'; status: PaymentStatus;
   amount_jpy: number; total_jpy: number; currency: Currency | null;
   crypto_amount: string | null; rate_jpy: string | null; network: string | null;
-  pay_to: { address: string; destination_tag?: string; reference?: string } | null;
+  pay_to: { address: string; destination_tag?: number | null; reference?: string } | null;
   payment_uri: string | null; received_amount: string | null;
   confirmations: { current: number; required: number | null };
   mode: 'speed' | 'normal' | 'security';

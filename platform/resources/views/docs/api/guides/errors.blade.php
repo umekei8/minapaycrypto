@@ -25,7 +25,7 @@
     ['invalid_api_key', '401', 'API キーがない、または無効'],
     ['ip_not_allowed', '403', '許可されていない IP アドレスからの呼び出し'],
     ['merchant_suspended', '403', '加盟店が停止中'],
-    ['online_not_enabled', '403', 'オンライン決済の契約がない（決済リンク・請求書）'],
+    ['online_not_enabled', '403', 'オンライン決済の契約がない（本番での決済リンク・請求書・Webhook 送信先の作成）'],
     ['parameter_missing', '400', '必要なパラメーターがない'],
     ['parameter_invalid', '400', 'パラメーターの形式・値が正しくない（param に項目名）'],
     ['invalid_amount', '400', '金額が範囲外（1円〜10,000,000円）'],

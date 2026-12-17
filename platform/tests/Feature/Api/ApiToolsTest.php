@@ -80,6 +80,17 @@ class ApiToolsTest extends TestCase
         $this->api($this->test)->getJson("/api/v1/payments/{$id}/qr")->assertNotFound();
     }
 
+    public function test_summary_days_are_whole_japan_days(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-10 23:30', 'Asia/Tokyo'));
+        $this->rate('BTC', '15000000');
+        $id = $this->api($this->test)->postJson('/api/v1/payments', ['amount_jpy' => 1000, 'currency' => 'BTC'])->assertCreated()->json('id');
+        $this->api($this->test)->postJson("/api/v1/test/payments/{$id}/confirm")->assertOk();
+
+        $this->api($this->test)->getJson('/api/v1/reports/summary?from=2026-12-10&to=2026-12-10')->assertJsonPath('totals.count', 1);
+        $this->api($this->test)->getJson('/api/v1/reports/summary?from=2026-12-11&to=2026-12-11')->assertJsonPath('totals.count', 0);
+    }
+
     public function test_summary_counts_completed_payments_per_day_and_currency(): void
     {
         foreach ([['BTC', 1000], ['BTC', 2000], ['ETH', 4000]] as $i => [$c, $amount]) {

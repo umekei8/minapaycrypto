@@ -46,6 +46,14 @@ class WebhookEndpointApiTest extends TestCase
         return $this->flushHeaders()->withHeaders(['Authorization' => 'Bearer '.$key, 'Accept' => 'application/json']);
     }
 
+    public function test_terminal_only_contract_cannot_add_a_live_endpoint(): void
+    {
+        $this->merchant->update(['usage' => 'terminal']);
+        $body = ['url' => 'https://shop.example.com/h', 'enabled_events' => ['*']];
+        $this->api($this->live)->postJson('/api/v1/webhook_endpoints', $body)->assertStatus(403)->assertJsonPath('error.code', 'online_not_enabled');
+        $this->api($this->test)->postJson('/api/v1/webhook_endpoints', $body)->assertCreated();
+    }
+
     public function test_create_list_update_rotate_and_delete(): void
     {
         $url = '/api/v1/webhook_endpoints';

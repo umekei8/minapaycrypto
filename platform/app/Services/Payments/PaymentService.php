@@ -76,7 +76,7 @@ class PaymentService
                 'fee_jpy' => $feeJpy, 'total_jpy' => $amount + $feeJpy, 'mode' => $mode,
                 'status' => 'requires_currency', 'expires_at' => now()->addSeconds($expiresIn),
                 'description' => $input['description'] ?? null, 'order_id' => $input['order_id'] ?? null,
-                'customer_email' => $input['customer_email'] ?? null,
+                'customer_email' => $input['customer_email'] ?? null, 'locale' => $input['locale'] ?? null,
                 'success_url' => $input['success_url'] ?? null, 'cancel_url' => $input['cancel_url'] ?? null,
                 'metadata' => $input['metadata'] ?? null, 'livemode' => $input['livemode'] ?? true,
             ]);

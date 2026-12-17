@@ -67,7 +67,7 @@ class ApiReference
                     ['detected_at · confirmed_at', 'datetime', '送金の検知・確定の日時'],
                     ['metadata', 'object', '自由項目'],
                     ['livemode', 'boolean', '本番なら true'],
-                    ['transactions', 'array', 'tx_hash, amount, from, confirmations, status（pending 承認待ち / confirmed 承認済み / dropped チェーン上で無効）, detected_at（一覧では空）'],
+                    ['transactions', 'array', 'tx_hash, amount, from, confirmations, status（pending 承認待ち / confirmed 承認済み / dropped チェーン上で無効）, detected_at。決済の取得・作成・更新で返し、一覧（GET /v1/payments）には含みません'],
                     ['channel', 'enum', '作成元：api / link / invoice / tag / terminal'],
                     ['checkout_url', 'string', '決済ページの URL（端末決済では null）'],
                     ['customer_email', 'string', '支払い完了メールの送付先'],
@@ -231,7 +231,7 @@ class ApiReference
                 self::endpoint('webhook_endpoints.create', 'POST', '/v1/webhook_endpoints', '送信先を作成', '応答の <code>secret</code> を受信側に設定してください。あとから取り出すことはできません。', [
                     ['url', 'string', true, 'https の URL'], ['enabled_events', 'array', true, 'イベントの種類。["*"] ですべて'], ['description', 'string', false, '説明'],
                 ], ['body' => ['url' => 'https://shop.example.com/webhooks/minapay', 'enabled_events' => ['payment.confirmed', 'payment.overpaid', 'payment.expired'], 'description' => '本番の受注システム'],
-                    'sdk' => ['webhookEndpoints.create', ['{body}'], 'endpoint']], [201, 'WebhookEndpoint'], ['webhook_endpoint_limit', 'parameter_invalid']),
+                    'sdk' => ['webhookEndpoints.create', ['{body}'], 'endpoint']], [201, 'WebhookEndpoint'], ['webhook_endpoint_limit', 'online_not_enabled', 'parameter_invalid']),
                 self::endpoint('webhook_endpoints.retrieve', 'GET', '/v1/webhook_endpoints/{id}', '送信先を取得', '1件を取得します。', [],
                     ['path' => ['id' => 'we_5Kd8Rt2YpN3vXa7Qm1Lc'], 'sdk' => ['webhookEndpoints.retrieve', ['{id}'], 'endpoint']], [200, 'WebhookEndpoint@plain']),
                 self::endpoint('webhook_endpoints.list', 'GET', '/v1/webhook_endpoints', '送信先の一覧', 'このモードの送信先をすべて返します。', [],
@@ -264,9 +264,9 @@ class ApiReference
             ['title' => 'レート・集計・アカウント', 'items' => [
                 self::endpoint('rates', 'GET', '/v1/rates', '参考レート', '受け付けている通貨の今の参考レートです。複数の取引所の平均で、<code>sources</code> は使った取得元です。出せない通貨は <code>null</code>。決済の適用レートは、通貨を選んだ時点のレートで決まります。', [],
                     ['sdk' => ['rates', [], 'rates']], [200, 'RateSet']),
-                self::endpoint('quote', 'GET', '/v1/quote', '見積もり', '決済を作らずに、利用料と通貨ごとの数量の目安を返します。商品ページやカートで「BTC で約 0.0004」と出すときに使えます。', [
+                self::endpoint('quote', 'GET', '/v1/quote', '見積もり', '決済を作らずに、利用料と通貨ごとの数量の目安を返します。商品ページやカートで「BTC で約 0.0004」と出すときに使えます。レートを取得できない通貨は <code>null</code> です。', [
                     ['amount_jpy', 'integer', true, '金額（円）。1〜10,000,000'], ['platform_fee_payer', 'enum', false, 'merchant / customer'],
-                ], ['query' => ['amount_jpy' => 5500], 'sdk' => ['quote', [5500], 'quote']], [200, 'Quote'], ['invalid_amount', 'rate_unavailable'], in: 'query'),
+                ], ['query' => ['amount_jpy' => 5500], 'sdk' => ['quote', [5500], 'quote']], [200, 'Quote'], ['invalid_amount', 'parameter_invalid'], in: 'query'),
                 self::endpoint('reports.summary', 'GET', '/v1/reports/summary', '売上集計', '完了した決済（confirmed / overpaid）を完了日（日本時間）で集計します。<code>received</code> は通貨ごとの受取数量、<code>refunds</code> は期間中の返金記録（取消を除く）です。', [
                     ['from', 'date', true, '開始日（YYYY-MM-DD）'], ['to', 'date', true, '終了日（最大366日）'], ['group_by', 'enum', false, 'none / day / currency（既定 none）'],
                 ], ['query' => ['from' => '2026-12-01', 'to' => '2026-12-31', 'group_by' => 'day'], 'sdk' => ['summary', ['2026-12-01', '2026-12-31', 'day'], 'summary']], [200, 'ReportSummary'], in: 'query'),

@@ -28,6 +28,9 @@ class V1WebhookEndpointsController extends V1Controller
             }
             $merchant = $this->merchant($request);
             $livemode = $this->livemode($request);
+            if ($livemode && ! $merchant->usesOnline()) {
+                return ApiError::make('online_not_enabled', 'オンライン決済のご利用がない契約です。', 403);
+            }
             if (WebhookEndpoint::where('merchant_id', $merchant->id)->where('livemode', $livemode)->count() >= WebhookEndpoint::MAX_PER_MODE) {
                 return ApiError::make('webhook_endpoint_limit', 'Webhook の送信先は本番・テストそれぞれ'.WebhookEndpoint::MAX_PER_MODE.'件までです。', 400);
             }

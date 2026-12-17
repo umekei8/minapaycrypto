@@ -164,10 +164,10 @@ class V1ToolsController extends V1Controller
         }
         $group = $request->query('group_by', 'none');
         $rows = $this->scoped($request)->whereIn('status', ['confirmed', 'overpaid'])
-            ->where('confirmed_at', '>=', $from->copy()->utc())->where('confirmed_at', '<', $to->copy()->utc())
+            ->where('confirmed_at', '>=', $from)->where('confirmed_at', '<', $to)
             ->get(['currency', 'amount_jpy', 'total_jpy', 'fee_jpy', 'fee_payer', 'received_amount', 'confirmed_at']);
         $refunds = Refund::anyMode()->where('merchant_id', $this->merchant($request)->id)->where('livemode', $this->livemode($request))
-            ->where('status', '!=', 'canceled')->where('created_at', '>=', $from->copy()->utc())->where('created_at', '<', $to->copy()->utc())->get();
+            ->where('status', '!=', 'canceled')->where('created_at', '>=', $from)->where('created_at', '<', $to)->get();
 
         $sum = function ($set) {
             $crypto = [];

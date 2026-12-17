@@ -7,6 +7,7 @@ use App\Models\ApiKey;
 use App\Models\MerchantUser;
 use App\Models\Payment;
 use App\Models\PaymentLink;
+use App\Services\Payments\PaymentLinks;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
@@ -114,5 +115,9 @@ class PaymentLinkApiTest extends TestCase
         Mail::assertSent(PaymentLinkMail::class, fn ($m) => $m->hasTo('en@example.com') && $m->locale === 'en'
             && str_contains($m->render(), 'Pay now') && str_contains($m->render(), '?lang=en') && ! str_contains($m->render(), 'お支払いはこちら'));
         $this->get(parse_url($en->json('url'), PHP_URL_PATH).'?lang=en')->assertOk()->assertSee('lang="en"', false);
+        // a payment started from the link keeps its language for the receipt
+        $link = PaymentLink::anyMode()->where('public_id', $en->json('id'))->firstOrFail();
+        $this->rate('BTC', '15000000');
+        $this->assertSame('en', app(PaymentLinks::class)->start($link, 'BTC')->locale);
     }
 }
