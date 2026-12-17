@@ -149,6 +149,35 @@ class FeeBillingTest extends TestCase
         $this->actingAs($viewer, 'admin')->get('/admin/fee-invoices?status=void')->assertOk()->assertSee('INV-2612-0001');
         $this->actingAs($this->owner, 'merchant')->get('/merchant/fee-invoices')->assertOk()->assertDontSee('INV-2612-0001');
         $this->assertSame(0, app(Dunning::class)->run());
+
+        // 再発行: only a voided invoice, with a reason and a due date from today; a new number for the same month.
+        $old = FeeInvoice::first();
+        $this->actingAs($acc, 'admin')->get('/admin/fee-invoices/INV-2612-0001')->assertSee('再発行する');
+        $this->actingAs($viewer, 'admin')->get('/admin/fee-invoices/INV-2612-0001')->assertDontSee('再発行する');
+        $this->actingAs($viewer, 'admin')->post('/admin/fee-invoices/INV-2612-0001/reissue', ['due_on' => '2027-02-28', 'reason' => '宛名の誤り'])->assertForbidden();
+        $this->actingAs($acc, 'admin')->post('/admin/fee-invoices/INV-2612-0001/reissue', ['due_on' => '2027-02-28'])->assertSessionHasErrors('reason');
+        $this->actingAs($acc, 'admin')->post('/admin/fee-invoices/INV-2612-0001/reissue', ['due_on' => '2027-02-01', 'reason' => '宛名の誤り'])->assertSessionHasErrors('due_on');
+        Mail::fake();
+        $this->actingAs($acc, 'admin')->post('/admin/fee-invoices/INV-2612-0001/reissue', ['due_on' => '2027-02-28', 'reason' => '宛名の誤り'])
+            ->assertRedirect('/admin/fee-invoices/INV-2612-0002');
+        $new = FeeInvoice::where('number', 'INV-2612-0002')->firstOrFail();
+        $this->assertSame([$old->merchant_id, '2026-12', 'unpaid', $old->total_jpy, $old->id, '2027-02-28', '2027-02-05'],
+            [$new->merchant_id, $new->period, $new->status, $new->total_jpy, $new->reissued_from_id, $new->due_on->toDateString(), $new->issued_on->toDateString()]);
+        Mail::assertSent(FeeInvoiceMail::class, fn ($m) => $m->hasTo($this->merchant->email) && $m->invoice->is($new));
+        $this->assertDatabaseHas('audit_logs', ['action' => 'fee_invoice.reissued', 'subject_id' => $new->id, 'reason' => '宛名の誤り']);
+        $this->actingAs($acc, 'admin')->get('/admin/fee-invoices/INV-2612-0001')->assertSee('INV-2612-0002')->assertDontSee('再発行する');
+        $this->actingAs($acc, 'admin')->get('/admin/fee-invoices/INV-2612-0002')->assertSee('INV-2612-0001')->assertSee('再発行した');
+        $this->actingAs($this->owner, 'merchant')->get('/merchant/fee-invoices')->assertSee('INV-2612-0002')->assertDontSee('INV-2612-0001');
+        $this->actingAs($this->owner, 'merchant')->get('/merchant/fee-invoices/INV-2612-0002')->assertOk()->assertSee('INV-2612-0001 の再発行');
+        // once only, and not while the month has a live invoice
+        $this->actingAs($acc, 'admin')->post('/admin/fee-invoices/INV-2612-0001/reissue', ['due_on' => '2027-02-28', 'reason' => '二重'])->assertSessionHasErrors('reissue');
+        $this->actingAs($acc, 'admin')->post('/admin/fee-invoices/INV-2612-0002/reissue', ['due_on' => '2027-02-28', 'reason' => '二重'])->assertSessionHasErrors('reissue');
+        $this->assertSame(2, FeeInvoice::count());
+        // the reissued one can itself be voided and reissued
+        $this->actingAs($acc, 'admin')->post('/admin/fee-invoices/INV-2612-0002/void', ['reason' => '再度の訂正'])->assertRedirect();
+        $this->actingAs($acc, 'admin')->post('/admin/fee-invoices/INV-2612-0002/reissue', ['due_on' => '2027-03-10', 'reason' => '再度の訂正'])
+            ->assertRedirect('/admin/fee-invoices/INV-2612-0003');
+        $this->assertSame(1, FeeInvoice::where('status', 'unpaid')->count());
     }
 
     public function test_merchant_sees_estimate_its_invoices_and_csv_only(): void

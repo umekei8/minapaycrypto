@@ -347,6 +347,7 @@ foreach (Portal::cases() as $portal) {
                         Route::post('{invoice}/paid', 'markPaid')->name('paid');
                         Route::post('{invoice}/unpaid', 'markUnpaid')->name('unpaid');
                         Route::post('{invoice}/void', 'void')->name('void');
+                        Route::post('{invoice}/reissue', 'reissue')->name('reissue');
                         Route::post('{invoice}/resend', 'resend')->name('resend');
                     });
                     Route::get('{invoice}', 'show')->name('show');

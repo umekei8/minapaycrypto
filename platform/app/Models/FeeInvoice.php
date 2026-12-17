@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Services\Billing\Dunning;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class FeeInvoice extends Model
 {
@@ -28,6 +29,18 @@ class FeeInvoice extends Model
     public function monthClose(): BelongsTo
     {
         return $this->belongsTo(MonthClose::class);
+    }
+
+    /** The voided invoice this one replaces. */
+    public function reissuedFrom(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'reissued_from_id');
+    }
+
+    /** The invoice issued in place of this voided one, if any. */
+    public function reissue(): HasOne
+    {
+        return $this->hasOne(self::class, 'reissued_from_id');
     }
 
     public function isOverdue(): bool

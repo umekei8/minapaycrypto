@@ -13,7 +13,7 @@
 <div class="paper"><h2 class="ttl">請求書</h2>
   <div class="two"><div><div class="to">{{ $m->company }} 御中</div><p>加盟店コード：{{ $m->code }}（{{ $m->store_name }}）<br>下記のとおりご請求申し上げます。</p>
       <div class="amt"><span>ご請求金額（税込）</span><b>{{ PV::yen($inv->total_jpy) }}</b></div><p>支払期限：<b>{{ $inv->due_on->format('Y-m-d') }}</b></p></div>
-    <div style="text-align:right"><p>請求番号：{{ $inv->number }}<br>発行日：{{ $inv->issued_on->format('Y-m-d') }}</p><img class="logo-p" src="{{ asset('img/logo.png') }}" alt="みなペイ Crypto">
+    <div style="text-align:right"><p>請求番号：{{ $inv->number }}@if ($inv->reissued_from_id)<br>（{{ $inv->reissuedFrom?->number }} の再発行）@endif<br>発行日：{{ $inv->issued_on->format('Y-m-d') }}</p><img class="logo-p" src="{{ asset('img/logo.png') }}" alt="みなペイ Crypto">
       <p>{{ $is['company'] }}<br>〒{{ $is['postal'] }} {{ $is['address'] }}<br>登録番号：{{ $is['registration_number'] }}</p></div></div>
   <h3>対象期間：{{ $from->format('Y年n月j日') }}〜{{ $last->format('n月j日') }}（プラットフォーム利用料）</h3>
   <table><thead><tr><th>通貨</th><th>件数</th><th>受取数量（完了分）</th><th>利用料（暗号資産建て・税抜）</th><th>{{ $last->format('n/j') }} 確定レート</th><th>金額</th></tr></thead><tbody>

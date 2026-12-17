@@ -168,6 +168,63 @@ class FeeBilling
         return $invoices;
     }
 
+    /**
+     * Issues a new invoice in place of a voided one: same merchant and month, recalculated from the month's
+     * payments with the month's confirmed rates and tax rate, the current issuer details and a new number.
+     * Only the latest voided invoice of a month can be reissued, and only while the month has no live invoice.
+     *
+     * @throws \DomainException with a message for the operator
+     */
+    public function reissue(FeeInvoice $void, string $dueOn, AdminUser $by, string $reason): FeeInvoice
+    {
+        foreach ($this->issuer() as $k => $v) {
+            if (trim((string) $v) === '') {
+                throw new \DomainException('請求書の発行元：'.self::ISSUER_FIELDS[$k].'が未設定です。');
+            }
+        }
+        $invoice = DB::transaction(function () use ($void, $dueOn, $by, $reason) {
+            $void = FeeInvoice::lockForUpdate()->findOrFail($void->id);
+            if ($void->status !== 'void') {
+                throw new \DomainException('再発行できるのは、取り消した請求書です。');
+            }
+            $siblings = FeeInvoice::where('merchant_id', $void->merchant_id)->where('period', $void->period)->lockForUpdate()->get();
+            if ($siblings->contains(fn ($i) => $i->status !== 'void' || $i->reissued_from_id === $void->id)) {
+                throw new \DomainException('この月の請求書は、すでに再発行されています。');
+            }
+            $close = MonthClose::findOrFail($void->month_close_id);
+            $taxRate = $this->taxRateFor($void->period);
+            if (! $taxRate) {
+                throw new \DomainException('対象月の消費税率がマスタにありません。');
+            }
+            $lines = $this->totals($void->period, $void->merchant_id)[$void->merchant_id] ?? [];
+            foreach (array_keys($lines) as $c) {
+                if (! isset($close->rates[$c])) {
+                    throw new \DomainException("{$c} の確定レートがありません。");
+                }
+            }
+            $priced = $this->price($lines, $close->rates, $taxRate);
+            if ($priced['total'] === 0) {
+                throw new \DomainException('対象月の利用料がないため、再発行できません。');
+            }
+            $prefix = 'INV-'.substr(str_replace('-', '', $void->period), 2).'-';
+            $last = FeeInvoice::where('number', 'like', $prefix.'%')->lockForUpdate()->pluck('number')
+                ->map(fn ($n) => (int) substr($n, strlen($prefix)))->max() ?? 0;
+            $new = FeeInvoice::create([
+                'number' => sprintf('%s%04d', $prefix, $last + 1), 'merchant_id' => $void->merchant_id, 'month_close_id' => $close->id,
+                'reissued_from_id' => $void->id, 'period' => $void->period, 'lines' => $priced['lines'], 'issuer' => $this->issuer(),
+                'subtotal_jpy' => $priced['subtotal'], 'tax_rate' => $taxRate, 'tax_jpy' => $priced['tax'], 'total_jpy' => $priced['total'],
+                'issued_on' => today(), 'due_on' => $dueOn,
+            ]);
+            AuditLog::record('fee_invoice.reissued', $by, $new, ['number' => $void->number, 'total_jpy' => $void->total_jpy],
+                ['number' => $new->number, 'total_jpy' => $new->total_jpy], $reason);
+
+            return $new;
+        });
+        $this->mail($invoice);
+
+        return $invoice;
+    }
+
     /** The consumption tax rate in force on the last day of the period, or null. */
     public function taxRateFor(string $period): ?string
     {

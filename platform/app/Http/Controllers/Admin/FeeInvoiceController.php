@@ -129,6 +129,21 @@ class FeeInvoiceController extends Controller
         return back()->with('status', '請求書を取り消しました。');
     }
 
+    /** 再発行: a new invoice for the same month in place of a voided one (see FeeBilling::reissue). */
+    public function reissue(Request $request, FeeInvoice $invoice, FeeBilling $billing): RedirectResponse
+    {
+        $data = $request->validate(['due_on' => ['required', 'date', 'after_or_equal:today'], 'reason' => ['required', 'string', 'max:255']],
+            [], ['due_on' => '支払期限', 'reason' => '再発行の理由']);
+        try {
+            $new = $billing->reissue($invoice, $data['due_on'], $request->user('admin'), $data['reason']);
+        } catch (\DomainException $e) {
+            return back()->withInput()->withErrors(['reissue' => $e->getMessage()]);
+        }
+
+        return redirect()->route('admin.fee-invoices.show', $new)
+            ->with('status', '請求書を再発行しました（'.$new->number.'）。'.($new->mailed_at ? '加盟店にメールで送りました。' : 'メールは送れませんでした。「メールを再送」でお送りください。'));
+    }
+
     public function resend(Request $request, FeeInvoice $invoice, FeeBilling $billing): RedirectResponse
     {
         abort_if($invoice->status === 'void', 409);
