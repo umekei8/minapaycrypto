@@ -15,6 +15,7 @@ use App\Services\Chain\SentTx;
 use App\Services\Chain\SolanaWatcher;
 use App\Services\Chain\TxLookup;
 use App\Services\Chain\XrplWatcher;
+use App\Services\Webhooks\Events;
 use App\Support\PaymentView;
 use Brick\Math\BigDecimal;
 use Illuminate\Support\Facades\DB;
@@ -240,7 +241,7 @@ class PaymentMonitor
      * An expired payment keeps being watched for LATE_WATCH_HOURS. Only a transfer that can
      * belong to nothing else counts: its own key (SOL reference / unique XRP tag), or exactly
      * the asked amount while no open payment on the address asks the same amount.
-     * The payment stays expired; the transfer is recorded and an alert is raised.
+     * The payment stays expired; the transfer is recorded, an alert is raised and payment.late_received is sent.
      */
     public function checkLate(Payment $payment): Payment
     {
@@ -276,6 +277,7 @@ class PaymentMonitor
             }
             $payment->forceFill(['received_amount' => (string) $received])->save();
             $this->alerts->raise('late_payment', $payment, '期限切れ後に入金を検知しました（受取 '.$this->fmt((string) $received, $payment).'）');
+            app(Events::class)->payment($payment, 'payment.late_received');
 
             return $payment;
         });

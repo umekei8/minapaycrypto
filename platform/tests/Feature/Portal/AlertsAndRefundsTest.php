@@ -10,6 +10,7 @@ use App\Models\MerchantUser;
 use App\Models\Payment;
 use App\Models\PaymentAlert;
 use App\Models\Refund;
+use App\Models\WebhookEvent;
 use App\Services\Payments\Alerts;
 use App\Services\Payments\PaymentMonitor;
 use Brick\Math\BigDecimal;
@@ -110,12 +111,15 @@ class AlertsAndRefundsTest extends TestCase
         $this->assertSame('expired', $p->fresh()->status);
         $this->assertSame(['late'], $p->transactions()->pluck('status')->all());
         $this->assertSame(1, PaymentAlert::where('type', 'late_payment')->count());
+        $late = WebhookEvent::where('payment_id', $p->id)->where('type', 'payment.late_received')->sole();
+        $this->assertSame(['expired', 'late'], [$late->body()['data']['object']['status'] ?? null, $late->body()['data']['object']['transactions'][0]['status'] ?? null]);
 
         // After the watch window nothing more happens.
         $this->travel(25)->hours();
         $this->btcTxs = [$this->tx('late', $this->sats($p)), $this->tx('late2', $this->sats($p))];
         app(PaymentMonitor::class)->checkLate($p->fresh());
         $this->assertSame(1, $p->transactions()->count());
+        $this->assertSame(1, WebhookEvent::where('type', 'payment.late_received')->count());
     }
 
     public function test_delay_alert_after_the_currency_alert_time(): void
