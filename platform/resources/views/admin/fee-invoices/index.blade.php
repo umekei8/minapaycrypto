@@ -73,5 +73,5 @@
       @if ($invoices->hasMorePages())<a class="btn s" href="{{ $invoices->nextPageUrl() }}">次へ →</a>@endif
     </div>
   @endif
-  <p class="hint">入金の確認は、請求書を開いて「入金済にする」で記録します（全銀CSVでの一括消込と、期限前のお知らせ・督促メールは今後追加します）。</p>
+  <p class="hint">入金は、請求書を開いて「入金済にする」で記録するか、「入金消込」で全銀CSVから一括で記録します。支払期限の前のお知らせと、期限後の督促メールは自動で送ります。</p>
 </x-app>

@@ -4,6 +4,8 @@
  * Japanese validation messages (APP_LOCALE=ja). Without this file Laravel falls back
  * to English ("The 住所 field is required."). Attribute names come from each form.
  */
+$days = ['today' => '今日', 'tomorrow' => '明日', 'yesterday' => '昨日', 'now' => '現在'];
+
 return [
     'accepted' => ':attributeに同意してください。',
     'accepted_if' => ':otherが:valueの場合、:attributeに同意してください。',
@@ -130,6 +132,18 @@ return [
     'uuid' => ':attributeの形式が正しくありません。',
 
     'custom' => [],
+
+    // Words such as before_or_equal:today appear in the message as :date; Laravel looks them up per field.
+    'values' => [
+        'due_date' => $days,
+        'due_on' => $days,
+        'effective_at' => $days,
+        'expires_at' => $days,
+        'paid_on' => $days,
+        'refunded_at' => $days,
+        'shipped_on' => $days,
+        'transfer_on' => $days,
+    ],
 
     'attributes' => [
         'email' => 'メールアドレス',

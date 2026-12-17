@@ -9,7 +9,7 @@
         <td>{{ $s->name }}@if ($s->is(auth('admin')->user())) <span class="hint">（自分）</span>@endif</td>
         <td>{{ $s->email }}</td>
         <td>{{ $s->roleLabel() }}</td>
-        <td>{{ in_array($s->id, $totp) ? '認証アプリ' : 'メール' }}</td>
+        <td>{{ in_array($s->id, $totp) ? '認証アプリ' : (in_array($s->id, $off) ? 'オフ' : 'メール') }}</td>
         <td>{{ $s->last_login_at?->format('Y-m-d H:i') ?? '未ログイン' }}</td>
         <td><span class="b {{ $s->status === 'active' ? 'ok' : 'r' }}">{{ $s->status === 'active' ? '有効' : '停止中' }}</span></td>
         <td class="act"><a class="btn s" href="{{ route('admin.staff.edit', $s) }}">編集</a></td>

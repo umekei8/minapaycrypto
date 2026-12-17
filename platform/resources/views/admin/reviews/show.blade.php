@@ -85,7 +85,7 @@
   @if ($a->status === 'contract')
     <div class="card" style="margin-top:16px"><h3>ステップ3：契約・アカウント発行</h3>
       <p>加盟店コードを発行し、加盟店を「稼働中」で登録します。オーナー（{{ $a->representative }}・{{ $a->email }}）にパスワード設定の案内メールを送ります。利用する通貨は、いま有効なすべての通貨で登録します（加盟店詳細で変更できます）。</p>
-      @if ($a->usage === 'both')<div class="alert i">端末ありのお申込みです。端末の出荷手配は、端末の受注・出荷機能ができるまで別途行ってください。</div>@endif
+      @if ($a->usage === 'both')<div class="alert i">端末ありのお申込みです。アカウントを発行すると出荷指示が作られます（「出荷指示」で手配してください）。</div>@endif
       @if ($canAct)<form method="post" action="{{ route('admin.reviews.approve', $a) }}" data-confirm="{{ $a->store_name }} の加盟店アカウントを発行する">@csrf<button class="btn p" type="submit" @disabled($emailTaken)>加盟店コードを発行する</button></form>@endif
     </div>
   @endif

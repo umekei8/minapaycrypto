@@ -30,8 +30,9 @@ class StaffController extends Controller
     {
         $staff = AdminUser::orderByRaw("CASE WHEN status = 'active' THEN 0 ELSE 1 END")->orderBy('id')->get();
         $totp = TwoFactorSetting::where('user_type', 'admin')->where('method', 'totp')->whereNotNull('totp_confirmed_at')->pluck('user_id')->all();
+        $off = TwoFactorSetting::where('user_type', 'admin')->where('method', 'off')->pluck('user_id')->all();
 
-        return view('admin.staff.index', compact('staff', 'totp'));
+        return view('admin.staff.index', compact('staff', 'totp', 'off'));
     }
 
     public function create(): View
