@@ -88,7 +88,7 @@ class MasterDataTest extends TestCase
     public function test_seeding_fills_only_empty_issuer_fields_with_the_operator(): void
     {
         $issuer = Setting::get('invoice_issuer');
-        $this->assertSame(['GANECCI株式会社', '135-0091'], [$issuer['company'], $issuer['postal']]);
+        $this->assertSame(['株式会社GANECCI', '135-0091'], [$issuer['company'], $issuer['postal']]);
         Setting::updateOrCreate(['key' => 'invoice_issuer'], ['value' => ['company' => '変更後', 'postal' => '', 'bank' => '銀行']]);
         $this->seed(MasterSeeder::class);
         $issuer = Setting::get('invoice_issuer');
@@ -99,6 +99,17 @@ class MasterDataTest extends TestCase
     {
         $html = (new MerchantStatusMail(Merchant::make(['store_name' => 'x', 'representative' => 'y', 'code' => 'M-0001']), true, 'r'))->render();
         $this->assertStringContainsString('support@minapay-crypto.com', $html);
-        $this->assertStringContainsString('運営：GANECCI株式会社', $html);
+        $this->assertStringContainsString('運営：株式会社GANECCI', $html);
+    }
+
+    public function test_the_seeded_issuer_name_is_changed_to_the_registered_form_but_an_edited_one_is_kept(): void
+    {
+        $migration = require database_path('migrations/2027_01_28_000100_operator_name_kabushiki_kaisha_first.php');
+        Setting::updateOrCreate(['key' => 'invoice_issuer'], ['value' => ['company' => 'GANECCI株式会社', 'postal' => '135-0091']]);
+        $migration->up();
+        $this->assertSame(['株式会社GANECCI', '135-0091'], [Setting::get('invoice_issuer')['company'], Setting::get('invoice_issuer')['postal']]);
+        Setting::updateOrCreate(['key' => 'invoice_issuer'], ['value' => ['company' => '別の会社']]);
+        $migration->up();
+        $this->assertSame('別の会社', Setting::get('invoice_issuer')['company']);
     }
 }

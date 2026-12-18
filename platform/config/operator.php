@@ -5,7 +5,7 @@
  * Used in mail footers, terms and as the default invoice issuer.
  */
 return [
-    'name' => 'GANECCI株式会社',
+    'name' => '株式会社GANECCI',
     // The name in English mails. Set OPERATOR_NAME_EN to the company's registered English name once confirmed.
     'name_en' => env('OPERATOR_NAME_EN', 'GANECCI'),
     'postal' => '135-0091',
