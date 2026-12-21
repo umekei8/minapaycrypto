@@ -20,7 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PUBLIC = ROOT / 'public'
-PAGES = ['index.html', 'agent.html']
+PAGES = ['index.html', 'agent.html', 'agent-guide.html', 'cashback.html']
 LANGS = {'en': 'en', 'zh': 'zh', 'ko': 'ko'}   # json file -> output folder
 JAPANESE = re.compile(r'[\u3040-\u30ff\u4e00-\u9fff\uff00-\uffef]')
 ATTRS = ('alt', 'aria-label', 'title', 'content', 'placeholder')
