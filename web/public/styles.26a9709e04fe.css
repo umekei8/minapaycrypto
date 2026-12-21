@@ -261,3 +261,20 @@ html:not(.js) .tier:before{height:calc(var(--h) - 46px)}
 @media(min-width:901px){.header-inner{gap:24px}.nav{gap:20px}.nav a{white-space:nowrap}.header-cta{display:none}}
 @media(min-width:901px) and (max-width:1200px){.nav,.header-apply{display:none}.lang{margin-left:auto}.menu{display:block;margin-left:10px;border:0;background:transparent;font:700 11px 'Inter';letter-spacing:.1em}.nav.is-open{display:flex;position:absolute;top:100%;left:0;right:0;flex-direction:column;gap:18px;padding:22px 24px;background:#fff;border-bottom:1px solid var(--line)}.nav.is-open .nav-apply{display:block;color:var(--red);font-weight:700}}
 @media(max-width:560px){.lang summary{padding:7px 9px;gap:4px;font-size:11px}.lang summary:after{display:none}.lang+.menu{margin-left:6px}}
+
+/* Agent page: scheme diagram */
+.scheme-map{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:44px;align-items:start}
+.scheme-map svg{width:100%;height:auto;display:block;background:var(--soft);border:1px solid var(--line);padding:10px}
+.scheme-map .nodes rect{fill:#fff;stroke:#cfd5db;stroke-width:1.5}.scheme-map .nodes rect.op{fill:var(--navy);stroke:var(--navy)}.scheme-map .nodes rect.sub{fill:#fbfbfc;stroke-dasharray:6 5}
+.scheme-map .nt{font:800 25px 'Noto Sans JP',sans-serif;fill:var(--ink);text-anchor:middle}.scheme-map .ns{font:500 15px 'Noto Sans JP',sans-serif;fill:#68717b;text-anchor:middle}.scheme-map .w{fill:#fff}.scheme-map .ns.w{fill:#c3cad3}
+.scheme-map .nums circle{fill:var(--red)}.scheme-map .nums text{font:700 17px 'Inter',sans-serif;fill:#fff;text-anchor:middle}
+.scheme-legend{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
+.scheme-legend li{display:grid;grid-template-columns:34px 1fr;gap:14px;padding:15px 0;border-bottom:1px solid var(--line)}
+.scheme-legend b{width:26px;height:26px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font:700 13px 'Inter'}
+.scheme-legend strong{display:block;font-size:15px;margin-bottom:4px}.scheme-legend span{font-size:13px;line-height:1.8;color:var(--muted)}
+.cashback-rules li:last-child b{color:#ffd36b}
+@media(max-width:900px){.scheme-map{grid-template-columns:1fr;gap:26px}}
+@media(max-width:560px){.scheme-map svg{padding:4px}.scheme-legend strong{font-size:14px}.scheme-legend span{font-size:12px}}
+/* Cashback bars: scale the label space with the bar too, so the 1st tier (20%) is not 0px tall. */
+.tier:nth-child(1){--f:.2}.tier:nth-child(2){--f:.4}.tier:nth-child(3){--f:.6}.tier:nth-child(4){--f:.8}.tier:nth-child(5){--f:1}
+.js .is-in .tier:before,html:not(.js) .tier:before{height:calc(var(--h) - 46px * var(--f,1))}
