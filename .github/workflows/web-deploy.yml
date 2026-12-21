@@ -1,0 +1,81 @@
+name: web-deploy
+
+# Publishes the corporate site (web/public) to www.minapay-crypto.com on Xserver.
+#
+# Safety: the document root also holds the sub-domain folders (admin., merchant., ...), so files are
+# only added or overwritten, never deleted (no rsync --delete). Before copying, a probe file proves that
+# the folder really is the one www serves; the files about to be replaced are backed up on the server
+# (~/backups/www/). Uses the same SSH key secrets as platform-deploy.
+
+on:
+  push:
+    branches: [claude/platform]
+    paths: ['web/public/**', '.github/workflows/web-deploy.yml']
+  workflow_dispatch:
+
+env:
+  SSH_HOST: mpcrypto.xsrv.jp
+  SSH_PORT: '10022'
+  SSH_USER: mpcrypto
+  DOCROOT: /home/mpcrypto/minapay-crypto.com/public_html
+  SITE: https://www.minapay-crypto.com
+
+concurrency: { group: web-deploy, cancel-in-progress: false }
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SSH_KEY: ${{ secrets.XSERVER_SSH_KEY || secrets.SSH_PRIVATE_KEY || secrets.DEPLOY_SSH_KEY || secrets.SSH_KEY }}
+      SSH_PASSPHRASE: ${{ secrets.XSERVER_SSH_PASSPHRASE }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the site files
+        run: |
+          test -f web/public/index.html && test -f web/public/agent.html
+          # every stylesheet / script the pages load must exist
+          for f in $(grep -oh '\(href\|src\)="\./[^"]*"' web/public/*.html | sed 's/.*="\.\///; s/"$//' | sort -u); do
+            test -f "web/public/$f" || { echo "::error::missing web/public/$f"; exit 1; }
+          done
+
+      - name: SSH
+        id: ssh
+        run: |
+          if [ -z "$SSH_KEY" ]; then echo "::notice::No SSH key secret: skipped."; echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          if [ -n "$SSH_PASSPHRASE" ]; then ssh-keygen -p -q -P "$SSH_PASSPHRASE" -N '' -f ~/.ssh/id_deploy >/dev/null; fi
+          ssh-keyscan -p "$SSH_PORT" "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          echo "SSH=ssh -p $SSH_PORT -i $HOME/.ssh/id_deploy -o BatchMode=yes" >> "$GITHUB_ENV"
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+
+      - name: Prove the folder is the one www serves
+        if: steps.ssh.outputs.ok == 'true'
+        run: |
+          token="$(openssl rand -hex 16)"
+          name=".deploy-probe-${GITHUB_RUN_ID}.txt"
+          $SSH "$SSH_USER@$SSH_HOST" "test -d '$DOCROOT' && printf '%s' '$token' > '$DOCROOT/$name'"
+          got="$(curl -fsS --max-time 20 "$SITE/$name" || true)"
+          $SSH "$SSH_USER@$SSH_HOST" "rm -f '$DOCROOT/$name'"
+          if [ "$got" != "$token" ]; then
+            echo "::error::$DOCROOT is not served at $SITE; nothing was copied."
+            exit 1
+          fi
+
+      - name: Back up the files to be replaced, then copy
+        if: steps.ssh.outputs.ok == 'true'
+        run: |
+          names="$(cd web/public && ls -A | tr '\n' ' ')"
+          stamp="$(date -u +%Y%m%d%H%M%S)-${GITHUB_SHA::7}"
+          $SSH "$SSH_USER@$SSH_HOST" "mkdir -p ~/backups/www && cd '$DOCROOT' && existing=\$(for n in $names; do [ -e \"\$n\" ] && printf '%s ' \"\$n\"; done); if [ -n \"\$existing\" ]; then tar czf ~/backups/www/$stamp.tar.gz \$existing; fi; ls -1t ~/backups/www/*.tar.gz 2>/dev/null | tail -n +21 | xargs -r rm -f"
+          rsync -rlptz -e "$SSH" web/public/ "$SSH_USER@$SSH_HOST:$DOCROOT/"
+
+      - name: Verify
+        if: steps.ssh.outputs.ok == 'true'
+        run: |
+          css="$(grep -o 'styles\.[0-9a-f]*\.css' web/public/index.html | head -1)"
+          for page in / /agent.html; do
+            curl -fsS --max-time 20 "$SITE$page" | grep -q "$css" || { echo "::error::$SITE$page does not show the new version yet"; exit 1; }
+          done
+          echo "Published: $SITE ($css)"
