@@ -47,7 +47,7 @@ class BankImportAdversarialTest extends TestCase
     private function file(array $rows, string $kind = '03', ?int $badTotal = null): string
     {
         $f = [self::class, 'f'];
-        $recs = ['1'.$kind.'0'.'081210'.'081201'.'081210'.'0001'.$f('ﾐﾅﾄｷﾞﾝｺｳ', 15).'001'.$f('ﾎﾝﾃﾝ', 15).'   '.'1'.$f('0001234567', 10).$f('ｶ)ｶﾞﾈｯﾁ', 40).'0'.'0'.$f(0, 14, true).str_repeat(' ', 71)];
+        $recs = ['1'.$kind.'0'.'081210'.'081201'.'081210'.'0005'.$f('ﾐﾂﾋﾞｼﾕ-ｴﾌｼﾞｴｲ', 15).'652'.$f('ﾌｸｵｶ', 15).'   '.'1'.$f('0003148196', 10).$f('ｶ)ｶﾞﾈｯﾁ', 40).'0'.'0'.$f(0, 14, true).str_repeat(' ', 71)];
         $in = [0, 0];
         foreach ($rows as $i => $r) {
             $in = [$in[0] + 1, $in[1] + $r[1]];

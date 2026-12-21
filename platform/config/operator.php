@@ -11,4 +11,11 @@ return [
     'postal' => '135-0091',
     'address' => '東京都港区台場2-3-1 トレードピアお台場20階',
     'support_email' => env('SUPPORT_EMAIL', 'support@minapay-crypto.com'),
+    // The account customers of the operator (agents, merchants) pay into, as given by the owner (2026-12).
+    // `text` seeds the invoice issuer's 振込先 when empty; the codes check that an imported 全銀協 statement is this account's.
+    'receiving_account' => [
+        'bank_code' => '0005', 'bank_name' => '三菱UFJ銀行', 'branch_code' => '652', 'branch_name' => '福岡支店',
+        'type' => '普通', 'number' => '3148196', 'holder' => 'カ）ガネツチ',
+        'text' => "三菱UFJ銀行（0005） 福岡支店（652）\n普通 3148196\n口座名義：カ）ガネツチ",
+    ],
 ];

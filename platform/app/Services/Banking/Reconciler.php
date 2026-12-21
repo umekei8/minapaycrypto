@@ -28,6 +28,7 @@ class Reconciler
         }
         $s = $this->parser->parse($bytes);
         $acct = $s['account'];
+        $this->checkAccount($acct);
 
         [$import, $new] = DB::transaction(function () use ($s, $sha, $fileName, $by, $acct) {
             $import = BankImport::create(['file_name' => mb_substr($fileName, 0, 200), 'sha256' => $sha, 'account' => $acct,
@@ -65,6 +66,24 @@ class Reconciler
         $import->update(['new_count' => count($new), 'matched_count' => $matched]);
 
         return $import;
+    }
+
+    /**
+     * A statement of another account (e.g. the operator's other bank account) must not settle invoices: payers are
+     * told to pay into config('operator.receiving_account') only. Skipped when that account is not configured.
+     */
+    public function checkAccount(array $acct): void
+    {
+        $want = (array) config('operator.receiving_account', []);
+        if (($want['bank_code'] ?? '') === '' || ($want['number'] ?? '') === '') {
+            return;
+        }
+        $same = $acct['bank_code'] === $want['bank_code'] && ltrim($acct['branch_code'], '0') === ltrim($want['branch_code'], '0')
+            && $acct['account_last4'] === substr($want['number'], -4);
+        if (! $same) {
+            throw new RuntimeException('この明細は振込先口座（'.$want['bank_name'].' '.$want['branch_name'].' '.$want['type'].' '.$want['number'].'）のものではありません。'
+                .'明細の口座：金融機関コード '.$acct['bank_code'].'・支店コード '.$acct['branch_code'].'・口座番号の末尾 '.$acct['account_last4'].'。');
+        }
     }
 
     /**

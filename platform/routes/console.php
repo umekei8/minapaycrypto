@@ -11,6 +11,7 @@ use App\Models\RateSnapshot;
 use App\Models\TerminalActivationKey;
 use App\Models\TrustedBrowser;
 use App\Models\WebhookEvent;
+use App\Services\Agents\JoinFeeDunning;
 use App\Services\Billing\Dunning;
 use App\Services\Billing\FeeBilling;
 use App\Services\Locations\Geocoder;
@@ -119,6 +120,7 @@ Schedule::call(fn (FeeBilling $billing) => $billing->prepare(now()->format('Y-m'
     ->lastDayOfMonth('23:59')->name('month-end-rates')->withoutOverlapping();
 // Payment reminders for unpaid fee invoices (7 days before / day after / +7 days), once a day in the morning.
 Schedule::call(fn (Dunning $dunning) => $dunning->run())->dailyAt('10:17')->name('fee-invoice-reminders')->withoutOverlapping();
+Schedule::call(fn (JoinFeeDunning $dunning) => $dunning->run())->dailyAt('10:23')->name('join-fee-reminders')->withoutOverlapping();
 
 // Deploy check: can this server reach each chain data source? (no addresses or keys printed)
 Artisan::command('mp:chains-check', function () {

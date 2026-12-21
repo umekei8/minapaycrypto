@@ -75,6 +75,11 @@ class Agent extends Model
         return $this->hasMany(TerminalOrder::class);
     }
 
+    public function joinFees(): HasMany
+    {
+        return $this->hasMany(AgentJoinFee::class);
+    }
+
     public function users(): HasMany
     {
         return $this->hasMany(AgentUser::class);

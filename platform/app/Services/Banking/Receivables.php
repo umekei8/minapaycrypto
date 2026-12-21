@@ -39,7 +39,7 @@ class Receivables
 
     /**
      * Unpaid documents, each with: type, id, number, party (code and name), amount, due_on, keys (codes the payer was told
-     * to put first; the merchant / agent code also matches its other documents), url.
+     * to put first; the merchant / agent code also matches its fee invoices, join fee and settlements), url.
      *
      * @return Collection<int, array>
      */
@@ -53,7 +53,7 @@ class Receivables
             $rows->push($this->row('order', $d, $d->agent->code, $d->agent->company, $d->total_jpy, [$d->number], route('admin.terminal-orders.show', $d)));
         }
         foreach (AgentJoinFee::with('agent')->where('status', 'unpaid')->get() as $d) {
-            $rows->push($this->row('join', $d, $d->agent->code, $d->agent->company, $d->amount_jpy, [$d->number], route('admin.join-fees.show', $d)));
+            $rows->push($this->row('join', $d, $d->agent->code, $d->agent->company, $d->amount_jpy, [$d->number, $d->agent->code], route('admin.join-fees.show', $d)));
         }
         foreach (AgentSettlement::with('agent')->where('kind', 'invoice')->where('status', 'unpaid')->get() as $d) {
             $rows->push($this->row('settlement', $d, $d->agent->code, $d->agent->company, $d->amount(), [$d->agent->code, $d->number], route('admin.agent-settlements.show', $d)));

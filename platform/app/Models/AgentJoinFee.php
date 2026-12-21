@@ -13,7 +13,7 @@ class AgentJoinFee extends Model
     protected $guarded = [];
 
     protected $casts = ['rank' => 'array', 'issuer' => 'array', 'issued_on' => 'date', 'due_on' => 'date', 'paid_on' => 'date',
-        'mailed_at' => 'datetime', 'tax_rate' => 'decimal:4', 'referral_rate' => 'decimal:6'];
+        'mailed_at' => 'datetime', 'reminders' => 'array', 'tax_rate' => 'decimal:4', 'referral_rate' => 'decimal:6'];
 
     public function getRouteKeyName(): string
     {
@@ -35,11 +35,17 @@ class AgentJoinFee extends Model
         return $this->status === 'unpaid' && $this->due_on->lt(today());
     }
 
+    /** The last reminder went out (due date + 7 days): shown to the operator as 督促中. */
+    public function isDunned(): bool
+    {
+        return $this->status === 'unpaid' && isset(($this->reminders ?? [])['final']);
+    }
+
     public function badge(): string
     {
         [$l, $c] = self::STATUS[$this->status] ?? [$this->status, ''];
         if ($this->isOverdue()) {
-            [$l, $c] = ['期限超過', 'r'];
+            [$l, $c] = [$this->isDunned() ? '督促中' : '期限超過', 'r'];
         }
 
         return '<span class="b '.$c.'">'.e($l).'</span>';

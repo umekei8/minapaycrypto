@@ -17,7 +17,7 @@
       @if ($rows)
         <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:4px 0 16px;border-collapse:collapse;font-size:14px;">
           @foreach ($rows as $label => $value)
-            <tr><td style="padding:8px 10px;border:1px solid #e8e9ed;background:#f7f7f8;color:#6a707b;width:34%;">{{ $label }}</td><td style="padding:8px 10px;border:1px solid #e8e9ed;">{{ $value }}</td></tr>
+            <tr><td style="padding:8px 10px;border:1px solid #e8e9ed;background:#f7f7f8;color:#6a707b;width:34%;">{{ $label }}</td><td style="padding:8px 10px;border:1px solid #e8e9ed;white-space:pre-wrap;">{{ $value }}</td></tr>
           @endforeach
         </table>
       @endif

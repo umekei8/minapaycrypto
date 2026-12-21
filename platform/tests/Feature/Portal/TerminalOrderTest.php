@@ -61,7 +61,7 @@ class TerminalOrderTest extends TestCase
         $this->actingAs($this->user, 'agent')->post('/agent/orders', ['quantity' => 1, 'ship' => 'registered'])->assertRedirect('/agent/shop');
         $this->assertSame(0, TerminalOrder::count());
         $this->actingAs($this->admin(), 'admin')->get('/admin/terminal-orders')->assertOk()
-            ->assertSee('登録番号（適格請求書）')->assertSee('振込先口座');
+            ->assertSee('登録番号（適格請求書）')->assertDontSee('振込先口座');   // the receiving account is seeded
     }
 
     public function test_agent_places_an_order_and_gets_the_invoice(): void

@@ -69,9 +69,10 @@ class MasterSeeder extends Seeder
         Setting::updateOrCreate(['key' => 'cashback_min_payout'], ['value' => 10000]);
         Setting::updateOrCreate(['key' => 'refunds_count_for_fee_and_cashback'], ['value' => true]);
         // Invoice issuer: fill only the fields still empty with the operator's published details
-        // (the registration number and bank account are entered by the owner on the admin screen).
+        // and receiving account (the registration number is entered by the owner on the admin screen).
         $issuer = (array) Setting::get('invoice_issuer', []);
-        foreach (['company' => config('operator.name'), 'postal' => config('operator.postal'), 'address' => config('operator.address')] as $k => $v) {
+        foreach (['company' => config('operator.name'), 'postal' => config('operator.postal'), 'address' => config('operator.address'),
+            'bank' => config('operator.receiving_account.text')] as $k => $v) {
             if (trim((string) ($issuer[$k] ?? '')) === '') {
                 $issuer[$k] = $v;
             }

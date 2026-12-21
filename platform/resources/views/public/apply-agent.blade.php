@@ -20,6 +20,7 @@
         <div class="alert i" style="margin:0">すでに加盟店の方は、<a href="{{ \App\Support\Portal::Merchant->route('login') }}">加盟店管理画面</a>にログインし、メニューの「代理店に申し込む」からお申し込みください（登録済みの情報を使うため、入力は最小限です）。</div>
         <div style="position:absolute;left:-9999px" aria-hidden="true"><label>確認用（入力しないでください）<input type="text" name="website_confirm" tabindex="-1" autocomplete="off"></label></div>
         <x-field name="referrer_code" label="紹介者コード" :value="$ref" placeholder="例：A-001" maxlength="16" hint="紹介URLからお越しの場合は自動で入ります。紹介を受けた方はコードを入力してください（任意）。" />
+        @include('partials.join-fee-info', ['ranks' => $ranks])
         <x-select name="agent_rank_id" label="希望ランク" :required="true"
           :options="$ranks->mapWithKeys(fn ($r) => [$r->id => $r->code.' '.$r->name.'（加盟金 '.$yen($r->termsOn()?->join_fee ?? 0).'・月額 '.$yen($r->termsOn()?->monthly_fee ?? 0).'・税込）'])->all()" />
         <x-select name="business_type" label="法人／個人" :options="AG::BUSINESS_TYPES" :required="true" />

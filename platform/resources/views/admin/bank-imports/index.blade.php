@@ -16,6 +16,8 @@
       <li>振込名義の<b>先頭の番号</b>（加盟店コード・注文番号・請求番号・代理店コード。ハイフンなし）と<b>金額</b>が1件だけ一致したものを自動で入金済にします（入金日＝勘定日）。</li>
       <li>金額の違い（振込手数料の差し引きなど）・番号なし・候補が複数のものは「要確認」になります。内容を確かめて紐付けてください。</li>
       <li>照合の対象：利用料の請求書・端末注文・代理店加盟金・代理店精算書（月額費用が報酬を上回る月）。</li>
+      <li>振込先口座（{{ config('operator.receiving_account.bank_name') }} {{ config('operator.receiving_account.branch_name') }} {{ config('operator.receiving_account.type') }} {{ config('operator.receiving_account.number') }}）以外の明細は取り込みません。</li>
+      <li>代理店加盟金は、請求番号（例：JF0001）または代理店コード（例：A001）が名義の先頭にあれば照合します。</li>
       <li>紐付けると、各書類の「入金を記録」と同じ処理をします（端末注文は代理店へメール、加盟金は代理店の利用開始など）。</li>
     </ul></div>
   </div>
@@ -53,6 +55,18 @@
     @endforelse
   </tbody></table></div>{{ $deposits->links() }}
   <p class="hint" style="margin:8px 0 0">消込済にした書類を取り消すときは、各書類の画面で未入金に戻してください（利用料の請求書）。誤って紐付けた場合は運営の管理者に連絡してください。</p></div>
+
+  <h2>入金待ちの書類（{{ $open->count() }}件）</h2>
+  <div class="card"><div class="tw"><table><thead><tr><th>種類</th><th>番号</th><th>支払者</th><th class="n">金額</th><th>支払期限</th><th>振込名義の先頭</th></tr></thead><tbody>
+    @forelse ($open as $r)
+      @php($late = $r['due_on'] && $r['due_on'] < today()->toDateString())
+      <tr><td>{{ RV::TYPES[$r['type']] }}</td><td><a href="{{ $r['url'] }}">{{ $r['number'] }}</a></td><td>{{ $r['code'] }} {{ $r['name'] }}</td>
+        <td class="n">{{ PV::yen($r['amount']) }}</td><td>{{ $r['due_on'] ?? '—' }} @if ($late)<span class="b r">期限超過</span>@endif</td><td class="hint">{{ implode(' / ', $r['keys']) }}</td></tr>
+    @empty
+      <tr><td colspan="6" class="hint">入金待ちの書類はありません。</td></tr>
+    @endforelse
+  </tbody></table></div>
+  <p class="hint" style="margin:8px 0 0">期限を過ぎた利用料・加盟金には、督促メールを自動で送ります（期限の前・翌日・7日後）。</p></div>
 
   <h2>取り込み履歴</h2>
   <div class="card"><div class="tw"><table><thead><tr><th>取込日時</th><th>ファイル</th><th>口座</th><th>期間</th><th class="n">入金</th><th class="n">新規</th><th class="n">自動消込</th><th>担当</th></tr></thead><tbody>

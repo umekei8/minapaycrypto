@@ -35,10 +35,10 @@ class BankImportTest extends TestCase
     }
 
     /** @param list<array{0: string, 1: int, 2: string, 3?: string}> $rows [YYMMDD, amount, payer name, io] */
-    private function file(array $rows, string $created = '081210', bool $crlf = true, ?int $badTotal = null): string
+    private function file(array $rows, string $created = '081210', bool $crlf = true, ?int $badTotal = null, array $account = ['0005', '652', '0003148196']): string
     {
         $f = [self::class, 'f'];
-        $recs = ['1'.'03'.'0'.$created.'081201'.'081210'.'0001'.$f('ﾐﾅﾄｷﾞﾝｺｳ', 15).'001'.$f('ﾎﾝﾃﾝ', 15).'   '.'1'.$f('0001234567', 10).$f('ｶ)ｶﾞﾈｯﾁ', 40).'0'.'0'.$f(0, 14, true).str_repeat(' ', 71)];
+        $recs = ['1'.'03'.'0'.$created.'081201'.'081210'.$account[0].$f('ﾐﾂﾋﾞｼﾕ-ｴﾌｼﾞｴｲ', 15).$account[1].$f('ﾌｸｵｶ', 15).'   '.'1'.$f($account[2], 10).$f('ｶ)ｶﾞﾈｯﾁ', 40).'0'.'0'.$f(0, 14, true).str_repeat(' ', 71)];
         $in = [0, 0];
         $out = [0, 0];
         foreach ($rows as $i => $r) {
@@ -67,7 +67,7 @@ class BankImportTest extends TestCase
         $p = app(ZenginStatement::class);
         $s = $p->parse($this->file([['081205', 11000, 'M0001 ｷﾂｻﾐﾅﾄ'], ['081206', 500, 'ﾃｽｳﾘｮｳ', '2']]));
         $this->assertSame(['2026-12-01', '2026-12-10', 1, 11000], [$s['from'], $s['to'], $s['in_count'], $s['in_total']]);
-        $this->assertSame(['2026-12-05', 'M0001 ｷﾂｻﾐﾅﾄ', '0001', '4567'], [$s['deposits'][0]['booked_on'], $s['deposits'][0]['payer_name'], $s['account']['bank_code'], $s['account']['account_last4']]);
+        $this->assertSame(['2026-12-05', 'M0001 ｷﾂｻﾐﾅﾄ', '0005', '8196'], [$s['deposits'][0]['booked_on'], $s['deposits'][0]['payer_name'], $s['account']['bank_code'], $s['account']['account_last4']]);
         // without line breaks, and 西暦 dates
         $w = str_replace(['081210', '081201', '081205'], ['261210', '261201', '261205'], $this->file([['081205', 11000, 'M0001']], '081210', false));
         $this->assertSame('2026-12-05', $p->parse($w)['deposits'][0]['booked_on']);
@@ -138,5 +138,38 @@ class BankImportTest extends TestCase
 
         $viewer = AdminUser::create(['name' => 'v', 'email' => 'v@example.com', 'password' => 'correct-horse-42', 'role' => 'viewer']);
         $this->actingAs($viewer, 'admin')->get('/admin/bank-imports')->assertForbidden();
+    }
+
+    public function test_a_statement_of_another_account_is_refused(): void
+    {
+        $admin = AdminUser::create(['name' => '経理', 'email' => 'acc@example.com', 'password' => 'correct-horse-42', 'role' => 'accounting']);
+        $this->upload($admin, $this->file([['081203', 4210, 'M0001']], account: ['0001', '001', '0001234567']))
+            ->assertSessionHasErrors(['file' => 'この明細は振込先口座（三菱UFJ銀行 福岡支店 普通 3148196）のものではありません。明細の口座：金融機関コード 0001・支店コード 001・口座番号の末尾 4567。']);
+        $this->assertSame(0, BankDeposit::count());
+        // same bank and number at another branch: refused too
+        $this->upload($admin, $this->file([['081203', 4210, 'M0001']], account: ['0005', '001', '0003148196']))->assertSessionHasErrors('file');
+        // the check is off when no receiving account is configured
+        config(['operator.receiving_account' => []]);
+        $this->upload($admin, $this->file([['081203', 4210, 'M0001']], account: ['0001', '001', '0001234567']))->assertSessionHas('status');
+        $this->assertSame(1, BankDeposit::count());
+        $this->actingAs($admin, 'admin')->get('/admin/bank-imports')->assertOk()->assertSee('入金待ちの書類（0件）');
+    }
+
+    public function test_a_join_fee_is_reconciled_by_the_agent_code_too(): void
+    {
+        $this->setUpMerchant();
+        $this->travelTo(Carbon::parse('2026-12-10 10:00:00'));
+        Mail::fake();
+        Notification::fake();
+        $admin = AdminUser::create(['name' => '経理', 'email' => 'acc@example.com', 'password' => 'correct-horse-42', 'role' => 'accounting']);
+        $agent = Agent::create(['code' => 'A-012', 'agent_rank_id' => AgentRank::firstOrFail()->id, 'business_type' => 'corp', 'company' => 'リンク',
+            'representative' => 'x', 'email' => 'a@example.com', 'phone' => '03-0000-0000', 'status' => 'awaiting_fee']);
+        $join = AgentJoinFee::create(['number' => 'JF-0003', 'agent_id' => $agent->id, 'rank' => ['code' => 'L1', 'name' => 'x'], 'amount_jpy' => 110000,
+            'tax_rate' => '0.1', 'tax_jpy' => 10000, 'issuer' => [], 'issued_on' => '2026-12-01', 'due_on' => '2026-12-05']);
+        $this->actingAs($admin, 'admin')->get('/admin/bank-imports')->assertOk()->assertSee('入金待ちの書類（1件）')->assertSee('JF-0003')
+            ->assertSee('JF0003 / A012')->assertSee('期限超過');
+        $this->upload($admin, $this->file([['081206', 110000, 'A012 ｶ)ﾘﾝｸ'], ['081206', 110000, 'A0121 ｶ)ﾍﾞﾂ']]))->assertSessionHas('status');
+        $this->assertSame(['paid', '2026-12-06', 'active'], [$join->fresh()->status, $join->fresh()->paid_on->toDateString(), $agent->fresh()->status]);
+        $this->assertSame('unmatched', BankDeposit::where('payer_name', 'like', 'A0121%')->value('status'));   // A-0121 is not A-012
     }
 }

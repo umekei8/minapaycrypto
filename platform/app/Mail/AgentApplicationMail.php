@@ -3,6 +3,9 @@
 namespace App\Mail;
 
 use App\Models\AgentApplication;
+use App\Services\Agents\JoinFees;
+use App\Services\Billing\FeeBilling;
+use App\Support\PaymentView;
 
 /** Mails to an agent applicant: received, documents requested again, rejected (approval sends the password-setup mail instead). */
 class AgentApplicationMail extends SystemMail
@@ -60,8 +63,22 @@ class AgentApplicationMail extends SystemMail
 
     protected function rows(): array
     {
-        return ['申込ID' => $this->app->public_id, '会社名・屋号' => $this->app->company]
+        return ['申込ID' => $this->app->public_id, '会社名・屋号' => $this->app->company] + $this->joinFeeRows()
             + ($this->kind === 'documents' && $this->app->decision_reason ? ['理由' => $this->app->decision_reason] : []);
+    }
+
+    /** On receipt: the join fee of the rank applied for, and how it is billed (the rank is decided by the review). */
+    private function joinFeeRows(): array
+    {
+        $rank = $this->kind === 'received' ? $this->app->rank : null;
+        if (! $rank) {
+            return [];
+        }
+        $fee = (int) ($rank->termsOn()?->join_fee ?? 0);
+
+        return ['希望ランク' => $rank->code.' '.$rank->name, '加盟金（税込）' => PaymentView::yen($fee)]
+            + ($fee > 0 ? array_filter(['加盟金のお支払い' => '審査で承認されたランクの加盟金の請求書をメールでお送りします。発行日から'.JoinFees::DUE_DAYS.'日以内に、請求書記載の口座へお振込みください。ご入金の確認後に代理店の機能をご利用いただけます。',
+                'お振込先' => trim((string) (app(FeeBilling::class)->issuer()['bank'] ?? ''))]) : []);
     }
 
     protected function button(): ?array

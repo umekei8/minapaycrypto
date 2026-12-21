@@ -181,7 +181,7 @@ class DemoData extends Command
         // Invoices need every issuer field; staging gets clearly fictitious ones where the owner has not set them.
         $issuer = app(FeeBilling::class)->issuer();
         $fill = ['company' => 'みなペイ Crypto（検証環境）', 'postal' => '100-0000', 'address' => '東京都千代田区（検証用の住所）',
-            'registration_number' => 'T0000000000000', 'bank' => '検証銀行 本店 普通 0000000 ﾐﾅﾍﾟｲ'];
+            'registration_number' => 'T0000000000000', 'bank' => config('operator.receiving_account.text')];
         foreach ($fill as $k => $v) {
             if (trim((string) ($issuer[$k] ?? '')) === '') {
                 $issuer[$k] = $v;
