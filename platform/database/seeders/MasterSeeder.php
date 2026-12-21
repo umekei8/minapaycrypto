@@ -69,8 +69,9 @@ class MasterSeeder extends Seeder
         ProductPrice::updateOrCreate(['item' => 'unit_cost', 'effective_from' => self::FROM], ['amount_excl_tax' => 30000, 'tax_rate' => '0.1000']);
         ProductPrice::updateOrCreate(['item' => 'shipping', 'effective_from' => self::FROM], ['amount_excl_tax' => 2000, 'tax_rate' => '0.1000']);   // ¥2,200 incl. tax per delivery, nationwide (owner, 2026-12)
 
-        Setting::updateOrCreate(['key' => 'cashback_min_payout'], ['value' => 10000]);
-        Setting::updateOrCreate(['key' => 'refunds_count_for_fee_and_cashback'], ['value' => true]);
+        // Initial values only: the admin portal can change them, and a deploy must not undo that.
+        Setting::firstOrCreate(['key' => 'cashback_min_payout'], ['value' => 10000]);
+        Setting::firstOrCreate(['key' => 'refunds_count_for_fee_and_cashback'], ['value' => true]);
         // Invoice issuer: fill only the fields still empty with the operator's published details
         // and receiving account (the registration number is entered by the owner on the admin screen).
         $issuer = (array) Setting::get('invoice_issuer', []);
