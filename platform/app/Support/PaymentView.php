@@ -60,11 +60,13 @@ final class PaymentView
     public static function coins(): array
     {
         try {
-            return Currency::where('enabled', true)->orderBy('sort')->pluck('code')->all();
+            $codes = Currency::where('enabled', true)->orderBy('sort')->pluck('code')->all();
         } catch (QueryException) {
-            // No database yet (e.g. the API reference built without one): the long-standing set.
-            return ['BTC', 'ETH', 'SOL', 'XRP', 'JPYC'];
+            $codes = [];
         }
+
+        // No database or an empty master (e.g. the API reference built before seeding): the long-standing set.
+        return $codes ?: ['BTC', 'ETH', 'SOL', 'XRP', 'JPYC'];
     }
 
     public static function badge(string $status): string

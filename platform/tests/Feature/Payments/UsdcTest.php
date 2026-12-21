@@ -49,6 +49,13 @@ class UsdcTest extends TestCase
         $this->pay(['amount_jpy' => 2000, 'currency' => 'USDC']);
     }
 
+    public function test_an_empty_master_falls_back_to_the_long_standing_set(): void
+    {
+        // The API reference and OpenAPI are built from coins(): never with an empty currency list.
+        $this->assertSame(0, Currency::count());
+        $this->assertSame(['BTC', 'ETH', 'SOL', 'XRP', 'JPYC'], PaymentView::coins());
+    }
+
     public function test_the_seeder_follows_the_setting_on_every_deploy(): void
     {
         config(['chains.usdc_enabled' => true]);
