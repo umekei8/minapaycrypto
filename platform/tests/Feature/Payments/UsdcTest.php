@@ -16,7 +16,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
-/** USDC (Circle, ERC-20 on Ethereum): offered only where USDC_ENABLED is set (staging for now). */
+/** USDC (Circle, ERC-20 on Ethereum): offered only where USDC_ENABLED is set. */
 class UsdcTest extends TestCase
 {
     use PaymentFixtures, RefreshDatabase;

@@ -39,7 +39,7 @@ return [
         ],
     ],
 
-    // USDC is offered only where USDC_ENABLED=true (staging, until the legal check for production is done).
+    // USDC is offered only where USDC_ENABLED=true (set for staging and production in platform-deploy).
     // The currency master's "enabled" flag follows this on every deploy (MasterSeeder).
     'usdc_enabled' => (bool) env('USDC_ENABLED', false),
 
