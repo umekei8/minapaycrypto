@@ -10,7 +10,7 @@ name: web-deploy
 on:
   push:
     branches: [claude/platform]
-    paths: ['web/public/**', '.github/workflows/web-deploy.yml']
+    paths: ['web/public/**', 'web/i18n/**', '.github/workflows/web-deploy.yml']
   workflow_dispatch:
 
 env:
@@ -34,6 +34,8 @@ jobs:
       - name: Check the site files
         run: |
           test -f web/public/index.html && test -f web/public/agent.html
+          # the English / Chinese / Korean pages must match the Japanese ones (web/i18n/build.py)
+          python3 web/i18n/build.py --check
           # every stylesheet / script the pages load must exist
           for f in $(grep -oh '\(href\|src\)="\./[^"]*"' web/public/*.html | sed 's/.*="\.\///; s/"$//' | sort -u); do
             test -f "web/public/$f" || { echo "::error::missing web/public/$f"; exit 1; }
@@ -75,7 +77,7 @@ jobs:
         if: steps.ssh.outputs.ok == 'true'
         run: |
           css="$(grep -o 'styles\.[0-9a-f]*\.css' web/public/index.html | head -1)"
-          for page in / /agent.html; do
+          for page in / /agent.html /en/ /zh/ /ko/ /en/agent.html /zh/agent.html /ko/agent.html; do
             curl -fsS --max-time 20 "$SITE$page" | grep -q "$css" || { echo "::error::$SITE$page does not show the new version yet"; exit 1; }
           done
           echo "Published: $SITE ($css)"
