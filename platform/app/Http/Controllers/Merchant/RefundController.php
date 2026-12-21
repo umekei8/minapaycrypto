@@ -10,6 +10,7 @@ use App\Models\Refund;
 use App\Services\Payments\PaymentException;
 use App\Services\Payments\RefundRecords;
 use App\Services\Wallets\AddressValidator;
+use App\Support\Chains;
 use App\Support\Portal;
 use Brick\Math\BigDecimal;
 use Illuminate\Http\RedirectResponse;
@@ -143,7 +144,7 @@ class RefundController extends Controller
             'amount_jpy' => ['required', 'integer', 'min:1', 'max:10000000'],
             'reason' => ['required', Rule::in(array_keys(Refund::REASONS))],
             'method' => ['required', Rule::in(array_keys(Refund::METHODS))],
-            'currency' => ['nullable', 'required_if:method,crypto_same,crypto_other', Rule::in(['BTC', 'ETH', 'SOL', 'XRP', 'JPYC'])],
+            'currency' => ['nullable', 'required_if:method,crypto_same,crypto_other', Rule::in(Chains::ALL)],
             'crypto_amount' => ['nullable', 'required_if:method,crypto_same,crypto_other', 'numeric', 'gt:0', 'max:1000000000'],
             'to_address' => ['nullable', 'string', 'max:128'],
             'tx_hash' => ['nullable', 'string', 'max:128', 'regex:/^[0-9A-Za-z]+$/'],

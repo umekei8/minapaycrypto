@@ -26,7 +26,7 @@ class TxLookup
             'BTC' => $this->bitcoin($hash),
             'XRP' => $this->xrpl($hash),
             'SOL' => $this->solana($hash),
-            'ETH', 'JPYC' => $this->ethereum($currency, $hash),
+            'ETH', 'JPYC', 'USDC' => $this->ethereum($currency, $hash),
             default => throw new ChainUnavailable("{$currency}: no lookup"),
         };
     }

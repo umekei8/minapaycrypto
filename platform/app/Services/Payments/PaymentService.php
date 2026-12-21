@@ -25,7 +25,7 @@ use Illuminate\Support\Str;
  * must be distinguishable on chain:
  *  - SOL: a Solana Pay reference key;
  *  - XRP: a destination tag (or, for a wallet with its own fixed tag, an amount tail);
- *  - BTC / ETH / JPYC: a unique tail added to the last digits of the amount.
+ *  - BTC / ETH / JPYC / USDC: a unique tail added to the last digits of the amount.
  */
 class PaymentService
 {

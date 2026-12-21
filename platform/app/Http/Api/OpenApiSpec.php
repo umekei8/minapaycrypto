@@ -3,6 +3,7 @@
 namespace App\Http\Api;
 
 use App\Models\WebhookEndpoint;
+use App\Support\PaymentView;
 
 /**
  * OpenAPI 3.1 description of the merchant API v1, served at /docs/api/openapi.json.
@@ -18,7 +19,7 @@ class OpenApiSpec
             'openapi' => '3.1.0',
             'info' => [
                 'title' => 'MinaPay Crypto API', 'version' => '1',
-                'description' => '暗号資産決済（BTC / ETH / SOL / XRP / JPYC）の加盟店API。本番キー sk_live_… とテストキー sk_test_… は同じURLで使い分けます。'
+                'description' => '暗号資産決済（'.implode(' / ', PaymentView::coins()).'）の加盟店API。本番キー sk_live_… とテストキー sk_test_… は同じURLで使い分けます。'
                     ."\n日時は日本時間の ISO 8601、暗号資産の数量は文字列（10進）です。作成・変更の POST は Idempotency-Key ヘッダーに対応します（イベントの再送とテスト用の操作を除く）。",
             ],
             'servers' => [['url' => rtrim($server, '/')]],
@@ -197,11 +198,11 @@ class OpenApiSpec
                 'code' => $str, 'message' => $str, 'param' => $str,
             ], ['type', 'code', 'message'])], ['error']),
             'Deleted' => $obj(['id' => $str, 'object' => $str, 'deleted' => ['const' => true]]),
-            'Currency' => $enum(['BTC', 'ETH', 'SOL', 'XRP', 'JPYC']),
+            'Currency' => $enum(PaymentView::coins()),
             'PaymentStatus' => $enum(['requires_currency', 'awaiting_payment', 'detected', 'confirmed', 'underpaid', 'overpaid', 'expired', 'canceled', 'failed']),
             'Payment' => $obj([
                 'id' => $str + ['description' => 'pay_…'], 'object' => $const('payment'), 'status' => $ref('PaymentStatus'),
-                'amount_jpy' => $int, 'total_jpy' => $int, 'currency' => ['type' => ['string', 'null'], 'enum' => ['BTC', 'ETH', 'SOL', 'XRP', 'JPYC', null]],
+                'amount_jpy' => $int, 'total_jpy' => $int, 'currency' => ['type' => ['string', 'null'], 'enum' => [...PaymentView::coins(), null]],
                 'crypto_amount' => $ndec, 'rate_jpy' => $ndec, 'network' => $nstr,
                 'pay_to' => ['type' => ['object', 'null'], 'properties' => ['address' => $str, 'destination_tag' => ['type' => ['integer', 'null']], 'reference' => $str]],
                 'payment_uri' => $nstr, 'received_amount' => $ndec,

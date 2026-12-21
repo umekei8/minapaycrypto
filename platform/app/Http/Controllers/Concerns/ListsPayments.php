@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Concerns;
 
 use App\Models\Merchant;
 use App\Models\Payment;
+use App\Support\Chains;
 use App\Support\Csv;
 use App\Support\PaymentView;
 use Illuminate\Database\Eloquent\Builder;
@@ -28,7 +29,7 @@ trait ListsPayments
     private function filtered(Request $request, Builder $q): array
     {
         $f = [
-            'currency' => in_array($request->query('currency'), ['BTC', 'ETH', 'SOL', 'XRP', 'JPYC'], true) ? $request->query('currency') : null,
+            'currency' => in_array($request->query('currency'), Chains::ALL, true) ? $request->query('currency') : null,
             'channel' => array_key_exists((string) $request->query('channel'), PaymentView::CHANNEL) ? $request->query('channel') : null,
             'from' => $this->date($request->query('from')),
             'to' => $this->date($request->query('to')),

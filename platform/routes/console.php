@@ -23,6 +23,7 @@ use App\Services\Rates\RateService;
 use App\Services\Terminals\AppReleases;
 use App\Services\Webhooks\Deliverer;
 use App\Support\Chains;
+use App\Support\PaymentView;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
@@ -78,7 +79,7 @@ Schedule::call(fn () => MailLog::where('created_at', '<', now()->subDays(MailLog
 // Deploy check: which sources answered (no amounts printed).
 Artisan::command('mp:rates-check', function (RateService $rates) {
     $rates->refresh();
-    foreach (['BTC', 'ETH', 'SOL', 'XRP', 'JPYC'] as $c) {
+    foreach (PaymentView::coins() as $c) {
         $r = $rates->current($c);
         $this->line(sprintf('  %-5s %s', $c, $r ? implode(', ', $r['sources']) : 'NO RATE'));
     }
@@ -140,16 +141,19 @@ Artisan::command('mp:chains-check', function () {
     $probe('SOL', fn () => is_int(Http::timeout($t)->post(config('chains.solana.url'), ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'getSlot'])->throw()->json('result')));
     if (config('chains.ethereum.url')) {
         $probe('ETH/JPYC', fn () => is_string(Http::timeout($t)->post(config('chains.ethereum.url'), ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'eth_blockNumber', 'params' => []])->throw()->json('result')));
-        // The QR code for JPYC assumes 18 token decimals: confirm it on chain (decimals()).
-        $contract = Chains::contract('JPYC');
-        if (! $contract) {
-            $this->line('  JPYC not monitored on this network (no test token contract set)');
+        // The token QR codes assume the decimals in Chains::TOKENS: confirm them on chain (decimals()).
+        foreach (array_intersect(array_keys(Chains::TOKENS), PaymentView::coins()) as $token) {
+            $contract = Chains::contract($token);
+            if (! $contract) {
+                $this->line("  {$token} not monitored on this network (no test token contract set)");
 
-            return;
+                continue;
+            }
+            $dec = hexdec(substr((string) Http::timeout($t)->post(config('chains.ethereum.url'), ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'eth_call',
+                'params' => [['to' => $contract, 'data' => '0x313ce567'], 'latest']])->json('result'), 2));
+            $want = Chains::TOKENS[$token];
+            $this->line("  {$token} decimals on chain: {$dec}".($dec === $want ? ' (as expected)' : " (UNEXPECTED, {$want} expected: QR amounts would be wrong)"));
         }
-        $dec = hexdec(substr((string) Http::timeout($t)->post(config('chains.ethereum.url'), ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'eth_call',
-            'params' => [['to' => $contract, 'data' => '0x313ce567'], 'latest']])->json('result'), 2));
-        $this->line('  JPYC decimals on chain: '.$dec.($dec === 18 ? ' (as expected)' : ' (UNEXPECTED: QR amounts would be wrong)'));
     } else {
         $this->line('  ETH/JPYC not monitored yet (ALCHEMY_API_KEY not set)');
     }

@@ -1,6 +1,6 @@
 @php use App\Support\PaymentView as PV; $portal = \App\Support\Portal::Admin; @endphp
 <x-app :portal="$portal" title="取引所アドレス一覧">
-  <div class="alert i">加盟店が受取ウォレットを登録するとき、この一覧と照合し、該当すれば「要確認」として警告します（登録は止めません）。アドレスが取引所のものかを完全に判定する方法はないため、確認できたものだけを登録してください。ETH・JPYC など 0x で始まるアドレスは、通貨によらず同じアドレスとして照合します。</div>
+  <div class="alert i">加盟店が受取ウォレットを登録するとき、この一覧と照合し、該当すれば「要確認」として警告します（登録は止めません）。アドレスが取引所のものかを完全に判定する方法はないため、確認できたものだけを登録してください。ETH・JPYC・USDC など 0x で始まるアドレスは、通貨によらず同じアドレスとして照合します。</div>
 
   <div class="card"><h3>登録済みウォレットで該当するもの（{{ $matches->count() }}件）</h3>
     @if ($matches->isEmpty())

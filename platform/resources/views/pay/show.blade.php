@@ -69,6 +69,7 @@
           @if ($p->destination_tag !== null)<dt>{{ __('メモ（宛先タグ）') }}</dt><dd><b>{{ $p->destination_tag }}</b>{{ __('（ウォレットの「メモ」「宛先タグ」欄に入力してください。入力できない場合は、送金数量を端数まで正確に送れば確認できます）') }} <button type="button" class="btn s" data-copy="{{ $p->destination_tag }}">{{ __('コピー') }}</button></dd>@endif
           <dt>{{ __('残り時間') }}</dt><dd><span data-until="{{ $p->expires_at->toIso8601String() }}">{{ __(':minutes分', ['minutes' => max(0, (int) now()->diffInMinutes($p->expires_at))]) }}</span></dd>
         </dl>
+        @if (isset(\App\Support\Chains::TOKENS[$c]))<div class="alert w">{{ __(':coin は必ず Ethereum ネットワークで送ってください。ほかのネットワーク（Polygon・Solana・Base など）で送ると、届かず取り戻せないことがあります。', ['coin' => $c]) }}</div>@endif
         <p class="hint">{{ __('数量は1桁でも違うと自動で確認できません。表示どおりの数量を送ってください。取引所から送る場合は、手数料が差し引かれない設定かご確認ください。') }}</p>
         @if ($p->channel === 'api')
           {{-- An API payment is one order of the merchant's site: canceling ends it (the site makes a new one). --}}

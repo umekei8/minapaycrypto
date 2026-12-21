@@ -23,7 +23,7 @@
 <x-app :portal="$portal" title="マーケティング（Live MAP）">
   <form class="filters" method="get">
     <select name="period" aria-label="期間" onchange="this.form.submit()">@foreach (LiveMap::PERIODS as $k => $v)<option value="{{ $k }}" @selected($k === $period)>{{ $v }}</option>@endforeach</select>
-    <select name="currency" aria-label="通貨" onchange="this.form.submit()"><option value="">全通貨</option>@foreach (PV::COINS as $c)<option @selected($c === $currency)>{{ $c }}</option>@endforeach</select>
+    <select name="currency" aria-label="通貨" onchange="this.form.submit()"><option value="">全通貨</option>@foreach (PV::coins() as $c)<option @selected($c === $currency)>{{ $c }}</option>@endforeach</select>
     <select name="industry" aria-label="業種" onchange="this.form.submit()"><option value="">全業種</option>@foreach (Merchant::INDUSTRIES as $k => $v)<option value="{{ $k }}" @selected($k === $industry)>{{ $v }}</option>@endforeach</select>
     <noscript><button class="btn" type="submit">表示</button></noscript><span class="sp"></span>
     <a class="btn s" href="{{ route('admin.map.csv', array_filter(['period' => $period, 'currency' => $currency, 'industry' => $industry])) }}">CSVダウンロード</a>

@@ -75,6 +75,16 @@ class FeeBilling
         return ['lines' => $lines, 'subtotal' => $subtotal, 'tax' => $tax, 'total' => $subtotal + $tax];
     }
 
+    /** Offered currencies, plus any other one with confirmed payments in the month (so its fee is priced). */
+    public function closingCurrencies(string $period): array
+    {
+        [$from, $to] = MonthClose::range($period);
+        $used = Payment::whereIn('status', ['confirmed', 'overpaid'])->where('confirmed_at', '>=', $from)->where('confirmed_at', '<', $to)
+            ->distinct()->pluck('currency')->filter()->all();
+
+        return array_values(array_intersect(PaymentView::COINS, [...PaymentView::coins(), ...$used]));
+    }
+
     /** Creates or refreshes the draft of a month with freshly fetched rates. */
     public function prepare(string $period): MonthClose
     {
@@ -84,7 +94,7 @@ class FeeBilling
         }
         // The confirmed rate is the sources' average to the sen, so the invoice shows exactly the rate used.
         $rates = array_map(fn ($r) => ['rate' => (string) BigDecimal::of($r['rate'])->toScale(2, RoundingMode::HalfUp)] + $r,
-            $this->rates->forClosing(PaymentView::COINS));
+            $this->rates->forClosing($this->closingCurrencies($period)));
         $close->fill(['status' => 'draft', 'rates' => $rates, 'rates_fetched_at' => now()])->save();
 
         return $close;

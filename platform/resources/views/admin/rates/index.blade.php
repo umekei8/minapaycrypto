@@ -39,11 +39,11 @@
       @endif
     </div>
     <div class="card" style="margin-top:16px"><h3>月末確定レートの履歴</h3>
-      <div class="tw"><table><thead><tr><th>対象月</th><th>状態</th>@foreach (PV::COINS as $c)<th class="n">{{ $c }}</th>@endforeach</tr></thead><tbody>
+      <div class="tw"><table><thead><tr><th>対象月</th><th>状態</th>@foreach (PV::coins() as $c)<th class="n">{{ $c }}</th>@endforeach</tr></thead><tbody>
         @forelse ($closes as $cl)
           <tr><td><a href="{{ route('admin.fee-invoices.index') }}">{{ $cl->period }}</a></td><td>@if ($cl->isConfirmed())<span class="b ok">確定</span>@else<span class="b w">下書き</span>@endif</td>
-            @foreach (PV::COINS as $c)<td class="n">{{ isset($cl->rates[$c]) ? FB::rateText($cl->rates[$c]['rate']) : '—' }}</td>@endforeach</tr>
-        @empty<tr><td colspan="{{ 2 + count(PV::COINS) }}" class="hint" style="text-align:center">まだありません。</td></tr>@endforelse
+            @foreach (PV::coins() as $c)<td class="n">{{ isset($cl->rates[$c]) ? FB::rateText($cl->rates[$c]['rate']) : '—' }}</td>@endforeach</tr>
+        @empty<tr><td colspan="{{ 2 + count(PV::coins()) }}" class="hint" style="text-align:center">まだありません。</td></tr>@endforelse
       </tbody></table></div>
       <p class="hint" style="margin-bottom:0">月末23:59に取得し、「利用料の月次請求」で確定します。</p>
     </div>

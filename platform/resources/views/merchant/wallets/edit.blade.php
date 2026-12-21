@@ -5,7 +5,7 @@
     <div class="card"><h3>{!! PV::coinIcon($c->code, 22) !!}{{ $c->name }} の受取アドレス</h3>
       <form class="form" method="post" action="{{ route('merchant.wallets.check', $c->code) }}">@csrf
         <x-field name="address" :label="$c->code.' 受取アドレス'" required autocomplete="off" spellcheck="false"
-          :hint="match ($c->code) { 'BTC' => 'bc1… / 1… / 3… で始まるメインネットのアドレス', 'ETH', 'JPYC' => '0x で始まる42文字（Ethereum メインネット）', 'SOL' => 'Solana のウォレットアドレス', 'XRP' => 'r で始まるアドレス', default => null }" />
+          :hint="match ($c->code) { 'BTC' => 'bc1… / 1… / 3… で始まるメインネットのアドレス', 'ETH', 'JPYC', 'USDC' => '0x で始まる42文字（Ethereum メインネット）', 'SOL' => 'Solana のウォレットアドレス', 'XRP' => 'r で始まるアドレス', default => null }" />
         <div class="f" data-wallet-scan="{{ $c->code }}">
           <div class="row" style="flex-wrap:wrap">
             <button type="button" class="btn" data-scan-start>カメラでQRコードを読み取る</button>

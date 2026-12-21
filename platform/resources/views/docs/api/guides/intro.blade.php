@@ -1,4 +1,4 @@
-<p>みなペイ Crypto API は REST 形式の API です。自社のサイト・業務システムから、暗号資産（BTC・ETH・SOL・XRP・JPYC）での支払いの作成と状態の確認、返金の記録、決済リンク・請求書の発行、Webhook の設定ができます。お客様の資金を当社が預かることはなく、代金は加盟店のウォレットに直接届きます。</p>
+<p>みなペイ Crypto API は REST 形式の API です。自社のサイト・業務システムから、暗号資産（{{ implode('・', \App\Support\PaymentView::coins()) }}）での支払いの作成と状態の確認、返金の記録、決済リンク・請求書の発行、Webhook の設定ができます。お客様の資金を当社が預かることはなく、代金は加盟店のウォレットに直接届きます。</p>
 <ul class="facts">
   <li><b>ベース URL</b><span><code>{{ $base }}</code></span></li>
   <li><b>形式</b><span>HTTPS・JSON（UTF-8）。リクエストは <code>Content-Type: application/json</code></span></li>

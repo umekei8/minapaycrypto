@@ -6,6 +6,7 @@ use App\Models\Currency;
 use App\Models\Payment;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
+use Illuminate\Database\QueryException;
 
 /** Labels and formatting of payments for the admin and merchant screens. */
 final class PaymentView
@@ -35,6 +36,7 @@ final class PaymentView
         'BTC' => 'https://mempool.space/tx/',
         'ETH' => 'https://etherscan.io/tx/',
         'JPYC' => 'https://etherscan.io/tx/',
+        'USDC' => 'https://etherscan.io/tx/',
         'SOL' => 'https://solscan.io/tx/',
         'XRP' => 'https://livenet.xrpl.org/transactions/',
     ];
@@ -44,13 +46,26 @@ final class PaymentView
         'BTC' => 'https://mempool.space/testnet4/tx/{h}',
         'ETH' => 'https://sepolia.etherscan.io/tx/{h}',
         'JPYC' => 'https://sepolia.etherscan.io/tx/{h}',
+        'USDC' => 'https://sepolia.etherscan.io/tx/{h}',
         'SOL' => 'https://solscan.io/tx/{h}?cluster=devnet',
         'XRP' => 'https://testnet.xrpl.org/transactions/{h}',
     ];
 
     public const NETWORK = ['bitcoin' => 'Bitcoin', 'ethereum' => 'Ethereum', 'solana' => 'Solana', 'xrpl' => 'XRP Ledger'];
 
-    public const COINS = ['BTC', 'ETH', 'SOL', 'XRP', 'JPYC'];
+    /** Every known currency (aggregates over stored data); screens list coins(). */
+    public const COINS = Chains::ALL;
+
+    /** The currencies offered now (the master's enabled ones), in display order. */
+    public static function coins(): array
+    {
+        try {
+            return Currency::where('enabled', true)->orderBy('sort')->pluck('code')->all();
+        } catch (QueryException) {
+            // No database yet (e.g. the API reference built without one): the long-standing set.
+            return ['BTC', 'ETH', 'SOL', 'XRP', 'JPYC'];
+        }
+    }
 
     public static function badge(string $status): string
     {

@@ -3,7 +3,7 @@
 export declare const VERSION: string;
 export declare const DEFAULT_BASE: string;
 
-export type Currency = 'BTC' | 'ETH' | 'SOL' | 'XRP' | 'JPYC';
+export type Currency = 'BTC' | 'ETH' | 'SOL' | 'XRP' | 'JPYC' | 'USDC';
 export type PaymentStatus =
   | 'requires_currency' | 'awaiting_payment' | 'detected' | 'confirmed'
   | 'underpaid' | 'overpaid' | 'expired' | 'canceled' | 'failed';

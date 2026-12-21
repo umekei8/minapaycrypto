@@ -1,13 +1,13 @@
 {{-- Shared dashboard blocks. Needs $s (Stats::for) and $portal; $coinTitle optional. --}}
 @php
     use App\Support\PaymentView as PV;
-    $NAME = ['BTC' => 'Bitcoin', 'ETH' => 'Ethereum', 'SOL' => 'Solana', 'XRP' => 'XRP Ledger', 'JPYC' => 'JPYC'];
+    $NAME = ['BTC' => 'Bitcoin', 'ETH' => 'Ethereum', 'SOL' => 'Solana', 'XRP' => 'XRP Ledger', 'JPYC' => 'JPYC', 'USDC' => 'USD Coin'];
     $bars = function (array $vals) { $mx = max(1, max($vals)); return array_map(fn ($v) => round($v / $mx * 100, 1), $vals); };
     $daily = $s['daily'];
     $dh = $bars(array_values($daily));
     $dk = array_keys($daily);
     $cc = array_map(fn ($c) => $c['count'], $s['coins']);
-    $cmax = max(1, max($cc));
+    $cmax = max(1, max($cc ?: [0]));
     $chMax = max(1, max($s['channels'] ?: [0]));
     $chTotal = max(1, array_sum($s['channels']));
 @endphp

@@ -39,7 +39,7 @@
       @if ($p->fee_payer === 'customer')<dt>利用料（お客様負担・税込）</dt><dd>{{ PV::yen($p->fee_jpy) }}</dd>@endif
       <dt>請求額（円）</dt><dd>{{ PV::yen($p->total_jpy) }}</dd>
       @if ($cur)
-        <dt>請求数量</dt><dd>{{ PV::amount($p->crypto_amount, $cur) }} {{ $cur }}@if (in_array($cur, ['BTC', 'ETH', 'JPYC'], true))<br><span class="hint">識別用の端数（最小単位で数〜数千）を含みます</span>@endif</dd>
+        <dt>請求数量</dt><dd>{{ PV::amount($p->crypto_amount, $cur) }} {{ $cur }}@if (in_array($cur, ['BTC', 'ETH', 'JPYC', 'USDC'], true))<br><span class="hint">識別用の端数（最小単位で数〜数千）を含みます</span>@endif</dd>
         @if ($p->market_rate_jpy)<dt>レート</dt><dd>市場平均 {{ PV::yen($p->market_rate_jpy) }} ／ 適用 {{ PV::yen($p->rate_jpy) }}</dd>@endif
       @endif
       <dt>利用料の負担</dt><dd>{{ $p->fee_payer === 'customer' ? 'お客様' : '加盟店（月末に円で請求）' }}</dd>

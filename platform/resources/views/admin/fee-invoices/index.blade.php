@@ -21,7 +21,7 @@
       <p>{{ $close->confirmed_at->format('Y-m-d H:i') }} に確定済みです（{{ $close->invoices()->count() }}件発行）。確定したレートと請求額は変更できません。</p>
     @else
       <div class="tw"><table><thead><tr><th>通貨</th>@foreach ($srcCols as $s)<th class="n">{{ $SRC[$s] ?? $s }}</th>@endforeach<th class="n">確定レート（平均）</th></tr></thead><tbody>
-        @foreach (PV::COINS as $c)
+        @foreach (array_unique([...PV::coins(), ...array_keys($close->rates ?? [])]) as $c)
           <tr><td>{!! PV::coinIcon($c) !!}{{ $c }}</td>@foreach ($srcCols as $s)<td class="n">{{ isset($close->rates[$c]['sources'][$s]) ? PV::yen($close->rates[$c]['sources'][$s]) : '—' }}</td>@endforeach
             <td class="n"><b>{{ isset($close->rates[$c]) ? \App\Services\Billing\FeeBilling::rateText($close->rates[$c]['rate']) : '取得できず' }}</b></td></tr>
         @endforeach

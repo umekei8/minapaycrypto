@@ -13,7 +13,7 @@ return [
         'coingecko' => [
             'url' => 'https://api.coingecko.com/api/v3/simple/price',
             'key' => env('COINGECKO_API_KEY'),          // optional (demo key raises the limit)
-            'ids' => ['BTC' => 'bitcoin', 'ETH' => 'ethereum', 'SOL' => 'solana', 'XRP' => 'ripple'],
+            'ids' => ['BTC' => 'bitcoin', 'ETH' => 'ethereum', 'SOL' => 'solana', 'XRP' => 'ripple', 'USDC' => 'usd-coin'],
         ],
         'bitflyer' => [
             'url' => 'https://api.bitflyer.com/v1/ticker',
@@ -22,7 +22,7 @@ return [
         'coinmarketcap' => [
             'url' => 'https://pro-api.coinmarketcap.com/v1/cryptocurrency/quotes/latest',
             'key' => env('COINMARKETCAP_API_KEY'),      // required by the provider; skipped when empty
-            'symbols' => ['BTC', 'ETH', 'SOL', 'XRP'],
+            'symbols' => ['BTC', 'ETH', 'SOL', 'XRP', 'USDC'],
         ],
     ],
 

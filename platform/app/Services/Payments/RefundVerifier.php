@@ -8,6 +8,7 @@ use App\Services\Chain\ChainUnavailable;
 use App\Services\Chain\SentTx;
 use App\Services\Chain\TxLookup;
 use App\Services\Webhooks\Events;
+use App\Support\Chains;
 use Brick\Math\BigDecimal;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -80,7 +81,7 @@ class RefundVerifier
     /** @return array{0: string, 1: list<string>|null} status and the fields that differ */
     private function compare(Refund $refund, SentTx $tx): array
     {
-        $eth = in_array($refund->currency, ['ETH', 'JPYC'], true);
+        $eth = Chains::onEthereum($refund->currency);
         $same = fn (string $a) => $eth ? strcasecmp($a, (string) $refund->to_address) === 0 : $a === $refund->to_address;
         $want = BigDecimal::of((string) $refund->crypto_amount);
         if ($refund->to_address) {

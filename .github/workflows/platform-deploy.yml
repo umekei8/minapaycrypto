@@ -91,11 +91,13 @@ jobs:
       docroots: /home/mpcrypto/minapay-crypto.com/public_html/staging.minapay-crypto.com
       app_url: https://staging.minapay-crypto.com
       health_url: https://staging.minapay-crypto.com/up
-      # Staging watches the public test networks (BTC testnet4, ETH/JPYC Sepolia, SOL devnet, XRP Testnet).
+      # Staging watches the public test networks (BTC testnet4, ETH/JPYC/USDC Sepolia, SOL devnet, XRP Testnet).
       # JPYC on Sepolia: set the repository variable JPYC_TESTNET_CONTRACT (not a secret); without it JPYC is not watched.
+      # USDC: offered on staging only until the legal check for production is done (Circle's Sepolia USDC).
       extra_env: |
         CHAIN_NETWORK=testnet
         JPYC_TESTNET_CONTRACT=${{ vars.JPYC_TESTNET_CONTRACT }}
+        USDC_ENABLED=true
     secrets:
       ssh_key: ${{ secrets.XSERVER_SSH_KEY || secrets.SSH_PRIVATE_KEY || secrets.DEPLOY_SSH_KEY || secrets.SSH_KEY }}
       ssh_passphrase: ${{ secrets.XSERVER_SSH_PASSPHRASE }}

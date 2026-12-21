@@ -3,6 +3,7 @@
 namespace App\Http\Api\Docs;
 
 use App\Models\WebhookEndpoint;
+use App\Support\PaymentView;
 
 /**
  * The content of the single-page API reference (/docs/api): guides, objects and endpoints, in reading order.
@@ -49,7 +50,7 @@ class ApiReference
                     ['status', 'enum', 'requires_currency（通貨の選択待ち）/ awaiting_payment（送金待ち。レート固定中）/ detected（送金を検知。承認待ち）/ confirmed（確定）/ underpaid（不足入金）/ overpaid（過剰入金で確定）/ expired / canceled / failed（検知した送金がチェーン上で無効になった。取り消し、または承認されないまま消失）'],
                     ['amount_jpy', 'integer', '商品代金（円）'],
                     ['total_jpy', 'integer', 'お客様の支払額（円）。利用料をお客様が負担するときは amount_jpy + platform_fee.amount_jpy'],
-                    ['currency', 'string', 'BTC / ETH / SOL / XRP / JPYC。お客様が選ぶまでは null'],
+                    ['currency', 'string', implode(' / ', PaymentView::coins()).'。お客様が選ぶまでは null'],
                     ['crypto_amount', 'string', '請求数量（送金を見分けるための端数を含む）'],
                     ['rate_jpy', 'string', '適用レート（1単位あたりの円）'],
                     ['network', 'string', 'bitcoin / ethereum / solana / xrpl'],

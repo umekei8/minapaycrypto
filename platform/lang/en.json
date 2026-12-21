@@ -1,6 +1,7 @@
 {
     ":code の受取ウォレットが登録されていません。加盟店管理画面で登録してください。": "No receiving wallet is registered for :code. Register one in the merchant portal.",
     ":code はこの加盟店では利用できません。": ":code is not available for this merchant.",
+    ":coin は必ず Ethereum ネットワークで送ってください。ほかのネットワーク（Polygon・Solana・Base など）で送ると、届かず取り戻せないことがあります。": "Send :coin on the Ethereum network only. If you send it on another network (Polygon, Solana, Base and so on), it will not arrive and may not be recoverable.",
     ":currencies がご利用いただけます。お支払い時点のレートで数量が決まります。": "You can pay with :currencies. The amount is set at the rate at the time of payment.",
     ":currencies でお支払いいただけます。": "You can pay with :currencies.",
     ":currency でのお支払い手続きが進行中です。": "A payment in :currency is in progress.",

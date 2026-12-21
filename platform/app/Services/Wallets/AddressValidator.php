@@ -22,7 +22,7 @@ class AddressValidator
     {
         return match ($currency) {
             'BTC' => $this->bitcoin($address),
-            'ETH', 'JPYC' => $this->ethereum($address),
+            'ETH', 'JPYC', 'USDC' => $this->ethereum($address),
             'SOL' => $this->solana($address),
             'XRP' => $this->xrp($address),
             default => '対応していない通貨です。',

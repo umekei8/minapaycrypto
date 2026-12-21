@@ -41,7 +41,8 @@ class Stats
         $coins = [];
         $total = BigDecimal::zero();
         $rateAt = null;
-        foreach (PaymentView::COINS as $c) {
+        // Offered currencies, plus any other one that still has payments this month.
+        foreach (array_unique([...PaymentView::coins(), ...$month->pluck('currency')->filter()->intersect(PaymentView::COINS)->all()]) as $c) {
             $list = $month->where('currency', $c);
             $qty = $list->reduce(fn (BigDecimal $s, $p) => $s->plus($p->received_amount ?? 0), BigDecimal::zero());
             $rate = $this->rates->current($c);

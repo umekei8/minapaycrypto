@@ -57,7 +57,7 @@
           <div><dt>ベース URL</dt><dd><code>{{ $base }}</code></dd></div>
           <div><dt>認証</dt><dd><code>Bearer sk_live_…</code></dd></div>
           <div><dt>形式</dt><dd><code>HTTPS · JSON（UTF-8）</code></dd></div>
-          <div><dt>通貨</dt><dd><code>BTC · ETH · SOL · XRP · JPYC</code></dd></div>
+          <div><dt>通貨</dt><dd><code>{{ implode(' · ', \App\Support\PaymentView::coins()) }}</code></dd></div>
         </dl>
         <div class="quick">
           <a href="#payments.create"><b>支払いを作る</b><span>checkout_url へお客様を案内する</span></a>

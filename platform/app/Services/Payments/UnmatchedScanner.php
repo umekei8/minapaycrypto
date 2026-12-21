@@ -90,7 +90,7 @@ class UnmatchedScanner
         return app(match ($currency) {
             'BTC' => BitcoinWatcher::class,
             'XRP' => XrplWatcher::class,
-            'ETH', 'JPYC' => EthereumWatcher::class,
+            'ETH', 'JPYC', 'USDC' => EthereumWatcher::class,
             'SOL' => SolanaWatcher::class,
         });
     }

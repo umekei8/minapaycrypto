@@ -11,7 +11,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * Alchemy alchemy_getAssetTransfers: mined ETH transfers (external and internal) or
- * ERC-20 transfers of the currency's contract (JPYC) into the address. Amounts come
+ * ERC-20 transfers of the currency's contract (JPYC, USDC) into the address. Amounts come
  * from rawContract (hex integer + decimals), never from the rounded "value" field.
  */
 class EthereumWatcher implements ChainWatcher

@@ -339,6 +339,32 @@ class PaymentMonitorTest extends TestCase
         $this->assertSame(['confirmed', 7], [$j->status, $j->current_confirmations]);
     }
 
+    public function test_usdc_through_alchemy_in_6_decimals(): void
+    {
+        Currency::where('code', 'USDC')->update(['enabled' => true]);
+        $this->merchant->update(['enabled_currencies' => [...$this->merchant->enabled_currencies, 'USDC']]);
+        $this->merchant->wallets()->create(['currency' => 'USDC', 'address' => '0xabc']);
+        $this->rate('USDC', '155');
+        $u = $this->pay(['amount_jpy' => 2000, 'currency' => 'USDC']);
+        config(['chains.ethereum.url' => 'https://eth-mainnet.g.alchemy.com/v2/k']);
+        $this->fakeAll();
+        $this->alchemy = function ($req) use ($u) {
+            if ($req['method'] === 'eth_blockNumber') {
+                return Http::response(['jsonrpc' => '2.0', 'id' => 1, 'result' => '0x10']);
+            }
+            // Only the official USDC contract is asked for, as an ERC-20 transfer.
+            $this->assertSame(['erc20'], $req['params'][0]['category']);
+            $this->assertSame(['0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48'], $req['params'][0]['contractAddresses']);
+
+            return Http::response(['jsonrpc' => '2.0', 'id' => 1, 'result' => ['transfers' => [[
+                'blockNum' => '0xa', 'hash' => '0xusdctx', 'from' => '0xc', 'to' => '0xABC',
+                'rawContract' => ['value' => '0x'.BigInteger::of($this->units($u->crypto_amount, 6))->toBase(16), 'decimal' => '0x6'],
+            ]]]]);
+        };
+        $u = $this->check($u);
+        $this->assertSame(['confirmed', 7, $u->crypto_amount], [$u->status, $u->current_confirmations, $u->received_amount]);
+    }
+
     public function test_sol_reference_and_balance_change(): void
     {
         $p = $this->pay(['amount_jpy' => 2000, 'currency' => 'SOL']);   // 0.1 SOL

@@ -10,6 +10,7 @@ use App\Models\Refund;
 use App\Services\Payments\PaymentException;
 use App\Services\Payments\RefundRecords;
 use App\Services\Wallets\AddressValidator;
+use App\Support\Chains;
 use Brick\Math\BigDecimal;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,7 +23,7 @@ use Illuminate\Validation\Rule;
  */
 class V1RefundsController extends V1Controller
 {
-    private const COINS = ['BTC', 'ETH', 'SOL', 'XRP', 'JPYC'];
+    private const COINS = Chains::ALL;
 
     public function store(Request $request, string $id, RefundRecords $records, AddressValidator $addresses): JsonResponse
     {

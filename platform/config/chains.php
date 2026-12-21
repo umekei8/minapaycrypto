@@ -27,13 +27,21 @@ return [
     ],
 
     'ethereum' => [
-        // Alchemy (alchemy_getAssetTransfers). Without a key ETH / JPYC are not monitored.
+        // Alchemy (alchemy_getAssetTransfers). Without a key ETH / JPYC / USDC are not monitored.
         // Testnet: Sepolia (the Alchemy app must have Ethereum Sepolia enabled).
         'url' => env('ALCHEMY_API_KEY') ? 'https://eth-'.($testnet ? 'sepolia' : 'mainnet').'.g.alchemy.com/v2/'.env('ALCHEMY_API_KEY') : null,
         // Token contracts on the test network (the currency master holds the mainnet ones).
         // Without one, that token is simply not watched on the test network.
-        'testnet_contracts' => ['JPYC' => env('JPYC_TESTNET_CONTRACT')],
+        // USDC on Sepolia is Circle's official test token (github.com/circlefin, 6 decimals).
+        'testnet_contracts' => [
+            'JPYC' => env('JPYC_TESTNET_CONTRACT'),
+            'USDC' => env('USDC_TESTNET_CONTRACT', '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238'),
+        ],
     ],
+
+    // USDC is offered only where USDC_ENABLED=true (staging, until the legal check for production is done).
+    // The currency master's "enabled" flag follows this on every deploy (MasterSeeder).
+    'usdc_enabled' => (bool) env('USDC_ENABLED', false),
 
     'solana' => [
         // Any Solana JSON-RPC endpoint; a Helius URL with its key for production volume.

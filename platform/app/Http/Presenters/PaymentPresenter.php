@@ -4,6 +4,7 @@ namespace App\Http\Presenters;
 
 use App\Models\Currency;
 use App\Models\Payment;
+use App\Support\Chains;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Illuminate\Support\Carbon;
@@ -11,9 +12,6 @@ use Illuminate\Support\Carbon;
 /** The Payment object of the API (see the mockup's API reference). Amounts are strings. */
 class PaymentPresenter
 {
-    /** Token decimals on chain, for ERC-20 payment URIs. */
-    private const TOKEN_DECIMALS = ['JPYC' => 18];
-
     public static function present(Payment $p, bool $withTransactions = true): array
     {
         $decimals = $p->currency ? (int) Currency::where('code', $p->currency)->value('decimals') : 0;
@@ -85,9 +83,11 @@ class PaymentPresenter
         return match ($p->currency) {
             'BTC' => "bitcoin:{$p->pay_to_address}?amount={$plain}",
             'ETH' => "ethereum:{$p->pay_to_address}?value=".BigDecimal::of($amount)->withPointMovedRight(18)->toScale(0),
-            'JPYC' => 'ethereum:'.Currency::where('code', 'JPYC')->value('contract_address')
-                ."/transfer?address={$p->pay_to_address}&uint256="
-                .BigDecimal::of($amount)->withPointMovedRight(self::TOKEN_DECIMALS['JPYC'])->toScale(0),
+            // EIP-681 ERC-20 transfer on the watched network's contract (the Sepolia one on staging).
+            'JPYC', 'USDC' => ($contract = Chains::contract($p->currency))
+                ? "ethereum:{$contract}/transfer?address={$p->pay_to_address}&uint256="
+                    .BigDecimal::of($amount)->withPointMovedRight(Chains::TOKENS[$p->currency])->toScale(0)
+                : null,
             'SOL' => "solana:{$p->pay_to_address}?amount={$plain}&reference={$p->sol_reference}&label=MinaPay",
             // The bare address: wallets such as Bitget Wallet reject "ripple:…?amount=…&dt=…" as an invalid address.
             // The amount (with its tail) and the tag are shown beside the QR; a transfer without the tag is

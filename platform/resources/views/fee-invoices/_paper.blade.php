@@ -7,7 +7,7 @@
     $is = $inv->issuer;
     $taxPct = rtrim(rtrim(number_format((float) $inv->tax_rate * 100, 2), '0'), '.');
     $m = $inv->merchant;
-    $CHAIN = ['BTC' => 'Bitcoin', 'ETH' => 'Ethereum', 'SOL' => 'Solana', 'XRP' => 'XRP Ledger', 'JPYC' => 'Ethereum'];
+    $CHAIN = ['BTC' => 'Bitcoin', 'ETH' => 'Ethereum', 'SOL' => 'Solana', 'XRP' => 'XRP Ledger', 'JPYC' => 'Ethereum', 'USDC' => 'Ethereum'];
 @endphp
 <div class="pdfwrap"><div class="pdfbar"><span>{{ $inv->number }}</span><span class="row"><button class="btn s" type="button" onclick="window.print()">印刷・PDF保存</button></span></div>
 <div class="paper"><h2 class="ttl">請求書</h2>
