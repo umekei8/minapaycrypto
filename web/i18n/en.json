@@ -26,7 +26,6 @@
   "MinaPay Crypto決済完了画面を表示した店舗向け決済端末": "Shop payment terminal showing the MinaPay Crypto payment-complete screen",
   "店舗に、新しい決済体験を。": "A new payment experience for your shop.",
   "対応予定の暗号資産": "Supported crypto assets",
-  "対応通貨：BTC・ETH・SOL・XRP・JPYC（BCDCは準備中）": "Supported: BTC, ETH, SOL, XRP, JPYC (BCDC coming soon)",
   "準備中": "Coming soon",
   "店舗のために生まれた、": "Built for shops:",
   "暗号資産決済端末。": "a crypto payment terminal.",
@@ -76,8 +75,6 @@
   "店舗運営に必要な機能を、": "Everything you need to run your shop,",
   "ひとつの管理画面に。": "in one dashboard.",
   "実際に提供している機能をまとめました。": "These are the features available today.",
-  "5つの通貨に対応": "5 currencies",
-  "BTC・ETH・SOL・XRP・JPYC。XRPは宛先タグにも対応。受け付ける通貨は設定で選べます。": "BTC, ETH, SOL, XRP and JPYC. XRP destination tags are supported. Choose which currencies to accept in the settings.",
   "円建てで請求、レートを15分固定": "Priced in yen, rate locked for 15 minutes",
   "金額は日本円で入力。通貨を選んだ時点のレートで数量を計算し、15分間固定します。": "Enter amounts in Japanese yen. The crypto amount is calculated at the rate when the currency is chosen and locked for 15 minutes.",
   "3つの決済モード": "3 payment modes",
@@ -237,7 +234,6 @@
   "いつから利用できますか？": "When can I start using it?",
   "MinaPay Cryptoは2027年1月末のリリースを予定しています。事前相談を受け付けています。": "MinaPay Crypto is planned to launch at the end of January 2027. We are already taking enquiries.",
   "どの暗号資産で支払いを受けられますか？": "Which crypto assets can I accept?",
-  "BTC（ビットコイン）・ETH（イーサリアム）・SOL（ソラナ）・XRP・JPYC に対応しています。受け付ける通貨は加盟店管理画面の設定で選べます。BCDC は準備中です。": "BTC (Bitcoin), ETH (Ethereum), SOL (Solana), XRP and JPYC. Choose which to accept in the merchant dashboard settings. BCDC is coming soon.",
   "価格変動のリスクはありますか？": "Is there a price volatility risk?",
   "請求は日本円の金額で行い、お客様が通貨を選んだ時点のレートで数量を計算して15分間固定します。受け取った暗号資産は加盟店のウォレットに入るため、その後の価格変動は加盟店に帰属します。": "You charge in Japanese yen; the crypto amount is calculated at the rate when the customer chooses a currency and locked for 15 minutes. The crypto you receive goes into your wallet, so later price changes are yours.",
   "ネットショップでも使えますか？": "Can I use it for an online shop?",
@@ -608,6 +604,10 @@
   "継続報酬は、紹介した加盟店が決済を続ける限り毎月発生します。返金した決済も対象で、加盟店ごとに円未満を切り捨てて計算します。各報酬には、そのもとになる出荷・決済・入金があった日に有効なランクの条件を適用します。": "The ongoing reward arises every month as long as referred merchants keep taking payments. Refunded payments are included, and it is rounded down to the yen per merchant. Each reward uses the rank terms in effect on the day of the underlying shipment, payment or join fee payment.",
   "加盟店がその月に受けた決済の回数に応じて、運営（株式会社GANECCI）が加盟店へお支払いする特典です。お申し込みは不要で、すべての加盟店が対象です。代理店の紹介で登録した加盟店も、運営に直接申し込んだ加盟店も、条件は同じです。": "A benefit the operator (GANECCI Inc.) pays to merchants based on the number of payments they take in a month. No application is needed and every merchant is eligible, on the same terms whether registered through an agent or directly with the operator.",
   "加盟店管理画面に登録した銀行口座へお振込みします。口座の登録・変更は、加盟店管理画面の加盟店情報から「変更を申請」してください（通帳の写しなどを添付し、運営が確認してから反映します）。口座が登録されていない間は、お振込みを保留します。": "We transfer to the bank account registered in the merchant dashboard. To register or change it, use “Request change” in the merchant info of the merchant dashboard (attach a copy of the passbook or similar; it is applied after the operator’s review). Payouts are held while no account is registered.",
-  "紹介する加盟店には、月内の決済回数に応じて料率が上がるキャッシュバックがあります（1回目 0.1%、2回目 0.2%、3回目 0.3%、4回目 0.4%、5回目以降 0.5%）。運営が負担して加盟店へ翌月末にお振込みするもので、代理店の報酬から差し引かれることはありません。加盟店にとっては、使うほど得をする仕組みです。": "Merchants you refer get cashback whose rate rises with the number of payments in the month (1st 0.1%, 2nd 0.2%, 3rd 0.3%, 4th 0.4%, 5th and later 0.5%). The operator pays it to the merchant at the end of the next month, and it is never deducted from the agent’s rewards. For merchants, the more they use it, the more they gain."
+  "紹介する加盟店には、月内の決済回数に応じて料率が上がるキャッシュバックがあります（1回目 0.1%、2回目 0.2%、3回目 0.3%、4回目 0.4%、5回目以降 0.5%）。運営が負担して加盟店へ翌月末にお振込みするもので、代理店の報酬から差し引かれることはありません。加盟店にとっては、使うほど得をする仕組みです。": "Merchants you refer get cashback whose rate rises with the number of payments in the month (1st 0.1%, 2nd 0.2%, 3rd 0.3%, 4th 0.4%, 5th and later 0.5%). The operator pays it to the merchant at the end of the next month, and it is never deducted from the agent’s rewards. For merchants, the more they use it, the more they gain.",
+  "対応通貨：BTC・ETH・SOL・XRP・JPYC・USDC（BCDCは準備中）": "Supported: BTC, ETH, SOL, XRP, JPYC, USDC (BCDC coming soon)",
+  "6つの通貨に対応": "6 currencies",
+  "BTC・ETH・SOL・XRP・JPYC・USDC。XRPは宛先タグにも対応。受け付ける通貨は設定で選べます。": "BTC, ETH, SOL, XRP, JPYC and USDC. XRP destination tags are supported. Choose which currencies to accept in the settings.",
+  "BTC（ビットコイン）・ETH（イーサリアム）・SOL（ソラナ）・XRP・JPYC・USDC（USDコイン）に対応しています。JPYC と USDC はイーサリアム（Ethereum）ネットワークでの送金を受け付けます。受け付ける通貨は加盟店管理画面の設定で選べます。BCDC は準備中です。": "BTC (Bitcoin), ETH (Ethereum), SOL (Solana), XRP, JPYC and USDC (USD Coin). JPYC and USDC are accepted on the Ethereum network. Choose which to accept in the merchant dashboard settings. BCDC is coming soon."
  }
 }
