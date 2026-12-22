@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Merchant;
 
 use App\Http\Controllers\Controller;
+use App\Models\AppRelease;
 use App\Models\AuditLog;
 use App\Models\Payment;
 use App\Models\Terminal;
@@ -14,7 +15,9 @@ use BaconQrCode\Renderer\RendererStyle\RendererStyle;
 use BaconQrCode\Writer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * 端末管理 (merchant). Activation keys are shown once, right after they are issued
@@ -35,7 +38,22 @@ class TerminalController extends Controller
                 ->where('created_at', '>=', now()->subDays(7))->latest('id')->limit(5)->get(),
             'qr' => $key ? (new Writer(new ImageRenderer(new RendererStyle(180, 1), new SvgImageBackEnd)))->writeString($key) : null,
             'canEdit' => $this->isOwner($request),
+            'release' => AppRelease::latest(),
         ]);
+    }
+
+    /**
+     * The terminal app version now being distributed, for installing it by hand (a new terminal, or one whose
+     * app has to be reinstalled because it was signed with another key and cannot update itself).
+     */
+    public function app(Request $request): StreamedResponse
+    {
+        $r = AppRelease::latest();
+        abort_unless($r && Storage::disk('local')->exists($r->path), 404);
+        AuditLog::record('terminal.app_downloaded', $request->user('merchant'), $request->user('merchant')->merchant, null, ['version_code' => $r->version_code]);
+
+        return Storage::disk('local')->download($r->path, "minapay-terminal-{$r->version_name}-{$r->version_code}.apk",
+            ['Content-Type' => 'application/vnd.android.package-archive']);
     }
 
     public function issueKey(Request $request): RedirectResponse

@@ -125,4 +125,28 @@ class AppReleaseTest extends TestCase
         @unlink($file);
         @unlink($bad);
     }
+
+    public function test_merchant_users_download_the_distributed_apk_from_their_terminal_page(): void
+    {
+        $user = MerchantUser::where('email', 'owner@shop.example')->sole();
+        // Nothing distributed yet: no card, no file.
+        $this->actingAs($user, 'merchant')->get('/merchant/terminals')->assertOk()->assertDontSee('APK をダウンロード');
+        $this->actingAs($user, 'merchant')->get('/merchant/terminals/app')->assertNotFound();
+
+        $this->actingAs($this->admin, 'admin')->post('/admin/app-releases', ['apk' => $this->apk('minapay-terminal-production-2.0.0-223.apk')]);
+        $this->actingAs($user, 'merchant')->get('/merchant/terminals')->assertOk()
+            ->assertSee('APK をダウンロード')->assertSee('2.0.0（223）');
+        $res = $this->actingAs($user, 'merchant')->get('/merchant/terminals/app')->assertOk()
+            ->assertHeader('Content-Type', 'application/vnd.android.package-archive');
+        $this->assertSame("PK\x03\x04apk-body", $res->streamedContent());
+        $this->assertStringContainsString('minapay-terminal-2.0.0-223.apk', (string) $res->headers->get('Content-Disposition'));
+
+        // Withdrawn: not offered any more.
+        $this->actingAs($this->admin, 'admin')->post('/admin/app-releases/'.AppRelease::sole()->id.'/withdraw');
+        $this->actingAs($user, 'merchant')->get('/merchant/terminals/app')->assertNotFound();
+
+        // Signed in only.
+        auth('merchant')->logout();
+        $this->get('/merchant/terminals/app')->assertRedirect();
+    }
 }

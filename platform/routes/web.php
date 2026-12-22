@@ -465,6 +465,7 @@ foreach (Portal::cases() as $portal) {
                 Route::post('settings/seal', [SettingsController::class, 'updateSeal'])->middleware('throttle:10,1,settings-seal')->name('settings.seal');
                 Route::delete('settings/seal', [SettingsController::class, 'destroySeal'])->name('settings.seal.destroy');
                 Route::get('terminals', [MerchantTerminals::class, 'index'])->name('terminals.index');
+                Route::get('terminals/app', [MerchantTerminals::class, 'app'])->middleware('throttle:10,1,terminal-app')->name('terminals.app');
                 Route::post('terminals/key', [MerchantTerminals::class, 'issueKey'])->middleware('throttle:10,1,terminals-key')->name('terminals.key');
                 Route::get('terminals/{terminal}', [MerchantTerminals::class, 'show'])->whereNumber('terminal')->name('terminals.show');
                 Route::put('terminals/{terminal}', [MerchantTerminals::class, 'update'])->whereNumber('terminal')->name('terminals.update');

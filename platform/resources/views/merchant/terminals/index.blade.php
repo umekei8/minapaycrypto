@@ -18,6 +18,19 @@
   @else
     <div class="alert i">アクティベートキーの発行と端末の停止は、オーナー権限のユーザーだけが行えます。</div>
   @endif
+  @if ($release)
+    <div class="card" style="margin-bottom:16px">
+      <div class="row" style="align-items:center;gap:16px;flex-wrap:wrap">
+        <div style="flex:1;min-width:260px">
+          <h3 style="margin:0 0 4px">端末アプリ</h3>
+          <p style="margin:0">配信中の版：<b>{{ $release->version_name }}（{{ $release->version_code }}）</b>　{{ number_format($release->size / 1048576, 1) }} MB　{{ $release->created_at->setTimezone('Asia/Tokyo')->format('Y-m-d') }}</p>
+          <p class="hint" style="margin:4px 0 0">SHA-256：<code style="word-break:break-all">{{ $release->sha256 }}</code></p>
+        </div>
+        <a class="btn p" href="{{ route('merchant.terminals.app') }}">APK をダウンロード</a>
+      </div>
+      <p class="hint" style="margin:12px 0 0">端末はふだん自動で更新されます。「署名が違うため更新できない」と表示される端末は、次の手順で入れ直してください：①端末で今のアプリをアンインストール　②この APK をインストール　③上の「アクティベートキーを発行」で新しいキーを発行し、端末でアクティベート。以後は自動で更新されます。</p>
+    </div>
+  @endif
   <div class="tw"><table>
     <thead><tr><th>端末番号</th><th>設置場所</th><th>アクティベート日</th><th>最終通信</th><th>アプリ版</th><th>状態</th><th class="n">操作</th></tr></thead>
     <tbody>
