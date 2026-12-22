@@ -323,3 +323,63 @@ html:not(.js) .tier:before{height:calc(var(--h) - 46px)}
 @media(max-width:1100px){.doc{grid-template-columns:minmax(0,1fr);gap:28px}.doc-toc{position:static;flex-direction:row;flex-wrap:wrap;border-left:0;padding:16px;background:var(--soft);gap:4px 16px}.doc-toc b{width:100%;margin-bottom:2px}}
 @media(max-width:560px){.doc-hero{padding:116px 0 40px}.doc-facts{grid-template-columns:1fr;gap:12px}.doc{padding:36px 0 70px}.doc-body>section{padding-bottom:40px;margin-bottom:40px}.doc-body p,.doc-list li{font-size:14px}.doc-timeline li{grid-template-columns:1fr;gap:8px}.doc-timeline li>span{justify-self:start}.doc-toc a{font-size:12px;padding:3px 0}}
 .doc-table th.n{text-align:right}
+
+/* ---- site structure: recruit links in the main menu ---- */
+.nav a[aria-current="page"]{color:var(--red)}
+.nav a.nav-join{border:1px solid var(--red);color:var(--red);padding:7px 12px;border-radius:999px;line-height:1}
+.nav a.nav-join:hover,.nav a.nav-join[aria-current="page"]{background:var(--red);color:#fff}
+.nav.is-open a.nav-join{align-self:flex-start;padding:10px 16px}
+
+/* ---- top page: two banners (merchants / agents) ---- */
+.join{padding:110px 0;background:var(--soft)}
+.join h2{font-size:clamp(32px,4vw,52px);line-height:1.35;margin:18px 0 14px}
+.join .center-head>p{color:var(--muted);max-width:760px;margin:0 auto}
+.join-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;margin-top:52px}
+.join-card{position:relative;display:flex;flex-direction:column;gap:14px;padding:44px 40px 40px;color:#fff;overflow:hidden;min-height:400px;transition:transform .25s,box-shadow .25s}
+.join-card:hover{transform:translateY(-4px);box-shadow:0 22px 50px rgba(16,27,43,.22)}
+.join-card:after{content:'';position:absolute;width:360px;height:360px;border-radius:50%;border:60px solid rgba(255,255,255,.1);right:-120px;bottom:-170px}
+.join-merchant{background:linear-gradient(120deg,var(--red) 0 55%,#b8000f)}
+.join-agent{background:linear-gradient(120deg,var(--navy) 0 55%,#22324a)}
+.join-tag{font:700 11px 'Inter';letter-spacing:.17em;opacity:.85}
+.join-card h3{font-size:clamp(26px,2.6vw,34px);margin:0;line-height:1.35}
+.join-card p{margin:0;color:rgba(255,255,255,.86)}
+.join-card ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:8px;font-size:14px}
+.join-card li{padding-left:22px;position:relative}
+.join-card li:before{content:'';position:absolute;left:0;top:.6em;width:10px;height:2px;background:#fff}
+.join-card strong{margin-top:auto;align-self:flex-start;position:relative;z-index:1;display:inline-flex;gap:18px;align-items:center;background:#fff;color:var(--ink);padding:16px 22px;font-size:14px}
+.join-merchant strong{color:var(--red)}
+.join-card strong b{transition:transform .25s}
+.join-card:hover strong b{transform:translateX(4px)}
+
+/* ---- contact form (merchant / agent pages) ---- */
+.inquiry{padding:100px 0;background:var(--navy);color:#fff}
+.inquiry-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:64px;align-items:start}
+.inquiry h2{font-size:clamp(32px,3.6vw,50px);line-height:1.35;margin:22px 0}
+.inquiry-copy>p{color:#b8c0ca}
+.inquiry-apply{margin-top:36px;padding-top:28px;border-top:1px solid rgba(255,255,255,.16)}
+.inquiry-apply p{color:#b8c0ca;font-size:14px;margin:0 0 14px}
+.inquiry-form{background:#fff;color:var(--ink);padding:36px}
+.inquiry-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 16px}
+.inquiry-form .f{grid-column:1/-1;display:flex;flex-direction:column;gap:7px}
+.inquiry-form .f.half{grid-column:auto}
+.inquiry-form label{font-size:13px;font-weight:700}
+.inquiry-form label em{font-style:normal;font-size:10px;font-weight:700;color:#fff;background:var(--red);padding:2px 6px;margin-left:8px;vertical-align:1px}
+.inquiry-form input,.inquiry-form select,.inquiry-form textarea{font:inherit;font-size:15px;border:1px solid #cfd3d8;background:#fff;padding:12px 14px;border-radius:0;width:100%;color:var(--ink)}
+.inquiry-form textarea{resize:vertical;min-height:150px}
+.inquiry-form input:focus,.inquiry-form select:focus,.inquiry-form textarea:focus{outline:2px solid var(--red);outline-offset:-1px;border-color:var(--red)}
+.inquiry-form .is-invalid{border-color:var(--red);background:#fff5f5}
+.inquiry-form .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.inquiry-note{grid-column:1/-1;margin:0;font-size:12px;color:var(--muted)}
+.inquiry-form button{grid-column:1/-1;border:0;cursor:pointer;font-family:inherit}
+.inquiry-form button:disabled{opacity:.6;cursor:wait}
+.inquiry-result{margin:16px 0 0;font-size:14px;font-weight:700}
+.inquiry-result:empty{display:none}
+.inquiry-result.ok{color:#0b7a3e;background:#eaf7ef;padding:18px;margin:0}
+.inquiry-result.ng{color:var(--red)}
+.inquiry-form.is-sent .inquiry-fields{display:none}
+@media(max-width:900px){
+.join{padding:64px 0}.join-grid{grid-template-columns:minmax(0,1fr);gap:18px;margin-top:34px}.join-card{min-height:0;padding:32px 24px}
+.inquiry{padding:64px 0}.inquiry-grid{grid-template-columns:minmax(0,1fr);gap:32px}.inquiry h2{font-size:34px}.inquiry-form{padding:24px 18px}
+.inquiry-fields{grid-template-columns:minmax(0,1fr)}.inquiry-form .f.half{grid-column:1/-1}
+}
+.nav{align-items:center}
