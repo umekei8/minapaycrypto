@@ -34,7 +34,7 @@ class MailLog extends Model
     public const KINDS = [
         'PaymentLinkMail' => '決済リンク', 'PaymentReceiptMail' => '領収', 'PaymentNoticeMail' => '決済通知', 'PaymentAlertMail' => 'アラート',
         'MerchantInvoiceMail' => '請求書（加盟店発行）', 'LoginCodeMail' => 'ログインコード', 'SecurityNoticeMail' => 'セキュリティ通知',
-        'PasswordLinkMail' => 'パスワード設定', 'TestMail' => 'テスト送信', 'InquiryMail' => 'お問い合わせ',
+        'PasswordLinkMail' => 'パスワード設定', 'TestMail' => 'テスト送信', 'InquiryMail' => 'お問い合わせ', 'InquiryReceivedMail' => 'お問い合わせ受付',
     ];
 
     public static function starting(Email $message, array $data): void

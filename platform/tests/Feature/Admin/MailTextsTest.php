@@ -8,7 +8,7 @@ use Tests\TestCase;
 /** Every system mail declares editable wording that the admin portal can list and check. */
 class MailTextsTest extends TestCase
 {
-    private const RECIPIENTS = ['加盟店', '代理店', '申込者', 'お客様', '担当者', '運営'];
+    private const RECIPIENTS = ['加盟店', '代理店', '申込者', 'お問い合わせ者', 'お客様', '担当者', '運営'];
 
     public function test_every_system_mail_declares_its_texts_and_placeholders(): void
     {

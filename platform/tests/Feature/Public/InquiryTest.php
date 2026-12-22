@@ -3,6 +3,7 @@
 namespace Tests\Feature\Public;
 
 use App\Mail\InquiryMail;
+use App\Mail\InquiryReceivedMail;
 use App\Models\AdminUser;
 use App\Models\Inquiry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -35,6 +36,41 @@ class InquiryTest extends TestCase
             $m->assertHasReplyTo('taro@example.com');
             $this->assertStringContainsString('喫茶みなと', $m->envelope()->subject);
             $this->assertStringContainsString('加盟店として導入したい', $m->render());
+
+            return true;
+        });
+    }
+
+    public function test_the_sender_gets_a_receipt_addressed_by_name_without_their_message(): void
+    {
+        Mail::fake();
+        $this->withHeaders(['Accept' => 'application/json'])->post('/inquiry', $this->form())->assertOk();
+
+        Mail::assertSent(InquiryReceivedMail::class, function (InquiryReceivedMail $m) {
+            $m->assertTo('taro@example.com');
+            $html = $m->render();
+            $this->assertStringContainsString('山田 太郎 様', $html);
+            $this->assertStringNotContainsString('お客様', $html);
+            $this->assertStringNotContainsString('端末の台数', $html);   // the message is not echoed
+            $this->assertStringContainsString('加盟店として導入したい', $html);
+            $this->assertStringContainsString('受付番号 '.Inquiry::sole()->id, $m->envelope()->subject);
+
+            return true;
+        });
+    }
+
+    public function test_pages_in_other_languages_get_the_receipt_in_english(): void
+    {
+        Mail::fake();
+        $this->withHeaders(['Accept' => 'application/json'])
+            ->post('/inquiry', $this->form(['locale' => 'ko', 'name' => 'Alex Kim', 'kind' => 'agent']))->assertOk();
+
+        Mail::assertSent(InquiryReceivedMail::class, function (InquiryReceivedMail $m) {
+            $this->assertSame('en', $m->locale);
+            $html = $m->locale('en')->render();
+            $this->assertStringContainsString('Dear Alex Kim,', $html);
+            $this->assertStringContainsString('I want to become an agent', $html);
+            $this->assertDoesNotMatchRegularExpression('/[\x{3040}-\x{30ff}]/u', strip_tags($html));
 
             return true;
         });

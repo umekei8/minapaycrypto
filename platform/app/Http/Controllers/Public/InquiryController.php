@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Public;
 
 use App\Http\Controllers\Controller;
 use App\Mail\InquiryMail;
+use App\Mail\InquiryReceivedMail;
 use App\Models\Inquiry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -54,6 +55,11 @@ class InquiryController extends Controller
             $inquiry->update(['mailed_at' => now()]);
         } catch (Throwable $e) {
             report($e);   // stored: the operator still sees it in the admin portal
+        }
+        try {
+            Mail::to($inquiry->email, $inquiry->name)->locale(InquiryReceivedMail::localeFor($inquiry))->send(new InquiryReceivedMail($inquiry));
+        } catch (Throwable $e) {
+            report($e);
         }
 
         return $this->answer($request, $origin, true);

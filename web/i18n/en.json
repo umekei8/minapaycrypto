@@ -661,6 +661,17 @@
   "ご質問は、加盟店募集ページのお問い合わせフォームから承ります。": "Please send questions through the contact form on the merchant page.",
   "加盟店募集ページで問い合わせる": "Contact us on the merchant page",
   "導入のご相談": "Talk to us about getting started",
-  "代理店のご相談": "Talk to us about becoming an agent"
+  "代理店のご相談": "Talk to us about becoming an agent",
+  "金額と通貨を選ぶ": "Enter the amount and pick a currency",
+  "会計金額を入力し、お客様が支払う暗号資産を選びます。数量の目安がその場で表示されます。": "Enter the amount and choose the crypto the customer will pay with. The estimated quantity is shown right away.",
+  "QRコードを読み取ってもらう": "The customer scans the QR code",
+  "お客様がウォレットでQRコードを読み取り、表示された数量を送金します。レートは15分間固定されます。": "The customer scans the QR code with their wallet and sends the amount shown. The rate is locked for 15 minutes.",
+  "送金を受け付け": "Transfer received",
+  "ブロックチェーン上の送金を検知すると表示が切り替わり、承認の進み具合を確認できます。": "When the transfer is detected on the blockchain, the screen changes and shows the confirmation progress.",
+  "MinaPay Crypto決済端末の実際の画面です。画面の案内に沿って、シンプルに決済を進めます。": "These are the actual screens of the MinaPay Crypto terminal. Follow the on-screen guidance to complete each payment simply.",
+  "お支払い完了": "Payment complete",
+  "決済が完了したら、レシートを印刷して会計を終えます。": "Once the payment is complete, print the receipt and finish the checkout.",
+  "MinaPay Crypto実機端末：金額入力・通貨選択画面": "MinaPay Crypto terminal: amount and currency screen",
+  "MinaPay Crypto実機端末：送金受付画面": "MinaPay Crypto terminal: transfer received screen"
  }
 }

@@ -46,7 +46,7 @@ class ScreenshotTest {
 
     private val config = TerminalConfig(
         TerminalInfo("T-00228", "Z108-0001"), MerchantInfo("M-0001", "喫茶みなと", "東京都港区海岸1-2-3", "03-1234-5678"), "normal", "merchant",
-        listOf("BTC" to 8, "ETH" to 6, "SOL" to 4, "XRP" to 4, "JPYC" to 2).map { (c, d) ->
+        listOf("BTC" to 8, "ETH" to 6, "SOL" to 4, "XRP" to 4, "JPYC" to 2, "USDC" to 4).map { (c, d) ->
             CurrencyInfo(c, c, null, d, 1, WalletInfo("addr"))
         },
     )
