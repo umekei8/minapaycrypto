@@ -243,8 +243,28 @@ class ReceiptPrinter(private val context: Context) {
             m("setPrintStart").invoke(p)
         }
         step("待機3") { waitIdle(p) }
-        step("⑧紙送り") { m("setPrintLine", Int::class.java).invoke(p, 100) }
+        // Print density: the SDK takes 0 (light) to 6 (dark) and keeps it in the printer; neither this
+        // app nor the previous one ever set it, so a low value left by another app would stay.
+        step("⑧濃度を最大(6)に") { m("setPrintGray", Byte::class.java).invoke(p, 6.toByte()) }
+        step("⑨濃度6で黒い帯") { printBar(p, "GRAY 6 濃度最大") }
+        step("待機4") { waitIdle(p) }
+        step("⑩速度を低速に") {
+            val speed = Class.forName("com.zcs.sdk.print.PrnSpeedTypeEnum").getField("LOW_SPEED").get(null)
+            m("setPrintSpeed", speed.javaClass).invoke(p, speed)
+        }
+        step("⑪低速で黒い帯") { printBar(p, "LOW SPEED 低速") }
+        step("待機5") { waitIdle(p) }
+        step("⑫紙送り") { m("setPrintLine", Int::class.java).invoke(p, 100) }
         out
+    }
+
+    private fun printBar(p: Any, label: String): Any? {
+        val fmtClass = Class.forName(FMT)
+        val f = fmtClass.getDeclaredConstructor().newInstance()
+        fmtClass.getMethod("setTextSize", Int::class.java).invoke(f, 30)
+        p.javaClass.getMethod("setPrintAppendString", String::class.java, fmtClass).invoke(p, label, f)
+        p.javaClass.getMethod("setPrintAppendBitmap", Bitmap::class.java, Layout.Alignment::class.java).invoke(p, blackBar(), Layout.Alignment.ALIGN_CENTER)
+        return p.javaClass.getMethod("setPrintStart").invoke(p)
     }
 
     private fun blackBar(): Bitmap = Bitmap.createBitmap(PAPER_DOTS, 48, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLACK) }
