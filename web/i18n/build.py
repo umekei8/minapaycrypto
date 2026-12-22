@@ -6,7 +6,9 @@ alt / aria-label / title / content attributes) is looked up in web/i18n/<lang>.j
 Japanese text, and the page is written to web/public/<dir>/. A Japanese text without a translation fails
 the build, so a page never goes out half-translated.
 
-Also keeps the stylesheet name in step with its content (styles.<hash>.css), so browsers fetch a new one.
+Also keeps the stylesheet name in step with its content (styles.<hash>.css), so browsers fetch a new one,
+and writes the search engine parts of every page: canonical URL, Open Graph / Twitter card tags and
+structured data (Organization, WebSite, BreadcrumbList), plus sitemap.xml and robots.txt.
 
   python3 web/i18n/build.py           write the pages
   python3 web/i18n/build.py --check   fail if the written pages are not up to date (used by web-deploy)
@@ -15,12 +17,13 @@ import hashlib
 import json
 import re
 import sys
+from html import escape, unescape
 from html.parser import HTMLParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PUBLIC = ROOT / 'public'
-PAGES = ['index.html', 'merchant.html', 'agent.html', 'agent-guide.html', 'cashback.html']
+PAGES = ['index.html', 'merchant.html', 'agent.html', 'agent-guide.html', 'cashback.html', 'company.html']
 LANGS = {'en': 'en', 'zh': 'zh', 'ko': 'ko'}   # json file -> output folder
 JAPANESE = re.compile(r'[\u3040-\u30ff\u4e00-\u9fff\uff00-\uffef]')
 ATTRS = ('alt', 'aria-label', 'title', 'content', 'placeholder')
@@ -29,6 +32,10 @@ FONTS = {'zh-Hans': ('Noto+Sans+SC', "'Noto Sans SC'"), 'ko': ('Noto+Sans+KR', "
 # Proper names kept in Japanese inside translations.
 KEEP = ('株式会社GANECCI', '売れるネット広告社')
 LABELS = {'ja': '日本語', 'en': 'English', 'zh-Hans': '简体中文', 'ko': '한국어'}
+SITE = 'https://www.minapay-crypto.com'
+FOLDERS = {'ja': '', 'en': 'en/', 'zh-Hans': 'zh/', 'ko': 'ko/'}
+OG_LOCALES = {'ja': 'ja_JP', 'en': 'en_US', 'zh-Hans': 'zh_CN', 'ko': 'ko_KR'}
+SEO_BLOCK = re.compile(r'  <!-- seo -->.*?<!-- /seo -->\n', re.S)
 
 
 class Texts(HTMLParser):
@@ -113,6 +120,62 @@ def translate(html: str, strings: dict, page: str, lang: str, note: str, css: st
     return html
 
 
+def page_url(page: str, lang: str) -> str:
+    return f"{SITE}/{FOLDERS[lang]}{'' if page == 'index.html' else page}"
+
+
+def seo(html: str, page: str, lang: str) -> str:
+    """Adds canonical, Open Graph / Twitter tags and JSON-LD, taken from the page's own title and description."""
+    html = SEO_BLOCK.sub('', html)
+    title = unescape(re.search(r'<title>(.*?)</title>', html, re.S).group(1).strip())
+    desc = unescape(re.search(r'<meta name="description" content="([^"]*)"', html).group(1))
+    url = page_url(page, lang)
+    company = '株式会社GANECCI' if lang == 'ja' else 'GANECCI Inc.'
+    org = {
+        '@type': 'Organization', '@id': 'https://ganecci.net/#organization', 'name': company,
+        'alternateName': 'GANECCI Inc.' if lang == 'ja' else '株式会社GANECCI', 'url': 'https://ganecci.net/',
+        'email': 'contact@ganecci.net',
+        'address': {'@type': 'PostalAddress', 'postalCode': '135-0091', 'addressCountry': 'JP', 'addressRegion': '東京都',
+                    'addressLocality': '港区', 'streetAddress': '台場2-3-1 トレードピアお台場20階'},
+        'parentOrganization': {'@type': 'Organization', 'name': '売れるネット広告社グループ株式会社', 'url': 'https://group.ureru.co.jp/'},
+    }
+    graph = [org, {'@type': 'WebSite', '@id': f'{SITE}/#website', 'name': 'MinaPay Crypto', 'url': page_url('index.html', lang),
+                   'inLanguage': lang, 'publisher': {'@id': org['@id']}}]
+    if page != 'index.html':
+        name = re.split(r'｜| \| ', title)[0].strip()
+        graph.append({'@type': 'BreadcrumbList', 'itemListElement': [
+            {'@type': 'ListItem', 'position': 1, 'name': 'MinaPay Crypto', 'item': page_url('index.html', lang)},
+            {'@type': 'ListItem', 'position': 2, 'name': name, 'item': url}]})
+    ld = json.dumps({'@context': 'https://schema.org', '@graph': graph}, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
+    meta = [
+        f'<link rel="canonical" href="{url}" />',
+        '<meta property="og:type" content="website" />',
+        '<meta property="og:site_name" content="MinaPay Crypto" />',
+        f'<meta property="og:title" content="{escape(title)}" />',
+        f'<meta property="og:description" content="{escape(desc)}" />',
+        f'<meta property="og:url" content="{url}" />',
+        f'<meta property="og:image" content="{SITE}/assets/og-image.jpg" />',
+        '<meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" />',
+        f'<meta property="og:locale" content="{OG_LOCALES[lang]}" />',
+        '<meta name="twitter:card" content="summary_large_image" />',
+        f'<script type="application/ld+json">{ld}</script>',
+    ]
+    block = '  <!-- seo -->\n  ' + '\n  '.join(meta) + '\n  <!-- /seo -->\n'
+    return html.replace('  <link rel="preconnect"', block + '  <link rel="preconnect"', 1)
+
+
+def sitemap() -> bytes:
+    rows = []
+    for page in PAGES:
+        alts = ''.join(f'<xhtml:link rel="alternate" hreflang="{l}" href="{page_url(page, l)}"/>' for l in FOLDERS)
+        alts += f'<xhtml:link rel="alternate" hreflang="x-default" href="{page_url(page, "ja")}"/>'
+        for lang in FOLDERS:
+            rows.append(f'  <url><loc>{page_url(page, lang)}</loc>{alts}</url>')
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n'
+            + '\n'.join(rows) + '\n</urlset>\n').encode()
+
+
 def build() -> dict:
     css = stylesheet()
     out = {PUBLIC / css: (PUBLIC / 'styles.css').read_bytes()}
@@ -120,10 +183,14 @@ def build() -> dict:
         src = (PUBLIC / page).read_text(encoding='utf-8')
         src = re.sub(r'styles\.[0-9a-f]{12}\.css', css, src)
         src = src.replace('<a lang="ja" hreflang="ja"', '<a aria-current="page" lang="ja" hreflang="ja"', 1) if 'aria-current="page" lang="ja"' not in src else src
-        out[PUBLIC / page] = src.encode()
+        src = SEO_BLOCK.sub('', src)
+        out[PUBLIC / page] = seo(src, page, 'ja').encode()
         for file, folder in LANGS.items():
             d = json.loads((Path(__file__).parent / f'{file}.json').read_text(encoding='utf-8'))
-            out[PUBLIC / folder / page] = translate(src, d['strings'], page, d['_lang'], d['_note'], css).encode()
+            html = translate(src, d['strings'], page, d['_lang'], d['_note'], css)
+            out[PUBLIC / folder / page] = seo(html, page, d['_lang']).encode()
+    out[PUBLIC / 'sitemap.xml'] = sitemap()
+    out[PUBLIC / 'robots.txt'] = f'User-agent: *\nAllow: /\n\nSitemap: {SITE}/sitemap.xml\n'.encode()
     return out
 
 
