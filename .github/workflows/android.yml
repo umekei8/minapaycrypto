@@ -4,7 +4,8 @@ name: android
 # registered the signing secrets; otherwise debug APKs are built. Nothing secret is printed.
 on:
   push:
-    paths: ['app/**', 'build.gradle.kts', 'settings.gradle.kts', 'gradle/**', 'gradlew', '.github/workflows/android.yml']
+    # Test-only changes do not build or publish a new version (android-test runs them).
+    paths: ['app/**', '!app/src/test/**', 'build.gradle.kts', 'settings.gradle.kts', 'gradle/**', 'gradlew', '.github/workflows/android.yml']
   workflow_dispatch:
 
 jobs:
