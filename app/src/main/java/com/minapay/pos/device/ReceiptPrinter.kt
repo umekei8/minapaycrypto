@@ -205,12 +205,57 @@ class ReceiptPrinter(private val context: Context) {
             m("setPrintStart").invoke(p)
         }
         step("③黒い帯") {
-            val bmp = Bitmap.createBitmap(PAPER_DOTS, 48, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLACK) }
-            m("setPrintAppendBitmap", Bitmap::class.java, Layout.Alignment::class.java).invoke(p, bmp, Layout.Alignment.ALIGN_CENTER)
+            m("setPrintAppendBitmap", Bitmap::class.java, Layout.Alignment::class.java).invoke(p, blackBar(), Layout.Alignment.ALIGN_CENTER)
             m("setPrintStart").invoke(p)
         }
-        step("④紙送り") { m("setPrintLine", Int::class.java).invoke(p, 100) }
+        step("待機1") { waitIdle(p) }
+        // The previous app's way, on a thread of its own: one text line and a black bar, then print.
+        step("⑤旧アプリの手順") {
+            var r: Any? = null
+            val t = Thread {
+                r = try {
+                    val fmtClass = Class.forName(FMT)
+                    val f = fmtClass.getDeclaredConstructor().newInstance()
+                    fmtClass.getMethod("setTextSize", Int::class.java).invoke(f, 30)
+                    m("setPrintAppendString", String::class.java, fmtClass).invoke(p, "OLD WAY 旧手順", f)
+                    m("setPrintAppendBitmap", Bitmap::class.java, Layout.Alignment::class.java).invoke(p, blackBar(), Layout.Alignment.ALIGN_CENTER)
+                    m("setPrintStart").invoke(p)
+                } catch (e: Throwable) { "例外 ${ZcsSdk.describe(e)}" }
+            }
+            t.start(); t.join(15_000)
+            r
+        }
+        step("待機2") { waitIdle(p) }
+        // Back to the normal (58 mm) print type: the type is kept by the printer, and a label or 80 mm
+        // type left by another app would change how the printer handles the lines it gets.
+        step("⑥通常(58mm)モードに切替") { m("setPrinterWidthType", Boolean::class.java).invoke(p, false); null }
+        step("切替後のプリンター情報") {
+            val buf = ByteArray(64)
+            val code = m("getPrnInfo", ByteArray::class.java).invoke(p, buf) as Int
+            "結果コード $code / " + buf.take(8).joinToString(" ") { "%02X".format(it) }
+        }
+        step("⑦通常モードで文字と黒い帯") {
+            val fmtClass = Class.forName(FMT)
+            val f = fmtClass.getDeclaredConstructor().newInstance()
+            fmtClass.getMethod("setTextSize", Int::class.java).invoke(f, 30)
+            m("setPrintAppendString", String::class.java, fmtClass).invoke(p, "58mm MODE 通常モード", f)
+            m("setPrintAppendBitmap", Bitmap::class.java, Layout.Alignment::class.java).invoke(p, blackBar(), Layout.Alignment.ALIGN_CENTER)
+            m("setPrintStart").invoke(p)
+        }
+        step("待機3") { waitIdle(p) }
+        step("⑧紙送り") { m("setPrintLine", Int::class.java).invoke(p, 100) }
         out
+    }
+
+    private fun blackBar(): Bitmap = Bitmap.createBitmap(PAPER_DOTS, 48, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLACK) }
+
+    /** Waits (at most 10 s) while the printer answers -1406 (printing); returns its last status. */
+    private fun waitIdle(p: Any): String {
+        val get = p.javaClass.getMethod("getPrinterStatus")
+        var st = get.invoke(p) as Int
+        var n = 0
+        while (st == -1406 && n < 100) { Thread.sleep(100); st = get.invoke(p) as Int; n++ }
+        return "状態 $st" + (describeCode(st)?.let { "（$it）" } ?: "") + "　${n * 100} ms 待機"
     }
 
     private fun print(lines: List<ReceiptLine>): PrintResult = ZcsSdk.serial {
