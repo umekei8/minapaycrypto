@@ -14,6 +14,7 @@ use App\Models\ApplicationDocument;
 use App\Models\AuditLog;
 use App\Models\Currency;
 use App\Models\FeeInvoice;
+use App\Models\Inquiry;
 use App\Models\LoginHistory;
 use App\Models\Merchant;
 use App\Models\MerchantApplication;
@@ -136,6 +137,7 @@ class DemoData extends Command
                 $this->applications();
                 $this->changeRequests();
                 $this->developers();
+                $this->inquiries();
                 $this->history();
                 Setting::updateOrCreate(['key' => 'demo_data_seeded_at'], ['value' => now()->toIso8601String()]);
             });
@@ -802,6 +804,21 @@ class DemoData extends Command
             ApiRequest::create(['merchant_id' => $ec->id, 'api_key_id' => $live->id, 'request_id' => 'req_'.Str::random(16),
                 'method' => 'POST', 'path' => '/api/v1/payments', 'status' => $i % 10 === 9 ? 422 : 201, 'error_code' => $i % 10 === 9 ? 'invalid_amount' : null,
                 'ip' => '192.0.2.80', 'livemode' => true, 'created_at' => $p->created_at]);
+        }
+    }
+
+    /** Contact-form inquiries from the corporate site (fictitious senders). */
+    private function inquiries(): void
+    {
+        $rows = [
+            ['merchant', '居酒屋みなと（デモ）', '佐藤 花子', 'demo-inquiry-1@example.com', '03-0000-1111', "3店舗で導入を検討しています。\n端末の台数と導入までの期間を相談したいです。", 'ja', '/merchant.html', 2],
+            ['agent', 'デモ商事株式会社', '鈴木 一郎', 'demo-inquiry-2@example.com', null, '飲食店向けの営業網があります。代理店のランクと端末の仕入れについて説明を聞きたいです。', 'ja', '/agent.html', 5],
+            ['merchant', 'Demo Travel Inc.', 'Alex Kim', 'demo-inquiry-3@example.com', null, 'We run a hotel in Osaka and would like to accept USDC from overseas guests.', 'en', '/en/merchant.html', 9],
+        ];
+        foreach ($rows as [$kind, $company, $name, $email, $phone, $message, $locale, $page, $daysAgo]) {
+            $at = $this->now->copy()->subDays($daysAgo)->setTime(10 + $daysAgo, 12);
+            Inquiry::create(['kind' => $kind, 'company' => $company, 'name' => $name, 'email' => $email, 'phone' => $phone,
+                'message' => $message, 'locale' => $locale, 'page' => $page, 'created_at' => $at, 'mailed_at' => $at]);
         }
     }
 

@@ -41,7 +41,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->appendToGroup('web', AdminViewReadOnly::class);
         $middleware->appendToGroup('web', FormRequests::class);   // inside the session, so it can take flashed errors back
         $middleware->appendToGroup('api', CheckMaintenance::class);
-        $middleware->validateCsrfTokens(except: ['b/*', 'pay/*/currency', 'pay/*/cancel', 'pay/*/receipt', 'pay/*/test/*']);
+        $middleware->validateCsrfTokens(except: ['b/*', 'pay/*/currency', 'pay/*/cancel', 'pay/*/receipt', 'pay/*/test/*', 'inquiry']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $isApi = fn (Request $request) => $request->is('api/*', 'terminal/*', 'v1/*') || $request->expectsJson();

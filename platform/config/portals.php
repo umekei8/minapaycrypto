@@ -15,4 +15,6 @@ return [
         'api' => env('API_DOMAIN'),
         'pay' => env('PAY_DOMAIN'),          // customer payment pages; the merchant host when empty          // terminal API (and later the public API)
     ],
+    // The corporate site, whose contact forms post to /inquiry (CORS and the way back without script).
+    'site_origins' => array_values(array_filter(array_map('trim', explode(',', (string) env('SITE_ORIGINS', 'https://www.minapay-crypto.com,https://minapay-crypto.com'))))),
 ];

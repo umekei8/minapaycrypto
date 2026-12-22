@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\CashbackController as AdminCashback;
 use App\Http\Controllers\Admin\ChangeRequestController;
 use App\Http\Controllers\Admin\ExchangeAddressController;
 use App\Http\Controllers\Admin\FeeInvoiceController as AdminFeeInvoices;
+use App\Http\Controllers\Admin\InquiryController as AdminInquiries;
 use App\Http\Controllers\Admin\JoinFeeController;
 use App\Http\Controllers\Admin\MailLogController;
 use App\Http\Controllers\Admin\MailTemplateController;
@@ -63,6 +64,7 @@ use App\Http\Controllers\Merchant\WebhookEndpointController;
 use App\Http\Controllers\Public\AgentApplicationController;
 use App\Http\Controllers\Public\ApiDocsController;
 use App\Http\Controllers\Public\CheckoutController;
+use App\Http\Controllers\Public\InquiryController;
 use App\Http\Controllers\Public\MerchantApplicationController;
 use App\Http\Controllers\Public\TermsPageController;
 use App\Http\Controllers\SecurityController;
@@ -269,6 +271,7 @@ foreach (Portal::cases() as $portal) {
                     Route::get('mail-logs', [MailLogController::class, 'index'])->name('mail-logs.index');
                     Route::post('mail-logs/test', [MailLogController::class, 'test'])->middleware('throttle:10,1,mail-test')->name('mail-logs.test');
                 });
+                Route::get('inquiries', [AdminInquiries::class, 'index'])->name('inquiries.index');
                 Route::get('system', [SystemController::class, 'index'])->middleware('admin.role:super,admin')->name('system');
                 Route::put('system/maintenance', [SystemController::class, 'maintenance'])->middleware('admin.role:super')->name('system.maintenance');
                 Route::get('revenue', [RevenueController::class, 'index'])->middleware('admin.role:super,admin,accounting')->name('revenue');
@@ -535,6 +538,9 @@ if (config('portals.domains.pay') && Portal::Merchant->domain() && config('porta
         Route::get('pay/{payment}', fn (string $payment) => redirect()->route('pay.show', $payment, 301));
     });
 }
+
+// Contact forms of the corporate site (www, a static site) post here, on every host.
+Route::post('inquiry', [InquiryController::class, 'store'])->middleware('throttle:5,10,inquiry')->name('inquiry.store');
 
 // Public terms pages, on every host.
 Route::get('terms/merchant', [TermsPageController::class, 'show'])->defaults('kind', 'merchant')->name('terms.merchant');
