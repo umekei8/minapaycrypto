@@ -383,3 +383,15 @@ html:not(.js) .tier:before{height:calc(var(--h) - 46px)}
 .inquiry-fields{grid-template-columns:minmax(0,1fr)}.inquiry-form .f.half{grid-column:1/-1}
 }
 .nav{align-items:center}
+/* Main menu: 4 page links, 2 application pills, contact */
+.nav a.nav-apply{display:inline-block;background:var(--red);color:#fff;padding:8px 14px;border-radius:999px;line-height:1}
+.nav a.nav-apply:hover{background:#c4001a;color:#fff}
+.nav.is-open a.nav-apply{display:inline-block;align-self:flex-start;padding:10px 16px;color:#fff}
+/* Application band above the inquiry form; the form comes last, on a light background */
+.apply-band{padding:96px 0 0;background:#fff}
+.apply-card{min-height:0;padding:48px 44px}
+.inquiry{background:var(--soft);color:var(--ink)}
+.inquiry-copy>p{color:var(--muted)}
+.inquiry h2{font-size:clamp(26px,2.6vw,36px)}
+.inquiry-form{border:1px solid var(--line)}
+@media(max-width:700px){.apply-band{padding-top:64px}.apply-card{padding:36px 24px}}

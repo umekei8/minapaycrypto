@@ -672,6 +672,11 @@
   "お支払い完了": "Payment complete",
   "決済が完了したら、レシートを印刷して会計を終えます。": "Once the payment is complete, print the receipt and finish the checkout.",
   "MinaPay Crypto実機端末：金額入力・通貨選択画面": "MinaPay Crypto terminal: amount and currency screen",
-  "MinaPay Crypto実機端末：送金受付画面": "MinaPay Crypto terminal: transfer received screen"
+  "MinaPay Crypto実機端末：送金受付画面": "MinaPay Crypto terminal: transfer received screen",
+  "MinaPay Cryptoとは？": "What is MinaPay Crypto?",
+  "料金を見る": "See pricing",
+  "申込フォームへ進む": "Go to the application form",
+  "お申し込みはオンラインで完結します。事業者情報を入力し、確認書類をアップロードしてください。審査の結果はメールでお知らせします。": "You can apply entirely online. Enter your business details and upload the verification documents. We will email you the result of the review.",
+  "お申し込みはオンラインで完結します。事業者情報と加盟店としての情報を入力し、本人確認書類をアップロードしてください。審査の結果はメールでお知らせします。": "You can apply entirely online. Enter your business details and your details as a merchant, and upload your identity documents. We will email you the result of the review."
  }
 }
