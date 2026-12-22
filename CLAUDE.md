@@ -26,7 +26,7 @@ as a workflow artifact. Release signing uses these repository secrets, registere
 `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Without them CI builds debug APKs only.
 `VERSION_CODE` is 200 + the CI run number, so each CI build installs over the previous one.
 
-The ZCS SDK files are in `app/libs/` (`SmartPos_2.0.4_R260318.aar`, `emv_2.0.2_R260309.aar`,
+The ZCS SDK files are in `app/libs/` (`SmartPos_2.1.2_R260917.aar`, `emv_2.0.2_R260309.aar`,
 `core-3.2.1.jar`; the jar is not linked because it bundles an old zxing). The SDK is reached through
 reflection (`device/ZcsSdk.kt`), so the app also runs where it is missing: printer and customer
 display then do nothing.

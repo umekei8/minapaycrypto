@@ -12,15 +12,13 @@ Place the following 3 files in `app/libs/`:
 
 ```
 app/libs/
-  SmartPos_2.0.4_R260318.aar
+  SmartPos_2.1.2_R260917.aar
   emv_2.0.2_R260309.aar
   core-3.2.1.jar
 ```
 
-The SDK can be obtained from the following path in the ZIP (SmartPos_2_0_4_R260318_SDK.zip):
-```
-SmartPos_2.0.4_R260318_SDK/lib/
-```
+The SmartPos AAR comes from ZCS (version 2.1.2 R260917, shipped with their second display demo);
+the EMV AAR from the SmartPos SDK ZIP (`SmartPos_2.0.9_R260811_SDK/libs/`).
 
 ### 2. Configure Wallet Information
 
