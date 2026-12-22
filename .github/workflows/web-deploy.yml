@@ -37,7 +37,7 @@ jobs:
           # the English / Chinese / Korean pages must match the Japanese ones (web/i18n/build.py)
           python3 web/i18n/build.py --check
           # every stylesheet / script the pages load must exist
-          for f in $(grep -oh '\(href\|src\)="\./[^"]*"' web/public/*.html | sed 's/.*="\.\///; s/"$//' | sort -u); do
+          for f in $(grep -oh '\(href\|src\)="\./[^"]*"' web/public/*.html | sed 's/.*="\.\///; s/"$//; s/[#?].*//' | sort -u); do
             test -f "web/public/$f" || { echo "::error::missing web/public/$f"; exit 1; }
           done
 
