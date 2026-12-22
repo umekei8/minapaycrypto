@@ -63,6 +63,7 @@ data class UiState(
     val updateProgress: Float? = null,
     // 端末の診断 (settings): what the ZCS SDK reports, shown so it can be read out to support.
     val diagnosis: List<Pair<String, String>>? = null,
+    val diagnosisTitle: String = "端末の診断",
     // Language of what the customer sees (customer display, QR hint, receipt).
     val customerLang: Lang = Lang.JA,
 )
@@ -371,7 +372,15 @@ class AppViewModel(app: Application, background: Boolean) : AndroidViewModel(app
     fun diagnose() {
         viewModelScope.launch {
             val d = withContext(Dispatchers.IO) { ZcsSdk.diagnose() }
-            _state.update { it.copy(diagnosis = d) }
+            _state.update { it.copy(diagnosis = d, diagnosisTitle = "端末の診断") }
+        }
+    }
+
+    /** 印刷の詳細テスト: the SDK's answer to each printer step, shown like the diagnosis. */
+    fun printProbe() {
+        viewModelScope.launch {
+            val d = withContext(Dispatchers.IO) { printer.probe() }
+            _state.update { it.copy(diagnosis = d, diagnosisTitle = "印刷の詳細テスト") }
         }
     }
 

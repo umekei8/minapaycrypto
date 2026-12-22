@@ -167,6 +167,52 @@ class ReceiptPrinter(private val context: Context) {
 
     fun printTest(config: TerminalConfig?): PrintResult = print(Receipts.test(config))
 
+    /**
+     * 印刷の詳細テスト: runs the printer step by step with the plainest SDK calls (paper feed only, one
+     * line of text, a black bar) and returns what the SDK answered to each, with the time it took,
+     * so a printer that prints nothing can be told apart from an app that sends nothing.
+     */
+    fun probe(): List<Pair<String, String>> = ZcsSdk.serial {
+        val out = mutableListOf<Pair<String, String>>()
+        ZcsSdk.init()
+        out += "SDK初期化" to ZcsSdk.lastInit
+        val p = ZcsSdk.printer() ?: return@serial out.apply { add("プリンター" to "取得できません") }
+        fun step(name: String, block: () -> Any?) {
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            val r = try {
+                when (val v = block()) {
+                    is Int -> "結果コード $v" + (describeCode(v)?.let { "（$it）" } ?: "")
+                    null -> "完了"
+                    else -> v.toString()
+                }
+            } catch (e: Throwable) { "例外 ${ZcsSdk.describe(e)}" }
+            out += name to "$r　${android.os.SystemClock.elapsedRealtime() - t0} ms"
+        }
+        fun m(n: String, vararg t: Class<*>) = p.javaClass.getMethod(n, *t)
+        step("状態") { m("getPrinterStatus").invoke(p) }
+        step("プリンター情報") {
+            val buf = ByteArray(64)
+            val code = m("getPrnInfo", ByteArray::class.java).invoke(p, buf) as Int
+            "結果コード $code / " + buf.take(16).joinToString(" ") { "%02X".format(it) }
+        }
+        step("80mm判定") { m("is80MMPrinter").invoke(p) }
+        step("①紙送りだけ") { m("setPrintLine", Int::class.java).invoke(p, 60) }
+        step("②文字1行") {
+            val fmtClass = Class.forName(FMT)
+            val f = fmtClass.getDeclaredConstructor().newInstance()
+            fmtClass.getMethod("setTextSize", Int::class.java).invoke(f, 28)
+            m("setPrintAppendString", String::class.java, fmtClass).invoke(p, "PRINT TEST 印刷テスト", f)
+            m("setPrintStart").invoke(p)
+        }
+        step("③黒い帯") {
+            val bmp = Bitmap.createBitmap(PAPER_DOTS, 48, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLACK) }
+            m("setPrintAppendBitmap", Bitmap::class.java, Layout.Alignment::class.java).invoke(p, bmp, Layout.Alignment.ALIGN_CENTER)
+            m("setPrintStart").invoke(p)
+        }
+        step("④紙送り") { m("setPrintLine", Int::class.java).invoke(p, 100) }
+        out
+    }
+
     private fun print(lines: List<ReceiptLine>): PrintResult = ZcsSdk.serial {
         val first = printOnSdkThread(lines)
         // -1006: the device node was left busy; clean up, init again and print once more.

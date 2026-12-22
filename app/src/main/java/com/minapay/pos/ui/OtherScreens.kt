@@ -117,6 +117,7 @@ fun SettingsScreen(s: UiState, vm: AppViewModel) {
         SecondaryButton("プリンターのテスト印刷") { vm.printTest() }
         SecondaryButton("最新の設定を取得") { vm.refreshConfig() }
         SecondaryButton("端末の診断") { vm.diagnose() }
+        SecondaryButton("印刷の詳細テスト") { vm.printProbe() }
         Spacer(Modifier.weight(1f))
         SecondaryButton("ログアウト", enabled = !s.busy) { confirmLogout = true }
     }
@@ -134,7 +135,7 @@ fun SettingsScreen(s: UiState, vm: AppViewModel) {
     s.diagnosis?.let { rows ->
         AlertDialog(
             onDismissRequest = { vm.closeDiagnosis() },
-            title = { Text("端末の診断") },
+            title = { Text(s.diagnosisTitle) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     rows.forEach { (k, v) -> KeyValue(k, v) }
