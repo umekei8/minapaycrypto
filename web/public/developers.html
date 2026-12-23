@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <meta name="description" content="MinaPay Crypto の API・開発者向けのご案内。自社のサイトや業務システムから暗号資産の決済を作成し、Webhook で支払いの完了を受け取れます。決済の流れ、料金（API利用料は無料）、はじめ方とコードサンプル、Webhook の署名、API の一覧、仕様と注意点をまとめています。" />
+  <meta name="description" content="MinaPay Crypto の API・開発者向けのご案内。自社のサイトや業務システムから暗号資産の決済を作成し、Webhook で支払いの完了を受け取れます。決済の流れ、料金（オンラインのみと同じ初期費用・月額費用）、はじめ方とコードサンプル、Webhook の署名、API の一覧、仕様と注意点をまとめています。" />
   <title>API・開発者の方へ｜MinaPay Crypto</title>
   <link rel="alternate" hreflang="ja" href="https://www.minapay-crypto.com/developers.html" /><link rel="alternate" hreflang="en" href="https://www.minapay-crypto.com/en/developers.html" /><link rel="alternate" hreflang="zh-Hans" href="https://www.minapay-crypto.com/zh/developers.html" /><link rel="alternate" hreflang="ko" href="https://www.minapay-crypto.com/ko/developers.html" /><link rel="alternate" hreflang="x-default" href="https://www.minapay-crypto.com/developers.html" />
   <!-- seo -->
@@ -11,7 +11,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="MinaPay Crypto" />
   <meta property="og:title" content="API・開発者の方へ｜MinaPay Crypto" />
-  <meta property="og:description" content="MinaPay Crypto の API・開発者向けのご案内。自社のサイトや業務システムから暗号資産の決済を作成し、Webhook で支払いの完了を受け取れます。決済の流れ、料金（API利用料は無料）、はじめ方とコードサンプル、Webhook の署名、API の一覧、仕様と注意点をまとめています。" />
+  <meta property="og:description" content="MinaPay Crypto の API・開発者向けのご案内。自社のサイトや業務システムから暗号資産の決済を作成し、Webhook で支払いの完了を受け取れます。決済の流れ、料金（オンラインのみと同じ初期費用・月額費用）、はじめ方とコードサンプル、Webhook の署名、API の一覧、仕様と注意点をまとめています。" />
   <meta property="og:url" content="https://www.minapay-crypto.com/developers.html" />
   <meta property="og:image" content="https://www.minapay-crypto.com/assets/og-image.jpg" />
   <meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" />
@@ -152,11 +152,11 @@ User-Agent: MinaPay-Webhooks/1.0
 
     <section class="section dev-pricing" id="pricing">
       <div class="container">
-        <div class="section-head" data-reveal="up"><div><div class="label"><span></span>PRICING</div><h2>API の利用は、<br /><em>無料です。</em></h2></div><p>API を使っても追加の料金はかかりません。かかるのは、ほかの受け取り方と同じ決済手数料だけです。</p></div>
+        <div class="section-head" data-reveal="up"><div><div class="label"><span></span>PRICING</div><h2>API の費用は、<br /><em>オンラインのみと同じです。</em></h2></div><p>API は「オンラインのみ」のご利用方法と同じ初期費用・月額費用でお使いいただけます。API のための別料金はなく、かかるのはほかの受け取り方と同じ決済手数料です。</p></div>
         <div class="dev-price-grid" data-stagger>
-          <article data-reveal="up"><span>API 利用料</span><strong>0<small>円</small></strong><p>キーの発行、API の呼び出し、Webhook の送信に料金はかかりません。</p></article>
+          <article data-reveal="up"><span>初期費用</span><strong>0<small>円</small></strong><p>「オンラインのみ」と同じです。端末は不要で、キーの発行にも費用はかかりません。</p></article>
           <article class="hot" data-reveal="up"><span>決済手数料</span><strong>6.5<small>%（税別）</small></strong><p>加盟店負担・お客様負担を選べます。API では決済ごとに指定することもできます。</p></article>
-          <article data-reveal="up"><span>初期費用・月額費用</span><strong>0<small>円</small></strong><p>端末を使わない「オンラインのみ」のご利用方法の場合です。</p></article>
+          <article data-reveal="up"><span>月額費用</span><strong>0<small>円</small></strong><p>「オンラインのみ」と同じです。API の呼び出しや Webhook の送信に、回数による料金はかかりません。</p></article>
           <article data-reveal="up"><span>テストモード</span><strong>0<small>円</small></strong><p>テスト用のキーで作った決済に手数料はかかりません。</p></article>
         </div>
         <p class="dev-note" data-reveal="fade">利用料は月末締めで、翌月に適格請求書をお届けし、翌月末までに銀行振込でお支払いいただきます。 <a class="dev-link" href="./merchant.html#pricing">料金とご利用方法の詳細 →</a></p>

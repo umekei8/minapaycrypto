@@ -1111,6 +1111,15 @@
   "提供開始の時期": "Launch date",
   "API キーは、": "API keys are issued",
   "加盟店管理画面で発行できます。": "in the merchant dashboard.",
-  "まだ加盟店でない方は、オンラインでお申し込みいただけます。「オンラインのみ」なら初期費用・月額費用は0円です。": "Not a merchant yet? Apply online. With \"Online only\" there are no initial or monthly fees."
+  "まだ加盟店でない方は、オンラインでお申し込みいただけます。「オンラインのみ」なら初期費用・月額費用は0円です。": "Not a merchant yet? Apply online. With \"Online only\" there are no initial or monthly fees.",
+  "MinaPay Crypto の API・開発者向けのご案内。自社のサイトや業務システムから暗号資産の決済を作成し、Webhook で支払いの完了を受け取れます。決済の流れ、料金（オンラインのみと同じ初期費用・月額費用）、はじめ方とコードサンプル、Webhook の署名、API の一覧、仕様と注意点をまとめています。": "MinaPay Crypto for developers: create crypto payments from your website or business system and receive completion through webhooks. Covers the payment flow, pricing (the same initial and monthly cost as the online-only plan), getting started with code samples, webhook signatures, the API list, specs and notes.",
+  "決済の作成、Webhook での完了の通知、返金の記録、決済リンク・請求書の発行まで API で行えます。費用は「オンラインのみ」と同じ初期費用・月額費用で、テスト用のキーなら実際の送金なしで試せます。": "Create payments, get completion by webhook, record refunds and issue payment links and invoices through the API. It costs the same initial and monthly fees as the online-only plan, and test keys let you try everything without real transfers.",
+  "決済の流れ、コードの例、Webhook の署名、API の一覧と料金（オンラインのみと同じ初期費用・月額費用）を、開発者向けのページにまとめています。": "The payment flow, code samples, webhook signatures, the API list and pricing (the same initial and monthly cost as the online-only plan) are on the developers page.",
+  "API の費用は、<br /><em>オンラインのみと同じです。</em>": "API costs are <br /><em>the same as online-only.</em>",
+  "API の費用は、": "API costs are",
+  "オンラインのみと同じです。": "the same as online-only.",
+  "API は「オンラインのみ」のご利用方法と同じ初期費用・月額費用でお使いいただけます。API のための別料金はなく、かかるのはほかの受け取り方と同じ決済手数料です。": "The API is available at the same initial and monthly cost as the online-only plan. There is no separate charge for the API; you pay the same payment fee as for the other ways to get paid.",
+  "「オンラインのみ」と同じです。端末は不要で、キーの発行にも費用はかかりません。": "Same as online-only. No terminal is needed, and issuing keys costs nothing.",
+  "「オンラインのみ」と同じです。API の呼び出しや Webhook の送信に、回数による料金はかかりません。": "Same as online-only. API calls and webhook deliveries are not charged per use."
  }
 }
