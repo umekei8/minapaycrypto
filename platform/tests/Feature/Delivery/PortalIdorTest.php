@@ -132,7 +132,7 @@ class PortalIdorTest extends TestCase
     {
         $user = MerchantUser::where('email', 'owner@example.com')->sole();
         $used = $this->sweep('merchant.', 'merchant', $user, (int) $user->merchant_id, fn ($route) => $this->merchantParams($route),
-            ['merchant.agent-return', 'merchant.view-as', 'merchant.cashback.show', 'merchant.apply.documents', 'merchant.apply.resubmit', 'merchant.password.reset',
+            ['merchant.agent-return', 'merchant.login.continue', 'merchant.view-as', 'merchant.cashback.show', 'merchant.apply.documents', 'merchant.apply.resubmit', 'merchant.password.reset',
                 'merchant.wallets.edit', 'merchant.wallets.store', 'merchant.wallets.check', 'merchant.wallets.confirm', 'merchant.wallets.show']);
         foreach (['payment', 'refund', 'link', 'button', 'invoice', 'terminal'] as $p) {
             $this->assertContains($p, $used, "the demo data has no other merchant's {$p}");
@@ -144,7 +144,7 @@ class PortalIdorTest extends TestCase
     {
         $user = AgentUser::where('email', 'owner@example.com')->sole();
         $used = $this->sweep('agent.', 'agent', $user, (int) $user->agent_id, fn () => $this->agentParams(),
-            ['agent.sso', 'agent.apply.documents', 'agent.apply.resubmit', 'agent.password.reset', 'agent.join-fees.signed']);
+            ['agent.sso', 'agent.login.continue', 'agent.apply.documents', 'agent.apply.resubmit', 'agent.password.reset', 'agent.join-fees.signed']);
         foreach (['order', 'cardOrder', 'settlement'] as $p) {
             $this->assertContains($p, $used, "the demo data has no other agent's {$p}");
         }

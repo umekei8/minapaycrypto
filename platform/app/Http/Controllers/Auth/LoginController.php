@@ -12,6 +12,7 @@ use Illuminate\Foundation\Auth\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -67,6 +68,17 @@ class LoginController extends Controller
         if (! $ok && $user && $plain !== $data['password'] && $plain !== '') {
             $ok = Hash::check($plain, $user->password);
         }
+        if (! ($user && $ok) && ($other = $this->otherPortal($portal))) {
+            // The ID and password may be for the other portal (merchant <-> agent): carry the login over there.
+            $alt = $other->findUser($data['login']);
+            if ($alt && $alt->canLogIn() && (Hash::check($data['password'], $alt->password) || ($plain !== '' && $plain !== $data['password'] && Hash::check($plain, $alt->password)))) {
+                RateLimiter::clear($key);
+                $token = Str::random(48);
+                Cache::put('login-carry:'.hash('sha256', $token), ['portal' => $other->value, 'id' => $alt->getKey()], 60);
+
+                return redirect()->away($other->route('login.continue', ['token' => $token]));
+            }
+        }
         if (! $user || ! $ok || ! $user->canLogIn()) {
             RateLimiter::hit($key, self::LOCK_SECONDS);
             RateLimiter::hit($ipKey, self::LOCK_SECONDS);
@@ -75,6 +87,35 @@ class LoginController extends Controller
         }
         RateLimiter::clear($key);
 
+        return $this->proceed($request, $user, $portal);
+    }
+
+    /** The other portal's side of a carry-over: the password was checked there, the second step happens here. */
+    public function carryOver(Request $request, string $token): RedirectResponse
+    {
+        $portal = Portal::fromRequest($request);
+        $data = Cache::pull('login-carry:'.hash('sha256', $token));
+        $user = $data && $data['portal'] === $portal->value ? $portal->model()::find($data['id']) : null;
+        if (! $user || ! $user->canLogIn()) {
+            return redirect($portal->route('login'))->withErrors(['login' => '時間が経過したため、もう一度ログインしてください。']);
+        }
+
+        return $this->proceed($request, $user, $portal)
+            ->with('status', '入力されたID・パスワードは'.$portal->label().'のものでした。'.$portal->label().'にログインします。');
+    }
+
+    private function otherPortal(Portal $portal): ?Portal
+    {
+        return match ($portal) {
+            Portal::Merchant => Portal::Agent,
+            Portal::Agent => Portal::Merchant,
+            default => null,
+        };
+    }
+
+    /** After the password: straight in, or on to the second step. */
+    private function proceed(Request $request, User $user, Portal $portal): RedirectResponse
+    {
         if ($user->twoFactorOff()) {
             return $this->complete($request, $user, 'password');
         }

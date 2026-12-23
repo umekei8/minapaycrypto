@@ -84,6 +84,10 @@ foreach (Portal::cases() as $portal) {
     $group->group(function () use ($portal) {
         Route::get('login', [LoginController::class, 'show'])->name('login');
         Route::post('login', [LoginController::class, 'login'])->name('login.attempt');
+        if ($portal !== Portal::Admin) {
+            // Carry-over when the ID and password typed belong to the other portal (merchant <-> agent).
+            Route::get('login/continue/{token}', [LoginController::class, 'carryOver'])->where('token', '[A-Za-z0-9]{48}')->middleware('throttle:20,1,login-carry-over')->name('login.continue');
+        }
         Route::get('two-factor', [TwoFactorController::class, 'show'])->name('two-factor');
         Route::post('two-factor', [TwoFactorController::class, 'verify'])->name('two-factor.verify');
         Route::post('two-factor/resend', [TwoFactorController::class, 'resend'])->middleware('throttle:10,1,two-factor-resend')->name('two-factor.resend');

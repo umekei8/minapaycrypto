@@ -75,6 +75,41 @@ class LoginFlowTest extends TestCase
         $this->assertDatabaseHas('login_histories', ['user_type' => 'merchant', 'user_id' => $user->id, 'method' => 'email', 'result' => 'success']);
     }
 
+    /** The merchant and agent login pages accept each other's ID and password and carry the login over. */
+    public function test_login_on_the_other_portals_page_is_carried_over(): void
+    {
+        $merchantUser = $this->merchantUser();
+        $m = $merchantUser->merchant;
+        $agent = Agent::create(['code' => 'A-001', 'merchant_id' => $m->id, 'company' => 'X', 'representative' => 'X', 'email' => 'a@example.com', 'phone' => '0', 'agent_rank_id' => AgentRank::first()->id, 'business_type' => 'corp', 'status' => 'active']);
+        $agentUser = AgentUser::create(['agent_id' => $agent->id, 'name' => 'A', 'email' => 'partner@example.com', 'password' => 'agent-horse-4242']);
+
+        // merchant ID on the agent page -> merchant portal
+        $res = $this->post('/agent/login', ['login' => 'M-0001', 'password' => self::PW]);
+        $url = $res->headers->get('Location');
+        $this->assertMatchesRegularExpression('#/merchant/login/continue/[A-Za-z0-9]{48}$#', $url);
+        $this->get($url)->assertRedirect('/merchant/two-factor')->assertSessionHas('status');
+        $this->post('/merchant/two-factor', ['code' => $this->lastCode()])->assertRedirect('/merchant');
+        $this->assertAuthenticatedAs($merchantUser, 'merchant');
+        $this->assertGuest('agent');
+        $this->get($url)->assertRedirect('/merchant/login');   // one-time
+        // the bar says where you are and offers the switch
+        $this->get('/merchant')->assertSee('いまは「加盟店管理画面」です')->assertSee('代理店管理画面に切り替える');
+        $this->post('/merchant/logout');
+
+        // agent e-mail on the merchant page -> agent portal
+        Mail::fake();
+        $url = $this->post('/merchant/login', ['login' => 'partner@example.com', 'password' => 'agent-horse-4242'])->headers->get('Location');
+        $this->assertMatchesRegularExpression('#/agent/login/continue/#', $url);
+        $this->get($url)->assertRedirect('/agent/two-factor');
+        $this->post('/agent/two-factor', ['code' => $this->lastCode()])->assertRedirect('/agent');
+        $this->assertAuthenticatedAs($agentUser, 'agent');
+        $this->get('/agent')->assertSee('いまは「代理店管理画面」です')->assertSee('加盟店管理画面に切り替える');
+
+        // a wrong password on either page is still wrong; pages point to each other
+        $this->post('/merchant/login', ['login' => 'partner@example.com', 'password' => 'wrong-wrong-42'])->assertSessionHasErrors('login');
+        $this->get('/merchant/login')->assertSee('代理店管理画面のログインへ');
+    }
+
     /** What a Japanese phone keyboard types: full-width letters/digits/＠, ー for -, spaces, full-width code digits. */
     public function test_phone_style_input_logs_in(): void
     {

@@ -40,6 +40,17 @@
     </div>
   </nav>
   <main>
+    @if ($portal !== \App\Support\Portal::Admin)
+      @php
+        $switch = null;
+        if ($portal === \App\Support\Portal::Merchant && $user->role === 'owner' && \App\Support\MerchantAgent::agentFor($user)?->status === 'active') {
+            $switch = [route('merchant.agent.open', ['to' => 'agent.dashboard']), '代理店管理画面に切り替える'];
+        } elseif ($portal === \App\Support\Portal::Agent && $user->role === 'owner' && $user->agent?->merchant_id) {
+            $switch = [route('agent.to-merchant'), '加盟店管理画面に切り替える'];
+        }
+      @endphp
+      <div class="pbar pbar-{{ $portal->value }}"><b>いまは「{{ $portal->label() }}」です</b>@if ($switch)<a class="btn s" href="{{ $switch[0] }}">{{ $switch[1] }}</a>@endif</div>
+    @endif
     <div class="crumb">
       <a href="{{ $portal->route('dashboard') }}">{{ $portal->label() }}</a>
       @foreach ($crumbs as [$cl, $cu]) › <a href="{{ $cu }}">{{ $cl }}</a> @endforeach
