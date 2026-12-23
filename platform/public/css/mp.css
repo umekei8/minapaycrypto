@@ -355,3 +355,6 @@ pre{white-space:pre-wrap;word-break:break-all}
 .alert.err.js-err{font-weight:400}
 .alert.err.js-err a{color:inherit;text-decoration:underline}
 form[aria-busy=true]{cursor:progress}
+
+/* Long URLs and keys in <code> wrap instead of widening the page on phones. */
+main code{overflow-wrap:anywhere}

@@ -10,6 +10,7 @@ use App\Services\Banking\Receivables;
 use App\Services\Banking\Reconciler;
 use App\Support\PaymentView;
 use App\Support\Portal;
+use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -51,7 +52,7 @@ class BankImportController extends Controller
     public function link(Request $request, BankDeposit $deposit, Reconciler $reconciler): RedirectResponse
     {
         abort_unless(in_array($deposit->status, ['review', 'unmatched'], true), 409);
-        $data = $request->validate(['target' => ['required', 'regex:/^(fee|order|join|settlement):\d+$/']], ['target.regex' => '紐付け先を選んでください。'], ['target' => '紐付け先']);
+        $data = $request->validate(['target' => ['required', 'regex:/^(fee|order|card|join|settlement):\d+$/']], ['target.regex' => '紐付け先を選んでください。'], ['target' => '紐付け先']);
         [$type, $id] = explode(':', $data['target']);
         if (! $reconciler->settle($deposit, ['type' => $type, 'id' => (int) $id], $request->user('admin'), 'admin')) {
             return back()->withErrors(['target' => '選んだ書類はすでに入金済みか、見つかりません。']);
@@ -69,6 +70,26 @@ class BankImportController extends Controller
         AuditLog::record('bank_deposit.ignored', $request->user('admin'), $deposit, null, ['amount' => $deposit->amount], $data['reason']);
 
         return back()->with('status', '対象外にしました。');
+    }
+
+    /**
+     * 照合を取り消す: a deposit matched to the wrong document. The document goes back to unpaid (where that is safe, see
+     * Receivables::unpay) and the deposit back to 未照合, to be linked again or set aside.
+     */
+    public function unmatch(Request $request, BankDeposit $deposit, Receivables $receivables): RedirectResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'max:255']], [], ['reason' => '理由']);
+        $doc = $deposit->status === 'matched' ? $deposit->target() : null;
+        if (! $doc) {
+            return back()->with('error', '状態が変わったため操作できませんでした。画面を更新してください。');
+        }
+        try {
+            $receivables->unpay($deposit->target_type, $doc, $data['reason'], $request->user('admin'));
+        } catch (DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('status', '照合を取り消しました。'.Receivables::TYPES[$deposit->target_type].' '.$doc->number.' を未入金に戻し、この入金を「未照合」にしました。');
     }
 
     public function restore(Request $request, BankDeposit $deposit): RedirectResponse

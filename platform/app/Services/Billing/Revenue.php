@@ -5,6 +5,7 @@ namespace App\Services\Billing;
 use App\Models\Agent;
 use App\Models\AgentJoinFee;
 use App\Models\AgentSettlement;
+use App\Models\BusinessCardOrder;
 use App\Models\FeeInvoice;
 use App\Models\Merchant;
 use App\Models\MerchantCashback;
@@ -15,54 +16,69 @@ use App\Models\TerminalOrder;
 use Illuminate\Support\Collection;
 
 /**
- * 収益管理 (mockup a-revenue), all tax-inclusive. Only issued documents count (fee invoices, terminal order
- * invoices, join fee invoices, confirmed agent statements and cashbacks).
+ * 収益管理 (mockup a-revenue), all tax-inclusive. Only issued documents count (fee invoices, terminal and business
+ * card orders, join fee invoices, confirmed agent statements and cashbacks).
  *
  * - accrual (請求ベース): a document belongs to the month it was billed for (fee invoices and statements by their
- *   period, order and join fee invoices by their issue date).
+ *   period, terminal orders and join fee invoices by their issue date, business card orders by their order date).
  * - cash (入金ベース): a document belongs to the month it was settled (paid_on). An agent statement settles the
  *   monthly fee and the rewards together when it is paid (or, with nothing to pay, when it is issued). Terminal
  *   cost follows the order's payment, and a cashback counts with what was transferred, carry-over included.
+ *
+ * A month never changes once it is over: a document stays in its month even when it is canceled or voided later,
+ * and the cancellation is a separate 取消 (reversal) in the month it happened — on the accrual basis the month of
+ * canceled_at / voided_at, on the cash basis the month the paid money was refunded (refunded_on). Fee invoices are
+ * voided only while unpaid and replaced by a reissue for the same period, so they keep their own rule (void = gone).
  */
 class Revenue
 {
     public const BASES = ['accrual' => '請求ベース（発生した月）', 'cash' => '入金ベース（入金された月）'];
 
-    private const PAID_ORDERS = ['paid', 'preparing', 'shipped', 'delivered'];
-
-    /** @return array{sales: array, costs: array, sales_total:int, collected:int, unpaid:int, costs_total:int, gross:int, confirmed: array, docs: array} */
+    /** @return array{sales: array, costs: array, sales_total:int, canceled_total:int, collected:int, unpaid:int, costs_total:int, gross:int, confirmed: array, docs: array} */
     public function forMonth(string $period, string $basis = 'accrual'): array
     {
-        $docs = $basis === 'cash' ? $this->cashDocs($period) : $this->accrualDocs($period);
-        ['fees' => $fees, 'orders' => $orders, 'agents' => $agents, 'cashbacks' => $cashbacks, 'joinFees' => $joinFees] = $docs;
+        $cash = $basis === 'cash';
+        $docs = $cash ? $this->cashDocs($period) : $this->accrualDocs($period);
+        ['fees' => $fees, 'orders' => $orders, 'cards' => $cards, 'agents' => $agents, 'cashbacks' => $cashbacks, 'joinFees' => $joinFees] = $docs;
+        ['orders' => $xOrders, 'cards' => $xCards, 'joinFees' => $xJoinFees] = $docs['reversals'];
 
         // The monthly fee is collected by offsetting the rewards; what the rewards did not cover is invoiced.
         $feeBilled = (int) $agents->sum('monthly_fee');
         $feeOpen = (int) $agents->where('kind', 'invoice')->where('status', 'unpaid')->sum(fn ($s) => $s->amount());
+        // Accrual: collected = money received for the month's documents (a later refund is a 取消, not "uncollected").
+        $paid = fn ($docs, string $field) => $cash ? (int) $docs->sum($field)
+            : (int) $docs->filter(fn ($d) => $d->status === 'paid' || $d->paid_on !== null)->sum($field);
+        $open = fn ($docs, string $field) => $cash ? 0 : (int) $docs->where('status', 'unpaid')->sum($field);
+        $refund = fn ($docs) => (int) $docs->sum(fn ($d) => $cash ? $d->refund_amount_jpy : $d->total_jpy);
 
         $sales = [
-            ['key' => 'fee', 'label' => 'プラットフォーム利用料', 'count' => $fees->count().'店', 'billed' => (int) $fees->sum('total_jpy'),
-                'collected' => (int) $fees->where('status', 'paid')->sum('total_jpy')],
+            ['key' => 'fee', 'label' => 'プラットフォーム利用料', 'count' => $fees->count().'店', 'billed' => (int) $fees->sum('total_jpy'), 'canceled' => 0,
+                'collected' => $paid($fees, 'total_jpy'), 'open' => $open($fees, 'total_jpy')],
             ['key' => 'terminal', 'label' => '端末販売（代理店への卸）', 'count' => $orders->sum('quantity').'台', 'billed' => (int) $orders->sum('total_jpy'),
-                'collected' => (int) $orders->whereIn('status', self::PAID_ORDERS)->sum('total_jpy')],
+                'canceled' => $refund($xOrders), 'collected' => $paid($orders, 'total_jpy'), 'open' => $open($orders, 'total_jpy')],
+            ['key' => 'card', 'label' => '名刺販売（代理店）', 'count' => $cards->sum('quantity').'個', 'billed' => (int) $cards->sum('total_jpy'),
+                'canceled' => $refund($xCards), 'collected' => $paid($cards, 'total_jpy'), 'open' => $open($cards, 'total_jpy')],
             ['key' => 'join', 'label' => '代理店加盟金', 'count' => $joinFees->count().'件', 'billed' => (int) $joinFees->sum('amount_jpy'),
-                'collected' => (int) $joinFees->where('status', 'paid')->sum('amount_jpy')],
-            ['key' => 'monthly', 'label' => '代理店月額費用', 'count' => $agents->where('monthly_fee', '>', 0)->count().'社', 'billed' => $feeBilled,
-                'collected' => $feeBilled - $feeOpen],
+                'canceled' => (int) $xJoinFees->sum('amount_jpy'), 'collected' => $paid($joinFees, 'amount_jpy'), 'open' => $open($joinFees, 'amount_jpy')],
+            ['key' => 'monthly', 'label' => '代理店月額費用', 'count' => $agents->where('monthly_fee', '>', 0)->count().'社', 'billed' => $feeBilled, 'canceled' => 0,
+                'collected' => $feeBilled - $feeOpen, 'open' => $cash ? 0 : $feeOpen],
         ];
-        $cbField = $basis === 'cash' ? 'total_jpy' : 'amount_jpy';
+        $cbField = $cash ? 'total_jpy' : 'amount_jpy';
         $costs = [
-            ['key' => 'terminal_reward', 'label' => '代理店：端末販売報酬', 'count' => $agents->where('terminal_amount', '>', 0)->count().'社', 'amount' => (int) $agents->sum('terminal_amount')],
-            ['key' => 'continuing', 'label' => '代理店：継続報酬', 'count' => $agents->where('continuing_amount', '>', 0)->count().'社', 'amount' => (int) $agents->sum('continuing_amount')],
-            ['key' => 'referral', 'label' => '代理店：紹介報酬', 'count' => $agents->where('referral_amount', '>', 0)->count().'社', 'amount' => (int) $agents->sum('referral_amount')],
-            ['key' => 'cashback', 'label' => '加盟店：キャッシュバック', 'count' => $cashbacks->where($cbField, '>', 0)->count().'店', 'amount' => (int) $cashbacks->sum($cbField)],
-            ['key' => 'cogs', 'label' => '端末の仕入原価', 'count' => $orders->sum('quantity').'台', 'amount' => (int) $orders->sum(fn ($o) => $this->unitCost($o))],
+            ['key' => 'terminal_reward', 'label' => '代理店：端末販売報酬', 'count' => $agents->where('terminal_amount', '>', 0)->count().'社', 'amount' => (int) $agents->sum('terminal_amount'), 'canceled' => 0],
+            ['key' => 'continuing', 'label' => '代理店：継続報酬', 'count' => $agents->where('continuing_amount', '>', 0)->count().'社', 'amount' => (int) $agents->sum('continuing_amount'), 'canceled' => 0],
+            ['key' => 'referral', 'label' => '代理店：紹介報酬', 'count' => $agents->where('referral_amount', '>', 0)->count().'社', 'amount' => (int) $agents->sum('referral_amount'), 'canceled' => 0],
+            ['key' => 'cashback', 'label' => '加盟店：キャッシュバック', 'count' => $cashbacks->where($cbField, '>', 0)->count().'店', 'amount' => (int) $cashbacks->sum($cbField), 'canceled' => 0],
+            ['key' => 'cogs', 'label' => '端末の仕入原価', 'count' => $orders->sum('quantity').'台', 'amount' => (int) $orders->sum(fn ($o) => $this->unitCost($o)),
+                'canceled' => (int) $xOrders->sum(fn ($o) => $this->unitCost($o))],
         ];
-        $salesTotal = array_sum(array_column($sales, 'billed'));
-        $collected = array_sum(array_column($sales, 'collected'));
-        $costsTotal = array_sum(array_column($costs, 'amount'));
+        $billed = array_sum(array_column($sales, 'billed'));
+        $canceled = array_sum(array_column($sales, 'canceled'));
+        $salesTotal = $billed - $canceled;
+        $costsTotal = array_sum(array_column($costs, 'amount')) - array_sum(array_column($costs, 'canceled'));
 
-        return ['sales' => $sales, 'costs' => $costs, 'sales_total' => $salesTotal, 'collected' => $collected, 'unpaid' => $salesTotal - $collected,
+        return ['sales' => $sales, 'costs' => $costs, 'billed_total' => $billed, 'canceled_total' => $canceled, 'sales_total' => $salesTotal,
+            'collected' => array_sum(array_column($sales, 'collected')), 'unpaid' => array_sum(array_column($sales, 'open')),
             'costs_total' => $costsTotal, 'gross' => $salesTotal - $costsTotal, 'docs' => $docs,
             'confirmed' => ['fee' => MonthClose::where('period', $period)->where('status', 'confirmed')->exists(),
                 'agents' => AgentSettlement::where('period', $period)->exists(), 'cashback' => MerchantCashback::where('period', $period)->exists()]];
@@ -82,7 +98,7 @@ class Revenue
             'fee' => (int) $i->total_jpy, 'invoice' => $i]);
     }
 
-    /** Per agent: what we billed it (terminals, join fee, monthly fee) and what we owe it (rewards), from the same documents. */
+    /** Per agent: what we billed it (terminals, business cards, join fee, monthly fee, less 取消) and what we owe it (rewards), from the same documents. */
     public function byAgent(array $docs): Collection
     {
         $rows = [];
@@ -94,8 +110,19 @@ class Revenue
         foreach ($docs['orders'] as $o) {
             $add($o->agent_id, (int) $o->total_jpy, 0);
         }
+        foreach ($docs['cards'] as $c) {
+            $add($c->agent_id, (int) $c->total_jpy, 0);
+        }
         foreach ($docs['joinFees'] as $j) {
             $add($j->agent_id, (int) $j->amount_jpy, 0);
+        }
+        foreach (['orders', 'cards'] as $k) {
+            foreach ($docs['reversals'][$k] as $o) {
+                $add($o->agent_id, -(int) ($docs['basis'] === 'cash' ? $o->refund_amount_jpy : $o->total_jpy), 0);
+            }
+        }
+        foreach ($docs['reversals']['joinFees'] as $j) {
+            $add($j->agent_id, -(int) $j->amount_jpy, 0);
         }
         foreach ($docs['agents'] as $s) {
             $add($s->agent_id, (int) $s->monthly_fee, $s->rewards());
@@ -113,14 +140,25 @@ class Revenue
 
     private function accrualDocs(string $period): array
     {
-        [$from, $to] = array_map(fn ($d) => $d->toDateString(), MonthClose::range($period));
+        [$fromAt, $toAt] = MonthClose::range($period);
+        [$from, $to] = [$fromAt->toDateString(), $toAt->toDateString()];
+        $in = fn (string $col) => fn ($q) => $q->where($col, '>=', $fromAt)->where($col, '<', $toAt);
+        // When a cancellation happened; rows from before the timestamp was kept fall back to their last update.
+        $endedIn = fn (string $col) => fn ($q) => $q->where($in($col))->orWhere(fn ($q) => $q->whereNull($col)->where($in('updated_at')));
 
         return [
+            'basis' => 'accrual',
             'fees' => FeeInvoice::where('period', $period)->where('status', '!=', 'void')->get(),
-            'orders' => TerminalOrder::where('issued_on', '>=', $from)->where('issued_on', '<', $to)->where('status', '!=', 'canceled')->get(),
+            'orders' => TerminalOrder::where('issued_on', '>=', $from)->where('issued_on', '<', $to)->get(),
+            'cards' => BusinessCardOrder::where($in('created_at'))->get(),
             'agents' => AgentSettlement::where('period', $period)->get(),
             'cashbacks' => MerchantCashback::where('period', $period)->get(),
-            'joinFees' => AgentJoinFee::where('issued_on', '>=', $from)->where('issued_on', '<', $to)->where('status', '!=', 'void')->get(),
+            'joinFees' => AgentJoinFee::where('issued_on', '>=', $from)->where('issued_on', '<', $to)->get(),
+            'reversals' => [
+                'orders' => TerminalOrder::where('status', 'canceled')->where($endedIn('canceled_at'))->get(),
+                'cards' => BusinessCardOrder::where('status', 'canceled')->where($endedIn('canceled_at'))->get(),
+                'joinFees' => AgentJoinFee::where('status', 'void')->where($endedIn('voided_at'))->get(),
+            ],
         ];
     }
 
@@ -128,14 +166,23 @@ class Revenue
     {
         [$from, $to] = array_map(fn ($d) => $d->toDateString(), MonthClose::range($period));
         $paidIn = fn ($q) => $q->where('paid_on', '>=', $from)->where('paid_on', '<', $to);
+        $refundedIn = fn ($q) => $q->where('refund_status', 'refunded')->where('refunded_on', '>=', $from)->where('refunded_on', '<', $to);
 
         return [
+            'basis' => 'cash',
             'fees' => FeeInvoice::where('status', 'paid')->where($paidIn)->get(),
-            'orders' => TerminalOrder::whereIn('status', self::PAID_ORDERS)->where($paidIn)->get(),
+            // Paid orders count in the month of payment whatever happened later; a refund is a 取消 in its own month.
+            'orders' => TerminalOrder::whereNotNull('paid_on')->where($paidIn)->get(),
+            'cards' => BusinessCardOrder::whereNotNull('paid_on')->where($paidIn)->get(),
             'agents' => AgentSettlement::where(fn ($q) => $q->where('status', 'paid')->where($paidIn))
                 ->orWhere(fn ($q) => $q->where('status', 'none')->where('issued_on', '>=', $from)->where('issued_on', '<', $to))->get(),
             'cashbacks' => MerchantCashback::where('status', 'paid')->where($paidIn)->get(),
-            'joinFees' => AgentJoinFee::where('status', 'paid')->where($paidIn)->get(),
+            'joinFees' => AgentJoinFee::whereNotNull('paid_on')->where($paidIn)->get(),
+            'reversals' => [
+                'orders' => TerminalOrder::where($refundedIn)->get(),
+                'cards' => BusinessCardOrder::where($refundedIn)->get(),
+                'joinFees' => collect(),   // join fees are voided only while unpaid
+            ],
         ];
     }
 }

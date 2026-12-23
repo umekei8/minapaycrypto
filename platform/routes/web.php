@@ -225,6 +225,7 @@ foreach (Portal::cases() as $portal) {
                     Route::get('/', 'index')->name('index');
                     Route::get('{order}', 'show')->name('show');
                     Route::post('{order}/paid', 'markPaid')->middleware('admin.role:super,admin,accounting')->name('paid');
+                    Route::post('{order}/refunded', 'refunded')->middleware('admin.role:super,admin,accounting')->name('refunded');
                     Route::middleware('admin.role:super,admin')->group(function () {
                         Route::post('{order}/assign', 'assign')->name('assign');
                         Route::post('{order}/ship', 'ship')->name('ship');
@@ -237,6 +238,7 @@ foreach (Portal::cases() as $portal) {
                     Route::get('/', 'index')->name('index');
                     Route::get('{cardOrder}', 'show')->name('show');
                     Route::post('{cardOrder}/paid', 'markPaid')->middleware('admin.role:super,admin,accounting')->name('paid');
+                    Route::post('{cardOrder}/refunded', 'refunded')->middleware('admin.role:super,admin,accounting')->name('refunded');
                     Route::middleware('admin.role:super,admin')->group(function () {
                         Route::post('{cardOrder}/produce', 'produce')->name('produce');
                         Route::post('{cardOrder}/ship', 'ship')->name('ship');
@@ -263,6 +265,7 @@ foreach (Portal::cases() as $portal) {
                     Route::post('deposits/{deposit}/link', 'link')->name('link');
                     Route::post('deposits/{deposit}/ignore', 'ignore')->name('ignore');
                     Route::post('deposits/{deposit}/restore', 'restore')->name('restore');
+                    Route::post('deposits/{deposit}/unmatch', 'unmatch')->name('unmatch');
                 });
                 Route::get('map', [MapController::class, 'index'])->name('map');
                 Route::get('map/csv', [MapController::class, 'csv'])->middleware('throttle:20,1')->name('map.csv');

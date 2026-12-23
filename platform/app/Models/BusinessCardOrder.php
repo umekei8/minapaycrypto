@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Billing\Numbering;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -21,7 +22,8 @@ class BusinessCardOrder extends Model
     protected $guarded = [];
 
     protected $casts = ['card' => 'array', 'ship_to' => 'array', 'payee' => 'array', 'due_on' => 'date', 'paid_on' => 'date',
-        'producing_at' => 'datetime', 'shipped_at' => 'datetime', 'canceled_at' => 'datetime'];
+        'producing_at' => 'datetime', 'shipped_at' => 'datetime', 'canceled_at' => 'datetime',
+        'refunded_on' => 'date', 'reminders' => 'array'];
 
     public function getRouteKeyName(): string
     {
@@ -54,10 +56,32 @@ class BusinessCardOrder extends Model
         return '<span class="b '.$c.'">'.e($l).'</span>';
     }
 
+    /** The next order number; call inside the transaction that creates the order (see Billing\Numbering). */
     public static function nextNumber(): string
     {
-        $last = static::orderByDesc('id')->value('number');
+        return sprintf('BC-%04d', Numbering::next('business_card_orders', fn () => (int) substr((string) static::orderByDesc('id')->value('number'), 3)));
+    }
 
-        return sprintf('BC-%04d', $last ? (int) substr($last, 3) + 1 : 1);
+    /** Refund owed after a cancellation of a paid order: 要返金 until the operator records it as refunded. */
+    public const REFUND = ['pending' => ['要返金', 'r'], 'refunded' => ['返金済', 'ok']];
+
+    public function refundBadge(): string
+    {
+        if (! $this->refund_status) {
+            return '';
+        }
+        [$l, $c] = self::REFUND[$this->refund_status] ?? [$this->refund_status, ''];
+
+        return '<span class="b '.$c.'">'.e($l).'</span>';
+    }
+
+    /** The refund as the agent sees it, or null. */
+    public function refundText(): ?string
+    {
+        return match ($this->refund_status) {
+            'pending' => '返金手続き中',
+            'refunded' => '返金済（'.$this->refunded_on?->format('Y-m-d').'）',
+            default => null,
+        };
     }
 }

@@ -18,6 +18,7 @@ class MerchantAgent
         'agent.urls' => ['紹介URL', 'share'],
         'agent.merchants.index' => ['紹介加盟店', 'store'],
         'agent.payments.index' => ['取引・継続報酬', 'list'],
+        'agent.referrals.index' => ['代理店紹介', 'users'],
         'agent.rewards.index' => ['報酬管理', 'yen'],
         'agent.shop' => ['端末購入（仕入れ）', 'cart'],
         'agent.orders.index' => ['注文・請求管理', 'receipt'],

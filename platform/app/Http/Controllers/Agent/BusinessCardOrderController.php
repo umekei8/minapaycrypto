@@ -83,9 +83,11 @@ class BusinessCardOrderController extends Controller
     public function cancel(Request $request, BusinessCardOrder $cardOrder): RedirectResponse
     {
         $this->own($request, $cardOrder);
-        abort_unless($this->orders->cancel($cardOrder, '代理店によるキャンセル', $request->user('agent')), 409);
+        if (! $this->orders->cancel($cardOrder, '代理店によるキャンセル', $request->user('agent'))) {
+            return back()->with('error', BusinessCardOrders::cancelRefusal($cardOrder));
+        }
 
-        return back()->with('status', 'ご注文をキャンセルしました。');
+        return back()->with('status', 'ご注文をキャンセルしました。'.($cardOrder->refund_status === 'pending' ? 'ご入金済みの代金は、運営からお振込みで返金します。' : ''));
     }
 
     private function own(Request $request, BusinessCardOrder $order): void

@@ -28,9 +28,9 @@
   @if (auth('admin')->user()->hasRole('super', 'admin', 'accounting'))
     <h2>収益サマリー（運営・{{ \App\Models\MonthClose::label($revenue['period']) }}分）</h2>
     <div class="grid g4">
-      <div class="card kpi" style="margin:0"><div class="l">売上（税込）</div><div class="v">{{ \App\Support\PaymentView::yen($revenue['sales_total']) }}</div><div class="d">利用料・端末・加盟金{{ $revenue['confirmed']['fee'] ? '' : '（利用料は未確定）' }}</div></div>
-      <div class="card kpi" style="margin:0"><div class="l">支払・原価</div><div class="v">{{ \App\Support\PaymentView::yen($revenue['costs_total']) }}</div><div class="d">代理店報酬・キャッシュバック</div></div>
-      <div class="card kpi" style="margin:0"><div class="l">差引（粗利）</div><div class="v">{{ \App\Support\PaymentView::yen($revenue['gross']) }}</div><div class="d">&nbsp;</div></div>
+      <div class="card kpi" style="margin:0"><div class="l">売上（税込）</div><div class="v">{{ \App\Support\PaymentView::signedYen($revenue['sales_total']) }}</div><div class="d">利用料・端末・加盟金{{ $revenue['confirmed']['fee'] ? '' : '（利用料は未確定）' }}</div></div>
+      <div class="card kpi" style="margin:0"><div class="l">支払・原価</div><div class="v">{{ \App\Support\PaymentView::signedYen($revenue['costs_total']) }}</div><div class="d">代理店報酬・キャッシュバック</div></div>
+      <div class="card kpi" style="margin:0"><div class="l">差引（粗利）</div><div class="v">{{ \App\Support\PaymentView::signedYen($revenue['gross']) }}</div><div class="d">&nbsp;</div></div>
       <div class="card kpi" style="margin:0"><div class="l">未回収</div><div class="v" @if ($revenue['unpaid'] > 0) style="color:var(--red)" @endif>{{ \App\Support\PaymentView::yen($revenue['unpaid']) }}</div><div class="d"><a href="{{ route('admin.revenue') }}">収益管理へ</a></div></div>
     </div>
   @endif

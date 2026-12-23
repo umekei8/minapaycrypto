@@ -5,11 +5,13 @@ namespace App\Services\Agents;
 use App\Mail\AgentJoinFeeMail;
 use App\Models\Agent;
 use App\Models\AgentJoinFee;
+use App\Models\AgentRankHistory;
 use App\Models\AuditLog;
 use App\Models\TaxRate;
 use App\Services\Billing\FeeBilling;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
@@ -21,6 +23,9 @@ use Throwable;
 class JoinFees
 {
     public const DUE_DAYS = 14;
+
+    /** Shown when a request lost a race with another one (the screen was out of date). */
+    public const STALE = '状態が変わったため操作できませんでした。画面を更新してください。';
 
     public function __construct(private FeeBilling $billing) {}
 
@@ -72,30 +77,66 @@ class JoinFees
     }
 
     /**
-     * Records the payment and fixes the referral reward at the referrer's rank rate on that day. An agent
-     * waiting for this payment becomes active and its owner gets the password-setup e-mail.
+     * Records the payment and fixes the referral reward at the rate of the referrer's rank in force on the paid
+     * date (rank history). An agent waiting for this payment becomes active and its owner gets the password-setup
+     * e-mail. Returns false, changing nothing, when the invoice is no longer unpaid (paid or voided meanwhile).
      */
-    public function markPaid(AgentJoinFee $fee, string $paidOn, ?string $note, object $by): void
+    public function markPaid(AgentJoinFee $fee, string $paidOn, ?string $note, object $by): bool
     {
-        DB::transaction(function () use ($fee, $paidOn, $note, $by) {
-            $fee = AgentJoinFee::lockForUpdate()->findOrFail($fee->id);
-            abort_unless($fee->status === 'unpaid', 409);
-            $rate = $fee->referrer ? (string) ($fee->referrer->rank->termsOn($paidOn)?->referral_rate ?? '0') : null;
+        $done = DB::transaction(function () use ($fee, $paidOn, $note, $by) {
+            $fee = AgentJoinFee::lockForUpdate()->find($fee->id);
+            if (! $fee || $fee->status !== 'unpaid') {
+                return false;
+            }
+            $rank = $fee->referrer ? AgentRankHistory::rankAt($fee->referrer, Carbon::parse($paidOn)->toDateString()) : null;
+            $rate = $fee->referrer ? (string) ($rank?->termsOn($paidOn)?->referral_rate ?? '0') : null;
             $fee->update(['status' => 'paid', 'paid_on' => $paidOn, 'payment_note' => $note, 'referral_rate' => $rate,
                 'referral_amount' => $rate === null ? null : (int) (string) BigDecimal::of($fee->amount_jpy)->multipliedBy($rate)->toScale(0, RoundingMode::Down)]);
             AuditLog::record('agent_join_fee.paid', $by, $fee, ['status' => 'unpaid'], ['status' => 'paid', 'paid_on' => $paidOn, 'referral_amount' => $fee->referral_amount]);
+
+            return true;
         });
+        if (! $done) {
+            return false;
+        }
+        $fee->refresh();
         $this->activate($fee->agent()->first(), $by, '加盟金の入金確認');
+
+        return true;
+    }
+
+    /** Voids an unpaid invoice. Returns false, changing nothing, when it is no longer unpaid. */
+    public function void(AgentJoinFee $fee, string $reason, object $by): bool
+    {
+        return DB::transaction(function () use ($fee, $reason, $by) {
+            $fee = AgentJoinFee::lockForUpdate()->find($fee->id);
+            if (! $fee || $fee->status !== 'unpaid') {
+                return false;
+            }
+            $fee->update(['status' => 'void', 'voided_at' => now()]);
+            AuditLog::record('agent_join_fee.voided', $by, $fee, ['status' => 'unpaid'], ['status' => 'void'], $reason);
+
+            return true;
+        });
     }
 
     /** Starts an agent that waits for its join fee: active status and the owner's invitation. Returns whether the mail went out. */
     public function activate(Agent $agent, object $by, string $reason): bool
     {
-        if ($agent->status !== 'awaiting_fee') {
+        $started = DB::transaction(function () use ($agent, $by, $reason) {
+            $locked = Agent::lockForUpdate()->find($agent->id);
+            if (! $locked || $locked->status !== 'awaiting_fee') {
+                return false;
+            }
+            $locked->update(['status' => 'active', 'activated_at' => now()]);
+            AuditLog::record('agent.activated', $by, $locked, ['status' => 'awaiting_fee'], ['status' => 'active'], $reason);
+
+            return true;
+        });
+        if (! $started) {
             return false;
         }
-        $agent->update(['status' => 'active']);
-        AuditLog::record('agent.activated', $by, $agent, ['status' => 'awaiting_fee'], ['status' => 'active'], $reason);
+        $agent->refresh();
         $owner = $agent->users()->where('role', 'owner')->orderBy('id')->first();
         if (! $owner) {
             return false;

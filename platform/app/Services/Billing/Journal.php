@@ -4,6 +4,7 @@ namespace App\Services\Billing;
 
 use App\Models\AgentJoinFee;
 use App\Models\AgentSettlement;
+use App\Models\BusinessCardOrder;
 use App\Models\FeeInvoice;
 use App\Models\MerchantCashback;
 use App\Models\MonthClose;
@@ -15,7 +16,10 @@ use App\Models\TerminalOrder;
  * matched to the chart of accounts once it is decided.
  *
  * A month holds the billings it accrues (as on the accrual revenue screen) and the money that moved in it
- * (paid_on in the month), so that each receivable and payable is booked once and cleared once.
+ * (paid_on in the month), so that each receivable and payable is booked once and cleared once. A cancellation
+ * (canceled order, voided join fee) is a reversal (sales against receivable) on its own date, and the refund of
+ * a paid order is booked when it is paid back (refunded_on: receivable against bank). Nothing is ever taken out
+ * of a month afterwards, so an exported month stays as it was.
  */
 class Journal
 {
@@ -53,8 +57,24 @@ class Journal
             $add($o->issued_on->toDateString(), $o->number, 'receivable', '', 'sales', '端末販売', (int) $o->total_jpy, $g($o), "端末 {$o->quantity}台");
             $add($o->issued_on->toDateString(), $o->number, 'cogs', '', 'stock', '端末', $this->revenue->unitCost($o), $g($o), "端末 {$o->quantity}台 仕入原価");
         }
+        foreach ($docs['cards']->load('agent') as $c) {
+            $add($c->created_at->toDateString(), $c->number, 'receivable', '', 'sales', '名刺販売', (int) $c->total_jpy, $g($c), "名刺 {$c->quantity}個");
+        }
         foreach ($docs['joinFees']->load('agent') as $j) {
             $add($j->issued_on->toDateString(), $j->number, 'receivable', '', 'sales', '代理店加盟金', (int) $j->amount_jpy, $g($j), '加盟金');
+        }
+
+        // Cancellations of the month (reversals of earlier or same-month billings)
+        $ended = fn ($x, $at) => ($x->{$at} ?? $x->updated_at)->toDateString();
+        foreach ($docs['reversals']['orders']->load('agent') as $o) {
+            $add($ended($o, 'canceled_at'), $o->number, 'sales', '端末販売', 'receivable', '', (int) $o->total_jpy, $g($o), "取消：端末 {$o->quantity}台");
+            $add($ended($o, 'canceled_at'), $o->number, 'stock', '端末', 'cogs', '', $this->revenue->unitCost($o), $g($o), "取消：端末 {$o->quantity}台 仕入原価");
+        }
+        foreach ($docs['reversals']['cards']->load('agent') as $c) {
+            $add($ended($c, 'canceled_at'), $c->number, 'sales', '名刺販売', 'receivable', '', (int) $c->total_jpy, $g($c), "取消：名刺 {$c->quantity}個");
+        }
+        foreach ($docs['reversals']['joinFees']->load('agent') as $j) {
+            $add($ended($j, 'voided_at'), $j->number, 'sales', '代理店加盟金', 'receivable', '', (int) $j->amount_jpy, $g($j), '取消：加盟金');
         }
         foreach ($docs['agents']->load('agent') as $s) {
             $add($end, $s->number, 'receivable', '', 'sales', '代理店月額費用', (int) $s->monthly_fee, $g($s), "{$label}分 月額費用");
@@ -70,8 +90,18 @@ class Journal
         foreach (FeeInvoice::with('merchant')->where('status', 'paid')->where($paid)->get() as $i) {
             $add($i->paid_on->toDateString(), $i->number, 'bank', '', 'receivable', '', (int) $i->total_jpy, $m($i), '利用料 入金');
         }
-        foreach (TerminalOrder::with('agent')->whereNotNull('paid_on')->where('status', '!=', 'canceled')->where($paid)->get() as $o) {
+        // A paid order canceled later still received the money on paid_on; its refund is booked on refunded_on.
+        foreach (TerminalOrder::with('agent')->whereNotNull('paid_on')->where($paid)->get() as $o) {
             $add($o->paid_on->toDateString(), $o->number, 'bank', '', 'receivable', '', (int) $o->total_jpy, $g($o), '端末代金 入金');
+        }
+        foreach (BusinessCardOrder::with('agent')->whereNotNull('paid_on')->where($paid)->get() as $c) {
+            $add($c->paid_on->toDateString(), $c->number, 'bank', '', 'receivable', '', (int) $c->total_jpy, $g($c), '名刺代金 入金');
+        }
+        $refunded = fn ($q) => $q->where('refund_status', 'refunded')->where('refunded_on', '>=', $from)->where('refunded_on', '<', $to);
+        foreach ([TerminalOrder::class => '端末代金 返金', BusinessCardOrder::class => '名刺代金 返金'] as $model => $memo) {
+            foreach ($model::with('agent')->where($refunded)->get() as $o) {
+                $add($o->refunded_on->toDateString(), $o->number, 'receivable', '', 'bank', '', (int) $o->refund_amount_jpy, $g($o), $memo);
+            }
         }
         foreach (AgentJoinFee::with('agent')->where('status', 'paid')->where($paid)->get() as $j) {
             $add($j->paid_on->toDateString(), $j->number, 'bank', '', 'receivable', '', (int) $j->amount_jpy, $g($j), '加盟金 入金');

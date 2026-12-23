@@ -16,10 +16,11 @@ class AgentRewardController extends Controller
     public function index(Request $request, Rewards $rewards, Settlements $settlements): View
     {
         [$periods, $period] = $this->period($request);
-        $rows = Agent::with('rank')->orderBy('code')->get()->map(fn ($a) => ['agent' => $a] + $rewards->forMonth($a, $period));
+        $settled = AgentSettlement::where('period', $period)->get()->keyBy('agent_id');
+        // A confirmed agent shows its settlement's figures; the others the live estimate.
+        $rows = Agent::with('rank')->orderBy('code')->get()->map(fn ($a) => ['agent' => $a] + $rewards->statement($a, $period, $settled[$a->id] ?? false));
 
-        return view('admin.agent-rewards.index', ['periods' => $periods, 'period' => $period, 'rows' => $rows,
-            'settled' => AgentSettlement::where('period', $period)->get()->keyBy('agent_id'),
+        return view('admin.agent-rewards.index', ['periods' => $periods, 'period' => $period, 'rows' => $rows, 'settled' => $settled,
             'pending' => $settlements->pending($period)->count(), 'blockers' => $settlements->blockers($period),
             'dueOn' => Settlements::dueOn($period), 'canConfirm' => $request->user('admin')->hasRole('super', 'admin', 'accounting'),
             'canEditSource' => $request->user('admin')->hasRole('super', 'admin'),
@@ -30,7 +31,7 @@ class AgentRewardController extends Controller
     {
         [$periods, $period] = $this->period($request);
 
-        return view('admin.agent-rewards.show', ['periods' => $periods, 'period' => $period, 'a' => $agent->load('rank'), 'r' => $rewards->forMonth($agent, $period)]);
+        return view('admin.agent-rewards.show', ['periods' => $periods, 'period' => $period, 'a' => $agent->load('rank'), 'r' => $rewards->statement($agent, $period)]);
     }
 
     private function period(Request $request): array

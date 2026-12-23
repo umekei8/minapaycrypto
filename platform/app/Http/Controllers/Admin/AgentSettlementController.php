@@ -8,6 +8,8 @@ use App\Models\AgentSettlement;
 use App\Models\AuditLog;
 use App\Models\MonthClose;
 use App\Models\Setting;
+use App\Services\Agents\AlreadyConfirmed;
+use App\Services\Agents\Rewards;
 use App\Services\Agents\Settlements;
 use App\Support\BankAccount;
 use App\Support\PaymentView;
@@ -105,16 +107,25 @@ class AgentSettlementController extends Controller
         if ($blockers = $settlements->blockers($data['period'])) {
             return back()->with('error', implode(' ', $blockers));
         }
-        $created = $settlements->confirm($data['period'], $request->user('admin'));
+        $done = fn () => redirect()->route('admin.agent-rewards.index', ['period' => $data['period']])->with('error', MonthClose::label($data['period']).'分は確定済みです。');
+        try {
+            $created = $settlements->confirm($data['period'], $request->user('admin'));
+        } catch (AlreadyConfirmed) {
+            return $done();
+        }
+        if (! $created && AgentSettlement::where('period', $data['period'])->exists()) {
+            return $done();   // a second click after the first one went through
+        }
         AuditLog::record('agent_settlement.confirmed', $request->user('admin'), null, null, ['period' => $data['period'], 'count' => count($created)]);
 
         return redirect()->route('admin.agent-rewards.index', ['period' => $data['period']])
             ->with('status', MonthClose::label($data['period']).'分を確定し、'.count($created).'件の精算書を発行して代理店にメールで通知しました。');
     }
 
-    public function show(AgentSettlement $settlement): View
+    public function show(AgentSettlement $settlement, Rewards $rewards): View
     {
-        return view('admin.agent-settlements.show', ['s' => $settlement->load('agent')]);
+        // Shipments / join fees dated in the month but registered after the confirmation (paid with the next open month).
+        return view('admin.agent-settlements.show', ['s' => $settlement->load('agent'), 'later' => $rewards->forMonth($settlement->agent, $settlement->period)['later']]);
     }
 
     public function paid(Request $request, AgentSettlement $settlement): RedirectResponse

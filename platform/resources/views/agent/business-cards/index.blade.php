@@ -7,7 +7,7 @@
   <div class="tw"><table><thead><tr><th>注文日</th><th>注文番号</th><th>名前（名刺）</th><th class="n">数量</th><th class="n">金額（税込）</th><th>支払期限</th><th>状態</th></tr></thead><tbody>
     @forelse ($orders as $o)
       <tr><td>{{ $o->created_at->format('Y-m-d') }}</td><td><a href="{{ route('agent.business-cards.show', $o) }}"><code>{{ $o->number }}</code></a></td><td>{{ $o->card['name_ja'] ?? '' }}</td>
-        <td class="n">{{ $o->quantity }}</td><td class="n">{{ PV::yen($o->total_jpy) }}</td><td>{{ $o->due_on->format('Y-m-d') }}</td><td>{!! $o->badge() !!}</td></tr>
+        <td class="n">{{ $o->quantity }}</td><td class="n">{{ PV::yen($o->total_jpy) }}</td><td>{{ $o->due_on->format('Y-m-d') }}</td><td>{!! $o->badge() !!}@if ($o->refundText())<br><span class="hint">{{ $o->refundText() }}</span>@endif</td></tr>
     @empty<tr><td colspan="7" class="hint" style="text-align:center;padding:20px">注文はまだありません。</td></tr>@endforelse
   </tbody></table></div>
   @if ($orders->hasPages())

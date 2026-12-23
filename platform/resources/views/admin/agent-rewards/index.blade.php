@@ -5,7 +5,7 @@
     $sum = fn ($k) => $rows->sum(fn ($r) => data_get($r, $k));
 @endphp
 <x-app :portal="$portal" title="代理店精算">
-  <div class="alert i">月末締め・翌月末払いです。当月の月額費用（税込）を当月の報酬から差し引き、引き切れない分は請求書を発行します（源泉徴収なし）。月が終わったら「確定」で精算書を発行し、代理店にメールで通知します。</div>
+  <div class="alert i">確定済みの代理店は確定時の金額を表示します。月末締め・翌月末払いです。当月の月額費用（税込）を当月の報酬から差し引き、引き切れない分は請求書を発行します（源泉徴収なし）。月が終わったら「確定」で精算書を発行し、代理店にメールで通知します。</div>
   <form class="filters" method="get"><select name="period" aria-label="対象月" onchange="this.form.submit()">
     @foreach ($periods as $p)<option value="{{ $p }}" @selected($p === $period)>{{ MonthClose::label($p) }}</option>@endforeach</select>
     <noscript><button class="btn" type="submit">表示</button></noscript></form>
@@ -66,17 +66,19 @@
     <tbody>
     @forelse ($rows as $r)
       <tr><td><a href="{{ route('admin.agent-rewards.show', [$r['agent'], 'period' => $period]) }}"><code>{{ $r['agent']->code }}</code></a> {{ $r['agent']->company }}@if ($r['agent']->status !== 'active') {!! $r['agent']->badge() !!}@endif</td>
-        <td>{{ $r['rank']->code }}</td><td class="n">{{ $r['terminal']['units'] }}</td><td class="n">{{ PV::yen($r['terminal']['amount']) }}</td>
-        <td class="n">{{ PV::yen($r['continuing']['amount']) }}</td><td class="n">{{ PV::yen($r['referral']['amount']) }}</td><td class="n">{{ $r['monthly_fee'] ? '−'.PV::yen($r['monthly_fee']) : '—' }}</td>
-        <td class="n"><b>{{ $r['net'] < 0 ? '−' : '' }}{{ PV::yen(abs($r['net'])) }}</b>@if ($r['net'] < 0 && $r['total'] === 0)<br><span class="hint">報酬なし・月額費用の請求</span>@endif</td>
-        <td class="n">{{ $r['billing']['rows'] ? PV::yen($r['billing']['net']) : '—' }}@if ($r['billing']['canceled'])<br><span class="hint">請求 {{ PV::yen($r['billing']['billed']) }}／取消 −{{ PV::yen(abs($r['billing']['canceled'])) }}</span>@endif</td>
-        <td>@if ($st = $settled[$r['agent']->id] ?? null)<a href="{{ route('admin.agent-settlements.show', $st) }}">{{ $st->number }}</a><br>{!! $st->badge() !!}@if ($st->net !== $r['net']) <span class="hint">確定額 {{ $st->netText() }}</span>@endif @else<span class="hint">見込み</span>@endif</td></tr>
+        <td>{{ $r['rank']?->code }}</td><td class="n">{{ $r['terminal']['units'] }}</td><td class="n">{{ PV::yen($r['terminal']['amount']) }}</td>
+        <td class="n">{{ PV::yen($r['continuing']['amount']) }}</td><td class="n">{{ PV::yen($r['referral']['amount']) }}</td><td class="n">{{ $r['monthly_fee'] ? PV::signedYen(-$r['monthly_fee']) : '—' }}</td>
+        <td class="n"><b>{{ PV::signedYen($r['net']) }}</b>@if ($r['net'] < 0 && $r['total'] === 0)<br><span class="hint">報酬なし・月額費用の請求</span>@endif
+          @if ($r['carried'])<br><span class="hint">前月以前の分 {{ PV::yen($r['carried']) }} を含む</span>@endif</td>
+        <td class="n">@if (! $r['billing']['rows'])—@elseif ($r['billing']['only_earlier_cancellations'])<span class="hint">前月以前のご請求の取消のみ<br>取消 {{ PV::signedYen($r['billing']['canceled']) }}</span>@else{{ PV::signedYen($r['billing']['net']) }}@if ($r['billing']['canceled'])<br><span class="hint">請求 {{ PV::yen($r['billing']['billed']) }}／取消 {{ PV::signedYen($r['billing']['canceled']) }}</span>@endif @endif</td>
+        <td>@if ($st = $r['settlement'])<a href="{{ route('admin.agent-settlements.show', $st) }}">{{ $st->number }}</a><br>{!! $st->badge() !!}@else<span class="hint">見込み</span>@endif
+          @if ($r['later'])<br><span class="hint">確定後に変動あり：差額 {{ PV::signedYen($r['later']) }}（翌月以降の精算に含めます）</span>@endif</td></tr>
     @empty
       <tr><td colspan="10" class="hint" style="text-align:center;padding:20px">代理店はまだありません。</td></tr>
     @endforelse
     @if ($rows->isNotEmpty())
       <tr><td colspan="2"><b>合計</b></td><td class="n">{{ $sum('terminal.units') }}</td><td class="n">{{ PV::yen($sum('terminal.amount')) }}</td><td class="n">{{ PV::yen($sum('continuing.amount')) }}</td>
-        <td class="n">{{ PV::yen($sum('referral.amount')) }}</td><td class="n">{{ $sum('monthly_fee') ? '−'.PV::yen($sum('monthly_fee')) : '—' }}</td><td class="n"><b>{{ $sum('net') < 0 ? '−' : '' }}{{ PV::yen(abs($sum('net'))) }}</b></td><td class="n">{{ PV::yen($sum('billing.net')) }}</td><td></td></tr>
+        <td class="n">{{ PV::yen($sum('referral.amount')) }}</td><td class="n">{{ $sum('monthly_fee') ? PV::signedYen(-$sum('monthly_fee')) : '—' }}</td><td class="n"><b>{{ PV::signedYen($sum('net')) }}</b></td><td class="n">{{ PV::signedYen($sum('billing.net')) }}</td><td></td></tr>
     @endif
     </tbody>
   </table></div>

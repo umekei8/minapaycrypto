@@ -15,7 +15,42 @@ class Agent extends Model
 
     public const BANK_TYPES = ['ordinary' => '普通', 'current' => '当座'];
 
-    protected $casts = ['bank_account' => 'encrypted:array'];
+    protected $casts = ['bank_account' => 'encrypted:array', 'activated_at' => 'datetime'];
+
+    /**
+     * activated_at: set when the agent first becomes active (registered active, or started after waiting for the join
+     * fee); the monthly fee runs from that month on. Rank history: one row on registration and one per rank change,
+     * whatever screen or job made it.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (Agent $agent) {
+            if ($agent->status === 'awaiting_fee' && $agent->isDirty('status')) {
+                $agent->activated_at = null;
+            } elseif ($agent->status === 'active' && ! $agent->activated_at) {
+                $agent->activated_at = $agent->exists ? now() : ($agent->created_at ?? now());
+            }
+        });
+        static::created(function (Agent $agent) {
+            AgentRankHistory::create(['agent_id' => $agent->id, 'agent_rank_id' => $agent->agent_rank_id, 'from' => $agent->created_at ?? now()]);
+        });
+        static::updated(function (Agent $agent) {
+            if ($agent->wasChanged('agent_rank_id')) {
+                AgentRankHistory::create(['agent_id' => $agent->id, 'agent_rank_id' => $agent->agent_rank_id, 'from' => now()]);
+            }
+        });
+    }
+
+    public function rankHistory(): HasMany
+    {
+        return $this->hasMany(AgentRankHistory::class)->orderBy('from')->orderBy('id');
+    }
+
+    /** Whether the agent had started (and so owes the monthly fee) before the given moment. */
+    public function activeBefore(\DateTimeInterface $end): bool
+    {
+        return $this->activated_at !== null && $this->activated_at->lt($end);
+    }
 
     /** "みなと銀行 本店 普通 1234567 カ）リンク" or null. */
     public function bankText(): ?string

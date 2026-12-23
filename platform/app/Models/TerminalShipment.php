@@ -58,9 +58,21 @@ class TerminalShipment extends Model
         return '<span class="b '.$c.'">'.e($l).'</span>';
     }
 
+    /** The settlement that paid the terminal reward for this shipment (null until confirmed). */
+    public function settlement(): BelongsTo
+    {
+        return $this->belongsTo(AgentSettlement::class, 'agent_settlement_id');
+    }
+
+    /**
+     * Next S-0001… Call inside a transaction: the latest row is locked, so concurrent instructions (for any merchant)
+     * wait for each other; the unique index on number is the last guard (Shipments::request retries).
+     */
     public static function nextNumber(): string
     {
-        $last = static::orderByDesc('id')->value('number');
+        static::lockForUpdate()->orderByDesc('id')->value('id');
+        // The highest number in use (longest first, so S-10000 sorts after S-9999), not only the latest row's.
+        $last = static::orderByRaw('length(number) desc')->orderByDesc('number')->value('number');
 
         return sprintf('S-%04d', $last ? (int) substr($last, 2) + 1 : 1);
     }

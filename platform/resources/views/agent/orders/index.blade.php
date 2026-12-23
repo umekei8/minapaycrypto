@@ -7,7 +7,7 @@
   <div class="tw"><table><thead><tr><th>注文日</th><th>注文番号</th><th class="n">台数</th><th class="n">金額（税込）</th><th>支払期限</th><th>状態</th></tr></thead><tbody>
     @forelse ($orders as $o)
       <tr><td>{{ $o->created_at->format('Y-m-d') }}</td><td><a href="{{ route('agent.orders.show', $o) }}"><code>{{ $o->number }}</code></a></td><td class="n">{{ $o->quantity }}</td>
-        <td class="n">{{ PV::yen($o->total_jpy) }}</td><td>{{ $o->due_on->format('Y-m-d') }}</td><td>{!! $o->badge() !!}</td></tr>
+        <td class="n">{{ PV::yen($o->total_jpy) }}</td><td>{{ $o->due_on->format('Y-m-d') }}</td><td>{!! $o->badge() !!}@if ($o->refundText())<br><span class="hint">{{ $o->refundText() }}</span>@endif</td></tr>
     @empty<tr><td colspan="6" class="hint" style="text-align:center;padding:20px">注文はまだありません。</td></tr>@endforelse
   </tbody></table></div>
   @if ($orders->hasPages())

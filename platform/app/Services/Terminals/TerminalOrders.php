@@ -3,12 +3,12 @@
 namespace App\Services\Terminals;
 
 use App\Mail\TerminalOrderMail;
-use App\Models\Agent;
 use App\Models\AgentUser;
 use App\Models\AuditLog;
 use App\Models\ProductPrice;
 use App\Models\TerminalOrder;
 use App\Services\Billing\FeeBilling;
+use App\Services\Billing\OrderRefunds;
 use App\Support\Prefectures;
 use App\Support\Tax;
 use Illuminate\Support\Facades\DB;
@@ -29,7 +29,15 @@ class TerminalOrders
     /** Days from the order date to the payment due date. */
     public const DUE_DAYS = 7;
 
-    public function __construct(private FeeBilling $billing, private Shipping $shipping) {}
+    /** States the agent can cancel from (before payment) and the operator can cancel from (before shipping). */
+    public const AGENT_CANCELABLE = ['unpaid'];
+
+    public const ADMIN_CANCELABLE = ['unpaid', 'paid', 'preparing'];
+
+    /** Shown when an order changed between loading the page and pressing a button. */
+    public const STALE = '状態が変わったため操作できませんでした。画面を更新してください。';
+
+    public function __construct(private FeeBilling $billing, private Shipping $shipping, private OrderRefunds $refunds) {}
 
     /** What prevents ordering now (shown to admins; agents see a short notice). */
     public function blockers(): array
@@ -80,8 +88,7 @@ class TerminalOrders
         }
         $q = $this->quote($quantity, $prefecture);
         $order = DB::transaction(function () use ($user, $quantity, $shipTo, $q) {
-            // Serialize numbering: lock the agent row, then take the next number.
-            Agent::whereKey($user->agent_id)->lockForUpdate()->first();
+            // The number comes from a locked counter (Billing\Numbering), held until this transaction ends.
             $order = TerminalOrder::create([
                 'number' => TerminalOrder::nextNumber(), 'agent_id' => $user->agent_id, 'ordered_by' => $user->id, 'quantity' => $quantity,
                 'lines' => $q['lines'], 'taxes' => $q['taxes'], 'subtotal_jpy' => $q['subtotal'], 'tax_jpy' => $q['tax'], 'total_jpy' => $q['total'],
@@ -94,6 +101,70 @@ class TerminalOrders
         $this->mail($order, 'placed');
 
         return $order;
+    }
+
+    /**
+     * Cancels the order if its status is still one of $from. Terminals registered for it and not yet installed are removed.
+     * A paid order becomes 要返金 and the operator is mailed (see Billing\OrderRefunds).
+     */
+    public function cancel(TerminalOrder $order, array $from, string $reason, ?string $auditReason, object $by): bool
+    {
+        $done = $this->move($order, $from, 'canceled', fn (TerminalOrder $locked) => ['canceled_at' => now(), 'cancel_reason' => $reason] + OrderRefunds::onCancel($locked),
+            'terminal_order.canceled', $by, $auditReason, fn (TerminalOrder $locked) => $locked->terminals()->whereNull('merchant_id')->delete());
+        if ($done) {
+            $this->mail($order, 'canceled');
+            if ($order->refund_status === 'pending') {
+                $this->refunds->notify($order);
+            }
+        }
+
+        return $done;
+    }
+
+    public function ship(TerminalOrder $order, string $carrier, ?string $trackingNo, object $by): bool
+    {
+        $done = $this->move($order, ['preparing'], 'shipped', ['carrier' => $carrier, 'tracking_no' => $trackingNo, 'shipped_at' => now()], 'terminal_order.shipped', $by);
+        if ($done) {
+            $this->mail($order, 'shipped');
+        }
+
+        return $done;
+    }
+
+    public function delivered(TerminalOrder $order, object $by): bool
+    {
+        return $this->move($order, ['shipped'], 'delivered', ['delivered_at' => now()], 'terminal_order.delivered', $by);
+    }
+
+    /**
+     * Moves the order from one of $from to $to under a row lock, audit-logs it and refreshes $order. False when the
+     * status changed meanwhile (another operator, the agent, or a bank match was faster).
+     *
+     * @param  array|callable(TerminalOrder): array  $set  columns, or a function of the locked order returning them
+     * @param  ?callable(TerminalOrder): mixed  $then  more work inside the same transaction
+     */
+    public function move(TerminalOrder $order, array $from, string $to, array|callable $set, string $action, object $by, ?string $reason = null, ?callable $then = null): bool
+    {
+        $moved = DB::transaction(function () use ($order, $from, $to, $set, $action, $by, $reason, $then) {
+            $locked = TerminalOrder::lockForUpdate()->find($order->id);
+            if (! $locked || ! in_array($locked->status, $from, true)) {
+                return false;
+            }
+            $before = $locked->status;
+            $set = is_callable($set) ? $set($locked) : $set;
+            $locked->update(['status' => $to] + $set);
+            if ($then) {
+                $then($locked);
+            }
+            AuditLog::record($action, $by, $locked, ['status' => $before], ['status' => $to] + array_filter($set, fn ($v) => is_scalar($v)), $reason);
+
+            return true;
+        });
+        if ($moved) {
+            $order->refresh();
+        }
+
+        return $moved;
     }
 
     /** Sends a notice to the agent's contact address; a mail failure never undoes the change. */

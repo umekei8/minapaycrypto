@@ -118,7 +118,7 @@ class TerminalShipmentTest extends TestCase
         }
         $this->assertNull(Terminal::where('serial', 'Z-2')->value('merchant_id'));
         Mail::assertSent(TerminalShipmentMail::class, fn ($m) => $m->kind === 'shipped' && $m->hasTo('shop@example.com') && str_contains($m->render(), '1111-2222'));
-        $post(['terminal_ids' => [$ids['Z-2']]])->assertStatus(409);
+        $post(['terminal_ids' => [$ids['Z-2']]])->assertRedirect()->assertSessionHas('error', '状態が変わったため操作できませんでした。画面を更新してください。');
 
         // the merchant sees the incoming terminals; the agent sees them as shipped
         $owner = MerchantUser::create(['merchant_id' => $this->merchant->id, 'name' => '山田', 'email' => 'shop@example.com', 'password' => 'correct-horse-42']);
@@ -151,7 +151,7 @@ class TerminalShipmentTest extends TestCase
         $this->actingAs($this->admin, 'admin')->post("/admin/shipping/{$s2->number}/cancel", ['reason' => '加盟店都合'])->assertSessionHas('status');
         $this->assertSame('canceled', $s2->fresh()->status);
         Mail::assertSent(TerminalShipmentMail::class, fn ($m) => $m->kind === 'canceled' && $m->hasTo('agent@example.com'));
-        $this->actingAs($this->admin, 'admin')->post('/admin/shipping/S-0001/cancel', ['reason' => 'x'])->assertStatus(409);
+        $this->actingAs($this->admin, 'admin')->post('/admin/shipping/S-0001/cancel', ['reason' => 'x'])->assertRedirect()->assertSessionHas('error', '状態が変わったため操作できませんでした。画面を更新してください。');
     }
 
     public function test_terminal_management_roles_and_owner_change(): void

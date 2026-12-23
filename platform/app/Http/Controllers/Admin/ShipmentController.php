@@ -68,13 +68,17 @@ class ShipmentController extends Controller
 
     public function ship(Request $request, TerminalShipment $shipment): RedirectResponse
     {
-        abort_unless($shipment->status === 'requested', 409);
+        if ($shipment->status !== 'requested') {
+            return back()->with('error', Shipments::STALE);
+        }
         $data = $request->validate([
             'shipped_on' => ['required', 'date', 'before_or_equal:today'],
             'carrier' => ['required', Rule::in(TerminalOrder::CARRIERS)], 'tracking_no' => ['nullable', 'string', 'max:64'],
             'terminal_ids' => ['required', 'array'], 'terminal_ids.*' => ['integer'],
         ], ['terminal_ids.required' => '出荷する端末を選んでください。'], ['shipped_on' => '発送日', 'carrier' => '配送業者', 'tracking_no' => '追跡番号']);
-        $this->shipments->ship($shipment, array_map('intval', $data['terminal_ids']), $data, $request->user('admin'));
+        if (! $this->shipments->ship($shipment, array_map('intval', $data['terminal_ids']), $data, $request->user('admin'))) {
+            return back()->with('error', Shipments::STALE);
+        }
 
         return back()->with('status', '出荷を登録し、加盟店に発送のお知らせをメールで送りました。');
     }
@@ -91,7 +95,9 @@ class ShipmentController extends Controller
     public function cancel(Request $request, TerminalShipment $shipment): RedirectResponse
     {
         $data = $request->validate(['reason' => ['required', 'string', 'max:255']], [], ['reason' => '理由']);
-        $this->shipments->cancel($shipment, $data['reason'], $request->user('admin'));
+        if (! $this->shipments->cancel($shipment, $data['reason'], $request->user('admin'))) {
+            return back()->with('error', Shipments::STALE);
+        }
 
         return back()->with('status', '出荷指示を取り消しました。');
     }

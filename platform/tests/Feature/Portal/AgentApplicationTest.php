@@ -258,7 +258,7 @@ class AgentApplicationTest extends TestCase
         // a suspended referral shows as suspended, not by its fee
         $fee->agent->update(['status' => 'suspended']);
         $this->actingAs($refUser, 'agent')->get('/agent/referrals')->assertSee('停止中')->assertDontSee('加盟金入金済');
-        $this->actingAs($admin, 'admin')->post('/admin/join-fees/JF-0001/paid', ['paid_on' => today()->toDateString()])->assertStatus(409);
+        $this->actingAs($admin, 'admin')->post('/admin/join-fees/JF-0001/paid', ['paid_on' => today()->toDateString()])->assertRedirect()->assertSessionHas('error', '状態が変わったため操作できませんでした。画面を更新してください。');
     }
 
     public function test_operator_can_start_an_agent_before_the_join_fee(): void

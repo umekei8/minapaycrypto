@@ -4,6 +4,8 @@
 @endphp
 <x-app :portal="$portal" :title="'注文詳細：'.$o->number" :crumbs="[['注文・請求管理', route('agent.orders.index')]]">
   @include('terminal-orders._steps')
+  @if ($o->status === 'canceled' && ! $o->refundText())<div class="alert">このご注文はキャンセルされました（{{ $o->canceled_at?->format('Y-m-d') }}）。お支払いは不要です。</div>@endif
+  @if ($o->refundText())<div @class(['alert', 'w' => $o->refund_status === 'pending', 'ok' => $o->refund_status === 'refunded'])>このご注文はキャンセルされました。ご入金済みの代金 {{ PV::yen($o->refund_amount_jpy) }}：{{ $o->refundText() }}</div>@endif
   @if ($o->status === 'unpaid')
     <div @class(['alert', 'r' => $o->isOverdue(), 'w' => ! $o->isOverdue()])>お支払い期限は {{ $o->due_on->format('Y-m-d') }} です。お振込名義の前に注文番号「{{ str_replace('-', '', $o->number) }}」を入れてください。</div>
   @endif
@@ -14,6 +16,7 @@
       <dt>金額（税込）</dt><dd>{{ PV::yen($o->total_jpy) }}</dd>
       <dt>状態</dt><dd>{!! $o->badge() !!}</dd>
       @if ($o->paid_on)<dt>入金確認</dt><dd>{{ $o->paid_on->format('Y-m-d') }}</dd>@endif
+      @if ($o->refundText())<dt>返金</dt><dd><b>{{ $o->refundText() }}</b>（{{ PV::yen($o->refund_amount_jpy) }}）@if ($o->refund_status === 'pending')<br><span class="hint">ご入金済みの代金は、運営からお振込みで返金します。</span>@endif</dd>@endif
       @if ($o->carrier)<dt>配送</dt><dd>{{ $o->carrier }} {{ $o->tracking_no }}（{{ $o->shipped_at?->format('Y-m-d') }} 発送）</dd>@endif
     </dl>
       <div class="row" style="margin-top:12px">
@@ -25,7 +28,7 @@
         @endif
       </div></div>
     <div class="card"><h3>端末番号</h3>
-      @if ($terminals->isEmpty())<p class="hint">ご入金の確認後、出荷する端末の番号をお知らせします。</p>
+      @if ($terminals->isEmpty())<p class="hint">{{ $o->status === 'canceled' ? 'キャンセル済みのご注文のため、端末は出荷しません。' : 'ご入金の確認後、出荷する端末の番号をお知らせします。' }}</p>
       @else<ul style="margin:0;padding-left:18px">@foreach ($terminals as $t)<li><code>{{ $t->device_no }}</code> {{ $t->serial }}</li>@endforeach</ul>@endif</div>
   </div>
   @include('terminal-orders._paper')

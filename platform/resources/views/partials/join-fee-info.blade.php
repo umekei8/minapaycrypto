@@ -8,7 +8,7 @@
 @endphp
 <div class="card" style="margin:0" data-join-fee-info>
   <h3 style="margin-top:0">加盟金とお支払い方法</h3>
-  <div class="tbl"><table><thead><tr><th>ランク</th><th style="text-align:right">加盟金（税込）</th><th style="text-align:right">うち消費税</th><th style="text-align:right">月額（税込）</th></tr></thead><tbody>
+  <div class="tw"><table><thead><tr><th>ランク</th><th style="text-align:right">加盟金（税込）</th><th style="text-align:right">うち消費税</th><th style="text-align:right">月額（税込）</th></tr></thead><tbody>
     @foreach ($ranks as $r)
       @php($t = $r->termsOn())
       <tr><td>{{ $r->code }} {{ $r->name }}</td>

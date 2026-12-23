@@ -121,6 +121,14 @@ final class PaymentView
         return '¥'.number_format((int) $value);
     }
 
+    /** Yen that can be negative: "−¥1,340" (U+2212 before the sign), "¥1,340". yen() would print "¥-1,340". */
+    public static function signedYen(mixed $value): string
+    {
+        $v = (int) $value;
+
+        return ($v < 0 ? "\u{2212}" : '').'¥'.number_format(abs($v));
+    }
+
     public static function explorer(?string $currency, string $hash): ?string
     {
         if (Chains::testnet()) {

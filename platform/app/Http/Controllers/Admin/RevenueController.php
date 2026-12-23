@@ -33,15 +33,15 @@ class RevenueController extends Controller
         $month = MonthClose::label($period);
 
         return Csv::download('revenue-'.str_replace('-', '', $period).($basis === 'cash' ? '-cash' : ''),
-            ['対象月', '集計基準', '区分', '種類', '件数', '金額（税込）', '入金済', '未入金'], function ($write) use ($r, $month, $basis) {
+            ['対象月', '集計基準', '区分', '種類', '件数', '金額（税込）', '入金済', '未入金', '取消（この月）', '差引'], function ($write) use ($r, $month, $basis) {
                 $b = Revenue::BASES[$basis];
                 foreach ($r['sales'] as $s) {
-                    $write([$month, $b, '売上', $s['label'], $s['count'], $s['billed'], $s['collected'], $s['billed'] - $s['collected']]);
+                    $write([$month, $b, '売上', $s['label'], $s['count'], $s['billed'], $s['collected'], $s['open'], -$s['canceled'], $s['billed'] - $s['canceled']]);
                 }
                 foreach ($r['costs'] as $c) {
-                    $write([$month, $b, '支払・原価', $c['label'], $c['count'], $c['amount'], '', '']);
+                    $write([$month, $b, '支払・原価', $c['label'], $c['count'], $c['amount'], '', '', -$c['canceled'], $c['amount'] - $c['canceled']]);
                 }
-                $write([$month, $b, '差引', '粗利', '', $r['gross'], '', '']);
+                $write([$month, $b, '差引', '粗利', '', $r['gross'], '', '', '', '']);
             });
     }
 

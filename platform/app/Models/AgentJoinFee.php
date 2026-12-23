@@ -30,6 +30,12 @@ class AgentJoinFee extends Model
         return $this->belongsTo(Agent::class, 'referrer_agent_id');
     }
 
+    /** The referrer's settlement that paid the referral reward (null until confirmed). */
+    public function settlement(): BelongsTo
+    {
+        return $this->belongsTo(AgentSettlement::class, 'agent_settlement_id');
+    }
+
     public function isOverdue(): bool
     {
         return $this->status === 'unpaid' && $this->due_on->lt(today());

@@ -26,13 +26,17 @@ class ShipmentController extends Controller
     public function ship(Request $request, TerminalShipment $shipment, Shipments $shipments): RedirectResponse
     {
         $this->own($request, $shipment);
-        abort_unless($shipment->status === 'requested', 409);
+        if ($shipment->status !== 'requested') {
+            return back()->with('error', Shipments::STALE);
+        }
         $data = $request->validate([
             'shipped_on' => ['required', 'date', 'before_or_equal:today', 'after_or_equal:'.$shipment->created_at->toDateString()],
             'carrier' => ['required', Rule::in(TerminalOrder::CARRIERS)], 'tracking_no' => ['nullable', 'string', 'max:64'],
             'terminal_ids' => ['required', 'array'], 'terminal_ids.*' => ['integer'],
         ], ['terminal_ids.required' => '出荷する端末を選んでください。'], ['shipped_on' => '発送日', 'carrier' => '配送業者', 'tracking_no' => '追跡番号']);
-        $shipments->ship($shipment, array_map('intval', $data['terminal_ids']), $data, $request->user('agent'));
+        if (! $shipments->ship($shipment, array_map('intval', $data['terminal_ids']), $data, $request->user('agent'))) {
+            return back()->with('error', Shipments::STALE);
+        }
 
         return redirect()->route('agent.stock.index')->with('status', "{$shipment->merchant->store_name} への出荷を登録しました。加盟店に発送のお知らせをメールで送りました。");
     }

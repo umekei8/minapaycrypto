@@ -548,7 +548,8 @@ class DemoData extends Command
     {
         $owner = fn (Merchant $m) => $m->users()->where('role', 'owner')->first();
         $done = Payment::whereIn('status', ['confirmed'])->whereIn('merchant_id', [$this->m['cafe']->id, $this->m['shop']->id, $this->m['hotel']->id])
-            ->where('confirmed_at', '<', '2026-12-05')->inRandomOrder()->limit(7)->get();
+            ->where('confirmed_at', '<', '2026-12-05')->orderBy('id')->get()
+            ->groupBy('merchant_id')->map->shuffle(mt_rand())->flatMap->take(3)->shuffle(mt_rand())->take(7)->values();   // seeded: every demo merchant gets refunds
         $plans = [
             ['cash', 'done', 'customer', 'full'], ['bank', 'done', 'defect', 'part'], ['crypto_same', 'done', 'customer', 'full'],
             ['crypto_same', 'done', 'duplicate', 'full'], ['cash', 'pending', 'defect', 'part'], ['other', 'canceled', 'other', 'part'], ['crypto_other', 'done', 'customer', 'part'],

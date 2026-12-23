@@ -21,10 +21,11 @@ class Onboarding
     public function create(array $attributes, string $ownerName, object $actor, array $audit = []): array
     {
         [$agent, $owner] = DB::transaction(function () use ($attributes, $ownerName, $actor, $audit) {
-            $agent = Agent::create($attributes + ['code' => Agent::nextCode()]);
-            if ($this->joinFees->amountFor($agent) > 0) {
-                $agent->update(['status' => 'awaiting_fee']);
-            }
+            // The status is decided before the row is written, so an agent waiting for its join fee never gets an
+            // activation time (the monthly fee starts with JoinFees::activate).
+            $agent = new Agent($attributes + ['code' => Agent::nextCode()]);
+            $agent->status = $this->joinFees->amountFor($agent) > 0 ? 'awaiting_fee' : 'active';
+            $agent->save();
             $owner = AgentUser::create(['agent_id' => $agent->id, 'name' => $ownerName, 'email' => $agent->email,
                 'password' => Invitations::randomPassword(), 'role' => 'owner']);
             AuditLog::record('agent.created', $actor, $agent, null, ['code' => $agent->code, 'rank' => $agent->rank->code, 'owner_email' => $owner->email] + $audit);

@@ -28,5 +28,5 @@
       @foreach ($data as $k => $v)<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endforeach
       <button class="btn" type="submit" formaction="{{ route('agent.business-cards.back') }}" formnovalidate>修正する</button>
       <button class="btn p" type="submit">購入を確定する</button></form>
-    <p class="hint">購入を確定するとご注文を受け付け、メールでお知らせします。入金前であれば注文詳細からキャンセルできます。</p></div>
+    <p class="hint">購入を確定するとご注文を受け付け、メールでお知らせします。運営が手配を始める（手配中）までは、注文詳細からキャンセルできます（ご入金後のキャンセルは、運営からお振込みで返金します）。</p></div>
 </x-app>

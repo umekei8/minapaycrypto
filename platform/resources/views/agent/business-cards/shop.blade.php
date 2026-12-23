@@ -48,7 +48,7 @@
             <dt>送料</dt><dd data-bc-amount="shipping">{{ PV::yen($q['shipping']) }}</dd>
             <dt><b>合計（税込）</b></dt><dd><b data-bc-amount="total">{{ PV::yen($q['total']) }}</b>（うち消費税 <span data-bc-amount="tax">{{ PV::yen($q['tax']) }}</span>）</dd>
           </dl>
-          <p class="hint">お支払いは銀行振込です（注文後にお振込先を表示します）。ご入金の確認後に制作・発送します。お届けは日本国内のみです。</p>
+          <p class="hint">お支払いは銀行振込です（注文後にお振込先を表示します）。ご入金の確認後に手配し、発送します。お届けは日本国内のみです。</p>
         </div>
       </div>
     </form>

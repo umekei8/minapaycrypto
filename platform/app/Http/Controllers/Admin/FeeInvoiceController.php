@@ -111,11 +111,14 @@ class FeeInvoiceController extends Controller
     public function markUnpaid(Request $request, FeeInvoice $invoice): RedirectResponse
     {
         $data = $request->validate(['reason' => ['required', 'string', 'max:255']], [], ['reason' => '理由']);
-        abort_unless($invoice->status === 'paid', 409);
-        $invoice->update(['status' => 'unpaid', 'paid_on' => null, 'payment_note' => null]);
-        AuditLog::record('fee_invoice.unpaid', $request->user('admin'), $invoice, ['status' => 'paid'], ['status' => 'unpaid'], $data['reason']);
+        try {
+            // Also returns a bank deposit matched to this invoice to 未照合 (Receivables::unpay).
+            $deposits = app(Receivables::class)->unpay('fee', $invoice, $data['reason'], $request->user('admin'));
+        } catch (\DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
 
-        return back()->with('status', '未入金に戻しました。');
+        return back()->with('status', '未入金に戻しました。'.($deposits ? '紐付いていた入金は入金消込で「未照合」に戻しました。' : ''));
     }
 
     /** 取消: an unpaid invoice that should not be collected (e.g. waived). It leaves dunning, bank matching and revenue. */

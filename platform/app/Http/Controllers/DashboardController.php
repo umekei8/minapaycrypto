@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Agent;
 use App\Models\AgentApplication;
+use App\Models\BusinessCardOrder;
 use App\Models\FeeInvoice;
 use App\Models\Merchant;
 use App\Models\MerchantApplication;
@@ -49,6 +50,12 @@ class DashboardController extends Controller
             ['代理店審査（未完了）', route('admin.agent-reviews.index'), AgentApplication::whereIn('status', AgentApplication::OPEN)->count()],
             ['代理店の加盟金入金待ち', route('admin.agents.index', ['status' => 'awaiting_fee']), Agent::where('status', 'awaiting_fee')->count()],
             ['端末の受注（入金確認済・出荷前）', route('admin.terminal-orders.index'), TerminalOrder::whereIn('status', ['paid', 'preparing'])->count()],
+            ['端末代金の未入金（期限超過）', route('admin.terminal-orders.index', ['status' => 'overdue']), TerminalOrder::where('status', 'unpaid')->where('due_on', '<', today())->count()],
+            ['端末の返金（要返金）', route('admin.terminal-orders.index', ['status' => 'refund']), TerminalOrder::where('refund_status', 'pending')->count()],
+            ['名刺の受注（入金確認済・手配前）', route('admin.business-card-orders.index', ['status' => 'paid']), BusinessCardOrder::where('status', 'paid')->count()],
+            ['名刺の手配中（発送前）', route('admin.business-card-orders.index', ['status' => 'producing']), BusinessCardOrder::where('status', 'producing')->count()],
+            ['名刺代金の未入金（期限超過）', route('admin.business-card-orders.index', ['status' => 'overdue']), BusinessCardOrder::where('status', 'unpaid')->where('due_on', '<', today())->count()],
+            ['名刺の返金（要返金）', route('admin.business-card-orders.index', ['status' => 'refund']), BusinessCardOrder::where('refund_status', 'pending')->count()],
             ['出荷指示（代理店の出荷待ち）', route('admin.shipping.index'), TerminalShipment::where('status', 'requested')->count()],
             ['プラットフォーム利用料の未入金', route('admin.fee-invoices.index', ['status' => 'overdue']), FeeInvoice::where('status', 'unpaid')->where('due_on', '<', today())->count()],
             ['利用料 期限+30日（利用停止の判断）', route('admin.fee-invoices.index', ['status' => 'suspend']), FeeInvoice::filterSuspensionReview(FeeInvoice::query())->count()],

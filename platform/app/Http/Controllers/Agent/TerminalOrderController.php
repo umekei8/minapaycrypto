@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Agent;
 
 use App\Http\Controllers\Controller;
-use App\Models\AuditLog;
 use App\Models\Terminal;
 use App\Models\TerminalOrder;
 use App\Models\TerminalShipment;
@@ -71,10 +70,10 @@ class TerminalOrderController extends Controller
     public function cancel(Request $request, TerminalOrder $order): RedirectResponse
     {
         $this->own($request, $order);
-        abort_unless($order->status === 'unpaid', 409);
-        $order->update(['status' => 'canceled', 'canceled_at' => now(), 'cancel_reason' => '代理店によるキャンセル']);
-        AuditLog::record('terminal_order.canceled', $request->user('agent'), $order, ['status' => 'unpaid'], ['status' => 'canceled']);
-        $this->orders->mail($order, 'canceled');
+        if (! $this->orders->cancel($order, TerminalOrders::AGENT_CANCELABLE, '代理店によるキャンセル', null, $request->user('agent'))) {
+            return back()->with('error', $order->fresh()->status === 'canceled' ? 'このご注文はすでにキャンセルされています。'
+                : 'ご入金の確認後はキャンセルできません。運営までお問い合わせください。');
+        }
 
         return back()->with('status', 'ご注文をキャンセルしました。');
     }
@@ -82,9 +81,9 @@ class TerminalOrderController extends Controller
     public function delivered(Request $request, TerminalOrder $order): RedirectResponse
     {
         $this->own($request, $order);
-        abort_unless($order->status === 'shipped', 409);
-        $order->update(['status' => 'delivered', 'delivered_at' => now()]);
-        AuditLog::record('terminal_order.delivered', $request->user('agent'), $order, ['status' => 'shipped'], ['status' => 'delivered']);
+        if (! $this->orders->delivered($order, $request->user('agent'))) {
+            return back()->with('error', TerminalOrders::STALE);
+        }
 
         return back()->with('status', '到着を確認しました。端末は「保有・出荷管理」に表示されます。');
     }

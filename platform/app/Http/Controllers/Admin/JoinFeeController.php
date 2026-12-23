@@ -33,21 +33,28 @@ class JoinFeeController extends Controller
 
     public function paid(Request $request, AgentJoinFee $fee, JoinFees $fees): RedirectResponse
     {
-        abort_unless($fee->status === 'unpaid', 409);
+        if ($fee->status !== 'unpaid') {
+            return back()->with('error', JoinFees::STALE);
+        }
         $data = $request->validate(['paid_on' => ['required', 'date', 'before_or_equal:today'], 'payment_note' => ['nullable', 'string', 'max:255']],
             ['paid_on.before_or_equal' => ':attributeは今日以前の日付にしてください。'], ['paid_on' => '入金日', 'payment_note' => 'メモ']);
-        $fees->markPaid($fee, $data['paid_on'], $data['payment_note'] ?? null, $request->user('admin'));
+        if (! $fees->markPaid($fee, $data['paid_on'], $data['payment_note'] ?? null, $request->user('admin'))) {
+            return back()->with('error', JoinFees::STALE);
+        }
         $fee->refresh();
 
         return back()->with('status', '入金済みにしました。'.($fee->referral_amount !== null ? '紹介元の代理店に紹介報酬 ¥'.number_format($fee->referral_amount).' を'.$fee->paid_on->format('Y年n月').'分として計上します。' : ''));
     }
 
-    public function void(Request $request, AgentJoinFee $fee): RedirectResponse
+    public function void(Request $request, AgentJoinFee $fee, JoinFees $fees): RedirectResponse
     {
-        abort_unless($fee->status === 'unpaid', 409);
+        if ($fee->status !== 'unpaid') {
+            return back()->with('error', JoinFees::STALE);
+        }
         $data = $request->validate(['reason' => ['required', 'string', 'max:255']], [], ['reason' => '取消の理由']);
-        $fee->update(['status' => 'void', 'voided_at' => now()]);
-        AuditLog::record('agent_join_fee.voided', $request->user('admin'), $fee, ['status' => 'unpaid'], ['status' => 'void'], $data['reason']);
+        if (! $fees->void($fee, $data['reason'], $request->user('admin'))) {
+            return back()->with('error', JoinFees::STALE);
+        }
 
         return back()->with('status', '請求書を取り消しました。');
     }

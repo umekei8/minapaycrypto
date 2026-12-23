@@ -4,11 +4,11 @@ namespace App\Services\BusinessCards;
 
 use App\Mail\BusinessCardOrderMail;
 use App\Mail\BusinessCardOrderReceivedMail;
-use App\Models\Agent;
 use App\Models\AgentUser;
 use App\Models\AuditLog;
 use App\Models\BusinessCardOrder;
 use App\Services\Billing\FeeBilling;
+use App\Services\Billing\OrderRefunds;
 use App\Support\Prefectures;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -46,7 +46,7 @@ class BusinessCardOrders
     /** Payee fields the agent needs to pay; ordering is closed while one is empty. */
     private const PAYEE_FIELDS = ['company', 'bank'];
 
-    public function __construct(private FeeBilling $billing) {}
+    public function __construct(private FeeBilling $billing, private OrderRefunds $refunds) {}
 
     /** What prevents ordering now (shown to admins; agents see a short notice). */
     public function blockers(): array
@@ -94,8 +94,7 @@ class BusinessCardOrders
         $q = self::quote($quantity);
         $card = array_map(fn ($v) => trim((string) $v), array_intersect_key($card, BusinessCardOrder::CARD_FIELDS));
         $order = DB::transaction(function () use ($user, $quantity, $card, $shipTo, $q) {
-            // Serialize numbering: lock the agent row, then take the next number.
-            Agent::whereKey($user->agent_id)->lockForUpdate()->first();
+            // The number comes from a locked counter (Billing\Numbering), held until this transaction ends.
             $order = BusinessCardOrder::create([
                 'number' => BusinessCardOrder::nextNumber(), 'agent_id' => $user->agent_id, 'ordered_by' => $user->id, 'quantity' => $quantity,
                 'unit_price_jpy' => $q['unit'], 'subtotal_jpy' => $q['subtotal'], 'shipping_jpy' => $q['shipping'], 'total_jpy' => $q['total'],
@@ -131,14 +130,36 @@ class BusinessCardOrders
     /** States an order can still be canceled from (by the agent or the operator): once 手配中, no longer. */
     public const CANCELABLE = ['unpaid', 'paid'];
 
+    /** Cancels before 手配中. A paid order becomes 要返金 and the operator is mailed (see Billing\OrderRefunds). */
     public function cancel(BusinessCardOrder $order, string $reason, object $by): bool
     {
-        return $this->move($order, self::CANCELABLE, 'canceled', ['canceled_at' => now(), 'cancel_reason' => $reason], 'business_card_order.canceled', $by,
-            reason: $reason, mail: 'canceled');
+        $done = $this->move($order, self::CANCELABLE, 'canceled',
+            fn (BusinessCardOrder $locked) => ['canceled_at' => now(), 'cancel_reason' => $reason] + OrderRefunds::onCancel($locked),
+            'business_card_order.canceled', $by, reason: $reason, mail: 'canceled');
+        if ($done && $order->refund_status === 'pending') {
+            $this->refunds->notify($order);
+        }
+
+        return $done;
     }
 
-    /** Moves the order from one of $from to $to atomically, audit-logs it and mails the agent. */
-    private function move(BusinessCardOrder $order, array $from, string $to, array $set, string $action, object $by, ?string $reason = null, ?string $mail = null): bool
+    /** Why an order cannot be canceled now (shown instead of an error page). */
+    public static function cancelRefusal(BusinessCardOrder $order): string
+    {
+        return match ($order->fresh()?->status) {
+            'producing' => '手配中のためキャンセルできません。',
+            'shipped' => '発送済みのためキャンセルできません。',
+            'canceled' => 'このご注文はすでにキャンセルされています。',
+            default => '状態が変わったため操作できませんでした。画面を更新してください。',
+        };
+    }
+
+    /**
+     * Moves the order from one of $from to $to atomically, audit-logs it and mails the agent.
+     *
+     * @param  array|callable(BusinessCardOrder): array  $set  columns, or a function of the locked order returning them
+     */
+    private function move(BusinessCardOrder $order, array $from, string $to, array|callable $set, string $action, object $by, ?string $reason = null, ?string $mail = null): bool
     {
         $moved = DB::transaction(function () use ($order, $from, $to, $set, $action, $by, $reason) {
             $locked = BusinessCardOrder::lockForUpdate()->find($order->id);
@@ -146,6 +167,7 @@ class BusinessCardOrders
                 return false;
             }
             $before = $locked->status;
+            $set = is_callable($set) ? $set($locked) : $set;
             $locked->update(['status' => $to] + $set);
             $after = ['status' => $to] + array_filter($set, fn ($v) => is_scalar($v));
             AuditLog::record($action, $by, $locked, ['status' => $before], $after, $reason);

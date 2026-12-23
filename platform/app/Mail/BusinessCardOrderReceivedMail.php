@@ -19,8 +19,8 @@ class BusinessCardOrderReceivedMail extends SystemMail
     {
         return [
             'default' => ['label' => '名刺の受注', 'subject' => '【みなペイ Crypto】名刺の受注（{注文番号}・{代理店名}）',
-                'intro' => ['代理店から名刺の注文が入りました。ご入金の確認後に制作・発送してください。'],
-                'outro' => ['入金確認・制作・発送の状態は、Admin 管理画面の「名刺の受注」で管理します。']],
+                'intro' => ['代理店から名刺の注文が入りました。ご入金の確認後に手配・発送してください。'],
+                'outro' => ['入金確認・手配・発送の状態は、Admin 管理画面の「名刺の受注」で管理します。']],
         ];
     }
 

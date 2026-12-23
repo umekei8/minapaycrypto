@@ -2,11 +2,12 @@
     use App\Models\TerminalOrder;
     $portal = \App\Support\Portal::Admin;
     $ACT = ['business_card_order.placed' => '代理店が注文', 'business_card_order.paid' => '入金確認', 'business_card_order.producing' => '手配中にする',
-        'business_card_order.shipped' => '発送', 'business_card_order.canceled' => 'キャンセル'];
+        'business_card_order.shipped' => '発送', 'business_card_order.canceled' => 'キャンセル', 'business_card_order.refunded' => '返金済にする', 'business_card_order.unpaid' => '未入金に戻す（照合の取り消し）',
+        'business_card_order.reminded' => 'お支払いのお知らせメール'];
 @endphp
 <x-app :portal="$portal" :title="'名刺の受注：'.$o->number" :crumbs="[['名刺の受注', route('admin.business-card-orders.index')]]">
   @if ($errors->has('reason'))<div class="alert err">{{ $errors->first('reason') }}</div>@endif
-  <div class="row" style="margin-bottom:12px;align-items:center;flex-wrap:wrap">{!! $o->badge() !!}
+  <div class="row" style="margin-bottom:12px;align-items:center;flex-wrap:wrap">{!! $o->badge() !!} {!! $o->refundBadge() !!}
     <span class="hint">{{ $o->created_at->format('Y-m-d H:i') }} 注文 ／ 支払期限 {{ $o->due_on->format('Y-m-d') }}@if ($o->paid_on) ／ {{ $o->paid_on->format('Y-m-d') }} 入金@if ($o->payment_note)（{{ $o->payment_note }}）@endif @endif</span>
     <span class="sp" style="flex:1"></span>
     <a class="btn" href="{{ route('admin.agents.show', $o->agent) }}">代理店を開く</a>
@@ -26,6 +27,7 @@
   <div class="card"><h3>名刺のイメージ</h3>@include('business-cards._card', ['card' => $o->card])
     <p class="hint">イメージは確認用の近似です。印刷データは名刺の内容をもとに制作してください。</p></div>
 
+  @include('admin.terminal-orders._refund', ['action' => route('admin.business-card-orders.refunded', $o)])
   @if ($canPay && $o->status === 'unpaid')
     <form class="card form" method="post" action="{{ route('admin.business-card-orders.paid', $o) }}" style="margin-bottom:16px">@csrf<h3>入金の記録</h3>
       <div class="sec"><x-field name="paid_on" label="入金日" type="date" :value="today()->toDateString()" :required="true" /><x-field name="note" label="メモ（振込名義など）" /></div>
@@ -43,6 +45,6 @@
 
   @if ($logs->isNotEmpty())
     <div class="card"><h3>履歴</h3><ul class="tl">@foreach ($logs as $l)<li><time>{{ $l->created_at->format('Y-m-d H:i') }}</time>
-      {{ $l->actor_type === 'admin' ? ($admins[$l->actor_id] ?? '運営') : '代理店' }}：{{ $ACT[$l->action] ?? $l->action }}@if ($l->reason) <span class="hint">（{{ $l->reason }}）</span>@endif</li>@endforeach</ul></div>
+      {{ $l->actor_type === 'admin' ? ($admins[$l->actor_id] ?? '運営') : ($l->actor_type === 'system' ? '自動' : '代理店') }}：{{ $ACT[$l->action] ?? $l->action }}@if ($l->reason) <span class="hint">（{{ $l->reason }}）</span>@endif</li>@endforeach</ul></div>
   @endif
 </x-app>

@@ -13,13 +13,18 @@ class RewardController extends Controller
 {
     public function index(Request $request, Rewards $rewards): View
     {
-        $periods = Rewards::periods();
-        $period = in_array($request->query('period'), $periods, true) ? $request->query('period') : $periods[0];
         $agent = $request->user('agent')->agent->load('rank');
+        // Months before the agent registered have nothing to show.
+        $first = $agent->created_at->format('Y-m');
+        $periods = array_values(array_filter(Rewards::periods(), fn ($p) => $p >= $first)) ?: [Rewards::periods()[0]];
+        $period = in_array($request->query('period'), $periods, true) ? $request->query('period') : $periods[0];
 
-        return view('agent.rewards', ['periods' => $periods, 'period' => $period, 'r' => $rewards->forMonth($agent, $period),
-            'summary' => collect(array_slice($periods, 0, 6))->map(fn ($p) => $rewards->forMonth($agent, $p)),
-            'settlements' => AgentSettlement::where('agent_id', $agent->id)->orderByDesc('period')->get()->keyBy('period')]);
+        $settlements = AgentSettlement::where('agent_id', $agent->id)->orderByDesc('period')->get()->keyBy('period');
+
+        // Confirmed months show the settlement's figures; the others the live estimate.
+        return view('agent.rewards', ['periods' => $periods, 'period' => $period, 'r' => $rewards->statement($agent, $period, $settlements[$period] ?? false),
+            'summary' => collect(array_slice($periods, 0, 6))->map(fn ($p) => $rewards->statement($agent, $p, $settlements[$p] ?? false)),
+            'settlements' => $settlements]);
     }
 
     public function settlement(Request $request, AgentSettlement $settlement): View

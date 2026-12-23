@@ -36,6 +36,7 @@ class MailLog extends Model
         'MerchantInvoiceMail' => '請求書（加盟店発行）', 'LoginCodeMail' => 'ログインコード', 'SecurityNoticeMail' => 'セキュリティ通知', 'LoginEmailChangedMail' => 'ログイン用メールアドレスの変更',
         'PasswordLinkMail' => 'パスワード設定', 'TestMail' => 'テスト送信', 'InquiryMail' => 'お問い合わせ', 'InquiryReceivedMail' => 'お問い合わせ受付',
         'BusinessCardOrderMail' => '名刺の注文', 'BusinessCardOrderReceivedMail' => '名刺の受注',
+        'TerminalOrderMail' => '端末の注文', 'OrderRefundMail' => '要返金の通知（運営）',
     ];
 
     public static function starting(Email $message, array $data): void

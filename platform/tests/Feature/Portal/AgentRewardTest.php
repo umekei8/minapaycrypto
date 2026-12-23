@@ -74,6 +74,7 @@ class AgentRewardTest extends TestCase
     {
         $this->shipped(1, '2026-12-03');
         $this->completed('0.001', '15000000', '2026-12-01 10:00');
+        $this->agent->forceFill(['created_at' => '2026-11-01 09:00'])->save();   // registered before November
         $user = AgentUser::create(['agent_id' => $this->agent->id, 'name' => 'x', 'email' => 'agent@example.com', 'password' => 'correct-horse-42']);
         $this->actingAs($user, 'agent')->get('/agent/rewards')->assertOk()->assertSee('¥20,000')->assertSee('¥30')->assertSee('テスト店')->assertSee('見込み');
         $this->actingAs($user, 'agent')->get('/agent/rewards?period=2026-11')->assertOk()->assertSee('この月に出荷登録した端末はありません');

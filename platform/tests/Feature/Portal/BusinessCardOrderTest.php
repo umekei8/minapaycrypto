@@ -168,19 +168,19 @@ class BusinessCardOrderTest extends TestCase
             ->assertSee('data-bc="company_en"', false)->assertSee('代理店が注文');
 
         // nothing but payment comes first
-        $this->actingAs($admin, 'admin')->post("{$url}/produce")->assertStatus(409);
-        $this->actingAs($admin, 'admin')->post("{$url}/ship", ['carrier' => 'ヤマト運輸'])->assertStatus(409);
+        $this->actingAs($admin, 'admin')->post("{$url}/produce")->assertSessionHas('error');
+        $this->actingAs($admin, 'admin')->post("{$url}/ship", ['carrier' => 'ヤマト運輸'])->assertSessionHas('error');
 
         $this->actingAs($admin, 'admin')->post("{$url}/paid", ['paid_on' => '2026-12-11'])->assertSessionHasErrors('paid_on');   // not in the future
         $this->actingAs($admin, 'admin')->post("{$url}/paid", ['paid_on' => '2026-12-10', 'note' => 'BC0001 リンク'])->assertSessionHas('status');
         $this->assertSame(['paid', '2026-12-10', 'BC0001 リンク'], [$o->fresh()->status, $o->fresh()->paid_on->toDateString(), $o->fresh()->payment_note]);
         Mail::assertSent(BusinessCardOrderMail::class, fn ($m) => $m->kind === 'paid' && $m->hasTo('agent@example.com'));
-        $this->actingAs($admin, 'admin')->post("{$url}/paid", ['paid_on' => '2026-12-10'])->assertStatus(409);
-        $this->actingAs($admin, 'admin')->post("{$url}/ship", ['carrier' => 'ヤマト運輸'])->assertStatus(409);
+        $this->actingAs($admin, 'admin')->post("{$url}/paid", ['paid_on' => '2026-12-10'])->assertSessionHas('error');
+        $this->actingAs($admin, 'admin')->post("{$url}/ship", ['carrier' => 'ヤマト運輸'])->assertSessionHas('error');
 
         $this->actingAs($admin, 'admin')->post("{$url}/produce")->assertSessionHas('status');
         $this->assertSame('producing', $o->fresh()->status);
-        $this->actingAs($admin, 'admin')->post("{$url}/produce")->assertStatus(409);
+        $this->actingAs($admin, 'admin')->post("{$url}/produce")->assertSessionHas('error');
 
         $this->actingAs($admin, 'admin')->post("{$url}/ship", ['carrier' => '宇宙便'])->assertSessionHasErrors('carrier');
         $this->actingAs($admin, 'admin')->post("{$url}/ship", ['carrier' => '日本郵便', 'tracking_no' => '1234-5678'])->assertSessionHas('status');
@@ -189,7 +189,7 @@ class BusinessCardOrderTest extends TestCase
         Mail::assertSent(BusinessCardOrderMail::class, fn ($m) => $m->kind === 'shipped' && str_contains($m->render(), '1234-5678'));
 
         // shipped orders cannot be canceled
-        $this->actingAs($admin, 'admin')->post("{$url}/cancel", ['reason' => 'x'])->assertStatus(409);
+        $this->actingAs($admin, 'admin')->post("{$url}/cancel", ['reason' => 'x'])->assertSessionHas('error');
         $this->assertSame(['business_card_order.placed', 'business_card_order.paid', 'business_card_order.producing', 'business_card_order.shipped'],
             AuditLog::where('subject_type', 'BusinessCardOrder')->orderBy('id')->pluck('action')->all());
         $this->actingAs($admin, 'admin')->get($url)->assertOk()->assertSee('入金確認')->assertSee('手配中にする')->assertSee('発送');
@@ -217,7 +217,7 @@ class BusinessCardOrderTest extends TestCase
         $this->assertSame(['canceled', '代理店の依頼'], [$o->status, $o->cancel_reason]);
         $this->assertSame('代理店の依頼', AuditLog::where('action', 'business_card_order.canceled')->value('reason'));
         Mail::assertSent(BusinessCardOrderMail::class, fn ($m) => $m->kind === 'canceled');
-        $this->actingAs($admin, 'admin')->post("{$url}/produce")->assertStatus(409);
+        $this->actingAs($admin, 'admin')->post("{$url}/produce")->assertSessionHas('error');
         $this->actingAs($this->user, 'agent')->get("/agent/business-cards/{$o->number}")->assertOk()->assertSee('キャンセル済み')->assertDontSee('3148196');
     }
 
@@ -228,7 +228,7 @@ class BusinessCardOrderTest extends TestCase
         $this->actingAs($this->user, 'agent')->post("/agent/business-cards/{$o->number}/cancel")->assertSessionHas('status');
         $this->assertSame('canceled', $o->fresh()->status);
         Mail::assertSent(BusinessCardOrderMail::class, fn ($m) => $m->kind === 'canceled');
-        $this->actingAs($this->user, 'agent')->post("/agent/business-cards/{$o->number}/cancel")->assertStatus(409);
+        $this->actingAs($this->user, 'agent')->post("/agent/business-cards/{$o->number}/cancel")->assertSessionHas('error');
 
         // paid: still cancelable; once 手配中, neither the agent nor the operator can cancel
         $admin = $this->admin();
@@ -242,8 +242,8 @@ class BusinessCardOrderTest extends TestCase
         $this->actingAs($admin, 'admin')->post("/admin/business-card-orders/{$o4->number}/produce")->assertSessionHas('status');
         $this->assertSame('手配中', BusinessCardOrder::STATUS['producing'][0]);
         $this->actingAs($this->user, 'agent')->get("/agent/business-cards/{$o4->number}")->assertDontSee('注文をキャンセル');
-        $this->actingAs($this->user, 'agent')->post("/agent/business-cards/{$o4->number}/cancel")->assertStatus(409);
-        $this->actingAs($admin, 'admin')->post("/admin/business-card-orders/{$o4->number}/cancel", ['reason' => 'x'])->assertStatus(409);
+        $this->actingAs($this->user, 'agent')->post("/agent/business-cards/{$o4->number}/cancel")->assertSessionHas('error');
+        $this->actingAs($admin, 'admin')->post("/admin/business-card-orders/{$o4->number}/cancel", ['reason' => 'x'])->assertSessionHas('error');
         $this->assertSame('producing', $o4->fresh()->status);
 
         $other = Agent::create(['code' => 'A-002', 'agent_rank_id' => $this->agent->agent_rank_id, 'business_type' => 'corp', 'company' => '他社',

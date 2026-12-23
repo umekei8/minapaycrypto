@@ -15,10 +15,11 @@
     <div class="card"><h3>照合のしかた</h3><ul class="hint" style="margin:0;padding-left:18px;line-height:1.8">
       <li>振込名義の<b>先頭の番号</b>（加盟店コード・注文番号・請求番号・代理店コード。ハイフンなし）と<b>金額</b>が1件だけ一致したものを自動で入金済にします（入金日＝勘定日）。</li>
       <li>金額の違い（振込手数料の差し引きなど）・番号なし・候補が複数のものは「要確認」になります。内容を確かめて紐付けてください。</li>
-      <li>照合の対象：利用料の請求書・端末注文・代理店加盟金・代理店精算書（月額費用が報酬を上回る月）。</li>
+      <li>照合の対象：利用料の請求書・端末注文・名刺注文（例：BC0001）・代理店加盟金・代理店精算書（月額費用が報酬を上回る月）。</li>
       <li>振込先口座（{{ config('operator.receiving_account.bank_name') }} {{ config('operator.receiving_account.branch_name') }} {{ config('operator.receiving_account.type') }} {{ config('operator.receiving_account.number') }}）以外の明細は取り込みません。</li>
       <li>代理店加盟金は、請求番号（例：JF0001）または代理店コード（例：A001）が名義の先頭にあれば照合します。</li>
-      <li>紐付けると、各書類の「入金を記録」と同じ処理をします（端末注文は代理店へメール、加盟金は代理店の利用開始など）。</li>
+      <li>紐付けると、各書類の「入金を記録」と同じ処理をします（端末・名刺の注文は代理店へメール、加盟金は代理店の利用開始など）。</li>
+      <li>誤って紐付けたときは、「消込済」の一覧で「照合を取り消す」を押します。書類を未入金に戻し、入金を「未照合」に戻します（出荷・手配が進んだ注文や、利用開始・紹介報酬の確定につながった加盟金は戻せません）。</li>
     </ul></div>
   </div>
 
@@ -45,6 +46,8 @@
                 @foreach ($open as $r)<option value="{{ $r['type'] }}:{{ $r['id'] }}" @selected($d->target_type === $r['type'] && (int) $d->target_id === $r['id'])>{{ $opt($r) }}</option>@endforeach</select>
               <button class="btn s p" type="submit">紐付け</button></form>
             <form method="post" action="{{ route('admin.bank-imports.ignore', $d) }}" data-confirm="この入金を対象外にする（請求とは関係のない入金など）" data-reason>@csrf<button class="btn s" type="submit">対象外</button></form>
+          @elseif ($d->status === 'matched' && $t)
+            <form method="post" action="{{ route('admin.bank-imports.unmatch', $d) }}" data-confirm="照合を取り消し、{{ RV::TYPES[$d->target_type] }} {{ $t->number }} を未入金に戻す" data-danger data-reason>@csrf<button class="btn s o" type="submit">照合を取り消す</button></form>
           @elseif ($d->status === 'ignored')
             <form method="post" action="{{ route('admin.bank-imports.restore', $d) }}">@csrf<button class="btn s" type="submit">未照合に戻す</button></form>
           @endif
@@ -54,7 +57,7 @@
       <tr><td colspan="6" class="hint">{{ $status ? '該当する入金はありません。' : '対応が必要な入金はありません。' }}</td></tr>
     @endforelse
   </tbody></table></div>{{ $deposits->links() }}
-  <p class="hint" style="margin:8px 0 0">消込済にした書類を取り消すときは、各書類の画面で未入金に戻してください（利用料の請求書）。誤って紐付けた場合は運営の管理者に連絡してください。</p></div>
+  <p class="hint" style="margin:8px 0 0">誤って紐付けた入金は、「消込済」の一覧で「照合を取り消す」を押すと、書類が未入金に、入金が「未照合」に戻ります。戻せない書類のときは、理由と対応のしかたを表示します。</p></div>
 
   <h2>入金待ちの書類（{{ $open->count() }}件）</h2>
   <div class="card"><div class="tw"><table><thead><tr><th>種類</th><th>番号</th><th>支払者</th><th class="n">金額</th><th>支払期限</th><th>振込名義の先頭</th></tr></thead><tbody>
@@ -66,7 +69,7 @@
       <tr><td colspan="6" class="hint">入金待ちの書類はありません。</td></tr>
     @endforelse
   </tbody></table></div>
-  <p class="hint" style="margin:8px 0 0">期限を過ぎた利用料・加盟金には、督促メールを自動で送ります（期限の前・翌日・7日後）。</p></div>
+  <p class="hint" style="margin:8px 0 0">未入金の利用料・加盟金・端末と名刺の注文には、お支払いのお知らせメールを自動で送ります（期限の前・翌日・7日後）。</p></div>
 
   <h2>取り込み履歴</h2>
   <div class="card"><div class="tw"><table><thead><tr><th>取込日時</th><th>ファイル</th><th>口座</th><th>期間</th><th class="n">入金</th><th class="n">新規</th><th class="n">自動消込</th><th>担当</th></tr></thead><tbody>

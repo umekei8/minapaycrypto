@@ -19,7 +19,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\Feature\Payments\PaymentFixtures;
 use Tests\TestCase;
 
@@ -124,9 +123,9 @@ class AgentRewardEdgeTest extends TestCase
         $this->assertSame('active', $child->fresh()->status);
         $this->assertSame(19900, app(Rewards::class)->forMonth($this->agent, '2026-12')['referral']['amount']);
         $this->assertSame(0, app(Rewards::class)->forMonth($this->agent, '2027-01')['referral']['amount']);   // counted in the month paid only
-        // paying twice is refused
-        $this->expectException(HttpException::class);
-        app(JoinFees::class)->markPaid($fee, '2027-01-02', null, $this->admin);
+        // paying twice is refused and changes nothing
+        $this->assertFalse(app(JoinFees::class)->markPaid($fee, '2027-01-02', null, $this->admin));
+        $this->assertSame('2026-12-31', $fee->fresh()->paid_on->toDateString());
     }
 
     /** 紹介元のない加盟金は入金しても紹介報酬が発生しない */
@@ -154,12 +153,12 @@ class AgentRewardEdgeTest extends TestCase
         $this->assertSame(1, AgentSettlement::where('agent_id', $this->agent->id)->count());
     }
 
-    /** 月額費用は登録月から満額計上され、登録前に終わった月には計上されない */
+    /** 月額費用は利用開始月から満額計上され、利用開始前に終わった月には計上されない */
     public function test_monthly_fee_starts_in_the_month_of_registration(): void
     {
-        $this->agent->forceFill(['created_at' => Carbon::parse('2026-12-31 23:59:59')])->save();
+        $this->agent->forceFill(['activated_at' => Carbon::parse('2026-12-31 23:59:59')])->save();
         $this->assertSame(3000, app(Rewards::class)->forMonth($this->agent, '2026-12')['monthly_fee']);
-        $this->agent->forceFill(['created_at' => Carbon::parse('2027-01-01 00:00:00')])->save();
+        $this->agent->forceFill(['activated_at' => Carbon::parse('2027-01-01 00:00:00')])->save();
         $this->assertSame(0, app(Rewards::class)->forMonth($this->agent->fresh(), '2026-12')['monthly_fee']);
     }
 

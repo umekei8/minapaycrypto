@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Billing\Numbering;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -19,7 +20,8 @@ class TerminalOrder extends Model
     protected $guarded = [];
 
     protected $casts = ['lines' => 'array', 'taxes' => 'array', 'ship_to' => 'array', 'issuer' => 'array', 'issued_on' => 'date',
-        'due_on' => 'date', 'paid_on' => 'date', 'shipped_at' => 'datetime', 'delivered_at' => 'datetime', 'canceled_at' => 'datetime'];
+        'due_on' => 'date', 'paid_on' => 'date', 'shipped_at' => 'datetime', 'delivered_at' => 'datetime', 'canceled_at' => 'datetime',
+        'refunded_on' => 'date', 'reminders' => 'array'];
 
     public function getRouteKeyName(): string
     {
@@ -56,10 +58,32 @@ class TerminalOrder extends Model
         return '<span class="b '.$c.'">'.e($l).'</span>';
     }
 
+    /** The next order number; call inside the transaction that creates the order (see Billing\Numbering). */
     public static function nextNumber(): string
     {
-        $last = static::orderByDesc('id')->value('number');
+        return sprintf('O-%04d', Numbering::next('terminal_orders', fn () => (int) substr((string) static::orderByDesc('id')->value('number'), 2)));
+    }
 
-        return sprintf('O-%04d', $last ? (int) substr($last, 2) + 1 : 1);
+    /** Refund owed after a cancellation of a paid order: 要返金 until the operator records it as refunded. */
+    public const REFUND = ['pending' => ['要返金', 'r'], 'refunded' => ['返金済', 'ok']];
+
+    public function refundBadge(): string
+    {
+        if (! $this->refund_status) {
+            return '';
+        }
+        [$l, $c] = self::REFUND[$this->refund_status] ?? [$this->refund_status, ''];
+
+        return '<span class="b '.$c.'">'.e($l).'</span>';
+    }
+
+    /** The refund as the agent sees it, or null. */
+    public function refundText(): ?string
+    {
+        return match ($this->refund_status) {
+            'pending' => '返金手続き中',
+            'refunded' => '返金済（'.$this->refunded_on?->format('Y-m-d').'）',
+            default => null,
+        };
     }
 }

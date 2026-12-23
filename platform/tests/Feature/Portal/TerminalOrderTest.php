@@ -124,7 +124,7 @@ class TerminalOrderTest extends TestCase
 
         $o2 = $this->order();
         $this->actingAs($this->admin(), 'admin')->post("/admin/terminal-orders/{$o2->number}/paid", ['paid_on' => '2026-12-10']);
-        $this->actingAs($this->user, 'agent')->post("/agent/orders/{$o2->number}/cancel")->assertStatus(409);
+        $this->actingAs($this->user, 'agent')->post("/agent/orders/{$o2->number}/cancel")->assertSessionHas('error');
     }
 
     public function test_admin_runs_the_order_through_to_delivery(): void
@@ -138,7 +138,7 @@ class TerminalOrderTest extends TestCase
         $this->actingAs($admin, 'admin')->get($url)->assertOk()->assertSee('入金の記録');
 
         // serials cannot be assigned before payment
-        $this->actingAs($admin, 'admin')->post("$url/assign", ['serials' => "Z1\nZ2"])->assertStatus(409);
+        $this->actingAs($admin, 'admin')->post("$url/assign", ['serials' => "Z1\nZ2"])->assertSessionHas('error');
 
         $this->actingAs($admin, 'admin')->post("$url/paid", ['paid_on' => '2026-12-11'])->assertSessionHasErrors('paid_on');   // future date
         $this->actingAs($admin, 'admin')->post("$url/paid", ['paid_on' => '2026-12-10', 'note' => 'O0001 カ）リンク'])->assertSessionHas('status');
@@ -164,7 +164,7 @@ class TerminalOrderTest extends TestCase
         $this->actingAs($admin, 'admin')->post("$url/ship", ['carrier' => 'ヤマト運輸', 'tracking_no' => '1234-5678-9012'])->assertSessionHas('status');
         $this->assertSame(['shipped', 'ヤマト運輸'], [$o->fresh()->status, $o->fresh()->carrier]);
         Mail::assertSent(TerminalOrderMail::class, fn ($m) => $m->kind === 'shipped' && str_contains($m->render(), '1234-5678-9012'));
-        $this->actingAs($admin, 'admin')->post("$url/cancel", ['reason' => 'x'])->assertStatus(409);
+        $this->actingAs($admin, 'admin')->post("$url/cancel", ['reason' => 'x'])->assertSessionHas('error');
 
         $this->actingAs($this->user, 'agent')->post("/agent/orders/{$o->number}/delivered")->assertSessionHas('status');
         $this->assertSame('delivered', $o->fresh()->status);

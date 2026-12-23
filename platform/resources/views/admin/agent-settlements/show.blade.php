@@ -4,6 +4,9 @@
     $portal = \App\Support\Portal::Admin;
 @endphp
 <x-app :portal="$portal" :title="S::KIND[$s->kind].'：'.$s->number" :crumbs="[['代理店精算', route('admin.agent-rewards.index', ['period' => $s->period])]]">
+  @if ($later)
+    <div class="alert w">確定後に変動あり：差額 {{ \App\Support\PaymentView::signedYen($later) }}（翌月以降の精算に含めます）</div>
+  @endif
   <div class="sec" style="margin-bottom:16px">
     <div class="card"><h3>精算の状態</h3><dl class="kv">
       <dt>代理店</dt><dd><a href="{{ route('admin.agents.show', $s->agent) }}">{{ $s->agent->code }}</a> {{ $s->agent->company }}</dd>
