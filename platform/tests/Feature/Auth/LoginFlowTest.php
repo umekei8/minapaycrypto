@@ -75,6 +75,24 @@ class LoginFlowTest extends TestCase
         $this->assertDatabaseHas('login_histories', ['user_type' => 'merchant', 'user_id' => $user->id, 'method' => 'email', 'result' => 'success']);
     }
 
+    /** What a Japanese phone keyboard types: full-width letters/digits/＠, ー for -, spaces, full-width code digits. */
+    public function test_phone_style_input_logs_in(): void
+    {
+        $user = $this->merchantUser();
+        foreach (['Ｍ－０００１', 'mー0001 ', ' ｏｗｎｅｒ＠ｅｘａｍｐｌｅ．ｃｏｍ', 'Owner@Example.com '] as $login) {
+            $this->post('/merchant/login', ['login' => $login, 'password' => 'ｃｏｒｒｅｃｔ－ｈｏｒｓｅ－４２ '])->assertRedirect('/merchant/two-factor');
+            $this->post('/merchant/two-factor', ['code' => mb_convert_kana($this->lastCode(), 'N')])->assertRedirect('/merchant');
+            $this->assertAuthenticatedAs($user, 'merchant');
+            $this->post('/merchant/logout');
+            Mail::fake();
+            $this->travel(10)->minutes();   // past the resend wait for a new code
+        }
+        // a wrong password is still wrong
+        $this->post('/merchant/login', ['login' => 'M-0001', 'password' => 'ｗｒｏｎｇ－ｐａｓｓｗｏｒｄ'])->assertSessionHasErrors('login');
+        $this->assertGuest('merchant');
+        $this->get('/merchant/login')->assertSee('autocapitalize="none"', false)->assertSee('inputmode="email"', false);
+    }
+
     public function test_admin_and_merchant_can_turn_the_second_step_off_and_on(): void
     {
         foreach ([[$this->merchantUser(), 'merchant', 'owner@example.com'], [$this->admin(), 'admin', 'sato@example.com']] as [$user, $portal, $login]) {

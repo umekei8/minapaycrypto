@@ -107,7 +107,7 @@ enum Portal: string
     /** Finds a user by e-mail, or by merchant/agent code (resolves to that account's owner user). */
     public function findUser(string $login): ?User
     {
-        $login = trim($login);
+        $login = LoginInput::id($login);
         $model = $this->model();
         if (str_contains($login, '@')) {
             return $model::where('email', mb_strtolower($login))->first();

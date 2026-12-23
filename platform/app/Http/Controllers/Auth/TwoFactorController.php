@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Services\Auth\TwoFactorService;
+use App\Support\LoginInput;
 use App\Support\Portal;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Http\RedirectResponse;
@@ -58,7 +59,7 @@ class TwoFactorController extends Controller
             LoginController::history($portal, $user, $user->email, null, 'locked', $request);
             throw ValidationException::withMessages(['code' => '確認コードを続けて間違えたため、'.ceil($this->twoFactor->lockSecondsLeft($user) / 60).'分間ロックしています。']);
         }
-        $method = $this->twoFactor->verify($user, $data['code']);
+        $method = $this->twoFactor->verify($user, LoginInput::code($data['code']));
         if (! $method) {
             LoginController::history($portal, $user, $user->email, null, 'failed', $request);
             throw ValidationException::withMessages(['code' => '確認コードが正しくないか、有効期限が切れています。']);

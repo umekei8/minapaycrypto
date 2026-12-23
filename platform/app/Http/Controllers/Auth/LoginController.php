@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\LoginHistory;
 use App\Services\Auth\TrustedBrowsers;
 use App\Services\Auth\TwoFactorService;
+use App\Support\LoginInput;
 use App\Support\Portal;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Http\RedirectResponse;
@@ -49,7 +50,7 @@ class LoginController extends Controller
     {
         $portal = Portal::fromRequest($request);
         $data = $request->validate(['login' => ['required', 'string', 'max:255'], 'password' => ['required', 'string', 'max:255']]);
-        $key = 'login:'.$portal->value.':'.Str::lower(trim($data['login']));
+        $key = 'login:'.$portal->value.':'.Str::lower(LoginInput::id($data['login']));
         $ipKey = 'login-ip:'.$request->ip();
 
         if (RateLimiter::tooManyAttempts($key, self::MAX_ATTEMPTS) || RateLimiter::tooManyAttempts($ipKey, 30)) {
@@ -61,6 +62,11 @@ class LoginController extends Controller
         $user = $portal->findUser($data['login']);
         // Always run one hash check so response time does not reveal whether the account exists.
         $ok = Hash::check($data['password'], $user?->password ?? self::DUMMY_HASH);
+        // A phone keyboard may have typed the password in full-width or added a space: try it as meant.
+        $plain = LoginInput::password($data['password']);
+        if (! $ok && $user && $plain !== $data['password'] && $plain !== '') {
+            $ok = Hash::check($plain, $user->password);
+        }
         if (! $user || ! $ok || ! $user->canLogIn()) {
             RateLimiter::hit($key, self::LOCK_SECONDS);
             RateLimiter::hit($ipKey, self::LOCK_SECONDS);
