@@ -15,6 +15,7 @@ use App\Services\Payments\PaymentMonitor;
 use App\Services\Payments\PaymentService;
 use App\Services\Payments\TestPayments;
 use App\Services\Rates\RateService;
+use App\Support\ExactId;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -190,7 +191,7 @@ class V1Controller
 
     public function event(Request $request, string $id): JsonResponse
     {
-        $e = $this->scopedEvents($request)->where('public_id', $id)->first();
+        $e = ExactId::check($this->scopedEvents($request)->where('public_id', $id)->first(), $id);
 
         return $e ? response()->json($e->body()) : ApiError::make('resource_missing', "イベント {$id} は見つかりません。", 404, 'id');
     }
@@ -352,7 +353,7 @@ class V1Controller
 
     protected function find(Request $request, string $id): ?Payment
     {
-        return $this->scoped($request)->where('public_id', $id)->first();
+        return ExactId::check($this->scoped($request)->where('public_id', $id)->first(), $id);
     }
 
     protected function notFound(string $id): JsonResponse

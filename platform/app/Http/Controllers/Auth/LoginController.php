@@ -50,7 +50,9 @@ class LoginController extends Controller
     public function login(Request $request): RedirectResponse
     {
         $portal = Portal::fromRequest($request);
-        $data = $request->validate(['login' => ['required', 'string', 'max:255'], 'password' => ['required', 'string', 'max:255']]);
+        // Control characters (NUL etc.) are never part of an ID; MariaDB would ignore them when comparing.
+        $data = $request->validate(['login' => ['required', 'string', 'max:255', 'not_regex:/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/'], 'password' => ['required', 'string', 'max:255']],
+            ['login.not_regex' => 'ログインID に使えない文字が含まれています。']);
         // Merchant and agent pages share one lock: each page also tries the other portal's password (carry-over),
         // so a lock on one page alone could be sidestepped on the other. Locks also follow the account, whether
         // it was typed as a code or as an e-mail address.

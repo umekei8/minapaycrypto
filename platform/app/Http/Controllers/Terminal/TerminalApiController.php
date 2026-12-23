@@ -17,6 +17,7 @@ use App\Models\TerminalToken;
 use App\Services\Payments\PaymentMonitor;
 use App\Services\Payments\PaymentService;
 use App\Services\Rates\RateService;
+use App\Support\ExactId;
 use App\Support\LoginInput;
 use App\Support\Portal;
 use Brick\Math\RoundingMode;
@@ -255,7 +256,7 @@ class TerminalApiController
 
     private function payment(Request $request, string $id): Payment
     {
-        return Payment::where('public_id', $id)->where('terminal_id', $this->terminal($request)->id)->firstOrFail();
+        return ExactId::check(Payment::where('public_id', $id)->where('terminal_id', $this->terminal($request)->id)->first(), $id) ?? abort(404);
     }
 
     /** Currencies the terminal can take: enabled in the master and for the merchant, with a wallet. */

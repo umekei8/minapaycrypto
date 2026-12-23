@@ -12,6 +12,7 @@ use App\Services\Payments\PaymentException;
 use App\Services\Payments\PaymentService;
 use App\Services\Rates\RateService;
 use App\Services\Webhooks\Deliverer;
+use App\Support\ExactId;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
@@ -220,8 +221,8 @@ class V1ToolsController extends V1Controller
     /** POST /v1/events/{id}/redeliver: sends the event again now, to every endpoint it went to (or {"endpoint": "we_…"}). */
     public function redeliver(Request $request, string $id, Deliverer $deliverer): JsonResponse
     {
-        $event = WebhookEvent::where('merchant_id', $this->merchant($request)->id)->where('livemode', $this->livemode($request))
-            ->where('public_id', $id)->where('type', '!=', 'ping')->where('created_at', '>=', now()->subDays(WebhookEvent::KEEP_DAYS))->first();
+        $event = ExactId::check(WebhookEvent::where('merchant_id', $this->merchant($request)->id)->where('livemode', $this->livemode($request))
+            ->where('public_id', $id)->where('type', '!=', 'ping')->where('created_at', '>=', now()->subDays(WebhookEvent::KEEP_DAYS))->first(), $id);
         if (! $event) {
             return ApiError::make('resource_missing', "イベント {$id} は見つかりません。", 404, 'id');
         }
@@ -256,6 +257,6 @@ class V1ToolsController extends V1Controller
 
     private function endpointOf(Request $request, string $id): ?WebhookEndpoint
     {
-        return WebhookEndpoint::where('merchant_id', $this->merchant($request)->id)->where('livemode', $this->livemode($request))->where('public_id', $id)->first();
+        return ExactId::check(WebhookEndpoint::where('merchant_id', $this->merchant($request)->id)->where('livemode', $this->livemode($request))->where('public_id', $id)->first(), $id);
     }
 }

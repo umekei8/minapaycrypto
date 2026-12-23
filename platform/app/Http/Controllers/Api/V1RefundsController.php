@@ -11,6 +11,7 @@ use App\Services\Payments\PaymentException;
 use App\Services\Payments\RefundRecords;
 use App\Services\Wallets\AddressValidator;
 use App\Support\Chains;
+use App\Support\ExactId;
 use Brick\Math\BigDecimal;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -110,7 +111,7 @@ class V1RefundsController extends V1Controller
 
     public function show(Request $request, string $id): JsonResponse
     {
-        $r = $this->refunds($request)->where('public_id', $id)->first();
+        $r = ExactId::check($this->refunds($request)->where('public_id', $id)->first(), $id);
 
         return $r ? response()->json(RefundPresenter::present($r)) : $this->missing($id);
     }
@@ -119,7 +120,7 @@ class V1RefundsController extends V1Controller
     public function update(Request $request, string $id, RefundRecords $records, AddressValidator $addresses): JsonResponse
     {
         return $this->idempotent($request, function () use ($request, $id, $records, $addresses) {
-            $r = $this->refunds($request)->where('public_id', $id)->first();
+            $r = ExactId::check($this->refunds($request)->where('public_id', $id)->first(), $id);
             if (! $r) {
                 return $this->missing($id);
             }
@@ -185,7 +186,7 @@ class V1RefundsController extends V1Controller
     public function cancel(Request $request, string $id, RefundRecords $records): JsonResponse
     {
         return $this->idempotent($request, function () use ($request, $id, $records) {
-            $r = $this->refunds($request)->where('public_id', $id)->first();
+            $r = ExactId::check($this->refunds($request)->where('public_id', $id)->first(), $id);
             if (! $r) {
                 return $this->missing($id);
             }

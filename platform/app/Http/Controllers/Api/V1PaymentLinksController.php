@@ -11,15 +11,16 @@ use App\Models\MerchantWallet;
 use App\Models\PaymentLink;
 use App\Services\Payments\PaymentLinks;
 use App\Services\Payments\PaymentService;
+use App\Support\ExactId;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rule;
 /**
  * Payment links (メールリンク決済) through the API: a fixed-price payment page, once or reusable.
  * Same links as the portal's; test keys make test links whose payments use no chain and no mail.
  */
+use Illuminate\Validation\Rule;
 use Throwable;
 
 class V1PaymentLinksController extends V1Controller
@@ -168,7 +169,7 @@ class V1PaymentLinksController extends V1Controller
 
     private function link(Request $request, string $id): ?PaymentLink
     {
-        return $this->links($request)->where('public_id', $id)->first();
+        return ExactId::check($this->links($request)->where('public_id', $id)->first(), $id);
     }
 
     private function missing(string $id): JsonResponse

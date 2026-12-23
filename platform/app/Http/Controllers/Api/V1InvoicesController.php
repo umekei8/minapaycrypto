@@ -12,15 +12,16 @@ use App\Models\MerchantWallet;
 use App\Services\Payments\MerchantInvoices;
 use App\Services\Payments\PaymentService;
 use App\Services\Webhooks\Events;
+use App\Support\ExactId;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rule;
 /**
  * Invoices (請求書決済) through the API: draft → open (finalized: numbered, payable page) → paid / void.
  * The same invoices as the portal's. Test keys make test invoices: TEST-… numbers, no e-mail,
  * test payments. The printable invoice is the hosted_invoice_url page (print or save as PDF there).
  */
+use Illuminate\Validation\Rule;
 use Throwable;
 
 class V1InvoicesController extends V1Controller
@@ -283,7 +284,7 @@ class V1InvoicesController extends V1Controller
 
     private function invoice(Request $request, string $id): ?MerchantInvoice
     {
-        return $this->invoices($request)->where('public_id', $id)->first();
+        return ExactId::check($this->invoices($request)->where('public_id', $id)->first(), $id);
     }
 
     private function missing(string $id): JsonResponse

@@ -6,6 +6,7 @@ use App\Http\Api\ApiError;
 use App\Models\AuditLog;
 use App\Models\WebhookEndpoint;
 use App\Services\Webhooks\HostResolver;
+use App\Support\ExactId;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -178,7 +179,7 @@ class V1WebhookEndpointsController extends V1Controller
 
     private function endpoint(Request $request, string $id): ?WebhookEndpoint
     {
-        return $this->endpoints($request)->where('public_id', $id)->first();
+        return ExactId::check($this->endpoints($request)->where('public_id', $id)->first(), $id);
     }
 
     private function missing(string $id): JsonResponse
