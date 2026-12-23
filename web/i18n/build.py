@@ -30,7 +30,7 @@ ATTRS = ('alt', 'aria-label', 'title', 'content', 'placeholder')
 # Extra fonts for scripts Noto Sans JP does not cover well.
 FONTS = {'zh-Hans': ('Noto+Sans+SC', "'Noto Sans SC'"), 'ko': ('Noto+Sans+KR', "'Noto Sans KR'")}
 # Proper names kept in Japanese inside translations.
-KEEP = ('株式会社GANECCI', '売れるネット広告社')
+KEEP = ('GANECCI株式会社', '売れるネット広告社')
 LABELS = {'ja': '日本語', 'en': 'English', 'zh-Hans': '简体中文', 'ko': '한국어'}
 SITE = 'https://www.minapay-crypto.com'
 FOLDERS = {'ja': '', 'en': 'en/', 'zh-Hans': 'zh/', 'ko': 'ko/'}
@@ -130,10 +130,10 @@ def seo(html: str, page: str, lang: str) -> str:
     title = unescape(re.search(r'<title>(.*?)</title>', html, re.S).group(1).strip())
     desc = unescape(re.search(r'<meta name="description" content="([^"]*)"', html).group(1))
     url = page_url(page, lang)
-    company = '株式会社GANECCI' if lang == 'ja' else 'GANECCI Inc.'
+    company = 'GANECCI株式会社' if lang == 'ja' else 'GANECCI Inc.'
     org = {
         '@type': 'Organization', '@id': 'https://ganecci.net/#organization', 'name': company,
-        'alternateName': 'GANECCI Inc.' if lang == 'ja' else '株式会社GANECCI', 'url': 'https://ganecci.net/',
+        'alternateName': 'GANECCI Inc.' if lang == 'ja' else 'GANECCI株式会社', 'url': 'https://ganecci.net/',
         'email': 'contact@ganecci.net',
         'address': {'@type': 'PostalAddress', 'postalCode': '135-0091', 'addressCountry': 'JP', 'addressRegion': '東京都',
                     'addressLocality': '港区', 'streetAddress': '台場2-3-1 トレードピアお台場20階'},
