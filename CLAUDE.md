@@ -8,6 +8,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   terminal API). It has its own tests and CI (`platform-ci`, `platform-deploy`).
 - `app/` — the Android terminal app for the ZCS Z108 (this file's sections below).
 - `mockup/` — the screen mockup; it is the spec for both.
+- `web/` — the みなペイ Crypto site (www.minapay-crypto.com, `web-deploy`).
+- `ganecci/` — the GANECCI corporate site (ganecci.net on the Sakura rental server, `ganecci-deploy`; see `ganecci/README.md`).
 
 ## Android app: build
 

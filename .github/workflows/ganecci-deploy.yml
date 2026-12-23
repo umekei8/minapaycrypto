@@ -1,0 +1,94 @@
+name: ganecci-deploy
+
+# Publishes the GANECCI corporate site (ganecci/public) to https://ganecci.net on the Sakura rental server.
+#
+# Safety: files are only added or overwritten, never deleted (no rsync --delete), so files that live only
+# on the server (.htaccess and anything else not in the repo) stay. Before copying, a probe file proves
+# that the folder really is the one ganecci.net serves; the files about to be replaced are backed up on
+# the server (~/backups/ganecci/, last 20 kept).
+#
+# Secrets (entered by the owner in GitHub > Settings > Secrets and variables > Actions):
+#   SAKURA_SSH_KEY       private key whose public key is in ~/.ssh/authorized_keys on the server, or
+#   SAKURA_SSH_PASSWORD  the server password (used when no key is set)
+# Variable (optional): SAKURA_DOCROOT, the folder ganecci.net serves (default /home/cryptodiver/www).
+# Without a secret the job only checks the files and skips publishing.
+
+on:
+  push:
+    branches: [claude/platform]
+    paths: ['ganecci/public/**', '.github/workflows/ganecci-deploy.yml']
+  workflow_dispatch:
+
+env:
+  SSH_HOST: cryptodiver.sakura.ne.jp
+  SSH_PORT: '22'
+  SSH_USER: cryptodiver
+  DOCROOT: ${{ vars.SAKURA_DOCROOT || '/home/cryptodiver/www' }}
+  SITE: https://ganecci.net
+
+concurrency: { group: ganecci-deploy, cancel-in-progress: false }
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SSH_KEY: ${{ secrets.SAKURA_SSH_KEY }}
+      SSH_PASSWORD: ${{ secrets.SAKURA_SSH_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the site files
+        run: |
+          test -f ganecci/public/index.html && test -f ganecci/public/company.html && test -f ganecci/public/leadership.html
+          # every local stylesheet / script / image the pages load must exist
+          for f in $(grep -oh '\(href\|src\)="\./[^"]*"' ganecci/public/*.html | sed 's/.*="\.\///; s/"$//; s/[#?].*//' | grep -v '/$' | sort -u); do
+            test -f "ganecci/public/$f" || { echo "::error::missing ganecci/public/$f"; exit 1; }
+          done
+
+      - name: SSH
+        id: ssh
+        run: |
+          install -m 700 -d ~/.ssh
+          ssh-keyscan -p "$SSH_PORT" "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          if [ -n "$SSH_KEY" ]; then
+            printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+            echo "SSH=ssh -p $SSH_PORT -i $HOME/.ssh/id_deploy -o BatchMode=yes" >> "$GITHUB_ENV"
+          elif [ -n "$SSH_PASSWORD" ]; then
+            sudo apt-get install -y -qq sshpass >/dev/null
+            echo "SSHPASS=$SSH_PASSWORD" >> "$GITHUB_ENV"
+            echo "SSH=sshpass -e ssh -p $SSH_PORT -o PreferredAuthentications=password,keyboard-interactive -o PubkeyAuthentication=no" >> "$GITHUB_ENV"
+          else
+            echo "::notice::No SAKURA_SSH_KEY / SAKURA_SSH_PASSWORD secret: skipped."; echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+
+      - name: Prove the folder is the one ganecci.net serves
+        if: steps.ssh.outputs.ok == 'true'
+        run: |
+          token="$(openssl rand -hex 16)"
+          name=".deploy-probe-${GITHUB_RUN_ID}.txt"
+          $SSH "$SSH_USER@$SSH_HOST" "test -d '$DOCROOT' && printf '%s' '$token' > '$DOCROOT/$name'"
+          got="$(curl -fsS --max-time 20 "$SITE/$name" || true)"
+          $SSH "$SSH_USER@$SSH_HOST" "rm -f '$DOCROOT/$name'"
+          if [ "$got" != "$token" ]; then
+            echo "::error::$DOCROOT is not served at $SITE; nothing was copied. Set the SAKURA_DOCROOT variable to the folder ganecci.net uses."
+            exit 1
+          fi
+
+      - name: Back up the files to be replaced, then copy
+        if: steps.ssh.outputs.ok == 'true'
+        run: |
+          names="$(cd ganecci/public && ls -A | tr '\n' ' ')"
+          stamp="$(date -u +%Y%m%d%H%M%S)-${GITHUB_SHA::7}"
+          $SSH "$SSH_USER@$SSH_HOST" "mkdir -p ~/backups/ganecci && cd '$DOCROOT' && existing=\$(for n in $names; do [ -e \"\$n\" ] && printf '%s ' \"\$n\"; done); if [ -n \"\$existing\" ]; then tar czf ~/backups/ganecci/$stamp.tar.gz \$existing; fi; ls -1t ~/backups/ganecci/*.tar.gz 2>/dev/null | tail -n +21 | xargs rm -f"
+          rsync -rlptz -e "$SSH" ganecci/public/ "$SSH_USER@$SSH_HOST:$DOCROOT/"
+
+      - name: Verify
+        if: steps.ssh.outputs.ok == 'true'
+        run: |
+          for page in /index.html /company.html /leadership.html; do
+            want="$(sha256sum "ganecci/public$page" | cut -d' ' -f1)"
+            got="$(curl -fsS --max-time 20 "$SITE$page?v=$GITHUB_RUN_ID" | sha256sum | cut -d' ' -f1)"
+            [ "$want" = "$got" ] || { echo "::error::$SITE$page does not show the new version yet"; exit 1; }
+          done
+          echo "Published: $SITE"

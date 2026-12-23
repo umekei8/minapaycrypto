@@ -1,0 +1,11 @@
+/* Quiet affiliation line above the main navigation. */
+:root{--ganecci-header-height:120px}
+html{scroll-padding-top:var(--ganecci-header-height)}
+header{height:var(--ganecci-header-height);display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
+.header-group-note{width:100%;height:32px;flex:0 0 32px;background:#f4f6f8;border-bottom:1px solid #e8edf1;color:#596975}
+.header-group-note .wrap{height:100%;display:flex;align-items:center;justify-content:center;text-align:center;font:400 12px/1.6 'Noto Sans JP',sans-serif;letter-spacing:.01em}
+header>.nav{height:88px;flex:0 0 88px;box-sizing:border-box}
+.hero{padding-top:158px}
+.hero-corporate-photo{top:120px;height:calc(100% - 120px)}
+.page-hero{padding-top:210px}
+@media(max-width:800px){:root{--ganecci-header-height:116px}.header-group-note{height:44px;flex-basis:44px}.header-group-note .wrap{font-size:11px;line-height:1.65;justify-content:center;text-align:center}header>.nav{height:72px;flex-basis:72px}.links{top:100%}.hero{padding-top:156px}.hero-corporate-photo{top:auto;height:360px}.page-hero{padding-top:194px}}

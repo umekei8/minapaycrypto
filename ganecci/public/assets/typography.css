@@ -1,0 +1,13 @@
+:root{
+  --serif:'M PLUS 1p',sans-serif;
+  --jp-serif:'M PLUS 1p',sans-serif;
+  --sans:'M PLUS 1p',sans-serif;
+  --latin:'M PLUS 1',sans-serif;
+}
+body{font-family:var(--sans);font-weight:400;letter-spacing:normal}
+.page-hero h1,.section-head h2,.company-note h3,.officer-name{font-family:var(--jp-serif);font-style:normal;font-weight:500;letter-spacing:-.025em}
+.page-hero h1 em,.section-head h2 em{font-family:inherit;font-style:normal;font-weight:600}
+.eyebrow,.officer-en,.foot-bottom{font-family:var(--latin);font-weight:600}
+.links{font-size:14px;font-weight:500}
+.page-hero p,.section-head p,.company-row dd,.company-note p,.officer-focus{font-weight:400}
+.officer-role{font-weight:600}

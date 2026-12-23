@@ -1,0 +1,2406 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#090909" />
+    <meta
+      name="description"
+      content="GANECCIは、ブロックチェーン技術を活用した次世代の決済インフラを構築します。"
+    />
+    <title>GANECCI — 決済の、その先へ。</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=M+PLUS+1:wght@400;500;600;700&family=M+PLUS+1p:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #090909;
+        --panel: #111110;
+        --panel2: #171716;
+        --text: #f3f0e8;
+        --muted: #a6a49d;
+        --gold: #c5a46d;
+        --line: rgba(255, 255, 255, 0.12);
+        --display: "M PLUS 1p", sans-serif;
+        --jp-serif: "M PLUS 1p", sans-serif;
+        --sans: "M PLUS 1p", sans-serif;
+        --latin: "M PLUS 1", sans-serif;
+        --serif: var(--display);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+        scroll-padding-top: 88px;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--sans);
+        font-weight: 300;
+        letter-spacing: 0.02em;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      button {
+        font: inherit;
+      }
+      .wrap {
+        width: min(1240px, calc(100% - 64px));
+        margin: auto;
+      }
+      .eyebrow {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        color: var(--gold);
+        font-size: 11px;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        font-weight: 600;
+      }
+      .eyebrow:before {
+        content: "";
+        width: 26px;
+        height: 1px;
+        background: var(--gold);
+      }
+      header {
+        height: 82px;
+        position: fixed;
+        z-index: 10;
+        top: 0;
+        left: 0;
+        right: 0;
+        display: flex;
+        align-items: center;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        background: rgba(9, 9, 9, 0.72);
+        backdrop-filter: blur(18px);
+      }
+      .nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .brand img {
+        width: 154px;
+        height: auto;
+        display: block;
+      }
+      .links {
+        display: flex;
+        align-items: center;
+        gap: 25px;
+        font-size: 12px;
+        color: #d0cec7;
+      }
+      .links a:not(.nav-cta) {
+        transition: color 0.2s;
+      }
+      .links a:hover {
+        color: var(--gold);
+      }
+      .nav-cta {
+        border: 1px solid rgba(197, 164, 109, 0.65);
+        padding: 12px 18px;
+        color: var(--gold);
+        letter-spacing: 0.08em;
+      }
+      .menu {
+        display: none;
+        background: none;
+        border: 0;
+        color: white;
+        font-size: 23px;
+      }
+      .lang-switch {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding-left: 4px;
+        color: #68665f;
+      }
+      .lang-switch button {
+        appearance: none;
+        border: 0;
+        background: none;
+        color: #77756f;
+        font: 600 10px var(--sans);
+        letter-spacing: 0.12em;
+        padding: 6px 2px;
+        cursor: pointer;
+      }
+      .lang-switch button.active {
+        color: var(--gold);
+      }
+      .hero {
+        min-height: 780px;
+        height: min(900px, 100svh);
+        position: relative;
+        display: flex;
+        align-items: center;
+        overflow: hidden;
+        background:
+          radial-gradient(
+            ellipse at 75% 47%,
+            rgba(109, 89, 58, 0.17),
+            transparent 36%
+          ),
+          linear-gradient(115deg, #090909 8%, #0d0d0c 52%, #11100e 100%);
+      }
+      .hero:before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background:
+          linear-gradient(
+            90deg,
+            rgba(9, 9, 9, 0.98) 0%,
+            rgba(9, 9, 9, 0.79) 43%,
+            rgba(9, 9, 9, 0.18) 100%
+          ),
+          linear-gradient(
+            0deg,
+            #090909 0%,
+            transparent 22%,
+            transparent 78%,
+            #090909 100%
+          );
+        z-index: 1;
+      }
+      .hero-art {
+        position: absolute;
+        inset: 0 0 0 42%;
+        opacity: 0.82;
+      }
+      .hero-art:before {
+        content: "";
+        position: absolute;
+        width: min(53vw, 740px);
+        aspect-ratio: 1;
+        border-radius: 50%;
+        right: 7%;
+        top: 47%;
+        transform: translateY(-50%);
+        background: radial-gradient(
+          circle at 34% 28%,
+          #48443b 0,
+          #211f1b 18%,
+          #151412 40%,
+          #090909 70%
+        );
+        box-shadow:
+          inset -20px -25px 55px #050505,
+          0 50px 100px rgba(0, 0, 0, 0.65);
+        border: 1px solid rgba(209, 178, 126, 0.2);
+      }
+      .hero-art:after {
+        content: "";
+        position: absolute;
+        width: min(43vw, 610px);
+        aspect-ratio: 1;
+        border-radius: 50%;
+        right: 11%;
+        top: 47%;
+        transform: translateY(-50%);
+        border: 1px solid rgba(207, 178, 130, 0.32);
+        box-shadow:
+          0 0 0 22px rgba(205, 174, 125, 0.025),
+          0 0 0 58px rgba(205, 174, 125, 0.018);
+      }
+      .orbit {
+        position: absolute;
+        z-index: 0;
+        right: 27%;
+        top: 27%;
+        width: 1px;
+        height: 1px;
+        box-shadow:
+          0 0 0 3px var(--gold),
+          0 0 20px 5px rgba(197, 164, 109, 0.7);
+      }
+      .hero-inner {
+        position: relative;
+        z-index: 2;
+        padding-top: 72px;
+      }
+      .hero .eyebrow {
+        margin-bottom: 30px;
+      }
+      .hero h1 {
+        font-family: var(--jp-serif);
+        font-weight: 300;
+        font-size: clamp(48px, 7.7vw, 104px);
+        line-height: 1.18;
+        letter-spacing: 0.015em;
+        margin: 0 0 22px;
+        max-width: 780px;
+      }
+      .hero h1 span {
+        font-family: var(--jp-serif);
+        font-style: normal;
+        color: var(--gold);
+        font-weight: 400;
+      }
+      .hero-lead {
+        color: #c4c1b8;
+        max-width: 500px;
+        line-height: 2;
+        font-size: 14px;
+      }
+      .hero-actions {
+        display: flex;
+        gap: 14px;
+        margin-top: 40px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 24px;
+        padding: 16px 23px;
+        font-size: 12px;
+        letter-spacing: 0.1em;
+        transition: 0.25s;
+      }
+      .btn-gold {
+        background: var(--gold);
+        color: #111;
+      }
+      .btn-gold:hover {
+        background: #dfc18b;
+        transform: translateY(-2px);
+      }
+      .btn-ghost {
+        border: 1px solid rgba(255, 255, 255, 0.26);
+        color: #e9e6df;
+      }
+      .btn-ghost:hover {
+        border-color: var(--gold);
+        color: var(--gold);
+      }
+      .arrow {
+        font-size: 16px;
+      }
+      .hero-note {
+        position: absolute;
+        bottom: 34px;
+        right: 32px;
+        z-index: 2;
+        color: #85827a;
+        font-size: 10px;
+        letter-spacing: 0.16em;
+        writing-mode: vertical-rl;
+      }
+      .scroll {
+        position: absolute;
+        z-index: 2;
+        bottom: 40px;
+        left: max(32px, calc((100vw - 1240px) / 2));
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        color: #88857d;
+        font-size: 9px;
+        letter-spacing: 0.2em;
+      }
+      .scroll:after {
+        content: "";
+        height: 1px;
+        width: 54px;
+        background: var(--gold);
+      }
+      section {
+        padding: 130px 0;
+      }
+      .intro {
+        background: #0b0b0a;
+      }
+      .intro-grid {
+        display: grid;
+        grid-template-columns: 0.8fr 1.2fr;
+        gap: 10%;
+        align-items: start;
+      }
+      .intro h2,
+      .section-title {
+        font-family: var(--jp-serif);
+        font-size: clamp(36px, 5vw, 62px);
+        line-height: 1.38;
+        font-weight: 300;
+        letter-spacing: 0.035em;
+        margin: 22px 0 0;
+      }
+      .intro h2 em,
+      .section-title em {
+        font-family: var(--jp-serif);
+        font-style: normal;
+        font-weight: 400;
+        color: var(--gold);
+      }
+      .intro-copy {
+        padding-top: 12px;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 2.1;
+        max-width: 610px;
+      }
+      .intro-copy p {
+        margin: 0 0 20px;
+      }
+      .text-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 18px;
+        color: var(--gold);
+        font-size: 12px;
+        letter-spacing: 0.1em;
+        padding: 12px 0;
+        border-bottom: 1px solid rgba(197, 164, 109, 0.55);
+        margin-top: 12px;
+      }
+      .service {
+        background: var(--panel);
+        position: relative;
+        overflow: hidden;
+      }
+      .service:after {
+        content: "G";
+        position: absolute;
+        font-family: var(--serif);
+        font-size: 500px;
+        color: rgba(255, 255, 255, 0.018);
+        right: -20px;
+        top: 80px;
+        line-height: 1;
+        pointer-events: none;
+      }
+      .service-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: end;
+        margin-bottom: 58px;
+        position: relative;
+        z-index: 1;
+      }
+      .service-head .section-title {
+        font-family: var(--display);
+        letter-spacing: -0.025em;
+        margin-top: 18px;
+      }
+      .service-head .section-title em {
+        font-family: var(--display);
+        font-style: italic;
+      }
+      .service-head p {
+        max-width: 370px;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.9;
+        margin: 0 0 8px;
+      }
+      .service-showcase {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1px;
+        background: var(--line);
+        border: 1px solid var(--line);
+        position: relative;
+        z-index: 1;
+      }
+      .showcase-image {
+        min-height: 440px;
+        background: linear-gradient(135deg, #1b1a17, #0c0c0b);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        overflow: hidden;
+      }
+      .showcase-image:before {
+        content: "";
+        position: absolute;
+        width: 300px;
+        height: 300px;
+        border: 1px solid rgba(197, 164, 109, 0.34);
+        border-radius: 50%;
+        box-shadow:
+          0 0 0 28px rgba(197, 164, 109, 0.04),
+          0 0 0 72px rgba(197, 164, 109, 0.025);
+      }
+      .device {
+        position: relative;
+        width: 182px;
+        height: 300px;
+        border-radius: 24px;
+        border: 1px solid #777063;
+        background: linear-gradient(140deg, #292824, #080808 65%);
+        box-shadow:
+          0 28px 75px #000,
+          inset 0 0 0 7px #10100f;
+        padding: 16px;
+        transform: rotate(-7deg);
+      }
+      .device-screen {
+        height: 100%;
+        border-radius: 13px;
+        background: linear-gradient(160deg, #171715, #090909);
+        padding: 20px 13px;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+      }
+      .device-screen img {
+        width: 108px;
+        margin-bottom: 25px;
+      }
+      .device-screen small {
+        font-size: 8px;
+        color: #a6a39a;
+        letter-spacing: 0.16em;
+      }
+      .qr {
+        width: 76px;
+        height: 76px;
+        margin: 15px auto 12px;
+        background: repeating-conic-gradient(#e5dfd0 0% 25%, #1a1a18 0% 50%) 0
+          0/12px 12px;
+        border: 5px solid #e8e1d3;
+      }
+      .device-screen .goldline {
+        height: 1px;
+        width: 42px;
+        background: var(--gold);
+        margin: 8px auto;
+      }
+      .showcase-copy {
+        background: #111110;
+        padding: 56px 54px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+      }
+      .showcase-copy .eyebrow {
+        font-size: 10px;
+      }
+      .showcase-copy h3 {
+        font-weight: 300;
+        font-size: 36px;
+        line-height: 1.45;
+        margin: 20px 0;
+      }
+      .showcase-copy p {
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 2;
+        margin: 0;
+      }
+      .service-points {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 22px;
+        margin-top: 24px;
+        position: relative;
+        z-index: 1;
+      }
+      .point {
+        padding: 26px 24px;
+        border: 1px solid var(--line);
+        background: rgba(255, 255, 255, 0.015);
+      }
+      .point-no {
+        font-family: var(--serif);
+        color: var(--gold);
+        font-size: 22px;
+      }
+      .point h4 {
+        font-size: 14px;
+        font-weight: 500;
+        margin: 18px 0 10px;
+      }
+      .point p {
+        font-size: 11px;
+        color: var(--muted);
+        line-height: 1.9;
+        margin: 0;
+      }
+      .flow {
+        background: #0b0b0a;
+      }
+      .flow-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: end;
+        margin-bottom: 62px;
+      }
+      .flow-top .section-title {
+        max-width: 500px;
+      }
+      .flow-top p {
+        max-width: 340px;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.9;
+      }
+      .flow-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        border-top: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+      }
+      .flow-card {
+        padding: 34px 34px 40px 0;
+        position: relative;
+      }
+      .flow-card + .flow-card {
+        border-left: 1px solid var(--line);
+        padding-left: 34px;
+      }
+      .flow-card .num {
+        font-family: var(--serif);
+        font-size: 54px;
+        color: rgba(197, 164, 109, 0.8);
+        line-height: 1;
+      }
+      .flow-card h3 {
+        font-size: 17px;
+        font-weight: 400;
+        margin: 24px 0 12px;
+      }
+      .flow-card p {
+        font-size: 12px;
+        line-height: 1.9;
+        color: var(--muted);
+        margin: 0;
+        max-width: 270px;
+      }
+      .flow-card .step {
+        font-size: 10px;
+        letter-spacing: 0.18em;
+        color: #85827a;
+        text-transform: uppercase;
+      }
+      .principles {
+        background: #141412;
+      }
+      .principles-grid {
+        display: grid;
+        grid-template-columns: 0.9fr 1.1fr;
+        gap: 10%;
+        align-items: start;
+      }
+      .principles .section-title {
+        max-width: 450px;
+      }
+      .principles-lead {
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 2;
+        margin-top: 28px;
+        max-width: 420px;
+      }
+      .principle-list {
+        border-top: 1px solid var(--line);
+      }
+      .principle {
+        display: grid;
+        grid-template-columns: 52px 1fr;
+        gap: 22px;
+        padding: 27px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .principle b {
+        font-family: var(--serif);
+        font-weight: 400;
+        color: var(--gold);
+        font-size: 20px;
+      }
+      .principle h3 {
+        margin: 0 0 8px;
+        font-size: 15px;
+        font-weight: 500;
+      }
+      .principle p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.9;
+      }
+      .group {
+        padding: 86px 0;
+        background: #090909;
+      }
+      .group-card {
+        border: 1px solid rgba(197, 164, 109, 0.35);
+        padding: 42px 48px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: linear-gradient(
+          110deg,
+          rgba(197, 164, 109, 0.08),
+          transparent 64%
+        );
+      }
+      .group-card p {
+        margin: 10px 0 0;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .group-name {
+        font-size: clamp(20px, 3vw, 31px);
+        letter-spacing: 0.02em;
+        margin-top: 17px;
+      }
+      .group-mark {
+        font-family: var(--serif);
+        font-size: 48px;
+        color: var(--gold);
+        border: 1px solid rgba(197, 164, 109, 0.35);
+        width: 86px;
+        height: 86px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+      }
+      .contact {
+        padding: 112px 0 120px;
+        background: #151411;
+        position: relative;
+        overflow: hidden;
+      }
+      .contact:after {
+        content: "";
+        position: absolute;
+        right: -120px;
+        top: -200px;
+        width: 520px;
+        height: 520px;
+        border: 1px solid rgba(197, 164, 109, 0.14);
+        border-radius: 50%;
+        box-shadow:
+          0 0 0 40px rgba(197, 164, 109, 0.02),
+          0 0 0 100px rgba(197, 164, 109, 0.02);
+      }
+      .contact-inner {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        align-items: end;
+        justify-content: space-between;
+        gap: 40px;
+      }
+      .contact h2 {
+        font-size: clamp(44px, 7vw, 82px);
+        line-height: 1.2;
+        font-weight: 300;
+        letter-spacing: -0.04em;
+        margin: 20px 0;
+      }
+      .contact p {
+        font-size: 13px;
+        line-height: 1.9;
+        color: var(--muted);
+        max-width: 450px;
+      }
+      .contact .btn {
+        white-space: nowrap;
+      }
+      .hero-art {
+        inset: 0 0 0 44%;
+        opacity: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 0;
+      }
+      .hero-art:before {
+        width: min(52vw, 710px);
+        right: 7%;
+        top: 49%;
+        background: radial-gradient(
+          circle,
+          rgba(197, 164, 109, 0.13),
+          rgba(17, 16, 14, 0.35) 42%,
+          transparent 69%
+        );
+        border: 1px solid rgba(197, 164, 109, 0.16);
+        box-shadow: 0 0 90px rgba(197, 164, 109, 0.09);
+      }
+      .hero-art:after {
+        width: min(45vw, 620px);
+        right: 11%;
+        top: 49%;
+        border: 1px solid rgba(207, 178, 130, 0.14);
+        box-shadow:
+          0 0 0 32px rgba(205, 174, 125, 0.018),
+          0 0 0 78px rgba(205, 174, 125, 0.01);
+      }
+      .hero-visual {
+        position: absolute;
+        z-index: 2;
+        width: min(51vw, 700px);
+        height: auto;
+        right: 4%;
+        top: 50%;
+        transform: translateY(-48%);
+        filter: drop-shadow(0 36px 58px rgba(0, 0, 0, 0.62));
+        animation: heroFloat 7s ease-in-out infinite;
+      }
+      .hero-visual-glow {
+        position: absolute;
+        z-index: 1;
+        width: 48%;
+        aspect-ratio: 1;
+        border-radius: 50%;
+        right: 8%;
+        top: 50%;
+        transform: translateY(-50%);
+        background: radial-gradient(
+          circle,
+          rgba(197, 164, 109, 0.18),
+          transparent 67%
+        );
+        filter: blur(26px);
+      }
+      @keyframes heroFloat {
+        0%,
+        100% {
+          transform: translateY(-48%);
+        }
+        50% {
+          transform: translateY(-51%);
+        }
+      }
+      footer {
+        padding: 42px 0 28px;
+        background: #080808;
+      }
+      .foot-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: start;
+        padding-bottom: 40px;
+        border-bottom: 1px solid var(--line);
+      }
+      .foot-brand img {
+        width: 140px;
+      }
+      .foot-brand p {
+        font-size: 11px;
+        color: #77756f;
+        margin-top: 16px;
+        line-height: 1.8;
+      }
+      .foot-links {
+        display: flex;
+        gap: 28px;
+        flex-wrap: wrap;
+        font-size: 11px;
+        color: #aaa79f;
+      }
+      .foot-bottom {
+        display: flex;
+        justify-content: space-between;
+        color: #77756f;
+        font-size: 9px;
+        letter-spacing: 0.12em;
+        padding-top: 20px;
+      }
+      .reveal {
+        opacity: 0;
+        transform: translateY(42px);
+        filter: blur(9px);
+        transition:
+          opacity 1s cubic-bezier(0.16, 1, 0.3, 1),
+          transform 1s cubic-bezier(0.16, 1, 0.3, 1),
+          filter 1.05s ease;
+      }
+      .reveal.slide-left {
+        transform: translateX(-74px);
+        filter: blur(5px);
+      }
+      .reveal.slide-right {
+        transform: translateX(74px);
+        filter: blur(5px);
+      }
+      .reveal.dissolve {
+        transform: scale(0.965);
+        filter: blur(15px);
+      }
+      .reveal.in {
+        opacity: 1;
+        transform: none;
+        filter: none;
+      }
+      .service-showcase.reveal.in .terminal-photo {
+        animation: terminalEnter 1.25s cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      .service-showcase.reveal.in .showcase-copy {
+        animation: copyEnter 1.1s 0.12s cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      .flow-grid.reveal.in .flow-card,
+      .trust-stats.reveal.in .trust-stat {
+        animation: staggerUp 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      .flow-grid.reveal.in .flow-card:nth-child(2),
+      .trust-stats.reveal.in .trust-stat:nth-child(2) {
+        animation-delay: 0.12s;
+      }
+      .flow-grid.reveal.in .flow-card:nth-child(3),
+      .trust-stats.reveal.in .trust-stat:nth-child(3) {
+        animation-delay: 0.24s;
+      }
+      .trust-stats.reveal.in .trust-stat:nth-child(4) {
+        animation-delay: 0.36s;
+      }
+      @keyframes terminalEnter {
+        from {
+          opacity: 0;
+          transform: translateX(-70px) rotate(-6deg);
+          filter: blur(8px);
+        }
+        to {
+          opacity: 1;
+          transform: rotate(-2deg);
+          filter: drop-shadow(0 30px 38px rgba(0, 0, 0, 0.72));
+        }
+      }
+      @keyframes copyEnter {
+        from {
+          opacity: 0;
+          transform: translateX(58px);
+          filter: blur(8px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+          filter: none;
+        }
+      }
+      @keyframes staggerUp {
+        from {
+          opacity: 0;
+          transform: translateY(32px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      @media (max-width: 800px) {
+        .wrap {
+          width: min(100% - 40px, 640px);
+        }
+        header {
+          height: 70px;
+        }
+        .brand img {
+          width: 134px;
+        }
+        .menu {
+          display: block;
+        }
+        .links {
+          display: none;
+          position: absolute;
+          top: 69px;
+          left: 0;
+          right: 0;
+          padding: 24px 22px 30px;
+          background: #0b0b0a;
+          flex-direction: column;
+          align-items: stretch;
+          gap: 0;
+          border-bottom: 1px solid var(--line);
+        }
+        .links.open {
+          display: flex;
+        }
+        .links a {
+          padding: 14px 4px;
+        }
+        .links .nav-cta {
+          text-align: center;
+          margin-top: 12px;
+        }
+        .hero {
+          height: 780px;
+          min-height: 720px;
+        }
+        .hero-art {
+          inset: 0 0 0 14%;
+          opacity: 0.52;
+        }
+        .hero-art:before {
+          width: 90vw;
+          right: -18%;
+          top: 47%;
+        }
+        .hero-art:after {
+          width: 76vw;
+          right: -10%;
+          top: 47%;
+        }
+        .hero-visual {
+          width: 88vw;
+          right: -29%;
+          top: 48%;
+        }
+        .hero-visual-glow {
+          width: 82vw;
+          right: -24%;
+        }
+        .hero:before {
+          background:
+            linear-gradient(90deg, rgba(9, 9, 9, 0.96), rgba(9, 9, 9, 0.48)),
+            linear-gradient(
+              0deg,
+              #090909 0%,
+              transparent 30%,
+              transparent 76%,
+              #090909 100%
+            );
+        }
+        .hero h1 {
+          font-size: clamp(52px, 12vw, 82px);
+        }
+        .hero-note {
+          right: 20px;
+          bottom: 28px;
+        }
+        .scroll {
+          left: 20px;
+          bottom: 35px;
+        }
+        .hero-actions {
+          flex-wrap: wrap;
+        }
+        .btn {
+          padding: 15px 18px;
+        }
+        .intro-grid,
+        .principles-grid {
+          grid-template-columns: 1fr;
+          gap: 28px;
+        }
+        .intro-copy {
+          padding: 0;
+        }
+        .service-head,
+        .flow-top {
+          display: block;
+        }
+        .service-head p,
+        .flow-top p {
+          margin-top: 22px;
+        }
+        .service-showcase {
+          grid-template-columns: 1fr;
+        }
+        .showcase-image {
+          min-height: 340px;
+        }
+        .showcase-copy {
+          padding: 38px 30px;
+        }
+        .service-points {
+          grid-template-columns: 1fr;
+        }
+        .point {
+          padding: 22px;
+        }
+        .flow-grid {
+          grid-template-columns: 1fr;
+        }
+        .flow-card,
+        .flow-card + .flow-card {
+          border-left: 0;
+          border-bottom: 1px solid var(--line);
+          padding: 26px 0;
+        }
+        .flow-card:last-child {
+          border-bottom: 0;
+        }
+        .group-card {
+          padding: 30px 26px;
+        }
+        .contact-inner {
+          display: block;
+        }
+        .contact .btn {
+          margin-top: 18px;
+        }
+        .foot-top {
+          display: block;
+        }
+        .foot-links {
+          margin-top: 32px;
+          gap: 18px;
+        }
+        .foot-bottom {
+          gap: 14px;
+          flex-direction: column;
+        }
+        section {
+          padding: 92px 0;
+        }
+        .minapay-logo-panel img {
+          height: 88px;
+        }
+        .contact h2.contact-en {
+          font-size: clamp(44px, 14vw, 68px);
+        }
+      }
+      .coin-band {
+        padding: 34px 0;
+        background: #0d0d0c;
+        border-top: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+        overflow: hidden;
+      }
+      .coin-band-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 22px;
+      }
+      .coin-band-head p {
+        margin: 0;
+        color: #77756f;
+        font-size: 10px;
+        letter-spacing: 0.12em;
+      }
+      .coin-viewport {
+        overflow: hidden;
+        mask-image: linear-gradient(
+          90deg,
+          transparent,
+          #000 8%,
+          #000 92%,
+          transparent
+        );
+      }
+      .coin-track {
+        display: flex;
+        align-items: center;
+        width: max-content;
+        gap: 14px;
+        animation: coinScroll 28s linear infinite;
+      }
+      .coin-track:hover {
+        animation-play-state: paused;
+      }
+      .coin-chip {
+        position: relative;
+        width: 180px;
+        height: 78px;
+        border: 1px solid #e8e8e8;
+        background: #fff;
+        border-radius: 3px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+      .coin-chip img {
+        display: block;
+        max-width: 158px;
+        max-height: 66px;
+        object-fit: contain;
+      }
+      .coin-chip.pending span {
+        position: absolute;
+        right: 7px;
+        bottom: 6px;
+        border-radius: 999px;
+        padding: 3px 7px;
+        background: #24231f;
+        color: var(--gold);
+        font-size: 8px;
+        letter-spacing: 0.08em;
+      }
+      @keyframes coinScroll {
+        to {
+          transform: translateX(calc(-50% - 7px));
+        }
+      }
+      .release-note {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        margin: 25px 0 0;
+        padding: 15px 18px;
+        border: 1px solid rgba(197, 164, 109, 0.34);
+        background: rgba(197, 164, 109, 0.055);
+        color: #d5d0c4;
+        font-size: 13px;
+        letter-spacing: 0.05em;
+      }
+      .release-note strong {
+        font-family: var(--sans);
+        font-size: 20px;
+        font-weight: 500;
+        color: var(--gold);
+        white-space: nowrap;
+      }
+      .terminal-photo {
+        position: relative;
+        width: min(78%, 440px);
+        z-index: 1;
+        filter: drop-shadow(0 30px 38px rgba(0, 0, 0, 0.72));
+        transform: rotate(-2deg);
+      }
+      .minapay-logo-panel {
+        position: relative;
+        z-index: 2;
+        width: min(100%, 520px);
+        margin: 0 0 27px;
+        padding: 4px 18px;
+        background: #fff;
+        border-radius: 2px;
+        box-shadow: 0 15px 44px rgba(0, 0, 0, 0.28);
+      }
+      .minapay-logo-panel img {
+        display: block;
+        width: 100%;
+        height: 112px;
+        object-fit: contain;
+      }
+      .showcase-copy h3 {
+        font-family: var(--jp-serif);
+        font-size: 42px;
+      }
+      .contact h2.contact-en {
+        font-family: var(--sans);
+        font-size: clamp(46px, 6.5vw, 82px);
+        font-weight: 300;
+        line-height: 1.06;
+        letter-spacing: -0.045em;
+      }
+      .contact h2.contact-en span {
+        display: block;
+        color: var(--gold);
+        font-style: normal;
+        font-weight: 400;
+      }
+      .trust-stat strong {
+        font-family: var(--sans);
+        font-weight: 400;
+        font-variant-numeric: tabular-nums;
+        min-height: 42px;
+      }
+      .service-head .section-title,
+      .service-head .section-title em {
+        font-family: var(--sans);
+        font-style: normal;
+        font-weight: 400;
+        letter-spacing: -0.045em;
+      }
+      .service-head .section-title em {
+        color: var(--gold);
+      }
+      .intro-copy {
+        font-size: 16px;
+      }
+      .service-head p {
+        font-size: 15px;
+      }
+      .showcase-copy p {
+        font-size: 15px;
+        line-height: 2.05;
+      }
+      .point h4 {
+        font-size: 17px;
+      }
+      .point p {
+        font-size: 13px;
+        line-height: 1.95;
+      }
+      .flow-top p {
+        font-size: 15px;
+      }
+      .flow-card h3 {
+        font-size: 19px;
+      }
+      .flow-card p {
+        font-size: 14px;
+        line-height: 1.95;
+      }
+      .principles-lead {
+        font-size: 15px;
+      }
+      .principle h3 {
+        font-size: 17px;
+      }
+      .principle p {
+        font-size: 14px;
+      }
+      .group-lead p {
+        font-size: 15px;
+      }
+      .group-card p {
+        font-size: 14px;
+      }
+      .trust-stat span {
+        font-size: 12px;
+      }
+      .contact p {
+        font-size: 15px;
+      }
+      .group-footnote {
+        font-size: 11px;
+        line-height: 1.8;
+      }
+      .group {
+        padding: 120px 0;
+      }
+      .group-lead {
+        display: grid;
+        grid-template-columns: 0.82fr 1.18fr;
+        gap: 9%;
+        margin-bottom: 54px;
+      }
+      .group-lead p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 2;
+      }
+      .group-card {
+        margin-bottom: 22px;
+      }
+      .trust-stats {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        border: 1px solid var(--line);
+        background: #0d0d0c;
+      }
+      .trust-stat {
+        padding: 30px 25px;
+        border-right: 1px solid var(--line);
+      }
+      .trust-stat:last-child {
+        border-right: 0;
+      }
+      .trust-stat strong {
+        display: block;
+        font-family: var(--serif);
+        font-size: 31px;
+        font-weight: 400;
+        color: var(--gold);
+        margin-bottom: 9px;
+      }
+      .trust-stat span {
+        font-size: 10px;
+        line-height: 1.7;
+        color: var(--muted);
+      }
+      .group-footnote {
+        font-size: 9px;
+        color: #68665f;
+        margin: 13px 0 0;
+      }
+      .group-actions {
+        margin-top: 26px;
+        display: flex;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+      .leadership {
+        background: #111110;
+      }
+      .leadership-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: end;
+        margin-bottom: 48px;
+      }
+      .leadership-head p {
+        max-width: 390px;
+        margin: 0;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.9;
+      }
+      .officer-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        border-top: 1px solid var(--line);
+        border-left: 1px solid var(--line);
+      }
+      .officer {
+        min-height: 196px;
+        padding: 30px;
+        border-right: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+        background: linear-gradient(
+          145deg,
+          rgba(255, 255, 255, 0.025),
+          transparent
+        );
+      }
+      .officer-role {
+        font-size: 10px;
+        color: var(--gold);
+        letter-spacing: 0.12em;
+        line-height: 1.7;
+        min-height: 34px;
+      }
+      .officer-name {
+        font-size: 23px;
+        font-weight: 300;
+        letter-spacing: 0.08em;
+        margin-top: 22px;
+      }
+      .officer-en {
+        font-family: var(--serif);
+        font-size: 11px;
+        color: #76736c;
+        margin-top: 8px;
+        letter-spacing: 0.08em;
+      }
+      .officer-focus {
+        font-size: 10px;
+        color: var(--muted);
+        margin-top: 20px;
+        padding-top: 14px;
+        border-top: 1px solid rgba(255, 255, 255, 0.07);
+      }
+      @media (max-width: 800px) {
+        .coin-band-head {
+          display: block;
+        }
+        .coin-band-head p {
+          margin-top: 9px;
+        }
+        .coin-chip {
+          width: 150px;
+          height: 67px;
+        }
+        .coin-chip img {
+          max-width: 134px;
+          max-height: 57px;
+        }
+        .release-note {
+          align-items: flex-start;
+          flex-direction: column;
+          gap: 5px;
+        }
+        .terminal-photo {
+          width: min(88%, 380px);
+        }
+        .group-lead {
+          grid-template-columns: 1fr;
+          gap: 22px;
+        }
+        .trust-stats {
+          grid-template-columns: 1fr 1fr;
+        }
+        .trust-stat:nth-child(2) {
+          border-right: 0;
+        }
+        .trust-stat:nth-child(-n + 2) {
+          border-bottom: 1px solid var(--line);
+        }
+        .leadership-head {
+          display: block;
+        }
+        .leadership-head p {
+          margin-top: 20px;
+        }
+        .officer-grid {
+          grid-template-columns: 1fr 1fr;
+        }
+        .officer {
+          min-height: 180px;
+          padding: 24px 20px;
+        }
+        .officer-name {
+          font-size: 19px;
+        }
+        .group-mark {
+          display: none;
+        }
+      }
+      @media (max-width: 480px) {
+        .officer-grid {
+          grid-template-columns: 1fr;
+        }
+        .trust-stats {
+          grid-template-columns: 1fr;
+        }
+        .trust-stat {
+          border-right: 0;
+          border-bottom: 1px solid var(--line);
+        }
+        .trust-stat:last-child {
+          border-bottom: 0;
+        }
+      }
+      @media (max-width: 800px) {
+        .contact h2.contact-en {
+          font-size: clamp(42px, 12vw, 62px);
+        }
+        .showcase-copy h3 {
+          font-size: 34px;
+        }
+        .intro-copy {
+          font-size: 15px;
+        }
+        .showcase-copy p {
+          font-size: 14px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+        *,
+        *:before,
+        *:after {
+          transition: none !important;
+          animation: none !important;
+        }
+        .reveal {
+          opacity: 1;
+          transform: none;
+          filter: none;
+        }
+        .coin-track {
+          animation: none;
+        }
+      }
+      /* SWAPay-inspired typography: clean, bold and highly legible */
+      body {
+        font-weight: 400;
+        letter-spacing: normal;
+      }
+      .hero h1,
+      .intro h2,
+      .section-title,
+      .showcase-copy h3,
+      .contact h2,
+      .group-name,
+      .officer-name {
+        font-family: var(--jp-serif);
+        font-style: normal;
+        font-weight: 500;
+        letter-spacing: -0.025em;
+      }
+      .hero h1 span,
+      .intro h2 em,
+      .section-title em,
+      .service-head .section-title em,
+      .contact h2.contact-en span {
+        font-family: inherit;
+        font-style: normal;
+        font-weight: 600;
+      }
+      .hero h1 {
+        font-weight: 500;
+        line-height: 1.16;
+      }
+      .intro h2,
+      .section-title {
+        line-height: 1.3;
+      }
+      .eyebrow,
+      .flow-card .step,
+      .officer-en,
+      .hero-note,
+      .scroll,
+      .foot-bottom {
+        font-family: var(--latin);
+        font-weight: 600;
+      }
+      .contact h2.contact-en,
+      .service-head .section-title {
+        font-family: var(--latin);
+        font-weight: 500;
+        letter-spacing: -0.035em;
+      }
+      .links {
+        font-size: 14px;
+        font-weight: 500;
+      }
+      .hero-lead,
+      .intro-copy,
+      .service-head p,
+      .showcase-copy p,
+      .flow-top p,
+      .flow-card p,
+      .principles-lead,
+      .principle p,
+      .group-lead p,
+      .group-card p,
+      .contact p {
+        font-weight: 400;
+      }
+      .point h4,
+      .flow-card h3,
+      .principle h3 {
+        font-weight: 600;
+      }
+      /* Corporate white refresh */
+      :root {
+        --bg: #fff;
+        --panel: #f5f7fa;
+        --panel2: #eef2f6;
+        --text: #172233;
+        --muted: #5f6d7b;
+        --gold: #a7813c;
+        --line: #dce3ea;
+        --navy: #15385d;
+        --blue: #2567a5;
+      }
+      body {
+        background: #fff;
+        color: var(--text);
+      overflow-x: hidden;
+      }
+      header {
+        background: rgba(255, 255, 255, 0.94);
+        border-bottom: 1px solid #e1e7ed;
+        box-shadow: 0 4px 22px rgba(25, 47, 72, 0.06);
+      }
+      .links {
+        color: #33475b;
+        font-weight: 500;
+      }
+      .links a:hover {
+        color: var(--blue);
+      }
+      .nav-cta {
+        background: var(--navy);
+        border-color: var(--navy);
+        color: #fff !important;
+        border-radius: 4px;
+      }
+      .lang-switch button.active {
+        color: var(--blue);
+      }
+      .menu {
+        color: var(--navy);
+      }
+      .hero {
+        min-height: 760px;
+        background: linear-gradient(
+          118deg,
+          #fff 0%,
+          #fff 51%,
+          #edf3f8 51%,
+          #f8fafc 100%
+        );
+      }
+      .hero:before {
+        background: linear-gradient(
+          90deg,
+          #fff 0%,
+          rgba(255, 255, 255, 0.98) 45%,
+          rgba(255, 255, 255, 0.16) 71%,
+          transparent 100%
+        );
+      }
+      .hero-art {
+        inset: 115px 3.5% 85px 54%;
+        border-radius: 20px;
+        background: linear-gradient(145deg, #123657, #2c668f);
+        box-shadow: 0 30px 80px rgba(20, 56, 88, 0.19);
+        overflow: hidden;
+      }
+      .hero-art:before,
+      .hero-art:after {
+        border-color: rgba(255, 255, 255, 0.2);
+        box-shadow: 0 0 0 30px rgba(255, 255, 255, 0.035);
+      }
+      .hero-visual {
+        width: min(47vw, 630px);
+        right: -4%;
+        filter: drop-shadow(0 28px 44px rgba(0, 0, 0, 0.32));
+      }
+      .hero-visual-glow {
+        background: radial-gradient(
+          circle,
+          rgba(221, 188, 113, 0.28),
+          transparent 68%
+        );
+      }
+      .hero .eyebrow,
+      .eyebrow {
+        color: var(--blue);
+      }
+      .eyebrow:before {
+        background: var(--gold);
+      }
+      .hero h1 {
+        color: #142d47;
+        font-weight: 600;
+        letter-spacing: -0.04em;
+      }
+      .hero h1 span {
+        color: var(--gold);
+        font-weight: 600;
+      }
+      .hero-lead {
+        color: #526272;
+        font-size: 16px;
+      }
+      .btn {
+        border-radius: 4px;
+        font-weight: 600;
+      }
+      .btn-gold {
+        background: var(--navy);
+        color: #fff;
+      }
+      .btn-gold:hover {
+        background: #24577f;
+      }
+      .btn-ghost {
+        border-color: #aebcca;
+        color: #29445e;
+        background: #fff;
+      }
+      .btn-ghost:hover {
+        border-color: var(--blue);
+        color: var(--blue);
+      }
+      .scroll,
+      .hero-note {
+        color: #7c8995;
+      }
+      .scroll:after {
+        background: var(--blue);
+      }
+      section {
+        padding: 112px 0;
+      }
+      .coin-band {
+        background: #f7f9fb;
+        border-color: #e1e7ed;
+      }
+      .coin-band-head p {
+        color: #758391;
+      }
+      .coin-chip {
+        border-color: #e0e6ec;
+        box-shadow: 0 5px 18px rgba(27, 52, 77, 0.06);
+        border-radius: 8px;
+      }
+      .intro,
+      .flow {
+        background: #fff;
+      }
+      .intro h2,
+      .section-title {
+        color: #173451;
+        font-weight: 600;
+      }
+      .intro h2 em,
+      .section-title em {
+        color: var(--gold);
+        font-weight: 600;
+      }
+      .intro-copy,
+      .service-head p,
+      .showcase-copy p,
+      .flow-top p,
+      .flow-card p,
+      .principles-lead,
+      .principle p,
+      .group-lead p,
+      .group-card p,
+      .contact p {
+        color: var(--muted);
+      }
+      .text-link {
+        color: var(--blue);
+        border-color: rgba(37, 103, 165, 0.35);
+      }
+      .service {
+        background: #f4f7fa;
+      }
+      .service:after {
+        color: rgba(21, 56, 93, 0.025);
+      }
+      .service-showcase {
+        background: #dbe3ea;
+        border-color: #dbe3ea;
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 22px 60px rgba(20, 48, 73, 0.1);
+      }
+      .showcase-image {
+        background: linear-gradient(145deg, #eaf0f5, #dce6ee);
+      }
+      .showcase-image:before {
+        border-color: rgba(167, 129, 60, 0.38);
+        box-shadow:
+          0 0 0 28px rgba(167, 129, 60, 0.045),
+          0 0 0 72px rgba(167, 129, 60, 0.025);
+      }
+      .showcase-copy {
+        background: #fff;
+      }
+      .minapay-logo-panel {
+        box-shadow: none;
+        border: 1px solid #e3e8ed;
+      }
+      .release-note {
+        border-color: #d7c59f;
+        background: #fbf8f1;
+        color: #53616e;
+      }
+      .release-note strong {
+        color: #8d6d31;
+      }
+      .point {
+        background: #fff;
+        border-color: #dce3ea;
+        border-radius: 8px;
+      }
+      .point-no,
+      .flow-card .num,
+      .principle b {
+        color: var(--gold);
+      }
+      .flow-grid,
+      .flow-card + .flow-card,
+      .principle-list,
+      .principle {
+        border-color: #dce3ea;
+      }
+      .principles {
+        background: #edf3f7;
+      }
+      .principle h3,
+      .flow-card h3,
+      .point h4 {
+        color: #183650;
+      }
+      .group {
+        background: #fff;
+      }
+      .group-card {
+        border-color: #d9e1e8;
+        background: linear-gradient(110deg, #f3f7fa, #fff);
+        border-radius: 10px;
+      }
+      .group-mark {
+        color: #fff;
+        background: var(--navy);
+        border: 0;
+      }
+      .trust-stats {
+        background: #fff;
+        border-color: #dce3ea;
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      .trust-stat {
+        border-color: #dce3ea;
+      }
+      .trust-stat strong {
+        color: var(--navy);
+      }
+      .group-footnote {
+        color: #7a8793;
+      }
+      .contact {
+        background: linear-gradient(125deg, #143653, #234f72);
+        color: #fff;
+      }
+      .contact:after {
+        border-color: rgba(255, 255, 255, 0.14);
+      }
+      .contact .eyebrow {
+        color: #dfc180;
+      }
+      .contact .eyebrow:before {
+        background: #dfc180;
+      }
+      .contact h2.contact-en span {
+        color: #e1c27e;
+      }
+      .contact p {
+        color: #d4dde5;
+      }
+      .contact .btn-gold {
+        background: #fff;
+        color: var(--navy);
+      }
+      footer {
+        background: #f5f7f9;
+        border-top: 1px solid #dce3ea;
+      }
+      .foot-top {
+        border-color: #dce3ea;
+      }
+      .foot-brand p,
+      .foot-links,
+      .foot-bottom {
+        color: #667582;
+      }
+      @media (max-width: 800px) {
+        .links {
+          background: #fff;
+          border-color: #dce3ea;
+          box-shadow: 0 14px 30px rgba(20, 50, 76, 0.1);
+        }
+        .hero {
+          background: #fff;
+          height: auto;
+          min-height: 850px;
+          padding-bottom: 300px;
+        }
+        .hero:before {
+          background: linear-gradient(
+            180deg,
+            #fff 0%,
+            #fff 58%,
+            rgba(255, 255, 255, 0.12) 82%
+          );
+        }
+        .hero-art {
+          inset: auto 20px 60px 20px;
+          height: 290px;
+          border-radius: 14px;
+          opacity: 1;
+        }
+        .hero-visual {
+          width: 94vw;
+          right: -12%;
+          top: 50%;
+        }
+        .hero-note {
+          display: none;
+        }
+        .hero h1 {
+          font-size: clamp(48px, 13vw, 72px);
+        }
+        .hero-lead {
+          font-size: 15px;
+        }
+        .showcase-copy {
+          background: #fff;
+        }
+      }
+
+      /* v19 — Android viewport lock: prevent transformed artwork from widening the page */
+      html,
+      body {
+        width: 100%;
+        max-width: 100%;
+        overflow-x: clip;
+      }
+      body {
+        position: relative;
+      }
+      header,
+      main,
+      section,
+      footer,
+      .hero,
+      .coin-band,
+      .service,
+      .corporate-visual,
+      .business-domain,
+      .contact {
+        max-width: 100%;
+        overflow-x: clip;
+      }
+      img,
+      svg,
+      video,
+      canvas {
+        max-width: 100%;
+      }
+      @supports not (overflow: clip) {
+        html,
+        body,
+        header,
+        main,
+        section,
+        footer {
+          overflow-x: hidden;
+        }
+      }
+      @media (max-width: 800px) {
+        .wrap {
+          width: calc(100% - 32px);
+          max-width: calc(100% - 32px);
+        }
+        .hero-art,
+        .hero-terminal-photo,
+        .terminal-showcase,
+        .terminal-gallery,
+        .service-showcase {
+          max-width: 100%;
+        }
+      }
+    </style>
+    <link rel="stylesheet" href="./assets/premium.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./assets/institutional.css?v=20" />
+  <link rel="stylesheet" href="./assets/group-affiliation-v20.css" />
+<link rel="stylesheet" href="./assets/header-note-v22.css" />
+</head>
+  <body>
+    <header>
+      <div class="header-group-note"><div class="wrap">GANECCIは、東証グロース市場上場　売れるネット広告社グループの連結子会社です。</div></div>
+      <div class="wrap nav">
+        <a class="brand" href="#top" aria-label="GANECCI トップ"
+          ><img src="./assets/ganecci-visual.png" alt="GANECCI" /></a
+        ><button class="menu" aria-label="メニュー" aria-expanded="false">
+          ☰
+        </button>
+        <nav class="links">
+          <a href="#business">事業領域</a><a href="#about">GANECCIについて</a
+          ><a href="#group">グループ</a><a href="./company.html">会社情報</a
+          ><a href="./leadership.html">役員・担当一覧</a>
+          <div class="lang-switch" aria-label="Language">
+            <button type="button" data-lang="ja">JP</button><span>/</span
+            ><button type="button" data-lang="en">EN</button>
+          </div>
+          <a class="nav-cta" href="#contact"
+            >お問い合わせ <span class="arrow">↗</span></a
+          >
+        </nav>
+      </div>
+    </header>
+    <main id="top">
+      <section class="hero">
+        <div class="hero-corporate-photo">
+          <img src="./assets/corporate/hero-executive-office-v2.png" alt="次世代の決済インフラを構想するGANECCIのビジネスチーム" />
+          <span>GANECCI INC. / TOKYO</span>
+        </div>
+        <div class="hero-art">
+          <span class="hero-visual-glow"></span
+          ><img
+            class="hero-visual"
+            src="./assets/hero-global-network.png"
+            alt="世界をつなぐ次世代決済ネットワークのイメージ"
+          />
+        </div>
+        <div class="wrap hero-inner"><a class="group-affiliation" href="https://group.ureru.co.jp/" target="_blank" rel="noopener"><span class="group-affiliation-logo"><img src="./assets/ureru-group-logo.webp" alt="売れるネット広告社グループ 正式ロゴ" width="568" height="574" /></span><span><span class="group-affiliation-kicker">URERU NET ADVERTISING GROUP</span><strong>売れるネット広告社グループの連結子会社</strong><span class="group-affiliation-market">親会社：東証グロース市場上場｜証券コード 9235</span></span></a>
+          <div class="eyebrow">Corporate profile / payment technology</div>
+          <h1>決済の未来を、<br /><span>社会の基盤へ。</span></h1>
+          <p class="hero-lead">
+            売れるネット広告社グループの連結子会社、GANECCI。<br />決済インフラとブロックチェーン技術を通じて、<br />企業と生活者をつなぐ新しい価値の社会実装に取り組む<br />ペイメント・テクノロジーカンパニーです。
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-gold" href="#business"
+              >事業領域を見る <span class="arrow">↘</span></a
+            ><a class="btn btn-ghost" href="./company.html"
+              >会社情報 <span class="arrow">↗</span></a
+            >
+          </div>
+        </div>
+        <div class="scroll">SCROLL</div>
+        <div class="hero-note">GANECCI INC.　・　TOKYO</div>
+      </section>
+      <section class="corporate-proof" aria-label="上場企業グループとしての信頼基盤">
+        <div class="wrap corporate-proof-grid">
+          <div class="proof-lead"><span>LISTED GROUP</span><strong>上場企業グループの<br />経営基盤とガバナンス</strong></div>
+          <div class="proof-item"><b>9235</b><span>東京証券取引所<br />グロース市場</span></div>
+          <div class="proof-item"><b>GROUP</b><span>売れるネット広告社グループ<br />連結子会社</span></div>
+          <div class="proof-item"><b>TRUST</b><span>経営管理・リスク管理・<br />情報開示の基盤</span></div>
+        </div>
+      </section>
+      <section class="group group-spotlight" id="group"><div class="wrap">
+<div class="group-overview"><div><div class="eyebrow">A member of URERU GROUP</div><h2 class="section-title">売れるネット広告社グループの<br /><em>一員として、決済の未来へ。</em></h2><p class="group-summary">GANECCIは、売れるネット広告社グループ株式会社の連結子会社です。上場企業グループの一員として、暗号資産を日常の支払いにつなぐ決済インフラの開発・提供に取り組んでいます。</p></div><a class="parent-logo-card" href="https://group.ureru.co.jp/" target="_blank" rel="noopener"><img src="./assets/ureru-group-logo.webp" alt="売れるネット広告社グループ 正式ロゴ" width="568" height="574" /><span>売れるネット広告社グループ株式会社</span><small>Ureru Net Advertising Group Co.,Ltd.</small></a></div>
+<div class="group-facts"><article><span>PARENT COMPANY</span><strong>東証グロース市場上場</strong><p>売れるネット広告社グループ株式会社<br />証券コード：9235</p></article><article><span>GROUP RELATIONSHIP</span><strong>連結子会社</strong><p>GANECCIは親会社の公式サイトにも掲載されているグループ企業です。</p></article><article><span>BUSINESS FOUNDATION</span><strong>2010年設立の親会社</strong><p>ダイレクトマーケティング領域を中核に、多様な事業を展開する企業グループ。</p></article></div>
+<div class="group-business"><div><h3>マーケティングの知見と、<br />決済テクノロジーの接点へ。</h3><p>親会社グループは、マーケティング支援に加え、通信、AI、デジタルアセットなどの事業領域を展開しています。GANECCIは実店舗向けの暗号資産決済を担い、非カストディ型の次世代決済インフラを推進します。</p></div><div class="group-business-tags"><span>ダイレクトマーケティング</span><span>通信・デジタルサービス</span><span>AI・デジタルアセット</span><span class="current">GANECCI / 暗号資産決済</span></div></div>
+<div class="group-actions"><a class="btn btn-ghost" href="https://group.ureru.co.jp/" target="_blank" rel="noopener">親会社・グループ公式サイト</a><a class="btn btn-ghost" href="https://group.ureru.co.jp/bge-company" target="_blank" rel="noopener">親会社の会社概要</a><a class="btn btn-ghost" href="https://group.ureru.co.jp/ir" target="_blank" rel="noopener">親会社のIR情報</a></div><p class="group-source-note">親会社の会社情報・グループ紹介は、売れるネット広告社グループ株式会社の公式公表情報に基づいています。上場市場・証券コードは親会社の情報です。</p>
+</div></section><section class="intro">
+        <div class="wrap intro-grid reveal">
+          <div>
+            <div class="eyebrow">Our purpose</div>
+            <h2>テクノロジーを、<br /><em>信頼される社会実装</em>へ。</h2>
+          </div>
+          <div class="intro-copy">
+            <p>
+              決済は、企業活動と人々の生活を支える重要な社会インフラです。私たちは、技術の新しさだけではなく、実際の事業現場で継続して使われる価値を追求します。
+            </p>
+            <p>
+              GANECCIは、決済・ブロックチェーン・店舗オペレーションに関する知見を掛け合わせ、次世代のペイメントサービスと、その運用を支える基盤を開発しています。
+            </p>
+            <p>
+              上場企業グループとしての経営基盤とガバナンスを背景に、利用者・企業・パートナーから長期的に信頼される事業運営を積み重ねていきます。
+            </p>
+            <a class="text-link" href="#about"
+              >私たちの考え方 <span class="arrow">↗</span></a
+            >
+          </div>
+        </div>
+      </section>
+      <section class="business-domain" id="business">
+        <div class="wrap">
+          <div class="business-head reveal">
+            <div>
+              <div class="eyebrow">Our business</div>
+              <h2 class="section-title">決済を起点に、<br /><em>事業の可能性を広げる。</em></h2>
+            </div>
+            <p>GANECCIは、サービス開発だけでなく、決済基盤、事業運営、パートナーとの共創までを一体で設計します。</p>
+          </div>
+          <div class="business-grid">
+            <article class="business-card reveal"><span>01 / PAYMENT SERVICES</span><h3>決済サービス開発</h3><p>店舗・事業者の実務に根ざし、新しい決済手段を現場へ届けるサービスを企画・開発します。</p></article>
+            <article class="business-card reveal"><span>02 / TECHNOLOGY</span><h3>決済基盤・技術開発</h3><p>安定性、運用性、拡張性を重視し、長期的なサービス提供を支える技術基盤を構築します。</p></article>
+            <article class="business-card reveal"><span>03 / PARTNERSHIP</span><h3>事業共創・パートナー連携</h3><p>企業や加盟店、技術パートナーと連携し、新しい商流と顧客体験を社会に実装します。</p></article>
+          </div>
+        </div>
+      </section>
+      <section class="corporate-visual corporate-visual-operations" aria-label="決済インフラを支える組織">
+        <div class="wrap corporate-visual-grid reveal">
+          <div class="corporate-visual-image">
+            <img src="./assets/corporate/payment-operations-team-v2.png" alt="決済インフラの運用を確認する中堅ビジネス・テクノロジーチーム" />
+          </div>
+          <div class="corporate-visual-copy">
+            <div class="eyebrow">Business &amp; Technology</div>
+            <h2>事業と技術を、<br />ひとつの視点で。</h2>
+            <p>決済に求められる安定性、運用性、拡張性を、ビジネスとテクノロジーの両面から検討。長期的に信頼されるサービス基盤を構築します。</p>
+          </div>
+        </div>
+      </section>
+      <section class="service" id="service">
+        <div class="wrap">
+          <div class="service-head reveal">
+            <div>
+              <div class="eyebrow">Our product</div>
+              <h2 class="section-title">MinaPay <em>Crypto</em></h2>
+            </div>
+            <p>
+              GANECCIが開発する店舗・事業者向け暗号資産決済サービス。<br />詳しい機能・料金・導入方法はサービスサイトでご案内します。
+            </p>
+          </div>
+          <div class="service-showcase terminal-showcase reveal">
+            <div class="showcase-image terminal-gallery">
+              <figure class="terminal-gallery-main">
+                <img
+                  class="terminal-photo"
+                  src="./assets/terminal/terminal-front.jpeg"
+                  alt="MinaPay Crypto決済完了画面を表示した決済端末 正面"
+                />
+                <figcaption>FRONT / PAYMENT COMPLETE</figcaption>
+              </figure>
+              <div class="terminal-gallery-sub">
+                <figure>
+                  <img src="./assets/terminal/terminal-angle-left.jpeg" alt="MinaPay Crypto決済端末 左側面" />
+                  <figcaption>ANGLE / BRAND PANEL</figcaption>
+                </figure>
+              </div>
+            </div>
+            <div class="showcase-copy">
+              <div class="minapay-logo-panel">
+                <img
+                  src="./assets/minapay-crypto-logo.png"
+                  alt="MinaPay Crypto"
+                />
+              </div>
+              <div class="eyebrow">Flagship product</div>
+              <h3>企業の技術を、<br />店舗で使えるサービスへ。</h3>
+              <p>
+                MinaPay Cryptoは、GANECCIの決済・ブロックチェーン領域における知見を、実店舗で利用できる形にしたフラッグシップサービスです。サービスの詳細は専用サイトに集約しています。
+              </p>
+              <div class="release-note">
+                <strong>2027年1月末</strong
+                ><span>MinaPay Crypto リリース予定</span>
+              </div>
+              <div class="service-links">
+                <a class="text-link" href="https://minapay-crypto-service.keiji187897.chatgpt.site/" target="_blank" rel="noopener">サービスサイトを見る <span class="arrow">↗</span></a>
+              </div>
+            </div>
+          </div>
+          <div class="service-points">
+            <article class="point reveal">
+              <div class="point-icon" aria-hidden="true">
+                <svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22"/><path d="M32 18v15l10 6"/><path d="M14 14l7 4M50 14l-7 4"/></svg>
+              </div>
+              <div class="point-no">01</div>
+              <h4>24時間365日の決済基盤</h4>
+              <p>
+                曜日や時間帯を問わず動くブロックチェーンを活用し、常時利用できる決済環境を目指します。
+              </p>
+            </article>
+            <article class="point reveal">
+              <div class="point-icon" aria-hidden="true">
+                <svg viewBox="0 0 64 64"><path d="M13 23h38v28H13z"/><path d="M13 23l8-10h26l4 10"/><path d="M39 35h12"/><circle cx="41" cy="35" r="2"/><path d="M25 37l5 5 10-12"/></svg>
+              </div>
+              <div class="point-no">02</div>
+              <h4>非カストディ型の設計</h4>
+              <p>
+                利用者自身が秘密鍵とウォレットを管理し、GANECCIが暗号資産を預からない仕組みを採用します。
+              </p>
+            </article>
+            <article class="point reveal">
+              <div class="point-icon" aria-hidden="true">
+                <svg viewBox="0 0 64 64"><rect x="10" y="15" width="26" height="34" rx="2"/><path d="M16 22h14M16 29h14M18 39h10"/><rect x="39" y="25" width="15" height="24" rx="2"/><path d="M43 31h7M43 37h7"/><path d="M35 37h5"/></svg>
+              </div>
+              <div class="point-no">03</div>
+              <h4>既存のレジ環境と共存</h4>
+              <p>
+                現在のPOSやレジと併用しやすい端末型のサービスとして、導入負担の軽減を目指します。
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+      <section class="custody-model" id="non-custodial">
+        <div class="wrap">
+          <div class="custody-head reveal">
+            <div>
+              <div class="eyebrow">Non-custodial architecture</div>
+              <h2 class="section-title">暗号資産は、<br /><em>加盟店のウォレットへ直接。</em></h2>
+            </div>
+            <div class="custody-intro">
+              <p>MinaPay Crypto専用のウォレットに暗号資産が貯まる仕組みではありません。お客様が支払った暗号資産は、加盟店が用意・指定したウォレットへブロックチェーン上で直接送金されます。</p>
+              <div class="custody-badges"><span>暗号資産を保有しない</span><span>秘密鍵を管理しない</span><span>加盟店ウォレットへ直接</span></div>
+            </div>
+          </div>
+          <div class="custody-diagram reveal" aria-label="利用者のウォレットから加盟店のウォレットへ暗号資産が直接送金される非カストディ型決済の図">
+            <article class="wallet-node customer-wallet">
+              <div class="wallet-node-icon" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="20" r="9"/><path d="M15 50c2-12 9-18 17-18s15 6 17 18"/><rect x="38" y="34" width="18" height="14" rx="2"/><circle cx="48" cy="41" r="2"/></svg></div>
+              <span>お客様</span><strong>利用者ウォレット</strong><small>秘密鍵は利用者が管理</small>
+            </article>
+            <div class="direct-route">
+              <span class="route-label">暗号資産を直接送金</span>
+              <div class="route-line"><i></i></div>
+              <div class="blockchain-mark"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="9" y="22" width="16" height="16" rx="2"/><rect x="39" y="8" width="16" height="16" rx="2"/><rect x="39" y="40" width="16" height="16" rx="2"/><path d="M25 30h9l5-11M34 30l5 17"/></svg><span>Blockchain Network</span></div>
+            </div>
+            <article class="wallet-node merchant-wallet">
+              <div class="wallet-node-icon" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M11 25h42v28H11z"/><path d="M15 25l4-14h26l4 14"/><path d="M9 25h46M22 25v28M42 25v28"/><rect x="27" y="38" width="10" height="15"/></svg></div>
+              <span>加盟店</span><strong>加盟店保有ウォレット</strong><small>加盟店が指定したアドレスで受取</small>
+            </article>
+            <aside class="minapay-role">
+              <div class="minapay-role-mark">M</div>
+              <div><b>MinaPay Cryptoが行うこと</b><p>決済金額の表示・送金先QRの提示・ブロックチェーン上の取引確認</p></div>
+              <strong>暗号資産・秘密鍵は保有しません</strong>
+            </aside>
+          </div>
+          <div class="regulation-panel reveal">
+            <div class="regulation-icon" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M32 7l22 9v14c0 14-8 23-22 28C18 53 10 44 10 30V16z"/><path d="M21 32l7 7 15-17"/></svg></div>
+            <div class="regulation-copy">
+              <div class="eyebrow">Japan regulatory compliance</div>
+              <h3>日本国内の関連法令を踏まえたサービス設計</h3>
+              <p>資金決済法では、暗号資産の売買・交換、その媒介、または他人のための暗号資産管理を業として行う場合、暗号資産交換業の登録対象となります。MinaPay Cryptoは、利用者や加盟店の暗号資産を預からず、秘密鍵を管理しない非カストディ型を基本設計とし、サービス提供形態に応じて専門家による法務・コンプライアンス確認を行いながら、日本国内の関係法令・ガイドラインに沿った運用体制を整備します。</p>
+              <p class="regulation-note">※ 暗号資産交換業等への該当性は、具体的なサービス仕様および運用実態に基づき個別に判断されます。</p>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="flow" id="flow">
+        <div class="wrap">
+          <div class="flow-top reveal">
+            <div>
+              <div class="eyebrow">How it works</div>
+              <h2 class="section-title">
+                支払いの流れを、<br /><em>シンプルに。</em>
+              </h2>
+            </div>
+            <p>
+              利用者のウォレットから店舗へ。<br />サービスの基本的な利用イメージをご紹介します。
+            </p>
+          </div>
+          <div class="flow-grid reveal">
+            <article class="flow-card">
+              <span class="step">Step one</span>
+              <div class="num">01</div>
+              <h3>金額を確認</h3>
+              <p>店舗で会計金額と支払い用の案内を確認します。</p>
+            </article>
+            <article class="flow-card">
+              <span class="step">Step two</span>
+              <div class="num">02</div>
+              <h3>ウォレットで操作</h3>
+              <p>利用者自身のウォレットで内容を確認し、支払いを操作します。</p>
+            </article>
+            <article class="flow-card">
+              <span class="step">Step three</span>
+              <div class="num">03</div>
+              <h3>支払いを確認</h3>
+              <p>取引の状況を確認し、店舗での会計を進めます。</p>
+            </article>
+          </div>
+        </div>
+      </section>
+      <section class="principles" id="about">
+        <div class="wrap principles-grid">
+          <div class="reveal">
+            <div class="eyebrow">Corporate principles</div>
+            <h2 class="section-title">信頼を、<br /><em>経営の中心に。</em></h2>
+            <p class="principles-lead">
+              新しい市場をつくる企業だからこそ、説明責任と透明性を大切にする。社会、顧客、パートナーとの長期的な信頼を経営の基盤に据えています。
+            </p>
+          </div>
+          <div class="principle-list reveal">
+            <article class="principle">
+              <b>01</b>
+              <div>
+                <h3>社会に必要とされる価値</h3>
+                <p>
+                  技術起点ではなく、利用者と事業者の現場に必要とされる価値から事業を設計します。
+                </p>
+              </div>
+            </article>
+            <article class="principle">
+              <b>02</b>
+              <div>
+                <h3>透明性のある事業運営</h3>
+                <p>
+                  サービスの提供範囲とリスクを明確にし、誠実で分かりやすい情報発信を徹底します。
+                </p>
+              </div>
+            </article>
+            <article class="principle">
+              <b>03</b>
+              <div>
+                <h3>持続的な成長と挑戦</h3>
+                <p>
+                  ガバナンスとリスク管理を重視しながら、新しい決済体験の社会実装に挑戦し続けます。
+                </p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+      <section class="corporate-visual corporate-visual-governance" aria-label="ガバナンスとパートナーシップ">
+        <div class="wrap corporate-visual-grid corporate-visual-grid-reverse reveal">
+          <div class="corporate-visual-copy">
+            <div class="eyebrow">Governance &amp; Partnership</div>
+            <h2>責任ある事業運営と、<br />確かなパートナーシップ。</h2>
+            <p>上場企業グループの経営基盤を背景に、関係法令、リスク管理、情報開示を重視。企業・加盟店・パートナーと誠実な関係を築きます。</p>
+          </div>
+          <div class="corporate-visual-image">
+            <img src="./assets/corporate/governance-boardroom-v2.png" alt="事業方針を検討する中堅経営チーム" />
+          </div>
+        </div>
+      </section>
+
+      <section class="contact" id="contact">
+        <div class="wrap contact-inner reveal">
+          <div>
+            <div class="eyebrow">Contact</div>
+            <h2 class="contact-en">
+              Shape the Future<span>of Payments.</span>
+            </h2>
+            <p>
+              事業提携、採用、取材、会社情報に関するお問い合わせを承ります。<br />サービス導入に関するご相談はMinaPay Cryptoサービスサイトをご覧ください。
+            </p>
+          </div>
+          <a
+            class="btn btn-gold"
+            href="mailto:contact@ganecci.net?subject=GANECCI%E3%81%B8%E3%81%AE%E3%81%8A%E5%95%8F%E3%81%84%E5%90%88%E3%82%8F%E3%81%9B"
+            >お問い合わせ <span class="arrow">↗</span></a
+          >
+        </div>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap">
+        <div class="foot-top">
+          <div class="foot-brand">
+            <a href="#top"
+              ><img src="./assets/ganecci-visual.png" alt="GANECCI"
+            /></a>
+            <p>決済の、その先へ。<br />GANECCI株式会社</p>
+          </div>
+          <div class="foot-links">
+            <a href="#business">事業領域</a><a href="#about">GANECCIについて</a
+            ><a href="./company.html">会社情報</a
+            ><a href="./leadership.html">役員・担当一覧</a
+            ><a href="#group">グループ</a
+            ><a href="mailto:contact@ganecci.net">お問い合わせ</a>
+          </div>
+        </div>
+        <div class="footer-affiliation"><a href="https://group.ureru.co.jp/" target="_blank" rel="noopener"><img src="./assets/ureru-group-logo.webp" alt="売れるネット広告社グループ 正式ロゴ" width="568" height="574" /><span><strong>売れるネット広告社グループ株式会社</strong><span>GANECCIは、同社の連結子会社です。</span><small>親会社：東証グロース市場上場 / 証券コード 9235</small></span></a><div><a href="https://group.ureru.co.jp/bge-company" target="_blank" rel="noopener">親会社の会社概要</a><a href="https://group.ureru.co.jp/ir" target="_blank" rel="noopener">親会社のIR情報</a></div></div><div class="foot-bottom">
+          <span>© 2026 GANECCI Inc.</span
+          ><span>東京都港区台場 2-3-1 トレードピアお台場 20階</span>
+        </div>
+      </div>
+    </footer>
+    <script src="./assets/i18n.js"></script>
+    <script>
+      const menu = document.querySelector(".menu"),
+        nav = document.querySelector(".links");
+      menu.addEventListener("click", () => {
+        const open = nav.classList.toggle("open");
+        menu.setAttribute("aria-expanded", String(open));
+        menu.textContent = open ? "×" : "☰";
+      });
+      nav.querySelectorAll("a").forEach((a) =>
+        a.addEventListener("click", () => {
+          nav.classList.remove("open");
+          menu.setAttribute("aria-expanded", "false");
+          menu.textContent = "☰";
+        }),
+      );
+      const revealItems = [...document.querySelectorAll(".reveal")];
+      revealItems.forEach((el, i) => {
+        if (
+          el.classList.contains("service-showcase") ||
+          el.classList.contains("trust-stats")
+        )
+          el.classList.add("dissolve");
+        else if (i % 3 === 1) el.classList.add("slide-left");
+        else if (i % 3 === 2) el.classList.add("slide-right");
+      });
+      const observer = new IntersectionObserver(
+        (entries) =>
+          entries.forEach((e) => {
+            if (e.isIntersecting) {
+              e.target.classList.add("in");
+              observer.unobserve(e.target);
+            }
+          }),
+        { threshold: 0.14, rootMargin: "0px 0px -5%" },
+      );
+      revealItems.forEach((el) => observer.observe(el));
+      const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+      function animateCount(el) {
+        if (el.dataset.done) return;
+        el.dataset.done = "1";
+        const target = Number(el.dataset.target),
+          decimals = Number(el.dataset.decimals || 0),
+          suffix = el.dataset.suffix || "",
+          start = performance.now(),
+          duration = 1800;
+        function frame(now) {
+          const p = Math.min((now - start) / duration, 1),
+            value = target * easeOut(p);
+          el.textContent =
+            value.toLocaleString("ja-JP", {
+              minimumFractionDigits: p === 1 ? decimals : 0,
+              maximumFractionDigits: decimals,
+            }) + suffix;
+          if (p < 1) requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+      }
+      const countObserver = new IntersectionObserver(
+        (entries) =>
+          entries.forEach((e) => {
+            if (e.isIntersecting) {
+              e.target.querySelectorAll(".count-up").forEach(animateCount);
+              countObserver.unobserve(e.target);
+            }
+          }),
+        { threshold: 0.35 },
+      );
+      const stats = document.querySelector(".trust-stats");
+      if (stats) countObserver.observe(stats);
+    </script>
+  </body>
+</html>
