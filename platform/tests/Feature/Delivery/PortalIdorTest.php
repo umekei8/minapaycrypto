@@ -8,6 +8,7 @@ use App\Models\AgentJoinFee;
 use App\Models\AgentSettlement;
 use App\Models\AgentUser;
 use App\Models\ApiKey;
+use App\Models\BusinessCardOrder;
 use App\Models\FeeInvoice;
 use App\Models\MerchantChangeRequest;
 use App\Models\MerchantInvoice;
@@ -69,7 +70,7 @@ class PortalIdorTest extends TestCase
     private function agentParams(): array
     {
         return [
-            'order' => [TerminalOrder::class, 'agent_id'], 'shipment' => [TerminalShipment::class, 'agent_id'], 'settlement' => [AgentSettlement::class, 'agent_id'],
+            'order' => [TerminalOrder::class, 'agent_id'], 'cardOrder' => [BusinessCardOrder::class, 'agent_id'], 'shipment' => [TerminalShipment::class, 'agent_id'], 'settlement' => [AgentSettlement::class, 'agent_id'],
             'fee' => [AgentJoinFee::class, 'agent_id'], 'change' => [AgentChangeRequest::class, 'agent_id'],
         ];
     }
@@ -144,7 +145,7 @@ class PortalIdorTest extends TestCase
         $user = AgentUser::where('email', 'owner@example.com')->sole();
         $used = $this->sweep('agent.', 'agent', $user, (int) $user->agent_id, fn () => $this->agentParams(),
             ['agent.sso', 'agent.apply.documents', 'agent.apply.resubmit', 'agent.password.reset', 'agent.join-fees.signed']);
-        foreach (['order', 'settlement'] as $p) {
+        foreach (['order', 'cardOrder', 'settlement'] as $p) {
             $this->assertContains($p, $used, "the demo data has no other agent's {$p}");
         }
     }

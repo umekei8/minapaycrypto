@@ -33,8 +33,9 @@ class MailLog extends Model
     /** Short names of the mail kinds, for the list. */
     public const KINDS = [
         'PaymentLinkMail' => '決済リンク', 'PaymentReceiptMail' => '領収', 'PaymentNoticeMail' => '決済通知', 'PaymentAlertMail' => 'アラート',
-        'MerchantInvoiceMail' => '請求書（加盟店発行）', 'LoginCodeMail' => 'ログインコード', 'SecurityNoticeMail' => 'セキュリティ通知',
+        'MerchantInvoiceMail' => '請求書（加盟店発行）', 'LoginCodeMail' => 'ログインコード', 'SecurityNoticeMail' => 'セキュリティ通知', 'LoginEmailChangedMail' => 'ログイン用メールアドレスの変更',
         'PasswordLinkMail' => 'パスワード設定', 'TestMail' => 'テスト送信', 'InquiryMail' => 'お問い合わせ', 'InquiryReceivedMail' => 'お問い合わせ受付',
+        'BusinessCardOrderMail' => '名刺の注文', 'BusinessCardOrderReceivedMail' => '名刺の受注',
     ];
 
     public static function starting(Email $message, array $data): void

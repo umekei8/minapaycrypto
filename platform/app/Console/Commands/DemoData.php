@@ -42,6 +42,7 @@ use App\Services\Auth\Invitations;
 use App\Services\Banking\Reconciler;
 use App\Services\Billing\Cashbacks;
 use App\Services\Billing\FeeBilling;
+use App\Services\BusinessCards\BusinessCardOrders;
 use App\Services\Payments\PaymentService;
 use App\Services\Terminals\TerminalOrders;
 use App\Support\BankAccount;
@@ -138,6 +139,7 @@ class DemoData extends Command
                 $this->changeRequests();
                 $this->developers();
                 $this->inquiries();
+                $this->businessCards();
                 $this->history();
                 Setting::updateOrCreate(['key' => 'demo_data_seeded_at'], ['value' => now()->toIso8601String()]);
             });
@@ -820,6 +822,27 @@ class DemoData extends Command
             Inquiry::create(['kind' => $kind, 'company' => $company, 'name' => $name, 'email' => $email, 'phone' => $phone,
                 'message' => $message, 'locale' => $locale, 'page' => $page, 'created_at' => $at, 'mailed_at' => $at]);
         }
+    }
+
+    /** Business card orders: one shipped and one awaiting payment (BC-0001 is the first agent's, for the manual). */
+    private function businessCards(): void
+    {
+        $orders = app(BusinessCardOrders::class);
+        $plan = [['p', '2026-11-25', 3, 'shipped', 'Kenichi Sato', 'Demo Sales Partners Inc.', '1-2-3 Dogenzaka, Shibuya-ku, Tokyo'],
+            ['s', '2026-12-05', 1, 'unpaid', 'Misaki Suzuki', 'Demo Sales Support', '2-4-6 Umeda, Kita-ku, Osaka']];
+        foreach ($plan as [$k, $on, $qty, $status, $nameEn, $companyEn, $addressEn]) {
+            $this->at($on.' 11:00');
+            $agent = $this->a[$k];
+            $owner = $agent->users()->where('role', 'owner')->first();
+            $order = $orders->place($owner, $qty, ['name_ja' => $agent->representative, 'name_en' => $nameEn, 'email' => $agent->email,
+                'company_ja' => $agent->company, 'company_en' => $companyEn, 'postal' => '100-0001', 'address_ja' => $agent->address, 'address_en' => $addressEn],
+                ['name' => $agent->company, 'postal' => '100-0001', 'address' => $agent->address, 'phone' => $agent->phone]);
+            if ($status === 'shipped') {
+                $order->update(['status' => 'shipped', 'paid_on' => Carbon::parse($on)->addDay()->toDateString(), 'payment_note' => '振込（デモ）',
+                    'producing_at' => Carbon::parse($on)->addDays(2), 'carrier' => '日本郵便', 'tracking_no' => '1234-5678-9012', 'shipped_at' => Carbon::parse($on)->addDays(4)]);
+            }
+        }
+        $this->at($this->now->copy());
     }
 
     private function history(): void

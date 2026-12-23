@@ -2,7 +2,7 @@
     use App\Models\Merchant as M;
     use App\Support\PaymentView as PV;
     $portal = \App\Support\Portal::Admin;
-    $ACTIONS = ['merchant.created' => 'アカウント発行', 'merchant.updated' => '情報を変更', 'merchant.suspended' => '利用停止', 'merchant.resumed' => '利用再開', 'merchant.invitation_resent' => '案内メールを再送', 'terminal.key_issued' => 'アクティベートキーを発行', 'terminal.app_downloaded' => '端末アプリをダウンロード'];
+    $ACTIONS = ['merchant.created' => 'アカウント発行', 'merchant.updated' => '情報を変更', 'merchant.suspended' => '利用停止', 'merchant.resumed' => '利用再開', 'merchant.invitation_resent' => '案内メールを再送', 'merchant.login_email_changed' => 'ログイン用メールアドレスを変更', 'terminal.key_issued' => 'アクティベートキーを発行', 'terminal.app_downloaded' => '端末アプリをダウンロード'];
     $FIELD = ['business_type' => '法人／個人', 'company' => '会社名', 'store_name' => '店舗名', 'industry' => '業種', 'usage' => 'ご利用方法', 'representative' => '代表者', 'email' => 'メール', 'phone' => '電話', 'postal_code' => '郵便番号', 'address' => '住所', 'website' => 'Web', 'agent_id' => '紹介代理店', 'payment_mode' => '決済モード', 'fee_payer' => '利用料負担', 'enabled_currencies' => '通貨'];
 @endphp
 <x-app :portal="$portal" :title="'加盟店詳細：'.$m->store_name" :crumbs="[['加盟店管理', route('admin.merchants.index')]]">
@@ -61,6 +61,18 @@
           @foreach ($users as $u)
             <tr><td>{{ $u->name }}<br><span class="hint">{{ $u->email }}</span></td><td>{{ $u->role === 'owner' ? 'オーナー' : 'スタッフ' }}</td><td>{{ $u->last_login_at?->format('Y-m-d H:i') ?? '未ログイン' }}</td>
               <td class="act">@if ($canEdit && ! $u->last_login_at)<form method="post" action="{{ route('admin.merchants.invitation', [$m, $u]) }}" data-confirm="{{ $u->email }} に案内メールを再送する">@csrf<button class="btn s" type="submit">案内を再送</button></form>@endif</td></tr>
+            @if ($canEdit)
+              <tr><td colspan="4" style="border-top:0;padding-top:0">
+                <details @if ($errors->any() && (int) old('user_id') === $u->id) open @endif><summary class="hint" style="cursor:pointer">ログイン用メールアドレスを変更</summary>
+                  <form method="post" action="{{ route('admin.merchants.users.email', [$m, $u]) }}" data-confirm="{{ $u->name }} さんのログイン用メールアドレスを変更する" style="margin-top:8px">@csrf @method('put')
+                    <input type="hidden" name="user_id" value="{{ $u->id }}">
+                    <x-field name="email" label="新しいメールアドレス" type="email" :value="(int) old('user_id') === $u->id ? old('email') : ''" :required="true" maxlength="255" hint="他の加盟店ユーザーや審査中の申込で使われているアドレスは指定できません。パスワードは変わりません。" />
+                    <x-field name="reason" label="変更の理由" :value="(int) old('user_id') === $u->id ? old('reason') : ''" :required="true" maxlength="255" hint="操作ログに残ります。例：本人から電話で依頼（元のアドレスが使えなくなったため）" />
+                    <button class="btn p s" type="submit">変更して新旧のアドレスに通知</button>
+                  </form>
+                </details>
+              </td></tr>
+            @endif
           @endforeach
         </tbody></table></div>
       </div>

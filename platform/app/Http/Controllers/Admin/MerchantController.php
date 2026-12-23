@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Public\MerchantApplicationController;
 use App\Mail\ApplicationMail;
+use App\Mail\LoginEmailChangedMail;
 use App\Mail\MerchantStatusMail;
 use App\Models\AdminUser;
 use App\Models\Agent;
@@ -235,6 +236,42 @@ class MerchantController extends Controller
         AuditLog::record('merchant.invitation_resent', $request->user('admin'), $merchant, null, ['email' => $user->email]);
 
         return back()->with('status', $user->email.' にパスワード設定の案内メールを再送しました。');
+    }
+
+    /**
+     * Changes a user's login email for a merchant that cannot do it itself (e.g. the old mailbox is gone).
+     * The address must not be any merchant user's login or an open application's; the previous address is
+     * freed, so it can be given to another account. Both addresses are told; the password stays.
+     */
+    public function changeEmail(Request $request, Merchant $merchant, MerchantUser $user): RedirectResponse
+    {
+        abort_unless((int) $user->merchant_id === (int) $merchant->id, 404);
+        $request->merge(['email' => mb_strtolower(trim((string) $request->input('email')))]);
+        $data = $request->validate([
+            'email' => ['required', 'email', 'max:255', function ($a, $v, $fail) use ($user) {
+                if ($v === $user->email) {
+                    $fail('今のメールアドレスと同じです。');
+                } elseif (MerchantUser::where('email', $v)->exists()) {
+                    $fail('このメールアドレスは、すでに加盟店のログインに使われています。');
+                } elseif (MerchantApplication::where('email', $v)->whereIn('status', MerchantApplication::OPEN)->exists()) {
+                    $fail('このメールアドレスの申込が審査中です。「審査・変更申請」から確認してください。');
+                }
+            }],
+            'reason' => ['required', 'string', 'max:255'],
+        ], [], ['email' => '新しいメールアドレス', 'reason' => '変更の理由']);
+        $old = $user->email;
+        $user->forceFill(['email' => $data['email'], 'remember_token' => null])->save();
+        AuditLog::record('merchant.login_email_changed', $request->user('admin'), $merchant, ['email' => $old], ['email' => $data['email']], $data['reason']);
+        $at = now()->format('Y-m-d H:i');
+        foreach ([[$data['email'], true], [$old, false]] as [$to, $toNew]) {
+            try {
+                Mail::to($to, $user->name)->send(new LoginEmailChangedMail($user, $old, $data['email'], $toNew, $at));
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
+
+        return back()->with('status', "{$user->name} さんのログイン用メールアドレスを {$data['email']} に変更し、新旧両方のアドレスにお知らせしました。");
     }
 
     private function setStatus(Request $request, Merchant $merchant, string $status): RedirectResponse

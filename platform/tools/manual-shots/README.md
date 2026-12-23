@@ -32,6 +32,7 @@ the demo database and inserts fresh rate snapshots so screens show yen amounts.
 ```bash
 SHOTS_DB=/tmp/manual-demo.sqlite node tools/manual-shots/shoot.js            # all portals
 SHOTS_DB=/tmp/manual-demo.sqlite node tools/manual-shots/shoot.js merchant   # one portal
+SHOTS_DB=/tmp/manual-demo.sqlite SHOTS_ONLY=shop,stock node tools/manual-shots/shoot.js agent   # only these images
 ```
 
 Viewport 1280x800, device scale 1, top of the page, WebP quality 72 (about 25-50KB each, ~3MB in

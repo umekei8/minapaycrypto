@@ -8,6 +8,7 @@ use App\Models\Agent;
 use App\Models\AgentSettlement;
 use App\Models\AgentUser;
 use App\Models\AuditLog;
+use App\Models\BusinessCardOrder;
 use App\Models\FeeInvoice;
 use App\Models\Merchant;
 use App\Models\MerchantCashback;
@@ -121,6 +122,8 @@ class PrivacyDisclosureTest extends TestCase
             ($l = $first(PaymentLink::class)) ? new Mail\PaymentLinkMail($l) : null,
             ($i = $first(MerchantInvoice::class)) ? new Mail\MerchantInvoiceMail($i) : null,
             ($o = $first(TerminalOrder::class)) ? new Mail\TerminalOrderMail($o, 'placed') : null,
+            ($bc = $first(BusinessCardOrder::class)) ? new Mail\BusinessCardOrderMail($bc, 'placed') : null,
+            $bc ? new Mail\BusinessCardOrderReceivedMail($bc) : null,
             ($sh = $first(TerminalShipment::class)) ? new Mail\TerminalShipmentMail($sh, 'request') : null,
             ($ch = $first(MerchantChangeRequest::class)) ? new Mail\ChangeRequestMail($ch) : null,
         ]);

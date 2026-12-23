@@ -89,7 +89,9 @@ async function login(browser, portal, email, shots) {
 
 (async () => {
   const only = process.argv[2];
-  const items = plan().filter((i) => !only || i.portal === only);
+  // SHOTS_ONLY=key1,key2 captures only those images (e.g. after adding a manual item).
+  const keys = (process.env.SHOTS_ONLY || '').split(',').filter(Boolean);
+  const items = plan().filter((i) => (!only || i.portal === only) && (!keys.length || keys.includes(i.key)));
   const browser = await chromium.launch();
   let total = 0;
   const failed = [];

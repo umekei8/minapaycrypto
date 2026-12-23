@@ -1,0 +1,38 @@
+/* Business card preview (91 x 55 mm). Sizes are in container units, so the card scales with its column. */
+.bcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:0 0 4px}
+.bc-wrap{margin:0;container-type:inline-size}
+.bc-wrap figcaption{font-size:12px;color:var(--mute,#6b7280);text-align:center;margin-top:6px}
+.bc{position:relative;width:100%;aspect-ratio:91/55;overflow:hidden;border-radius:1.2cqw;box-shadow:0 1px 3px rgba(16,24,40,.18),0 0 0 1px rgba(16,24,40,.06);
+  font-family:"Noto Sans JP",sans-serif;line-height:1.25}
+.bc img{position:absolute;display:block;height:auto}
+.bc small{display:block;font-weight:400}
+.bc b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bc .bc-addr div{overflow-wrap:anywhere}
+.bc-en,.bc-back .bc-addr{font-family:"Times New Roman","Noto Serif JP","Noto Serif",Georgia,serif}
+/* Front: white */
+.bc-front{background:#fff;color:#111}
+.bc-front .bc-logo{left:6%;top:8.5%;width:30.5%}
+.bc-front .bc-jpx{left:41.5%;top:8%;width:12.2%}
+.bc-front .bc-pill{left:56.5%;top:13.6%;width:37%}
+.bc-front .bc-ja{position:absolute;left:12%;width:35%;top:38%;text-align:center}
+.bc-front .bc-ja small{font-size:2.4cqw;margin-bottom:1.4cqw}
+.bc-front .bc-ja b{font-size:4.3cqw;font-weight:500;letter-spacing:.06em}
+.bc-front .bc-rule{position:absolute;left:48.6%;top:39%;height:17%;border-left:.35cqw solid #111}
+.bc-front .bc-en{position:absolute;left:57.8%;right:4%;top:38%}
+.bc-front .bc-en small{font-size:2.7cqw;font-weight:700;margin-bottom:1.2cqw}
+.bc-front .bc-en b{font-size:4.4cqw}
+.bc-front .bc-addr{position:absolute;left:60.5%;right:3%;top:66%;font-size:2.45cqw}
+.bc-front .bc-addr .bc-co{font-size:2.9cqw;margin-bottom:3.4cqw}
+.bc-front .bc-mail{position:absolute;left:11%;right:42%;top:86.5%;font-size:2.45cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Back: navy with gold light streaks */
+.bc-back{color:#fff;background:url(../img/business-card/streaks.webp) left bottom/31% auto no-repeat,
+  radial-gradient(ellipse 75% 80% at 45% 42%,#22305c 0%,#17224a 45%,#0b1029 80%,#070a1c 100%)}
+.bc-back .bc-pill{left:10%;top:12.8%;width:39.5%}
+.bc-back .bc-jpx{left:87.4%;top:8.8%;width:8.4%}
+.bc-back .bc-en{position:absolute;left:10.6%;width:40%;top:43%}
+.bc-back .bc-en b{font-size:4.5cqw}
+.bc-back .bc-en small{font-size:3cqw;font-weight:700;margin-top:.2cqw}
+.bc-back .bc-logo{left:53.4%;top:40%;width:40.5%}
+.bc-back .bc-addr{position:absolute;left:30%;right:5.7%;top:68%;text-align:right;font-size:2.5cqw}
+.bc-back .bc-addr .bc-co{font-size:3cqw;font-weight:700;margin-bottom:2.6cqw}
+.bc .bc-ph{opacity:.35}

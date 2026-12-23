@@ -22,6 +22,8 @@ class MerchantAgent
         'agent.shop' => ['端末購入（仕入れ）', 'cart'],
         'agent.orders.index' => ['注文・請求管理', 'receipt'],
         'agent.stock.index' => ['保有・出荷管理', 'box'],
+        'agent.business-cards.shop' => ['名刺発注', 'badge'],
+        'agent.business-cards.index' => ['名刺の注文履歴', 'list'],
         'agent.profile' => ['代理店情報', 'info'],
     ];
 

@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\AgentSettlementController;
 use App\Http\Controllers\Admin\AlertController;
 use App\Http\Controllers\Admin\AppReleaseController;
 use App\Http\Controllers\Admin\BankImportController;
+use App\Http\Controllers\Admin\BusinessCardOrderController as AdminBusinessCardOrders;
 use App\Http\Controllers\Admin\CashbackController as AdminCashback;
 use App\Http\Controllers\Admin\ChangeRequestController;
 use App\Http\Controllers\Admin\ExchangeAddressController;
@@ -34,6 +35,7 @@ use App\Http\Controllers\Admin\TermsController;
 use App\Http\Controllers\Admin\UnmatchedTransferController;
 use App\Http\Controllers\Admin\UpdateController;
 use App\Http\Controllers\Agent\AgentPagesController;
+use App\Http\Controllers\Agent\BusinessCardOrderController as AgentBusinessCardOrders;
 use App\Http\Controllers\Agent\PaymentController as AgentPayments;
 use App\Http\Controllers\Agent\ProfileController as AgentProfile;
 use App\Http\Controllers\Agent\ReferralController as AgentReferrals;
@@ -147,6 +149,7 @@ foreach (Portal::cases() as $portal) {
                         Route::get('{merchant}/edit', 'edit')->name('edit');
                         Route::put('{merchant}', 'update')->name('update');
                         Route::post('{merchant}/users/{user}/invitation', 'resendInvitation')->name('invitation');
+                        Route::put('{merchant}/users/{user}/email', 'changeEmail')->name('users.email');
                         Route::post('{merchant}/documents', [RegistrationDocumentController::class, 'storeForMerchant'])->name('documents.store');
                         Route::post('{merchant}/view-as', [AdminViewController::class, 'open'])->middleware('throttle:20,1,admin-view-open')->name('view-as');
                     });
@@ -228,6 +231,16 @@ foreach (Portal::cases() as $portal) {
                         Route::post('{order}/delivered', 'delivered')->name('delivered');
                         Route::post('{order}/cancel', 'cancel')->name('cancel');
                         Route::post('{order}/resend', 'resend')->name('resend');
+                    });
+                });
+                Route::prefix('business-card-orders')->name('business-card-orders.')->controller(AdminBusinessCardOrders::class)->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::get('{cardOrder}', 'show')->name('show');
+                    Route::post('{cardOrder}/paid', 'markPaid')->middleware('admin.role:super,admin,accounting')->name('paid');
+                    Route::middleware('admin.role:super,admin')->group(function () {
+                        Route::post('{cardOrder}/produce', 'produce')->name('produce');
+                        Route::post('{cardOrder}/ship', 'ship')->name('ship');
+                        Route::post('{cardOrder}/cancel', 'cancel')->name('cancel');
                     });
                 });
                 Route::get('agent-rewards', [AgentRewardController::class, 'index'])->middleware('admin.role:super,admin,accounting')->name('agent-rewards.index');
@@ -500,6 +513,15 @@ foreach (Portal::cases() as $portal) {
                 Route::post('orders/{order}/cancel', [AgentTerminalOrders::class, 'cancel'])->name('orders.cancel');
                 Route::post('orders/{order}/delivered', [AgentTerminalOrders::class, 'delivered'])->name('orders.delivered');
                 Route::get('stock', [AgentTerminalOrders::class, 'stock'])->name('stock.index');
+                Route::prefix('business-cards')->name('business-cards.')->controller(AgentBusinessCardOrders::class)->group(function () {
+                    Route::get('order', 'shop')->name('shop');
+                    Route::post('order/confirm', 'confirm')->name('confirm');
+                    Route::post('order/back', 'back')->name('back');
+                    Route::post('/', 'store')->middleware('throttle:10,1,business-cards-store')->name('store');
+                    Route::get('/', 'index')->name('index');
+                    Route::get('{cardOrder}', 'show')->name('show');
+                    Route::post('{cardOrder}/cancel', 'cancel')->name('cancel');
+                });
                 Route::get('rewards', [AgentRewards::class, 'index'])->name('rewards.index');
                 Route::get('rewards/settlements/{settlement}', [AgentRewards::class, 'settlement'])->name('rewards.settlement');
                 Route::get('shipments/{shipment}', [AgentShipments::class, 'show'])->name('shipments.show');

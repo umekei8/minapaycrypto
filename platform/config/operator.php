@@ -11,6 +11,8 @@ return [
     'postal' => '135-0091',
     'address' => '東京都港区台場2-3-1 トレードピアお台場20階',
     'support_email' => env('SUPPORT_EMAIL', 'support@minapay-crypto.com'),
+    // Where each new business card order (名刺発注 by agents) is notified, as given by the owner (2026-12).
+    'business_card_order_email' => env('BUSINESS_CARD_ORDER_EMAIL', 'card@minapay-crypto.com'),
     // The account customers of the operator (agents, merchants) pay into, as given by the owner (2026-12).
     // `text` seeds the invoice issuer's 振込先 when empty; the codes check that an imported 全銀協 statement is this account's.
     'receiving_account' => [
