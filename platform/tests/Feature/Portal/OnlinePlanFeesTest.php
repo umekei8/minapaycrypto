@@ -349,4 +349,21 @@ class OnlinePlanFeesTest extends TestCase
         $this->assertFalse($rows->contains(fn ($x) => $x[6] === 'プラットフォーム利用料'));   // nothing but the monthly fee was billed
         $this->actingAs($this->admin('accounting'), 'admin')->get('/admin/revenue?period=2026-12')->assertOk()->assertSee('オンライン初期費用')->assertSee('オンライン月額費用');
     }
+
+    public function test_existing_online_merchants_get_the_monthly_fee_from_january_2027_only(): void
+    {
+        $old = $this->merchant('M-0201', 'online');
+        $set = $this->merchant('M-0202', 'online', ['online_fees_from' => '2027-03-01']);
+        $both = $this->merchant('M-0203', 'both');
+        $migration = require database_path('migrations/2027_02_07_000100_online_monthly_fee_for_existing_merchants.php');
+        $migration->up();
+        $this->assertSame('2027-01-01', substr((string) $old->fresh()->online_fees_from, 0, 10));
+        $this->assertFalse((bool) $old->fresh()->online_initial_fee_pending);
+        $this->assertSame('2027-03-01', substr((string) $set->fresh()->online_fees_from, 0, 10));
+        $this->assertNull($both->fresh()->online_fees_from);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'merchant.online_fees_updated', 'subject_id' => $old->id, 'actor_type' => 'system']);
+        $migration->down();
+        $this->assertNull($old->fresh()->online_fees_from);
+        $this->assertSame('2027-03-01', substr((string) $set->fresh()->online_fees_from, 0, 10));
+    }
 }
