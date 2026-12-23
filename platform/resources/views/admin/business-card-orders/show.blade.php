@@ -1,7 +1,7 @@
 @php
     use App\Models\TerminalOrder;
     $portal = \App\Support\Portal::Admin;
-    $ACT = ['business_card_order.placed' => '代理店が注文', 'business_card_order.paid' => '入金確認', 'business_card_order.producing' => '制作中にする',
+    $ACT = ['business_card_order.placed' => '代理店が注文', 'business_card_order.paid' => '入金確認', 'business_card_order.producing' => '手配中にする',
         'business_card_order.shipped' => '発送', 'business_card_order.canceled' => 'キャンセル'];
 @endphp
 <x-app :portal="$portal" :title="'名刺の受注：'.$o->number" :crumbs="[['名刺の受注', route('admin.business-card-orders.index')]]">
@@ -10,7 +10,7 @@
     <span class="hint">{{ $o->created_at->format('Y-m-d H:i') }} 注文 ／ 支払期限 {{ $o->due_on->format('Y-m-d') }}@if ($o->paid_on) ／ {{ $o->paid_on->format('Y-m-d') }} 入金@if ($o->payment_note)（{{ $o->payment_note }}）@endif @endif</span>
     <span class="sp" style="flex:1"></span>
     <a class="btn" href="{{ route('admin.agents.show', $o->agent) }}">代理店を開く</a>
-    @if ($canManage && in_array($o->status, ['unpaid', 'paid', 'producing'], true))
+    @if ($canManage && in_array($o->status, \App\Services\BusinessCards\BusinessCardOrders::CANCELABLE, true))
       <form method="post" action="{{ route('admin.business-card-orders.cancel', $o) }}" data-confirm="名刺の注文 {{ $o->number }} をキャンセルする" data-danger data-reason>@csrf<button class="btn o" type="submit">キャンセル</button></form>
     @endif
   </div>
@@ -32,8 +32,8 @@
       <div class="row"><button class="btn p" type="submit">入金確認済にする（代理店へメール）</button></div></form>
   @endif
   @if ($canManage && $o->status === 'paid')
-    <form method="post" action="{{ route('admin.business-card-orders.produce', $o) }}" data-confirm="名刺の注文 {{ $o->number }} を制作中にする" style="margin-bottom:16px">@csrf
-      <button class="btn p" type="submit">制作中にする</button> <span class="hint">制作を始めたら押します（代理店にはメールしません）。</span></form>
+    <form method="post" action="{{ route('admin.business-card-orders.produce', $o) }}" data-confirm="名刺の注文 {{ $o->number }} を手配中にする（以後キャンセル不可）" style="margin-bottom:16px">@csrf
+      <button class="btn p" type="submit">手配中にする</button> <span class="hint">手配を始めたら押します。手配中にすると、代理店も運営もキャンセルできなくなります（代理店にはメールしません）。</span></form>
   @endif
   @if ($canManage && $o->status === 'producing')
     <form class="card form" method="post" action="{{ route('admin.business-card-orders.ship', $o) }}" style="margin-bottom:16px">@csrf<h3>発送</h3>

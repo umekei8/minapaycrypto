@@ -192,7 +192,7 @@ class BusinessCardOrderTest extends TestCase
         $this->actingAs($admin, 'admin')->post("{$url}/cancel", ['reason' => 'x'])->assertStatus(409);
         $this->assertSame(['business_card_order.placed', 'business_card_order.paid', 'business_card_order.producing', 'business_card_order.shipped'],
             AuditLog::where('subject_type', 'BusinessCardOrder')->orderBy('id')->pluck('action')->all());
-        $this->actingAs($admin, 'admin')->get($url)->assertOk()->assertSee('入金確認')->assertSee('制作中にする')->assertSee('発送');
+        $this->actingAs($admin, 'admin')->get($url)->assertOk()->assertSee('入金確認')->assertSee('手配中にする')->assertSee('発送');
         $this->actingAs($this->user, 'agent')->get("/agent/business-cards/{$o->number}")->assertOk()->assertSee('日本郵便');
     }
 
@@ -221,7 +221,7 @@ class BusinessCardOrderTest extends TestCase
         $this->actingAs($this->user, 'agent')->get("/agent/business-cards/{$o->number}")->assertOk()->assertSee('キャンセル済み')->assertDontSee('3148196');
     }
 
-    public function test_agent_cancels_only_while_unpaid_and_cannot_reach_other_agents_orders(): void
+    public function test_agent_cancels_until_arranged_and_cannot_reach_other_agents_orders(): void
     {
         Mail::fake();
         $o = $this->order();
@@ -230,10 +230,21 @@ class BusinessCardOrderTest extends TestCase
         Mail::assertSent(BusinessCardOrderMail::class, fn ($m) => $m->kind === 'canceled');
         $this->actingAs($this->user, 'agent')->post("/agent/business-cards/{$o->number}/cancel")->assertStatus(409);
 
+        // paid: still cancelable; once 手配中, neither the agent nor the operator can cancel
+        $admin = $this->admin();
         $o2 = $this->order();
-        $this->actingAs($this->admin(), 'admin')->post("/admin/business-card-orders/{$o2->number}/paid", ['paid_on' => '2026-12-10']);
-        $this->actingAs($this->user, 'agent')->post("/agent/business-cards/{$o2->number}/cancel")->assertStatus(409);
-        $this->assertSame('paid', $o2->fresh()->status);
+        $this->actingAs($admin, 'admin')->post("/admin/business-card-orders/{$o2->number}/paid", ['paid_on' => '2026-12-10']);
+        $this->actingAs($this->user, 'agent')->get("/agent/business-cards/{$o2->number}")->assertSee('注文をキャンセル')->assertSee('返金のご連絡');
+        $this->actingAs($this->user, 'agent')->post("/agent/business-cards/{$o2->number}/cancel")->assertSessionHas('status');
+        $this->assertSame('canceled', $o2->fresh()->status);
+        $o4 = $this->order();
+        $this->actingAs($admin, 'admin')->post("/admin/business-card-orders/{$o4->number}/paid", ['paid_on' => '2026-12-10']);
+        $this->actingAs($admin, 'admin')->post("/admin/business-card-orders/{$o4->number}/produce")->assertSessionHas('status');
+        $this->assertSame('手配中', BusinessCardOrder::STATUS['producing'][0]);
+        $this->actingAs($this->user, 'agent')->get("/agent/business-cards/{$o4->number}")->assertDontSee('注文をキャンセル');
+        $this->actingAs($this->user, 'agent')->post("/agent/business-cards/{$o4->number}/cancel")->assertStatus(409);
+        $this->actingAs($admin, 'admin')->post("/admin/business-card-orders/{$o4->number}/cancel", ['reason' => 'x'])->assertStatus(409);
+        $this->assertSame('producing', $o4->fresh()->status);
 
         $other = Agent::create(['code' => 'A-002', 'agent_rank_id' => $this->agent->agent_rank_id, 'business_type' => 'corp', 'company' => '他社',
             'representative' => 'x', 'email' => 'b@example.com', 'phone' => '03-0000-0000']);
@@ -262,5 +273,19 @@ class BusinessCardOrderTest extends TestCase
             ->assertSee('株式会社サンプル商事 山田 太郎 様')->assertSee('〒100-0001 東京都千代田区1-2-3')->assertSee('TEL 03-2222-3333');
         $order = $this->order(['ship' => 'card', 'card_address_ja' => '東京都千代田区1-2-3']);
         $this->assertSame(['name' => '株式会社サンプル商事 山田 太郎 様', 'postal' => '100-0001', 'address' => '東京都千代田区1-2-3', 'phone' => '03-2222-3333'], $order->ship_to);
+    }
+
+    /** 代理店精算: a canceled order keeps its charge and gets a minus line on the cancel day; the month nets to zero. */
+    public function test_agent_settlement_shows_the_charge_and_its_cancellation_on_the_same_day(): void
+    {
+        Mail::fake();
+        $o = $this->order(['quantity' => 4]);   // ¥4,880
+        $this->actingAs($this->user, 'agent')->post("/agent/business-cards/{$o->number}/cancel")->assertSessionHas('status');
+        $admin = $this->admin();
+        $this->actingAs($admin, 'admin')->get("/admin/agent-rewards/{$this->agent->id}?period=2026-12")->assertOk()
+            ->assertSeeInOrder(['運営からのご請求', '2026-12-10', $o->number, '名刺 4個', '¥4,880', '2026-12-10', $o->number, '取消：名刺 4個', '−¥4,880', 'ご請求の差引', '¥0']);
+        $this->actingAs($admin, 'admin')->get('/admin/agent-rewards?period=2026-12')->assertOk()
+            ->assertSee('請求 ¥4,880／取消 −¥4,880')->assertSee('報酬なし・月額費用の請求');
+        $this->actingAs($this->user, 'agent')->get('/agent/rewards?period=2026-12')->assertOk()->assertSee('取消：名刺 4個');
     }
 }

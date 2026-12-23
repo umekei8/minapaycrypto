@@ -62,20 +62,21 @@
     </div>
   @endif
   <div class="tw"><table>
-    <thead><tr><th>代理店</th><th>ランク</th><th class="n">出荷台数</th><th class="n">端末販売報酬</th><th class="n">継続報酬</th><th class="n">紹介報酬</th><th class="n">月額費用</th><th class="n">差引</th><th>精算</th></tr></thead>
+    <thead><tr><th>代理店</th><th>ランク</th><th class="n">出荷台数</th><th class="n">端末販売報酬</th><th class="n">継続報酬</th><th class="n">紹介報酬</th><th class="n">月額費用</th><th class="n">差引（報酬）</th><th class="n">運営からのご請求<br><span class="hint">端末・名刺・加盟金</span></th><th>精算</th></tr></thead>
     <tbody>
     @forelse ($rows as $r)
       <tr><td><a href="{{ route('admin.agent-rewards.show', [$r['agent'], 'period' => $period]) }}"><code>{{ $r['agent']->code }}</code></a> {{ $r['agent']->company }}@if ($r['agent']->status !== 'active') {!! $r['agent']->badge() !!}@endif</td>
         <td>{{ $r['rank']->code }}</td><td class="n">{{ $r['terminal']['units'] }}</td><td class="n">{{ PV::yen($r['terminal']['amount']) }}</td>
         <td class="n">{{ PV::yen($r['continuing']['amount']) }}</td><td class="n">{{ PV::yen($r['referral']['amount']) }}</td><td class="n">{{ $r['monthly_fee'] ? '−'.PV::yen($r['monthly_fee']) : '—' }}</td>
-        <td class="n"><b>{{ $r['net'] < 0 ? '−' : '' }}{{ PV::yen(abs($r['net'])) }}</b></td>
+        <td class="n"><b>{{ $r['net'] < 0 ? '−' : '' }}{{ PV::yen(abs($r['net'])) }}</b>@if ($r['net'] < 0 && $r['total'] === 0)<br><span class="hint">報酬なし・月額費用の請求</span>@endif</td>
+        <td class="n">{{ $r['billing']['rows'] ? PV::yen($r['billing']['net']) : '—' }}@if ($r['billing']['canceled'])<br><span class="hint">請求 {{ PV::yen($r['billing']['billed']) }}／取消 −{{ PV::yen(abs($r['billing']['canceled'])) }}</span>@endif</td>
         <td>@if ($st = $settled[$r['agent']->id] ?? null)<a href="{{ route('admin.agent-settlements.show', $st) }}">{{ $st->number }}</a><br>{!! $st->badge() !!}@if ($st->net !== $r['net']) <span class="hint">確定額 {{ $st->netText() }}</span>@endif @else<span class="hint">見込み</span>@endif</td></tr>
     @empty
-      <tr><td colspan="9" class="hint" style="text-align:center;padding:20px">代理店はまだありません。</td></tr>
+      <tr><td colspan="10" class="hint" style="text-align:center;padding:20px">代理店はまだありません。</td></tr>
     @endforelse
     @if ($rows->isNotEmpty())
       <tr><td colspan="2"><b>合計</b></td><td class="n">{{ $sum('terminal.units') }}</td><td class="n">{{ PV::yen($sum('terminal.amount')) }}</td><td class="n">{{ PV::yen($sum('continuing.amount')) }}</td>
-        <td class="n">{{ PV::yen($sum('referral.amount')) }}</td><td class="n">{{ $sum('monthly_fee') ? '−'.PV::yen($sum('monthly_fee')) : '—' }}</td><td class="n"><b>{{ $sum('net') < 0 ? '−' : '' }}{{ PV::yen(abs($sum('net'))) }}</b></td><td></td></tr>
+        <td class="n">{{ PV::yen($sum('referral.amount')) }}</td><td class="n">{{ $sum('monthly_fee') ? '−'.PV::yen($sum('monthly_fee')) : '—' }}</td><td class="n"><b>{{ $sum('net') < 0 ? '−' : '' }}{{ PV::yen(abs($sum('net'))) }}</b></td><td class="n">{{ PV::yen($sum('billing.net')) }}</td><td></td></tr>
     @endif
     </tbody>
   </table></div>

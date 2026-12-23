@@ -31,5 +31,5 @@
       @if ($orders->hasMorePages())<a class="btn s" href="{{ $orders->nextPageUrl() }}">次へ →</a>@endif
     </div>
   @endif
-  <p class="hint">流れ：代理店が注文（{{ config('operator.business_card_order_email') }} にも通知）→ 入金確認（代理店へメール）→ 制作中 → 発送（追跡番号を代理店へメール）。</p>
+  <p class="hint">流れ：代理店が注文（{{ config('operator.business_card_order_email') }} にも通知）→ 入金確認（代理店へメール）→ 手配中（以後キャンセル不可）→ 発送（追跡番号を代理店へメール）。</p>
 </x-app>

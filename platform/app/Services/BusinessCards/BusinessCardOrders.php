@@ -128,10 +128,12 @@ class BusinessCardOrders
             'business_card_order.shipped', $by, mail: 'shipped');
     }
 
-    /** @param  list<string>  $from  states the cancel is allowed from (agents: unpaid only) */
-    public function cancel(BusinessCardOrder $order, string $reason, object $by, array $from = ['unpaid', 'paid', 'producing']): bool
+    /** States an order can still be canceled from (by the agent or the operator): once 手配中, no longer. */
+    public const CANCELABLE = ['unpaid', 'paid'];
+
+    public function cancel(BusinessCardOrder $order, string $reason, object $by): bool
     {
-        return $this->move($order, $from, 'canceled', ['canceled_at' => now(), 'cancel_reason' => $reason], 'business_card_order.canceled', $by,
+        return $this->move($order, self::CANCELABLE, 'canceled', ['canceled_at' => now(), 'cancel_reason' => $reason], 'business_card_order.canceled', $by,
             reason: $reason, mail: 'canceled');
     }
 

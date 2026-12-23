@@ -12,9 +12,10 @@
     <div class="card"><h3>ご注文内容</h3>
       <dl class="kv" style="margin-bottom:12px"><dt>注文日時</dt><dd>{{ $o->created_at->format('Y-m-d H:i') }}</dd><dt>状態</dt><dd>{!! $o->badge() !!}</dd></dl>
       @include('business-cards._summary')
-      @if ($o->status === 'unpaid')
+      @if (in_array($o->status, \App\Services\BusinessCards\BusinessCardOrders::CANCELABLE, true))
         <div class="row" style="margin-top:12px">
           <form method="post" action="{{ route('agent.business-cards.cancel', $o) }}" data-confirm="名刺の注文 {{ $o->number }} をキャンセルする" data-danger>@csrf<button class="btn o" type="submit">注文をキャンセル</button></form>
+          <span class="hint">運営が手配を始めると（手配中）キャンセルできなくなります。@if ($o->status === 'paid')ご入金済みの代金は、運営から返金のご連絡をします。@endif</span>
         </div>
       @endif
     </div>

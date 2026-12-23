@@ -4,8 +4,10 @@ namespace App\Services\Agents;
 
 use App\Models\Agent;
 use App\Models\AgentJoinFee;
+use App\Models\BusinessCardOrder;
 use App\Models\MonthClose;
 use App\Models\Payment;
+use App\Models\TerminalOrder;
 use App\Models\TerminalShipment;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
@@ -69,7 +71,47 @@ class Rewards
             'continuing' => ['rows' => $continuingRows, 'count' => (int) $continuingRows->sum('count'), 'yen' => (int) $continuingRows->sum('yen'), 'amount' => $continuing],
             'referral' => ['rows' => $referralRows, 'amount' => $referral],
             'monthly_fee' => $monthlyFee, 'total' => $total, 'net' => $total - $monthlyFee,
+            'billing' => $this->billing($agent, $from, $to),
         ];
+    }
+
+    /**
+     * What the operator billed the agent in the month (terminal orders, business cards, join fees), paid by bank
+     * transfer and not offset against the rewards. A cancellation does not erase the charge: it adds a minus line
+     * on the day it was canceled, so a charge canceled the same day nets to zero on that day.
+     *
+     * @return array{rows: list<array{date: Carbon, kind: string, number: string, label: string, amount: int}>, billed: int, canceled: int, net: int}
+     */
+    public function billing(Agent $agent, Carbon $from, Carbon $to): array
+    {
+        $in = fn ($d) => $d && $d->gte($from) && $d->lt($to);
+        $rows = [];
+        $add = function ($billedOn, $canceledOn, string $kind, string $number, string $label, int $amount, string $reason = '') use (&$rows, $in) {
+            if ($in($billedOn)) {
+                $rows[] = ['date' => $billedOn, 'kind' => $kind, 'number' => $number, 'label' => $label, 'amount' => $amount];
+            }
+            if ($in($canceledOn)) {
+                $rows[] = ['date' => $canceledOn, 'kind' => $kind, 'number' => $number, 'label' => '取消：'.$label.($reason !== '' ? '（'.$reason.'）' : ''), 'amount' => -$amount];
+            }
+        };
+        $orders = TerminalOrder::where('agent_id', $agent->id)->where(fn ($q) => $q->whereBetween('created_at', [$from, $to])->orWhereBetween('canceled_at', [$from, $to]))->get();
+        foreach ($orders as $o) {
+            $add($o->created_at, $o->canceled_at, '端末', $o->number, '決済端末 '.$o->quantity.'台', (int) $o->total_jpy, (string) $o->cancel_reason);
+        }
+        $cards = BusinessCardOrder::where('agent_id', $agent->id)->where(fn ($q) => $q->whereBetween('created_at', [$from, $to])->orWhereBetween('canceled_at', [$from, $to]))->get();
+        foreach ($cards as $c) {
+            $add($c->created_at, $c->canceled_at, '名刺', $c->number, '名刺 '.$c->quantity.'個', (int) $c->total_jpy, (string) $c->cancel_reason);
+        }
+        $fees = AgentJoinFee::where('agent_id', $agent->id)->where(fn ($q) => $q->whereBetween('issued_on', [$from->toDateString(), $to->toDateString()])->orWhereBetween('voided_at', [$from, $to]))->get();
+        foreach ($fees as $f) {
+            $add($f->issued_on->copy()->startOfDay(), $f->voided_at, '加盟金', $f->number, '加盟金（'.($f->rank['code'] ?? '').'）', (int) $f->amount_jpy);
+        }
+        // Same day: the charge first, then its cancellation.
+        usort($rows, fn ($a, $b) => [$a['date']->toDateString(), $a['number'], $a['amount'] < 0] <=> [$b['date']->toDateString(), $b['number'], $b['amount'] < 0]);
+        $billed = array_sum(array_map(fn ($r) => max($r['amount'], 0), $rows));
+        $canceled = array_sum(array_map(fn ($r) => min($r['amount'], 0), $rows));
+
+        return ['rows' => $rows, 'billed' => $billed, 'canceled' => $canceled, 'net' => $billed + $canceled];
     }
 
     /** Yen value of a completed payment at its own rate, truncated. */

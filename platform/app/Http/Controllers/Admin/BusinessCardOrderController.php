@@ -13,7 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
-/** 名刺の受注: business card orders from agents, managed by status (入金確認 → 制作中 → 発送, キャンセル). */
+/** 名刺の受注: business card orders from agents, managed by status (入金確認 → 手配中 → 発送; キャンセル only before 手配中). */
 class BusinessCardOrderController extends Controller
 {
     public function __construct(private BusinessCardOrders $orders) {}
@@ -57,7 +57,7 @@ class BusinessCardOrderController extends Controller
     {
         abort_unless($this->orders->produce($cardOrder, $request->user('admin')), 409);
 
-        return back()->with('status', '制作中にしました。');
+        return back()->with('status', '手配中にしました（以後キャンセルできません）。');
     }
 
     public function ship(Request $request, BusinessCardOrder $cardOrder): RedirectResponse

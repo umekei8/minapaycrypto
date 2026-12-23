@@ -83,7 +83,7 @@ class BusinessCardOrderController extends Controller
     public function cancel(Request $request, BusinessCardOrder $cardOrder): RedirectResponse
     {
         $this->own($request, $cardOrder);
-        abort_unless($this->orders->cancel($cardOrder, '代理店によるキャンセル', $request->user('agent'), ['unpaid']), 409);
+        abort_unless($this->orders->cancel($cardOrder, '代理店によるキャンセル', $request->user('agent')), 409);
 
         return back()->with('status', 'ご注文をキャンセルしました。');
     }

@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** A business card order (名刺発注) by an agent; see App\Services\BusinessCards\BusinessCardOrders. */
 class BusinessCardOrder extends Model
 {
-    public const STATUS = ['unpaid' => ['入金待ち', 'w'], 'paid' => ['入金確認済', 'i'], 'producing' => ['制作中', 'w'],
+    public const STATUS = ['unpaid' => ['入金待ち', 'w'], 'paid' => ['入金確認済', 'i'], 'producing' => ['手配中', 'w'],
         'shipped' => ['発送済', 'ok'], 'canceled' => ['キャンセル', '']];
 
     /** Progress shown as steps; canceled orders show none. */

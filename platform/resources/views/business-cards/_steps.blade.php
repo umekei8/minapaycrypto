@@ -1,5 +1,5 @@
 @php
-    $labels = ['unpaid' => '注文受付・入金待ち', 'paid' => '入金確認', 'producing' => '制作', 'shipped' => '発送'];
+    $labels = ['unpaid' => '注文受付・入金待ち', 'paid' => '入金確認', 'producing' => '手配', 'shipped' => '発送'];
     $cur = array_search($o->status, \App\Models\BusinessCardOrder::STEPS, true);
 @endphp
 @if ($o->status === 'canceled')

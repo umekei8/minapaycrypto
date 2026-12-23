@@ -12,7 +12,7 @@ class AgentJoinFee extends Model
 
     protected $guarded = [];
 
-    protected $casts = ['rank' => 'array', 'issuer' => 'array', 'issued_on' => 'date', 'due_on' => 'date', 'paid_on' => 'date',
+    protected $casts = ['rank' => 'array', 'issuer' => 'array', 'issued_on' => 'date', 'due_on' => 'date', 'paid_on' => 'date', 'voided_at' => 'datetime',
         'mailed_at' => 'datetime', 'reminders' => 'array', 'tax_rate' => 'decimal:4', 'referral_rate' => 'decimal:6'];
 
     public function getRouteKeyName(): string

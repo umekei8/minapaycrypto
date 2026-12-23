@@ -46,7 +46,7 @@ class JoinFeeController extends Controller
     {
         abort_unless($fee->status === 'unpaid', 409);
         $data = $request->validate(['reason' => ['required', 'string', 'max:255']], [], ['reason' => '取消の理由']);
-        $fee->update(['status' => 'void']);
+        $fee->update(['status' => 'void', 'voided_at' => now()]);
         AuditLog::record('agent_join_fee.voided', $request->user('admin'), $fee, ['status' => 'unpaid'], ['status' => 'void'], $data['reason']);
 
         return back()->with('status', '請求書を取り消しました。');
