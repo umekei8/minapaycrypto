@@ -11,6 +11,7 @@ use App\Models\MonthClose;
 use App\Models\Payment;
 use App\Models\Setting;
 use App\Models\TaxRate;
+use App\Services\Merchants\OnlineFees;
 use App\Services\Rates\RateService;
 use App\Support\PaymentView;
 use App\Support\Tax;
@@ -25,8 +26,10 @@ use Throwable;
  * Monthly platform-fee billing (the "利用料と月次請求" page of the mockup):
  * each completed payment carries its fee in crypto; after the month ends the rates are
  * fetched (draft), an operator confirms them, and every merchant with fees gets a yen
- * invoice: per currency floor(fee × rate), consumption tax once on the subtotal
- * (truncated), issued on confirmation and due at the end of the following month.
+ * invoice: per currency floor(fee × rate), plus the オンライン月額費用 of online-only merchants
+ * (Merchants\OnlineFees, tax-exclusive; such a merchant gets an invoice even without payments),
+ * consumption tax once on the subtotal (truncated), issued on confirmation and due at the end of
+ * the following month.
  */
 class FeeBilling
 {
@@ -60,10 +63,10 @@ class FeeBilling
         return $out;
     }
 
-    /** Lines priced at the given rates, with the subtotal, tax and total in yen. */
-    public function price(array $lines, array $rates, string $taxRate): array
+    /** Lines priced at the given rates, plus the online monthly fee (tax-exclusive yen), with the subtotal, tax and total in yen. */
+    public function price(array $lines, array $rates, string $taxRate, int $onlineMonthly = 0): array
     {
-        $subtotal = 0;
+        $subtotal = $onlineMonthly;
         foreach ($lines as $c => $l) {
             $rate = $rates[$c]['rate'] ?? null;
             $yen = $rate === null ? null : (int) (string) BigDecimal::of($l['fee'])->multipliedBy($rate)->toScale(0, RoundingMode::Down);
@@ -72,7 +75,25 @@ class FeeBilling
         }
         $tax = Tax::of($subtotal, $taxRate);
 
-        return ['lines' => $lines, 'subtotal' => $subtotal, 'tax' => $tax, 'total' => $subtotal + $tax];
+        return ['lines' => $lines, 'online_monthly' => $onlineMonthly, 'subtotal' => $subtotal, 'tax' => $tax, 'total' => $subtotal + $tax];
+    }
+
+    /**
+     * What a month bills per merchant: payment fee lines and the online monthly fee, merchants with either.
+     *
+     * @return array<int, array{lines: array, online_monthly: int}>
+     */
+    public function billables(string $period, ?int $merchantId = null): array
+    {
+        $totals = $this->totals($period, $merchantId);
+        $monthly = app(OnlineFees::class)->monthlyFor($period, $merchantId);
+        $out = [];
+        foreach (array_unique([...array_keys($totals), ...array_keys($monthly)]) as $id) {
+            $out[$id] = ['lines' => $totals[$id] ?? [], 'online_monthly' => $monthly[$id] ?? 0];
+        }
+        ksort($out);
+
+        return $out;
     }
 
     /** Offered currencies, plus any other one with confirmed payments in the month (so its fee is priced). */
@@ -121,6 +142,9 @@ class FeeBilling
         if (! $this->taxRateFor($close->period)) {
             $out[] = '対象月の消費税率がマスタにありません。';
         }
+        if (app(OnlineFees::class)->missingMonthlyPrice($close->period)) {
+            $out[] = '対象月のオンライン月額費用の価格がマスタにありません。';
+        }
         $used = collect($this->totals($close->period))->flatMap(fn ($l) => array_keys($l))->unique();
         foreach ($used as $c) {
             if (! isset($close->rates[$c])) {
@@ -154,14 +178,14 @@ class FeeBilling
             $close->update(['status' => 'confirmed', 'confirmed_at' => now(), 'confirmed_by' => $by->id]);
             $yymm = substr(str_replace('-', '', $close->period), 2);
             $created = [];
-            foreach ($this->totals($close->period) as $merchantId => $lines) {
-                $priced = $this->price($lines, $close->rates, $taxRate);
+            foreach ($this->billables($close->period) as $merchantId => $b) {
+                $priced = $this->price($b['lines'], $close->rates, $taxRate, $b['online_monthly']);
                 if ($priced['total'] === 0) {
                     continue;
                 }
                 $created[] = FeeInvoice::create([
                     'number' => sprintf('INV-%s-%04d', $yymm, count($created) + 1), 'merchant_id' => $merchantId,
-                    'month_close_id' => $close->id, 'period' => $close->period, 'lines' => $priced['lines'], 'issuer' => $issuer,
+                    'month_close_id' => $close->id, 'period' => $close->period, 'lines' => $priced['lines'], 'online_monthly_jpy' => $priced['online_monthly'], 'issuer' => $issuer,
                     'subtotal_jpy' => $priced['subtotal'], 'tax_rate' => $taxRate, 'tax_jpy' => $priced['tax'], 'total_jpy' => $priced['total'],
                     'issued_on' => today(), 'due_on' => $due,
                 ]);
@@ -207,12 +231,14 @@ class FeeBilling
                 throw new \DomainException('対象月の消費税率がマスタにありません。');
             }
             $lines = $this->totals($void->period, $void->merchant_id)[$void->merchant_id] ?? [];
+            // The monthly fee as billed on the voided invoice (the plan of that month does not change afterwards).
+            $monthly = (int) $void->online_monthly_jpy;
             foreach (array_keys($lines) as $c) {
                 if (! isset($close->rates[$c])) {
                     throw new \DomainException("{$c} の確定レートがありません。");
                 }
             }
-            $priced = $this->price($lines, $close->rates, $taxRate);
+            $priced = $this->price($lines, $close->rates, $taxRate, $monthly);
             if ($priced['total'] === 0) {
                 throw new \DomainException('対象月の利用料がないため、再発行できません。');
             }
@@ -221,7 +247,7 @@ class FeeBilling
                 ->map(fn ($n) => (int) substr($n, strlen($prefix)))->max() ?? 0;
             $new = FeeInvoice::create([
                 'number' => sprintf('%s%04d', $prefix, $last + 1), 'merchant_id' => $void->merchant_id, 'month_close_id' => $close->id,
-                'reissued_from_id' => $void->id, 'period' => $void->period, 'lines' => $priced['lines'], 'issuer' => $this->issuer(),
+                'reissued_from_id' => $void->id, 'period' => $void->period, 'lines' => $priced['lines'], 'online_monthly_jpy' => $priced['online_monthly'], 'issuer' => $this->issuer(),
                 'subtotal_jpy' => $priced['subtotal'], 'tax_rate' => $taxRate, 'tax_jpy' => $priced['tax'], 'total_jpy' => $priced['total'],
                 'issued_on' => today(), 'due_on' => $dueOn,
             ]);
@@ -289,7 +315,8 @@ class FeeBilling
             }
         }
         $taxRate = (string) TaxRate::inForceOn(today())->firstOrFail()->rate;
+        $monthly = app(OnlineFees::class)->monthlyFor($period, $merchant->id)[$merchant->id] ?? 0;
 
-        return $this->price($lines, $rates, $taxRate) + ['period' => $period, 'tax_rate' => $taxRate];
+        return $this->price($lines, $rates, $taxRate, $monthly) + ['period' => $period, 'tax_rate' => $taxRate];
     }
 }

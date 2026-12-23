@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <meta name="description" content="MinaPay Crypto の API・開発者向けのご案内。自社のサイトや業務システムから暗号資産の決済を作成し、Webhook で支払いの完了を受け取れます。決済の流れ、料金（オンラインのみと同じ初期費用・月額費用）、はじめ方とコードサンプル、Webhook の署名、API の一覧、仕様と注意点をまとめています。" />
+  <meta name="description" content="MinaPay Crypto の API・開発者向けのご案内。自社のサイトや業務システムから暗号資産の決済を作成し、Webhook で支払いの完了を受け取れます。決済の流れ、料金（API はオンラインのご利用方法に含まれ、追加費用なし）、はじめ方とコードサンプル、Webhook の署名、API の一覧、仕様と注意点をまとめています。" />
   <title>API・開発者の方へ｜MinaPay Crypto</title>
   <link rel="alternate" hreflang="ja" href="https://www.minapay-crypto.com/developers.html" /><link rel="alternate" hreflang="en" href="https://www.minapay-crypto.com/en/developers.html" /><link rel="alternate" hreflang="zh-Hans" href="https://www.minapay-crypto.com/zh/developers.html" /><link rel="alternate" hreflang="ko" href="https://www.minapay-crypto.com/ko/developers.html" /><link rel="alternate" hreflang="x-default" href="https://www.minapay-crypto.com/developers.html" />
   <!-- seo -->
@@ -11,7 +11,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="MinaPay Crypto" />
   <meta property="og:title" content="API・開発者の方へ｜MinaPay Crypto" />
-  <meta property="og:description" content="MinaPay Crypto の API・開発者向けのご案内。自社のサイトや業務システムから暗号資産の決済を作成し、Webhook で支払いの完了を受け取れます。決済の流れ、料金（オンラインのみと同じ初期費用・月額費用）、はじめ方とコードサンプル、Webhook の署名、API の一覧、仕様と注意点をまとめています。" />
+  <meta property="og:description" content="MinaPay Crypto の API・開発者向けのご案内。自社のサイトや業務システムから暗号資産の決済を作成し、Webhook で支払いの完了を受け取れます。決済の流れ、料金（API はオンラインのご利用方法に含まれ、追加費用なし）、はじめ方とコードサンプル、Webhook の署名、API の一覧、仕様と注意点をまとめています。" />
   <meta property="og:url" content="https://www.minapay-crypto.com/developers.html" />
   <meta property="og:image" content="https://www.minapay-crypto.com/assets/og-image.jpg" />
   <meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" />
@@ -22,7 +22,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.da5eddbaf994.css" />
+  <link rel="stylesheet" href="./styles.63a13be1bcb3.css" />
   <script>document.documentElement.classList.add('js')</script>
 </head>
 <body class="dev-page">
@@ -152,14 +152,14 @@ User-Agent: MinaPay-Webhooks/1.0
 
     <section class="section dev-pricing" id="pricing">
       <div class="container">
-        <div class="section-head" data-reveal="up"><div><div class="label"><span></span>PRICING</div><h2>API の費用は、<br /><em>オンラインのみと同じです。</em></h2></div><p>API は「オンラインのみ」のご利用方法と同じ初期費用・月額費用でお使いいただけます。API のための別料金はなく、かかるのはほかの受け取り方と同じ決済手数料です。</p></div>
+        <div class="section-head" data-reveal="up"><div><div class="label"><span></span>PRICING</div><h2>API は、<br /><em>オンラインのご利用方法に含まれます。</em></h2></div><p>API・Webhook は「オンラインのみ」「端末＋オンライン」のどちらにも含まれ、API のための別料金はありません。「オンラインのみ」はご利用方法としての初期費用・月額費用がかかり、「端末＋オンライン」なら API の費用は追加でかかりません。決済にはほかの受け取り方と同じ決済手数料がかかります。</p></div>
         <div class="dev-price-grid" data-stagger>
-          <article data-reveal="up"><span>初期費用</span><strong>0<small>円</small></strong><p>「オンラインのみ」と同じです。端末は不要で、キーの発行にも費用はかかりません。</p></article>
+          <article data-reveal="up"><span>初期費用（オンラインのみ）</span><strong>43,780<small>円（税込）</small></strong><p>審査の承認時に請求書をお送りし、入金を確認してから本番の決済を開始します。テストモードはその前からお使いいただけます。キーの発行に費用はかかりません。</p></article>
           <article class="hot" data-reveal="up"><span>決済手数料</span><strong>6.5<small>%（税別）</small></strong><p>加盟店負担・お客様負担を選べます。API では決済ごとに指定することもできます。</p></article>
-          <article data-reveal="up"><span>月額費用</span><strong>0<small>円</small></strong><p>「オンラインのみ」と同じです。API の呼び出しや Webhook の送信に、回数による料金はかかりません。</p></article>
+          <article data-reveal="up"><span>月額費用（オンラインのみ）</span><strong>11,000<small>円（税込）</small></strong><p>開始月から1か月分を、月末締めの利用料の請求に含めます。API の呼び出しや Webhook の送信に、回数による料金はかかりません。</p></article>
           <article data-reveal="up"><span>テストモード</span><strong>0<small>円</small></strong><p>テスト用のキーで作った決済に手数料はかかりません。</p></article>
         </div>
-        <p class="dev-note" data-reveal="fade">利用料は月末締めで、翌月に適格請求書をお届けし、翌月末までに銀行振込でお支払いいただきます。 <a class="dev-link" href="./merchant.html#pricing">料金とご利用方法の詳細 →</a></p>
+        <p class="dev-note" data-reveal="fade">「端末＋オンライン」のご利用方法なら、API の初期費用・月額費用は追加でかかりません（初期費用は端末代金のみ、月額費用0円）。利用料は月末締めで、翌月に適格請求書をお届けし、翌月末までに銀行振込でお支払いいただきます。 <a class="dev-link" href="./merchant.html#pricing">料金とご利用方法の詳細 →</a></p>
       </div>
     </section>
 
@@ -506,6 +506,7 @@ app.listen(3000);</code></pre></div>
           <article data-reveal="up"><h3>返金は API で送金できません</h3><p>お客様の資金を預からないため、返金は加盟店からお客様へ直接行います。API では返金の内容を記録でき、暗号資産での返金はトランザクションIDでチェーン上の送金と照合します。</p></article>
           <article data-reveal="up"><h3>キーはサーバーだけで使う</h3><p>シークレットキーをブラウザ・スマホアプリ・公開リポジトリに入れないでください。キーごとに呼び出し元の IP アドレスを20件まで制限できます。再発行しても旧キーは24時間使えるので、その間に差し替えます。</p></article>
           <article data-reveal="up"><h3>Webhook の送信先</h3><p>送信先は https で始まる、インターネットに公開された URL だけを登録できます。本番・テストそれぞれ5件までです。</p></article>
+          <article data-reveal="up"><h3>本番開始は初期費用の入金後</h3><p>「オンラインのみ」の初期費用43,780円（税込）は、審査の承認時に請求書をお送りし、14日以内に銀行振込でお支払いいただきます。入金を確認してから本番の決済を開始します。それまでもテスト用のキーで開発を進められます。</p></article>
           <article data-reveal="up"><h3>オンラインを含むご利用方法が必要</h3><p>本番での決済リンク・請求書・Webhook 送信先の作成には、「オンラインのみ」または「端末＋オンライン」のご利用方法が必要です。「端末のみ」からは管理画面で変更を申請できます。</p></article>
           <article data-reveal="up"><h3>価格変動について</h3><p>請求は日本円の金額で行い、お客様が通貨を選んだ時点のレートで数量を計算して15分間固定します。受け取った暗号資産は加盟店のウォレットに入るため、その後の価格変動は加盟店に帰属します。</p></article>
           <article data-reveal="up"><h3>SDK・プラグイン</h3><p>OpenAPI 3.1 の定義を公開しています。PHP・Node.js の SDK と、WooCommerce・EC-CUBE の決済プラグインは準備しています。このページのサンプルは SDK を使わずに動きます。</p></article>
@@ -516,7 +517,7 @@ app.listen(3000);</code></pre></div>
 
     <section class="dev-cta">
       <div class="container dev-cta-inner" data-reveal="up">
-        <div><div class="label"><span></span>START BUILDING</div><h2>API キーは、<br />加盟店管理画面で発行できます。</h2><p>まだ加盟店でない方は、オンラインでお申し込みいただけます。「オンラインのみ」なら初期費用・月額費用は0円です。</p></div>
+        <div><div class="label"><span></span>START BUILDING</div><h2>API キーは、<br />加盟店管理画面で発行できます。</h2><p>まだ加盟店でない方は、オンラインでお申し込みいただけます。API は「オンラインのみ」（初期費用43,780円・月額11,000円、税込）にも「端末＋オンライン」にも含まれ、追加費用はかかりません。</p></div>
         <div class="dev-cta-actions"><a class="button primary" href="https://merchant.minapay-crypto.com/apply?type=online">オンラインのみで申し込む <b>↗</b></a><a class="button dev-ghost" href="https://merchant.minapay-crypto.com/login">加盟店ログイン <b>↗</b></a><a class="button dev-ghost" href="./merchant.html#contact">営業担当へ問い合わせる <b>→</b></a></div>
       </div>
     </section>

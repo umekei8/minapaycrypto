@@ -63,8 +63,12 @@ class FeeInvoiceMail extends SystemMail
 
     protected function rows(): array
     {
+        $monthly = (int) $this->invoice->online_monthly_jpy;
+
         return ['請求番号' => $this->invoice->number, '加盟店コード' => $this->invoice->merchant->code,
-            'ご請求金額（税込）' => PaymentView::yen($this->invoice->total_jpy), '支払期限' => $this->invoice->due_on->format('Y-m-d')];
+            'ご請求金額（税込）' => PaymentView::yen($this->invoice->total_jpy)
+                .($monthly > 0 ? '（オンライン月額費用 '.PaymentView::yen($monthly).'（税抜）を含みます）' : ''),
+            '支払期限' => $this->invoice->due_on->format('Y-m-d')];
     }
 
     protected function button(): ?array

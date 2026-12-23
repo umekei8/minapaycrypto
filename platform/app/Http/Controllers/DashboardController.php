@@ -10,6 +10,7 @@ use App\Models\FeeInvoice;
 use App\Models\Merchant;
 use App\Models\MerchantApplication;
 use App\Models\MerchantChangeRequest;
+use App\Models\MerchantInitialFee;
 use App\Models\MerchantUser;
 use App\Models\MerchantWallet;
 use App\Models\MonthClose;
@@ -22,6 +23,7 @@ use App\Models\TerminalShipment;
 use App\Models\UnmatchedTransfer;
 use App\Services\Billing\Revenue;
 use App\Services\Dashboard\Stats;
+use App\Support\PaymentView;
 use App\Support\Portal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -51,6 +53,8 @@ class DashboardController extends Controller
             ['未照合の入金', route('admin.unmatched.index'), UnmatchedTransfer::where('status', 'open')->count()],
             ['加盟店審査（未完了）', route('admin.reviews.index'), MerchantApplication::whereIn('status', MerchantApplication::OPEN)->count()],
             ['加盟店の変更申請', route('admin.reviews.changes.index'), MerchantChangeRequest::where('status', 'pending')->count()],
+            ['オンライン初期費用の入金待ち（本番決済の停止中）', route('admin.merchants.index', ['live' => 'blocked']), Merchant::where('online_initial_fee_pending', true)->count()],
+            ['オンライン初期費用の未入金（期限超過）', route('admin.bank-imports.index'), MerchantInitialFee::where('status', 'unpaid')->where('due_on', '<', today())->count()],
             ['代理店審査（未完了）', route('admin.agent-reviews.index'), AgentApplication::whereIn('status', AgentApplication::OPEN)->count()],
             ['代理店の加盟金入金待ち', route('admin.agents.index', ['status' => 'awaiting_fee']), Agent::where('status', 'awaiting_fee')->count()],
             ['端末の受注（入金確認済・出荷前）', route('admin.terminal-orders.index'), TerminalOrder::whereIn('status', ['paid', 'preparing'])->count()],
@@ -115,7 +119,15 @@ class DashboardController extends Controller
             ->whereIn('action', ['merchant.settings_updated', 'merchant.settings_confirmed'])->exists();
         $totp = $user->usesTotp();
 
-        $steps = [
+        $steps = [];
+        if ($m->liveBlocked()) {
+            // オンラインのみ: live payments start once the initial fee is paid (test mode works meanwhile).
+            $fee = MerchantInitialFee::where('merchant_id', $m->id)->where('status', 'unpaid')->latest('id')->first();
+            $steps[] = ['initial_fee', '初期費用のお支払い', $fee ? 'オンライン初期費用（'.PaymentView::yen($fee->amount_jpy).'）を '.$fee->due_on->format('Y-m-d').' までにお振込みください。ご入金の確認後に本番の決済が使えます'
+                : 'オンライン初期費用の請求書を準備しています。ご入金の確認後に本番の決済が使えます', false,
+                '請求書を見る', $fee ? route('merchant.initial-fees.show', $fee) : route('merchant.fee-invoices.index')];
+        }
+        $steps = [...$steps,
             ['wallet', 'ウォレット登録', $wallets ? "登録済み {$wallets} 通貨" : 'お支払いを受け取るウォレットを登録します（必須）', $wallets > 0,
                 $wallets ? '確認・追加する' : '登録する', route('merchant.wallets.index')],
             ['settings', '決済の設定確認', '決済モード（'.(Merchant::PAYMENT_MODES[$m->payment_mode] ?? $m->payment_mode).'）・利用料の負担（'
@@ -129,7 +141,7 @@ class DashboardController extends Controller
         $steps[] = ['totp', '二段階認証（認証アプリ・任意）', $totp ? '認証アプリを設定済みです' : 'ログインを認証アプリで守ります（メールでの確認でも使えます）',
             $totp, $totp ? '確認する' : '設定する', route('merchant.security')];
 
-        if ($wallets > 0 && (! $usesTerminal || $activated)) {
+        if ($wallets > 0 && (! $usesTerminal || $activated) && ! $m->liveBlocked()) {
             return null;
         }
 

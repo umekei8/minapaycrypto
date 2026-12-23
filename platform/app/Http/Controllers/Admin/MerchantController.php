@@ -16,6 +16,7 @@ use App\Models\Merchant;
 use App\Models\MerchantApplication;
 use App\Models\MerchantCashback;
 use App\Models\MerchantChangeRequest;
+use App\Models\MerchantInitialFee;
 use App\Models\MerchantUser;
 use App\Models\MerchantWallet;
 use App\Models\Payment;
@@ -24,6 +25,7 @@ use App\Models\TerminalShipment;
 use App\Models\TermsVersion;
 use App\Services\Auth\Invitations;
 use App\Services\Merchants\Onboarding;
+use App\Services\Merchants\OnlineFees;
 use App\Support\BankAccount;
 use App\Support\Csv;
 use App\Support\IdentityDocuments;
@@ -76,7 +78,8 @@ class MerchantController extends Controller
         $q = $this->listQuery($f)->with('agent:id,code');
 
         return Csv::download('merchants', ['加盟店コード', '店舗名', '会社名・屋号', '法人／個人', '業種', 'ご利用方法', '代表者', 'メール', '電話番号', '郵便番号', '住所',
-            'ウェブサイト', '紹介代理店', '決済モード', '利用料の負担', '使う通貨', '状態', '停止理由', '登録日', '今月の完了件数'], function ($write) use ($q) {
+            'ウェブサイト', '紹介代理店', '決済モード', '利用料の負担', '使う通貨', '状態', '停止理由', '登録日', '今月の完了件数',
+            'オンライン月額の開始日', 'オンライン月額の終了日', '本番決済（初期費用）'], function ($write) use ($q) {
                 $q->orderBy('code')->chunkById(500, function ($rows) use ($write) {
                     $counts = Payment::whereIn('merchant_id', $rows->pluck('id'))->where('confirmed_at', '>=', now()->startOfMonth())
                         ->whereIn('status', ['confirmed', 'overpaid'])->toBase()->selectRaw('merchant_id, count(*) as n')->groupBy('merchant_id')->pluck('n', 'merchant_id');
@@ -86,7 +89,8 @@ class MerchantController extends Controller
                             $m->email, $m->phone, $m->postal_code, $m->address, $m->website, $m->agent?->code,
                             Merchant::PAYMENT_MODES[$m->payment_mode] ?? $m->payment_mode, Merchant::FEE_PAYERS[$m->fee_payer] ?? $m->fee_payer,
                             implode(' ', (array) $m->enabled_currencies), $m->status === 'active' ? '稼働中' : '停止中', $m->suspend_reason,
-                            $m->created_at->format('Y-m-d'), (int) ($counts[$m->id] ?? 0)]);
+                            $m->created_at->format('Y-m-d'), (int) ($counts[$m->id] ?? 0),
+                            $m->online_fees_from?->format('Y-m-d'), $m->online_fees_until?->format('Y-m-d'), $m->liveBlocked() ? '初期費用の入金待ち' : '']);
                     }
                 });
             });
@@ -102,6 +106,7 @@ class MerchantController extends Controller
             'industry' => $pick('industry', Merchant::INDUSTRIES), 'usage' => $pick('usage', Merchant::USAGES),
             'business_type' => $pick('business_type', Merchant::BUSINESS_TYPES),
             'agent' => Input::partnerCode((string) $request->query('agent')) ?: null,
+            'live' => $request->query('live') === 'blocked' ? 'blocked' : null,   // waiting for the online initial fee
         ];
     }
 
@@ -114,6 +119,7 @@ class MerchantController extends Controller
             ->when($f['industry'], fn ($w, $v) => $w->where('industry', $v))
             ->when($f['usage'], fn ($w, $v) => $w->where('usage', $v))
             ->when($f['business_type'], fn ($w, $v) => $w->where('business_type', $v))
+            ->when($f['live'] ?? null, fn ($w) => $w->where('online_initial_fee_pending', true))
             ->when($f['agent'], fn ($w, $v) => $v === 'NONE' ? $w->whereNull('agent_id') : $w->whereIn('agent_id', Agent::where('code', $v)->select('id')))
             ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x->where('code', Input::partnerCode($q))
                 ->orWhere('store_name', 'like', '%'.addcslashes($q, '%_\\').'%')->orWhere('company', 'like', '%'.addcslashes($q, '%_\\').'%')));
@@ -194,6 +200,8 @@ class MerchantController extends Controller
             'feeInvoices' => FeeInvoice::where('merchant_id', $merchant->id)->orderByDesc('period')->limit(24)->get(),
             'cashbacks' => MerchantCashback::where('merchant_id', $merchant->id)->orderByDesc('period')->limit(24)->get(),
             'changes' => MerchantChangeRequest::where('merchant_id', $merchant->id)->orderByDesc('id')->limit(50)->get(),
+            'initialFees' => MerchantInitialFee::where('merchant_id', $merchant->id)->orderByDesc('id')->get(),
+            'canBill' => $request->user('admin')->hasRole('super', 'admin', 'accounting'),
         ]);
     }
 
@@ -208,6 +216,7 @@ class MerchantController extends Controller
         $new = $this->attributes($data);
         $before = $merchant->only(array_keys($new));
         $merchant->update($new);
+        app(OnlineFees::class)->usageChanged($merchant, $before['usage'] ?? null, $merchant->usage, $request->user('admin'));
         $after = $merchant->fresh()->only(array_keys($new));
         $changed = array_keys(array_filter($after, fn ($v, $k) => $v != $before[$k], ARRAY_FILTER_USE_BOTH));
         if ($changed) {

@@ -9,6 +9,7 @@ use App\Models\Currency;
 use App\Models\MerchantInvoice;
 use App\Models\MerchantWallet;
 use App\Models\PaymentLink;
+use App\Services\Merchants\OnlineFees;
 use App\Services\Payments\PaymentLinks;
 use App\Services\Payments\PaymentService;
 use App\Support\ExactId;
@@ -59,6 +60,9 @@ class V1PaymentLinksController extends V1Controller
             $livemode = $this->livemode($request);
             if ($livemode && ! $merchant->usesOnline()) {
                 return ApiError::make('online_not_enabled', 'オンライン決済のご利用がない契約です。', 403);
+            }
+            if ($livemode && $merchant->liveBlocked()) {
+                return ApiError::make('initial_fee_unpaid', OnlineFees::API_MESSAGE, 403);
             }
             $payable = Currency::where('enabled', true)->whereIn('code', $merchant->enabled_currencies ?? [])->pluck('code')
                 ->filter(fn ($c) => ! $livemode || MerchantWallet::activeFor($merchant->id, $c) !== null);

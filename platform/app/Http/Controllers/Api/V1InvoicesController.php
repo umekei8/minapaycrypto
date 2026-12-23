@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Models\Currency;
 use App\Models\MerchantInvoice;
 use App\Models\MerchantWallet;
+use App\Services\Merchants\OnlineFees;
 use App\Services\Payments\MerchantInvoices;
 use App\Services\Payments\PaymentService;
 use App\Services\Webhooks\Events;
@@ -208,6 +209,9 @@ class V1InvoicesController extends V1Controller
         }
         if (! $m->usesOnline()) {
             return ApiError::make('online_not_enabled', 'オンライン決済のご利用がない契約です。', 403);
+        }
+        if ($m->liveBlocked()) {
+            return ApiError::make('initial_fee_unpaid', OnlineFees::API_MESSAGE, 403);
         }
         $payable = Currency::where('enabled', true)->whereIn('code', $m->enabled_currencies ?? [])->pluck('code')
             ->filter(fn ($c) => MerchantWallet::activeFor($m->id, $c) !== null);

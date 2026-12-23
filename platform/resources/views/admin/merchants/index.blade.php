@@ -7,7 +7,7 @@
     <a href="{{ route('admin.merchants.index', ['status' => 'suspended'] + $keep) }}" @class(['on' => $status === 'suspended'])><b>{{ $counts['suspended'] ?? 0 }}</b><span>停止中</span></a>
   </div>
   <div class="row" style="margin-bottom:10px;align-items:center">
-    <form class="filters" method="get" style="margin:0">@if ($status)<input type="hidden" name="status" value="{{ $status }}">@endif
+    <form class="filters" method="get" style="margin:0">@if ($status)<input type="hidden" name="status" value="{{ $status }}">@endif @if ($f['live'])<input type="hidden" name="live" value="blocked">@endif
       <input type="search" name="q" value="{{ $q }}" placeholder="加盟店コード・店舗名・会社名" aria-label="検索">
       <select name="industry" aria-label="業種"><option value="">業種：すべて</option>@foreach (M::INDUSTRIES as $k => $l)<option value="{{ $k }}" @selected($f['industry'] === $k)>{{ $l }}</option>@endforeach</select>
       <select name="usage" aria-label="ご利用方法"><option value="">ご利用方法：すべて</option>@foreach (M::USAGES as $k => $l)<option value="{{ $k }}" @selected($f['usage'] === $k)>{{ $l }}</option>@endforeach</select>
@@ -24,7 +24,7 @@
     <tbody>
     @forelse ($merchants as $m)
       <tr><td><a href="{{ route('admin.merchants.show', $m) }}">{{ $m->code }}</a></td><td>{{ $m->store_name }}<br><span class="hint">{{ $m->company }}</span></td>
-        <td>{{ M::INDUSTRIES[$m->industry] ?? $m->industry }}</td><td>{{ M::USAGES[$m->usage] ?? $m->usage }}</td><td>{{ $m->agent?->code ?? '—' }}</td>
+        <td>{{ M::INDUSTRIES[$m->industry] ?? $m->industry }}</td><td>{{ M::USAGES[$m->usage] ?? $m->usage }}@if ($m->liveBlocked())<br><span class="b w">初期費用の入金待ち</span>@endif</td><td>{{ $m->agent?->code ?? '—' }}</td>
         <td>{{ M::PAYMENT_MODES[$m->payment_mode] ?? $m->payment_mode }}</td><td>{{ M::FEE_PAYERS[$m->fee_payer] ?? $m->fee_payer }}</td>
         <td class="n">{{ number_format($monthCounts[$m->id] ?? 0) }}</td>
         <td>@if ($m->status === 'active')<span class="b ok">稼働中</span>@else<span class="b r">停止中</span>@endif</td></tr>

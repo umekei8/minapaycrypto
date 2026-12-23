@@ -13,6 +13,7 @@ use App\Models\Merchant;
 use App\Models\MerchantApplication;
 use App\Models\MerchantUser;
 use App\Services\Merchants\Onboarding;
+use App\Services\Merchants\OnlineFees;
 use App\Services\Terminals\Shipments;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -172,7 +173,7 @@ class ReviewController extends Controller
     }
 
     /** Step 3: the merchant is created (active) and the owner gets the password-setup mail. */
-    public function approve(Request $request, MerchantApplication $application, Onboarding $onboarding, Shipments $shipments): RedirectResponse
+    public function approve(Request $request, MerchantApplication $application, Onboarding $onboarding, Shipments $shipments, OnlineFees $onlineFees): RedirectResponse
     {
         abort_unless($application->status === 'contract', 409);
         if (MerchantUser::where('email', $application->email)->exists()) {
@@ -184,10 +185,13 @@ class ReviewController extends Controller
             ];
         // Proxy entries carry the settings only the admin form asks for (fee payer, currencies, payout account).
         $attrs = array_merge($attrs, array_filter((array) $application->proxy_settings, fn ($v) => $v !== null));
+        // オンラインのみ: online fees from today, live payments on hold until the initial fee is paid.
+        $attrs += OnlineFees::approvalAttributes($attrs['usage']);
         [$merchant, , $sent] = $onboarding->create($attrs, $application->representative, $application->email, $request->user('admin'),
             ['terms_consent' => ['application' => $application->public_id, 'terms_version_id' => $application->terms_version_id,
                 'agreed_at' => $application->terms_agreed_at->toIso8601String()] + ($application->source === 'proxy' ? ['proxy' => true] : [])]);
         $application->update(['status' => 'approved', 'merchant_id' => $merchant->id, 'decided_at' => now()]);
+        $initialFee = $merchant->liveBlocked() ? $onlineFees->issue($merchant, $request->user('admin')) : null;
         AuditLog::record('application.approved', $request->user('admin'), $application, null, ['merchant' => $merchant->code]);
         $this->advanceAgentApplications($application, $merchant->id, $request->user('admin'));
         // Terminal users: the referring agent (or the operator) is asked to ship the terminals.
@@ -196,6 +200,8 @@ class ReviewController extends Controller
 
         return redirect()->route('admin.merchants.show', $merchant)->with('status', "{$merchant->code} を発行しました。"
             .($sent ? 'アカウント通知（パスワード設定）のメールを送りました。' : '案内メールを送れませんでした。加盟店詳細から再送してください。')
+            .($merchant->liveBlocked() ? ($initialFee ? "オンライン初期費用の請求書（{$initialFee->number}）を発行し、メールで送りました。入金を確認するまで本番の決済は使えません。"
+                : 'オンライン初期費用の請求書を発行できませんでした（'.implode(' ', $onlineFees->blockers($merchant)).'）。加盟店詳細から発行してください。') : '')
             .($shipment ? ($shipment->agent_id ? "紹介代理店に端末{$shipment->quantity}台の出荷指示（{$shipment->number}）を出しました。" : "紹介代理店がないため、運営の在庫から出荷してください（出荷指示 {$shipment->number}）。") : ''));
     }
 

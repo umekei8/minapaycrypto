@@ -30,7 +30,8 @@ use Illuminate\View\View;
  */
 class MasterController extends Controller
 {
-    public const PRICE_ITEMS = ['merchant_price' => '加盟店向け販売価格', 'agent_wholesale' => '代理店への卸価格', 'unit_cost' => '仕入原価', 'shipping' => '送料（全国一律・1配送あたり）'];
+    public const PRICE_ITEMS = ['merchant_price' => '加盟店向け販売価格', 'agent_wholesale' => '代理店への卸価格', 'unit_cost' => '仕入原価', 'shipping' => '送料（全国一律・1配送あたり）',
+        'online_initial_fee' => 'オンラインのみプランの初期費用', 'online_monthly_fee' => 'オンラインのみプランの月額費用'];
 
     public function index(Request $request): View
     {

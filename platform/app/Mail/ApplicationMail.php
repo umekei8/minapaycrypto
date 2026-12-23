@@ -2,7 +2,9 @@
 
 namespace App\Mail;
 
+use App\Models\Merchant;
 use App\Models\MerchantApplication;
+use App\Services\Merchants\OnlineFees;
 
 /** Mails to a merchant applicant: received, documents requested again, rejected. */
 class ApplicationMail extends SystemMail
@@ -52,6 +54,12 @@ class ApplicationMail extends SystemMail
     protected function rows(): array
     {
         $rows = ['申込ID' => $this->app->public_id, '店舗名' => $this->app->store_name];
+        if ($this->kind === 'received' && $this->app->usage) {
+            [$initial, $monthly] = OnlineFees::priceTexts();
+            $rows['ご利用方法'] = (Merchant::USAGES[$this->app->usage] ?? $this->app->usage).'（'.($this->app->usage === 'online'
+                ? "初期費用 {$initial}・月額 {$monthly}（税込）。初期費用の請求書は承認時にお送りします"
+                : '初期費用 0円・月額 0円。端末代金は別途').'）';
+        }
         if ($this->kind === 'documents' && $this->app->decision_reason) {
             $rows['再提出の理由'] = $this->app->decision_reason;
         }

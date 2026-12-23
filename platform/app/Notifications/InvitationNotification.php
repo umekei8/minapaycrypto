@@ -5,6 +5,7 @@ namespace App\Notifications;
 use App\Mail\PasswordLinkMail;
 use App\Models\AgentUser;
 use App\Models\MerchantUser;
+use App\Services\Merchants\OnlineFees;
 use App\Support\Portal;
 use Illuminate\Notifications\Notification;
 
@@ -34,10 +35,15 @@ class InvitationNotification extends Notification
             default => null,
         };
 
+        // An approved オンラインのみ merchant: the initial fee invoice comes in its own mail; live payments follow the payment.
+        $fee = $notifiable instanceof MerchantUser && $notifiable->merchant?->liveBlocked()
+            ? ['オンライン初期費用' => OnlineFees::priceTexts()[0].'（税込）の請求書を別のメールでお送りします。ご入金の確認後に本番の決済をご利用いただけます（テストモードはすぐにご利用いただけます）。'] : [];
+
         return array_filter([
             ...($code && $code[1] ? [$code[0] => $code[1]] : []),
             'ログインURL' => $this->portal->route('login'),
             'ログインID' => $notifiable->email,
+            ...$fee,
         ]);
     }
 }

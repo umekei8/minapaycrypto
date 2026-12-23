@@ -8,9 +8,11 @@ use App\Models\AuditLog;
 use App\Models\BankDeposit;
 use App\Models\BusinessCardOrder;
 use App\Models\FeeInvoice;
+use App\Models\MerchantInitialFee;
 use App\Models\TerminalOrder;
 use App\Services\Agents\JoinFees;
 use App\Services\BusinessCards\BusinessCardOrders;
+use App\Services\Merchants\OnlineFees;
 use App\Services\Terminals\TerminalOrders;
 use DomainException;
 use Illuminate\Database\Eloquent\Model;
@@ -19,22 +21,22 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Money owed to the operator by bank transfer, and recording its payment: プラットフォーム利用料の請求書,
- * 端末注文, 名刺注文, 代理店加盟金 and 代理店精算書 (when the monthly fee exceeds the rewards). Each document tells the
+ * 端末注文, 名刺注文, 代理店加盟金, オンライン初期費用 and 代理店精算書 (when the monthly fee exceeds the rewards). Each document tells the
  * payer what to put before the transfer name; those codes are the reconciliation keys. A payment recorded by
  * mistake (a wrong bank match) is reverted with unpay() where that has no effects that cannot be undone.
  */
 class Receivables
 {
-    public const TYPES = ['fee' => '利用料', 'order' => '端末注文', 'card' => '名刺注文', 'join' => '加盟金', 'settlement' => '代理店精算'];
+    public const TYPES = ['fee' => '利用料', 'order' => '端末注文', 'card' => '名刺注文', 'join' => '加盟金', 'online' => 'オンライン初期費用', 'settlement' => '代理店精算'];
 
     private const MODELS = ['fee' => FeeInvoice::class, 'order' => TerminalOrder::class, 'card' => BusinessCardOrder::class, 'join' => AgentJoinFee::class,
-        'settlement' => AgentSettlement::class];
+        'online' => MerchantInitialFee::class, 'settlement' => AgentSettlement::class];
 
     /** Audit actions of a reverted payment, per type. */
     private const UNPAID_ACTIONS = ['fee' => 'fee_invoice.unpaid', 'order' => 'terminal_order.unpaid', 'card' => 'business_card_order.unpaid',
-        'join' => 'agent_join_fee.unpaid', 'settlement' => 'agent_settlement.unpaid'];
+        'join' => 'agent_join_fee.unpaid', 'online' => 'merchant_initial_fee.unpaid', 'settlement' => 'agent_settlement.unpaid'];
 
-    public function __construct(private JoinFees $joinFees, private TerminalOrders $orders, private BusinessCardOrders $cards) {}
+    public function __construct(private JoinFees $joinFees, private TerminalOrders $orders, private BusinessCardOrders $cards, private OnlineFees $onlineFees) {}
 
     public static function find(string $type, int $id): ?Model
     {
@@ -68,6 +70,9 @@ class Receivables
         foreach (AgentJoinFee::with('agent')->where('status', 'unpaid')->get() as $d) {
             $rows->push($this->row('join', $d, $d->agent->code, $d->agent->company, $d->amount_jpy, [$d->number, $d->agent->code], route('admin.join-fees.show', $d)));
         }
+        foreach (MerchantInitialFee::with('merchant')->where('status', 'unpaid')->get() as $d) {
+            $rows->push($this->row('online', $d, $d->merchant->code, $d->merchant->company, $d->amount_jpy, [$d->number, $d->merchant->code], route('admin.initial-fees.show', $d)));
+        }
         foreach (AgentSettlement::with('agent')->where('kind', 'invoice')->where('status', 'unpaid')->get() as $d) {
             $rows->push($this->row('settlement', $d, $d->agent->code, $d->agent->company, $d->amount(), [$d->agent->code, $d->number], route('admin.agent-settlements.show', $d)));
         }
@@ -88,6 +93,10 @@ class Receivables
         }
         if ($type === 'card') {
             return $this->cards->markPaid($doc, $paidOn, $note, $by);
+        }
+        if ($type === 'online') {
+            // Lifts the merchant's live block; false when it stopped being unpaid meanwhile.
+            return $this->onlineFees->markPaid($doc, $paidOn, $note, $by);
         }
         $done = DB::transaction(function () use ($type, $doc, $paidOn, $note, $by) {
             $doc = $doc::lockForUpdate()->find($doc->getKey());
@@ -141,6 +150,10 @@ class Receivables
             }
             $doc->update($set);
             AuditLog::record(self::UNPAID_ACTIONS[$type], $by, $doc, ['status' => 'paid'], ['status' => 'unpaid'], $reason);
+            if ($type === 'online') {
+                // Live payments stop again until the fee is paid.
+                $this->onlineFees->setBlocked($doc->merchant, true, $by, '入金の取り消し（'.$doc->number.'）：'.$reason);
+            }
 
             $deposits = BankDeposit::where('target_type', $type)->where('target_id', $doc->getKey())->where('status', 'matched')->lockForUpdate()->get();
             foreach ($deposits as $d) {

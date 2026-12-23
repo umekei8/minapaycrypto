@@ -6,6 +6,7 @@ use App\Services\Locations\Geocoder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 
 class Merchant extends Model
@@ -39,7 +40,8 @@ class Merchant extends Model
     }
 
     protected $casts = ['enabled_currencies' => 'array', 'bank_account' => 'encrypted:array', 'map_listed' => 'boolean',
-        'latitude' => 'decimal:7', 'longitude' => 'decimal:7', 'location_checked_at' => 'datetime'];
+        'latitude' => 'decimal:7', 'longitude' => 'decimal:7', 'location_checked_at' => 'datetime',
+        'online_fees_from' => 'date', 'online_fees_until' => 'date', 'online_initial_fee_pending' => 'boolean'];
 
     protected static function booted(): void
     {
@@ -79,6 +81,32 @@ class Merchant extends Model
     public function usesOnline(): bool
     {
         return in_array($this->usage, ['online', 'both'], true);
+    }
+
+    /**
+     * Live online payments (API, links, invoices, buttons, live webhooks) wait for the オンライン初期費用 to be paid
+     * (App\Services\Merchants\OnlineFees). Test mode and terminal payments are not affected.
+     */
+    public function liveBlocked(): bool
+    {
+        return (bool) $this->online_initial_fee_pending;
+    }
+
+    /** Whether the online-only monthly fee is charged for a month (YYYY-MM): the plan is in effect on any day of it. */
+    public function onlineFeesApplyIn(string $period): bool
+    {
+        if (! $this->online_fees_from) {
+            return false;
+        }
+        $start = Carbon::parse($period.'-01');
+
+        return $this->online_fees_from->lt($start->copy()->addMonthNoOverflow())
+            && (! $this->online_fees_until || $this->online_fees_until->gte($start));
+    }
+
+    public function initialFees(): HasMany
+    {
+        return $this->hasMany(MerchantInitialFee::class);
     }
 
     /** The seal image as a data: URI, so invoice pages need no public file URL. */

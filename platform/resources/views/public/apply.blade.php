@@ -2,6 +2,7 @@
     use App\Models\Merchant as M;
     use App\Models\MerchantApplication as A;
     $usage = old('usage', $type === 'online' ? 'online' : 'both');
+    [$onlineInitial, $onlineMonthly] = \App\Services\Merchants\OnlineFees::priceTexts();
 @endphp
 <x-layouts.base :portal="$portal" title="加盟店お申込み">
 <div style="padding:24px 16px">
@@ -19,9 +20,10 @@
         <x-field name="agent_code" label="紹介者コード" :value="$ref" placeholder="例：A-001" maxlength="16" hint="紹介URLからお越しの場合は自動で入ります。紹介を受けた方はコードを入力してください（任意）。" />
         <div class="f"><label>ご利用方法 <span class="req">*</span></label>
           <div class="grid g2">
-            <label class="card" style="margin:0;cursor:pointer"><input type="radio" name="usage" value="both" @checked($usage === 'both') data-usage> <b>端末あり</b><br><span class="hint">店頭で決済端末＋オンライン決済</span></label>
-            <label class="card" style="margin:0;cursor:pointer"><input type="radio" name="usage" value="online" @checked($usage === 'online') data-usage> <b>オンラインのみ</b><br><span class="hint">メールリンク・請求書・HTMLタグ・API</span></label>
+            <label class="card" style="margin:0;cursor:pointer"><input type="radio" name="usage" value="both" @checked($usage === 'both') data-usage> <b>端末あり</b><br><span class="hint">店頭で決済端末＋オンライン決済</span><br><span data-plan-fee="both">初期費用 0円・月額 0円（別途 端末代金）</span></label>
+            <label class="card" style="margin:0;cursor:pointer"><input type="radio" name="usage" value="online" @checked($usage === 'online') data-usage> <b>オンラインのみ</b><br><span class="hint">メールリンク・請求書・HTMLタグ・API</span><br><span data-plan-fee="online">初期費用 {{ $onlineInitial }}・月額 {{ $onlineMonthly }}（税込）</span></label>
           </div>
+          <p class="hint" style="margin:6px 0 0">どちらのプランも、決済ごとのプラットフォーム利用料がかかります。オンラインのみの初期費用は審査の承認時に請求書をお送りし（{{ \App\Services\Merchants\OnlineFees::DUE_DAYS }}日以内に銀行振込）、ご入金の確認後に本番の決済を開始できます（テストモードは承認後すぐに使えます）。月額は利用開始月から毎月の利用料の請求書に含めてご請求します。</p>
           @error('usage')<div class="err">{{ $message }}</div>@enderror
         </div>
         <x-select name="business_type" label="法人／個人" :options="M::BUSINESS_TYPES" :required="true" />

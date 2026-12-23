@@ -6,12 +6,12 @@ use App\Models\Concerns\EffectiveDated;
 use App\Support\Tax;
 use Illuminate\Database\Eloquent\Model;
 
-/** Terminal prices and cost, edited by admins. Amounts are entered tax-exclusive. */
+/** Terminal prices and cost, and the online-only plan fees, edited by admins. Amounts are entered tax-exclusive. */
 class ProductPrice extends Model
 {
     use EffectiveDated;
 
-    public const ITEMS = ['merchant_price', 'agent_wholesale', 'unit_cost', 'shipping'];
+    public const ITEMS = ['merchant_price', 'agent_wholesale', 'unit_cost', 'shipping', 'online_initial_fee', 'online_monthly_fee'];
 
     protected $guarded = [];
 

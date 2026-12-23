@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\CashbackController as AdminCashback;
 use App\Http\Controllers\Admin\ChangeRequestController;
 use App\Http\Controllers\Admin\ExchangeAddressController;
 use App\Http\Controllers\Admin\FeeInvoiceController as AdminFeeInvoices;
+use App\Http\Controllers\Admin\InitialFeeController;
 use App\Http\Controllers\Admin\InquiryController as AdminInquiries;
 use App\Http\Controllers\Admin\JoinFeeController;
 use App\Http\Controllers\Admin\MailLogController;
@@ -305,6 +306,18 @@ foreach (Portal::cases() as $portal) {
                     Route::get('{cashback}', 'show')->name('show');
                     Route::post('{cashback}/resend', 'resend')->middleware('throttle:10,1,cashback-resend')->name('resend');
                 });
+                Route::prefix('initial-fees')->name('initial-fees.')->controller(InitialFeeController::class)->group(function () {
+                    Route::get('{fee}', 'show')->name('show');
+                    Route::middleware('admin.role:super,admin,accounting')->group(function () {
+                        Route::post('issue/{merchant}', 'issue')->name('issue');
+                        Route::post('waive/{merchant}', 'waive')->name('waive');
+                        Route::post('months/{merchant}', 'months')->name('months');
+                        Route::post('{fee}/paid', 'paid')->name('paid');
+                        Route::post('{fee}/unpaid', 'unpaid')->name('unpaid');
+                        Route::post('{fee}/void', 'void')->name('void');
+                        Route::post('{fee}/resend', 'resend')->middleware('throttle:10,1,initial-fee-resend')->name('resend');
+                    });
+                });
                 Route::prefix('join-fees')->name('join-fees.')->controller(JoinFeeController::class)->group(function () {
                     Route::get('{fee}', 'show')->name('show');
                     Route::middleware('admin.role:super,admin,accounting')->group(function () {
@@ -424,6 +437,7 @@ foreach (Portal::cases() as $portal) {
                 Route::get('cashback/{period}', [MerchantCashback::class, 'show'])->where('period', '\d{4}-\d{2}')->name('cashback.show');
                 Route::get('fee-invoices/{invoice}', [MerchantFeeInvoices::class, 'show'])->name('fee-invoices.show');
                 Route::get('fee-invoices/{invoice}/csv', [MerchantFeeInvoices::class, 'csv'])->name('fee-invoices.csv');
+                Route::get('initial-fees/{fee}', [MerchantFeeInvoices::class, 'initialFee'])->name('initial-fees.show');
                 Route::get('refunds.csv', [MerchantRefunds::class, 'csv'])->middleware('throttle:10,1,refunds-csv')->name('refunds.csv');
                 Route::prefix('refunds')->name('refunds.')->controller(MerchantRefunds::class)->group(function () {
                     Route::get('/', 'index')->name('index');

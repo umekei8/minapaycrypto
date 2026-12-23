@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <meta name="description" content="MinaPay Crypto 面向开发者的说明。可从自有网站或业务系统创建加密资产付款，并通过 Webhook 接收付款完成通知。介绍付款流程、费用（与“仅线上”相同的初始费用和月费）、入门与代码示例、Webhook 签名、API 一览、规格与注意事项。" />
+  <meta name="description" content="MinaPay Crypto 面向开发者的说明。可从自有网站或业务系统创建加密资产付款，并通过 Webhook 接收付款完成通知。介绍付款流程、费用（API 包含在线上使用方式中，无额外费用）、入门与代码示例、Webhook 签名、API 一览、规格与注意事项。" />
   <title>API 与开发者｜MinaPay Crypto</title>
   <link rel="alternate" hreflang="ja" href="https://www.minapay-crypto.com/developers.html" /><link rel="alternate" hreflang="en" href="https://www.minapay-crypto.com/en/developers.html" /><link rel="alternate" hreflang="zh-Hans" href="https://www.minapay-crypto.com/zh/developers.html" /><link rel="alternate" hreflang="ko" href="https://www.minapay-crypto.com/ko/developers.html" /><link rel="alternate" hreflang="x-default" href="https://www.minapay-crypto.com/developers.html" />
   <!-- seo -->
@@ -11,7 +11,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="MinaPay Crypto" />
   <meta property="og:title" content="API 与开发者｜MinaPay Crypto" />
-  <meta property="og:description" content="MinaPay Crypto 面向开发者的说明。可从自有网站或业务系统创建加密资产付款，并通过 Webhook 接收付款完成通知。介绍付款流程、费用（与“仅线上”相同的初始费用和月费）、入门与代码示例、Webhook 签名、API 一览、规格与注意事项。" />
+  <meta property="og:description" content="MinaPay Crypto 面向开发者的说明。可从自有网站或业务系统创建加密资产付款，并通过 Webhook 接收付款完成通知。介绍付款流程、费用（API 包含在线上使用方式中，无额外费用）、入门与代码示例、Webhook 签名、API 一览、规格与注意事项。" />
   <meta property="og:url" content="https://www.minapay-crypto.com/zh/developers.html" />
   <meta property="og:image" content="https://www.minapay-crypto.com/assets/og-image.jpg" />
   <meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" />
@@ -22,7 +22,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../styles.da5eddbaf994.css" />
+  <link rel="stylesheet" href="../styles.63a13be1bcb3.css" />
   <script>document.documentElement.classList.add('js')</script>
 <style>body{font-family:'Noto Sans SC','Noto Sans JP',sans-serif}</style>
 </head>
@@ -153,14 +153,14 @@ User-Agent: MinaPay-Webhooks/1.0
 
     <section class="section dev-pricing" id="pricing">
       <div class="container">
-        <div class="section-head" data-reveal="up"><div><div class="label"><span></span>PRICING</div><h2>API 的费用，<br /><em>与“仅线上”相同。</em></h2></div><p>API 可按与“仅线上”使用方式相同的初始费用和月费使用。API 没有单独收费，只收取与其他收款方式相同的支付手续费。</p></div>
+        <div class="section-head" data-reveal="up"><div><div class="label"><span></span>PRICING</div><h2>API <br /><em>包含在线上使用方式中。</em></h2></div><p>API 和 Webhook 包含在“仅线上”和“终端＋线上”两种方式中，没有 API 专用费用。“仅线上”需支付该使用方式本身的初始费用和月费；选择“终端＋线上”则 API 不产生任何额外费用。支付收取与其他收款方式相同的支付手续费。</p></div>
         <div class="dev-price-grid" data-stagger>
-          <article data-reveal="up"><span>初始费用</span><strong>0<small>日元</small></strong><p>与“仅线上”相同。无需终端，发行密钥也不收费。</p></article>
+          <article data-reveal="up"><span>初始费用（仅线上）</span><strong>43,780<small>日元（含税）</small></strong><p>审核通过时寄送账单，确认到账后开始正式收款。在此之前即可使用测试模式。发行密钥不收费。</p></article>
           <article class="hot" data-reveal="up"><span>支付手续费</span><strong>6.5<small>%（不含税）</small></strong><p>可选择由加盟店或顾客承担。通过 API 还可按每笔支付指定。</p></article>
-          <article data-reveal="up"><span>月费</span><strong>0<small>日元</small></strong><p>与“仅线上”相同。API 调用和 Webhook 发送不按次数收费。</p></article>
+          <article data-reveal="up"><span>月费（仅线上）</span><strong>11,000<small>日元（含税）</small></strong><p>从开始当月起按整月计入月末结算的使用费账单。API 调用和 Webhook 发送不按次数收费。</p></article>
           <article data-reveal="up"><span>测试模式</span><strong>0<small>日元</small></strong><p>使用测试密钥创建的支付不收取手续费。</p></article>
         </div>
-        <p class="dev-note" data-reveal="fade">使用费于月末结算，次月寄送合格账单，请于次月末前通过银行转账支付。 <a class="dev-link" href="./merchant.html#pricing">费用与使用方式详情 →</a></p>
+        <p class="dev-note" data-reveal="fade">选择“终端＋线上”时，API 不额外产生初始费用和月费（初始费用仅为终端费用，月费0日元）。使用费于月末结算，次月寄送合格账单，请于次月末前通过银行转账支付。 <a class="dev-link" href="./merchant.html#pricing">费用与使用方式详情 →</a></p>
       </div>
     </section>
 
@@ -507,6 +507,7 @@ app.listen(3000);</code></pre></div>
           <article data-reveal="up"><h3>无法通过 API 转账退款</h3><p>由于不代为保管顾客资金，退款由加盟店直接向顾客进行。可通过 API 记录退款内容，加密资产退款将通过交易 ID 与链上转账进行核对。</p></article>
           <article data-reveal="up"><h3>密钥仅在服务器端使用</h3><p>请勿将密钥放入浏览器、手机应用或公开代码库。每个密钥可将调用来源 IP 地址限制在20个以内。重新发行后旧密钥仍可使用24小时，请在此期间完成替换。</p></article>
           <article data-reveal="up"><h3>Webhook 接收地址</h3><p>只能注册以 https 开头、在互联网上公开的 URL。正式与测试各最多5个。</p></article>
+          <article data-reveal="up"><h3>初始费用到账后正式开始</h3><p>“仅线上”的初始费用43,780日元（含税）在审核通过时寄送账单，请在14天内以银行转账支付。确认到账后开始正式收款，在此之前也可用测试密钥继续开发。</p></article>
           <article data-reveal="up"><h3>需要包含线上的使用方式</h3><p>在正式环境中创建支付链接、账单和 Webhook 接收地址，需要“仅线上”或“终端＋线上”的使用方式。“仅终端”可在管理后台申请变更。</p></article>
           <article data-reveal="up"><h3>关于价格波动</h3><p>以日元金额收费，按顾客选择币种时的汇率计算数量并锁定 15 分钟。收到的加密资产进入商户钱包，此后的价格变动由商户承担。</p></article>
           <article data-reveal="up"><h3>SDK 与插件</h3><p>已公开 OpenAPI 3.1 定义。PHP、Node.js 的 SDK 以及 WooCommerce、EC-CUBE 的支付插件正在准备中。本页的示例无需 SDK 即可运行。</p></article>
@@ -517,7 +518,7 @@ app.listen(3000);</code></pre></div>
 
     <section class="dev-cta">
       <div class="container dev-cta-inner" data-reveal="up">
-        <div><div class="label"><span></span>START BUILDING</div><h2>API 密钥<br />可在加盟店管理后台发行。</h2><p>尚未成为加盟店的用户可在线申请。选择“仅线上”时，初始费用和月费均为0日元。</p></div>
+        <div><div class="label"><span></span>START BUILDING</div><h2>API 密钥<br />可在加盟店管理后台发行。</h2><p>尚未成为加盟店的用户可在线申请。API 包含在“仅线上”（初始费用43,780日元、月费11,000日元，含税）和“终端＋线上”中，无额外费用。</p></div>
         <div class="dev-cta-actions"><a class="button primary" href="https://merchant.minapay-crypto.com/apply?type=online">申请“仅线上” <b>↗</b></a><a class="button dev-ghost" href="https://merchant.minapay-crypto.com/login">商户登录 <b>↗</b></a><a class="button dev-ghost" href="./merchant.html#contact">咨询销售负责人 <b>→</b></a></div>
       </div>
     </section>

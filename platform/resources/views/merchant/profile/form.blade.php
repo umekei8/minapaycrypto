@@ -13,6 +13,14 @@
     <h3 style="margin:8px 0 0">ご利用方法（プラン）</h3>
     <x-select name="usage" label="ご利用方法" :options="\App\Models\Merchant::USAGES" :value="$m->usage" :required="true"
       hint="端末の利用をやめる・オンライン決済を始めるなど、契約はそのまま（紹介代理店も変わりません）ご利用方法だけを変えられます。端末をやめる場合、端末の停止・返却は運営からご案内します。" />
+    @php([$onlineInitial, $onlineMonthly] = \App\Services\Merchants\OnlineFees::priceTexts())
+    @if ($m->usage !== 'online')
+      <div class="alert i" data-show-when="usage:online" hidden data-usage-online-fee>
+        <b>「オンラインのみ」は月額 {{ $onlineMonthly }}（税込）の費用がかかります。</b>変更が承認された月から、毎月のプラットフォーム利用料の請求書に含めてご請求します（承認された月も1か月分）。
+        プランの変更では、初期費用（{{ $onlineInitial }}）はかかりません。「端末＋オンライン」「端末のみ」は月額0円です。</div>
+    @else
+      <div class="alert i" data-show-when="usage:both,terminal" hidden data-usage-online-stop>「オンラインのみ」の月額費用（{{ $onlineMonthly }}）は、変更が承認された月の分までご請求し、翌月からはかかりません。</div>
+    @endif
     @if ($activeTerminals > 0 && $m->usage !== 'online')
       <div class="alert w" data-show-when="usage:online" hidden data-usage-online-warning>
         <b>ご利用中の端末が{{ $activeTerminals }}台あります。</b>「オンラインのみ」に変更しても、承認と同時に端末が止まることはありません。

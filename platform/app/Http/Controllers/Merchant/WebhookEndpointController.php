@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\WebhookDelivery;
 use App\Models\WebhookEndpoint;
+use App\Services\Merchants\OnlineFees;
 use App\Services\Webhooks\Deliverer;
 use App\Services\Webhooks\Events;
 use App\Services\Webhooks\HostResolver;
@@ -31,6 +32,9 @@ class WebhookEndpointController extends Controller
         }
         $data = $this->validated($request, $resolver, true);
         $livemode = $data['mode'] === 'live';
+        if ($livemode && $merchant->liveBlocked()) {
+            return back()->withInput()->with('error', OnlineFees::PORTAL_MESSAGE);
+        }
         if (WebhookEndpoint::where('merchant_id', $merchant->id)->where('livemode', $livemode)->count() >= WebhookEndpoint::MAX_PER_MODE) {
             return back()->withInput()->with('error', '送信先は本番・テストそれぞれ'.WebhookEndpoint::MAX_PER_MODE.'件までです。');
         }

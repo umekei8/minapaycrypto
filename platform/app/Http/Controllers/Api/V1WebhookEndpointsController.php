@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Api\ApiError;
 use App\Models\AuditLog;
 use App\Models\WebhookEndpoint;
+use App\Services\Merchants\OnlineFees;
 use App\Services\Webhooks\HostResolver;
 use App\Support\ExactId;
 use Illuminate\Http\JsonResponse;
@@ -31,6 +32,9 @@ class V1WebhookEndpointsController extends V1Controller
             $livemode = $this->livemode($request);
             if ($livemode && ! $merchant->usesOnline()) {
                 return ApiError::make('online_not_enabled', 'オンライン決済のご利用がない契約です。', 403);
+            }
+            if ($livemode && $merchant->liveBlocked()) {
+                return ApiError::make('initial_fee_unpaid', OnlineFees::API_MESSAGE, 403);
             }
             if (WebhookEndpoint::where('merchant_id', $merchant->id)->where('livemode', $livemode)->count() >= WebhookEndpoint::MAX_PER_MODE) {
                 return ApiError::make('webhook_endpoint_limit', 'Webhook の送信先は本番・テストそれぞれ'.WebhookEndpoint::MAX_PER_MODE.'件までです。', 400);

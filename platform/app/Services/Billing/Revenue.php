@@ -9,15 +9,18 @@ use App\Models\BusinessCardOrder;
 use App\Models\FeeInvoice;
 use App\Models\Merchant;
 use App\Models\MerchantCashback;
+use App\Models\MerchantInitialFee;
 use App\Models\MonthClose;
 use App\Models\Payment;
 use App\Models\ProductPrice;
 use App\Models\TerminalOrder;
+use App\Support\Tax;
 use Illuminate\Support\Collection;
 
 /**
  * 収益管理 (mockup a-revenue), all tax-inclusive. Only issued documents count (fee invoices, terminal and business
- * card orders, join fee invoices, confirmed agent statements and cashbacks).
+ * card orders, join fee invoices, online initial fee invoices, confirmed agent statements and cashbacks). The online
+ * monthly fee is a line of the fee invoice; it is shown as its own row (its amount with its share of the tax).
  *
  * - accrual (請求ベース): a document belongs to the month it was billed for (fee invoices and statements by their
  *   period, terminal orders and join fee invoices by their issue date, business card orders by their order date).
@@ -41,6 +44,8 @@ class Revenue
         $docs = $cash ? $this->cashDocs($period) : $this->accrualDocs($period);
         ['fees' => $fees, 'orders' => $orders, 'cards' => $cards, 'agents' => $agents, 'cashbacks' => $cashbacks, 'joinFees' => $joinFees] = $docs;
         ['orders' => $xOrders, 'cards' => $xCards, 'joinFees' => $xJoinFees] = $docs['reversals'];
+        $initialFees = $docs['initialFees'];
+        $xInitialFees = $docs['reversals']['initialFees'];
 
         // The monthly fee is collected by offsetting the rewards; what the rewards did not cover is invoiced.
         $feeBilled = (int) $agents->sum('monthly_fee');
@@ -51,9 +56,20 @@ class Revenue
         $open = fn ($docs, string $field) => $cash ? 0 : (int) $docs->where('status', 'unpaid')->sum($field);
         $refund = fn ($docs) => (int) $docs->sum(fn ($d) => $cash ? $d->refund_amount_jpy : $d->total_jpy);
 
+        // Fee invoices carry the online monthly fee: split out with its share of the tax, the rest is the payment fee.
+        $monthlyIncl = fn ($i) => (int) $i->online_monthly_jpy + Tax::of((int) $i->online_monthly_jpy, (string) $i->tax_rate);
+        foreach ($fees as $i) {
+            $i->setAttribute('online_monthly_incl', $monthlyIncl($i));
+            $i->setAttribute('usage_fee_incl', (int) $i->total_jpy - $monthlyIncl($i));
+        }
+        $withMonthly = $fees->filter(fn ($i) => $i->online_monthly_jpy > 0);
         $sales = [
-            ['key' => 'fee', 'label' => 'プラットフォーム利用料', 'count' => $fees->count().'店', 'billed' => (int) $fees->sum('total_jpy'), 'canceled' => 0,
-                'collected' => $paid($fees, 'total_jpy'), 'open' => $open($fees, 'total_jpy')],
+            ['key' => 'fee', 'label' => 'プラットフォーム利用料', 'count' => $fees->filter(fn ($i) => $i->usage_fee_incl > 0)->count().'店', 'billed' => (int) $fees->sum('usage_fee_incl'), 'canceled' => 0,
+                'collected' => $paid($fees, 'usage_fee_incl'), 'open' => $open($fees, 'usage_fee_incl')],
+            ['key' => 'online_monthly', 'label' => 'オンライン月額費用', 'count' => $withMonthly->count().'店', 'billed' => (int) $withMonthly->sum('online_monthly_incl'), 'canceled' => 0,
+                'collected' => $paid($withMonthly, 'online_monthly_incl'), 'open' => $open($withMonthly, 'online_monthly_incl')],
+            ['key' => 'online_initial', 'label' => 'オンライン初期費用', 'count' => $initialFees->count().'件', 'billed' => (int) $initialFees->sum('amount_jpy'),
+                'canceled' => (int) $xInitialFees->sum('amount_jpy'), 'collected' => $paid($initialFees, 'amount_jpy'), 'open' => $open($initialFees, 'amount_jpy')],
             ['key' => 'terminal', 'label' => '端末販売（代理店への卸）', 'count' => $orders->sum('quantity').'台', 'billed' => (int) $orders->sum('total_jpy'),
                 'canceled' => $refund($xOrders), 'collected' => $paid($orders, 'total_jpy'), 'open' => $open($orders, 'total_jpy')],
             ['key' => 'card', 'label' => '名刺販売（代理店）', 'count' => $cards->sum('quantity').'個', 'billed' => (int) $cards->sum('total_jpy'),
@@ -154,10 +170,12 @@ class Revenue
             'agents' => AgentSettlement::where('period', $period)->get(),
             'cashbacks' => MerchantCashback::where('period', $period)->get(),
             'joinFees' => AgentJoinFee::where('issued_on', '>=', $from)->where('issued_on', '<', $to)->get(),
+            'initialFees' => MerchantInitialFee::where('issued_on', '>=', $from)->where('issued_on', '<', $to)->get(),
             'reversals' => [
                 'orders' => TerminalOrder::where('status', 'canceled')->where($endedIn('canceled_at'))->get(),
                 'cards' => BusinessCardOrder::where('status', 'canceled')->where($endedIn('canceled_at'))->get(),
                 'joinFees' => AgentJoinFee::where('status', 'void')->where($endedIn('voided_at'))->get(),
+                'initialFees' => MerchantInitialFee::where('status', 'void')->where($endedIn('voided_at'))->get(),
             ],
         ];
     }
@@ -178,10 +196,12 @@ class Revenue
                 ->orWhere(fn ($q) => $q->where('status', 'none')->where('issued_on', '>=', $from)->where('issued_on', '<', $to))->get(),
             'cashbacks' => MerchantCashback::where('status', 'paid')->where($paidIn)->get(),
             'joinFees' => AgentJoinFee::whereNotNull('paid_on')->where($paidIn)->get(),
+            'initialFees' => MerchantInitialFee::whereNotNull('paid_on')->where($paidIn)->get(),
             'reversals' => [
                 'orders' => TerminalOrder::where($refundedIn)->get(),
                 'cards' => BusinessCardOrder::where($refundedIn)->get(),
                 'joinFees' => collect(),   // join fees are voided only while unpaid
+                'initialFees' => collect(),   // so are online initial fees
             ],
         ];
     }

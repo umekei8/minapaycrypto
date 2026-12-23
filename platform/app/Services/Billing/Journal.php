@@ -7,8 +7,10 @@ use App\Models\AgentSettlement;
 use App\Models\BusinessCardOrder;
 use App\Models\FeeInvoice;
 use App\Models\MerchantCashback;
+use App\Models\MerchantInitialFee;
 use App\Models\MonthClose;
 use App\Models\TerminalOrder;
+use App\Support\Tax;
 
 /**
  * 仕訳CSV: double-entry rows for one month, tax-inclusive (税込経理), for import into accounting software.
@@ -17,7 +19,7 @@ use App\Models\TerminalOrder;
  *
  * A month holds the billings it accrues (as on the accrual revenue screen) and the money that moved in it
  * (paid_on in the month), so that each receivable and payable is booked once and cleared once. A cancellation
- * (canceled order, voided join fee) is a reversal (sales against receivable) on its own date, and the refund of
+ * (canceled order, voided join fee or online initial fee) is a reversal (sales against receivable) on its own date, and the refund of
  * a paid order is booked when it is paid back (refunded_on: receivable against bank). Nothing is ever taken out
  * of a month afterwards, so an exported month stays as it was.
  */
@@ -51,7 +53,13 @@ class Journal
         // Billings of the month
         $docs = $this->revenue->forMonth($period)['docs'];
         foreach ($docs['fees']->load('merchant') as $i) {
-            $add($end, $i->number, 'receivable', '', 'sales', 'プラットフォーム利用料', (int) $i->total_jpy, $m($i), "{$label}分 利用料");
+            // The online monthly fee line, with its share of the tax, is booked as its own sales sub-account.
+            $monthly = (int) $i->online_monthly_jpy + Tax::of((int) $i->online_monthly_jpy, (string) $i->tax_rate);
+            $add($end, $i->number, 'receivable', '', 'sales', 'プラットフォーム利用料', (int) $i->total_jpy - $monthly, $m($i), "{$label}分 利用料");
+            $add($end, $i->number, 'receivable', '', 'sales', 'オンライン月額費用', $monthly, $m($i), "{$label}分 オンライン月額費用");
+        }
+        foreach ($docs['initialFees']->load('merchant') as $f) {
+            $add($f->issued_on->toDateString(), $f->number, 'receivable', '', 'sales', 'オンライン初期費用', (int) $f->amount_jpy, $m($f), 'オンライン初期費用');
         }
         foreach ($docs['orders']->load('agent') as $o) {
             $add($o->issued_on->toDateString(), $o->number, 'receivable', '', 'sales', '端末販売', (int) $o->total_jpy, $g($o), "端末 {$o->quantity}台");
@@ -75,6 +83,9 @@ class Journal
         }
         foreach ($docs['reversals']['joinFees']->load('agent') as $j) {
             $add($ended($j, 'voided_at'), $j->number, 'sales', '代理店加盟金', 'receivable', '', (int) $j->amount_jpy, $g($j), '取消：加盟金');
+        }
+        foreach ($docs['reversals']['initialFees']->load('merchant') as $f) {
+            $add($ended($f, 'voided_at'), $f->number, 'sales', 'オンライン初期費用', 'receivable', '', (int) $f->amount_jpy, $m($f), '取消：オンライン初期費用');
         }
         foreach ($docs['agents']->load('agent') as $s) {
             $add($end, $s->number, 'receivable', '', 'sales', '代理店月額費用', (int) $s->monthly_fee, $g($s), "{$label}分 月額費用");
@@ -105,6 +116,9 @@ class Journal
         }
         foreach (AgentJoinFee::with('agent')->where('status', 'paid')->where($paid)->get() as $j) {
             $add($j->paid_on->toDateString(), $j->number, 'bank', '', 'receivable', '', (int) $j->amount_jpy, $g($j), '加盟金 入金');
+        }
+        foreach (MerchantInitialFee::with('merchant')->where('status', 'paid')->where($paid)->get() as $f) {
+            $add($f->paid_on->toDateString(), $f->number, 'bank', '', 'receivable', '', (int) $f->amount_jpy, $m($f), 'オンライン初期費用 入金');
         }
         foreach (AgentSettlement::with('agent')->where('status', 'paid')->where($paid)->get() as $s) {
             $s->kind === 'payout'

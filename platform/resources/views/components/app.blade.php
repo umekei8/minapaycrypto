@@ -57,6 +57,10 @@
       › <span aria-current="page">{{ $title }}</span>
     </div>
     <h1>{{ $title }}</h1>
+    @if ($portal === \App\Support\Portal::Merchant && $user?->merchant?->liveBlocked())
+      <div class="alert w" role="status" data-live-blocked><b>オンライン初期費用のお支払い待ちです。</b>ご入金を確認するまで、本番の決済（決済リンク・請求書・HTMLタグ決済・API・本番のWebhook）はご利用いただけません。テストモード（テストキー sk_test_）は今すぐご利用いただけます。
+        <a href="{{ route('merchant.fee-invoices.index') }}">請求書を確認する</a></div>
+    @endif
     @if (session('status'))<div class="alert ok" role="status">{{ session('status') }}</div>@endif
     @if (session('error'))<div class="alert err" role="alert">{{ session('error') }}</div>@endif
     @if ($errors->any())<div class="alert err" role="alert">入力内容を確認してください。</div>@endif

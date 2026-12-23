@@ -43,6 +43,7 @@ use App\Services\Banking\Reconciler;
 use App\Services\Billing\Cashbacks;
 use App\Services\Billing\FeeBilling;
 use App\Services\BusinessCards\BusinessCardOrders;
+use App\Services\Merchants\OnlineFees;
 use App\Services\Payments\PaymentService;
 use App\Services\Terminals\TerminalOrders;
 use App\Support\BankAccount;
@@ -255,6 +256,7 @@ class DemoData extends Command
             'salon' => ['2026-09-20', null, 'sole', 'デモ美容室', 'デモ美容室 Lien', 'beauty', 'terminal', '中村 由美', '神奈川県横浜市西区みなとみらい2-2', 'normal', 'merchant', 'active'],
             'ec' => ['2026-10-01', 's', 'corp', 'デモEC株式会社', 'デモ EC ストア', 'ec', 'online', '小林 拓也', '大阪府大阪市中央区本町3-3', 'normal', 'merchant', 'active'],
             'clinic' => ['2026-10-15', 'p', 'sole', 'デモ整体院', 'デモ整体院 新宿', 'service', 'terminal', '加藤 修', '東京都新宿区西新宿1-1-1', 'normal', 'merchant', 'suspended'],
+            'web' => ['2026-12-01', 'p', 'corp', '株式会社デモウェブ', 'デモ Web ショップ', 'ec', 'online', '森 恵', '福岡県福岡市中央区天神1-1-1', 'normal', 'merchant', 'active'],
         ];
         foreach ($rows as $key => [$on, $agent, $type, $company, $store, $industry, $usage, $rep, $address, $mode, $payer, $status]) {
             $this->at($on.' 14:00');
@@ -283,6 +285,18 @@ class DemoData extends Command
         }
         // The partner agent is also the cafe's operator: its portal shows the agent features.
         $this->a['p']->update(['merchant_id' => $this->m['cafe']->id]);
+        // オンラインのみ: the EC store paid its initial fee (monthly fee from its start), the web shop still owes it
+        // (live payments on hold, test mode only), so staging shows both.
+        foreach (['ec' => '2026-10-08', 'web' => null] as $key => $paidOn) {
+            $merchant = $this->m[$key];
+            $merchant->update(['online_fees_from' => $merchant->created_at->toDateString(), 'online_initial_fee_pending' => true]);
+            $this->at($merchant->created_at->copy()->addHour());
+            $fee = app(OnlineFees::class)->issue($merchant, $this->admin);
+            if ($fee && $paidOn) {
+                $this->at($paidOn.' 11:00');
+                app(OnlineFees::class)->markPaid($fee, $paidOn, '振込（デモ）', $this->admin);
+            }
+        }
     }
 
     private function terminals(): void

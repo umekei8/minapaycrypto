@@ -22,6 +22,9 @@
         <td style="text-align:right">{{ \App\Services\Billing\FeeBilling::cryptoText($l['fee']) }} {{ $c }}</td>
         <td style="text-align:right">{{ \App\Services\Billing\FeeBilling::rateText($l['rate']) }}</td><td style="text-align:right">{{ PV::yen($l['yen']) }}</td></tr>
     @endforeach
+    @if ($inv->online_monthly_jpy > 0)
+      <tr><td colspan="5">オンライン月額費用（オンラインのみプラン・{{ \App\Models\MonthClose::label($inv->period) }}分・税抜）</td><td style="text-align:right">{{ PV::yen($inv->online_monthly_jpy) }}</td></tr>
+    @endif
   </tbody></table>
   <table class="sum" style="margin-top:12px"><tbody>
     <tr><td>小計（{{ $taxPct }}%対象）</td><td style="text-align:right">{{ PV::yen($inv->subtotal_jpy) }}</td></tr>
@@ -29,5 +32,5 @@
     <tr><td><b>合計</b></td><td style="text-align:right"><b>{{ PV::yen($inv->total_jpy) }}</b></td></tr></tbody></table>
   <h3>お振込先</h3><p style="white-space:pre-wrap">{{ $is['bank'] }}</p>
   <p>※ お振込名義の前に加盟店コード「{{ str_replace('-', '', $m->code) }}」を入れてください。振込手数料はご負担ください。</p>
-  <p class="hint">金額は、通貨ごとの利用料（暗号資産建て）× 確定レートの円未満を切り捨てた額です。確定レートは {{ $last->format('Y-m-d') }} の月末時点の取得元の平均（銭未満を四捨五入）です。取引ごとの明細は加盟店管理画面の「利用料・請求書」から CSV でダウンロードできます。</p>
+  <p class="hint">@if ($inv->online_monthly_jpy > 0)オンライン月額費用は、オンラインのみプランの契約がある月に定額でかかります（利用開始月・利用停止中の月も含みます）。@endif金額は、通貨ごとの利用料（暗号資産建て）× 確定レートの円未満を切り捨てた額です。確定レートは {{ $last->format('Y-m-d') }} の月末時点の取得元の平均（銭未満を四捨五入）です。取引ごとの明細は加盟店管理画面の「利用料・請求書」から CSV でダウンロードできます。</p>
 </div></div>

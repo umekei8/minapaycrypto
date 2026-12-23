@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <meta name="description" content="MinaPay Crypto for developers: create crypto payments from your website or business system and receive completion through webhooks. Covers the payment flow, pricing (the same initial and monthly cost as the online-only plan), getting started with code samples, webhook signatures, the API list, specs and notes." />
+  <meta name="description" content="MinaPay Crypto for developers: create crypto payments from your website or business system and receive completion through webhooks. Covers the payment flow, pricing (the API is included in the online plans at no extra cost), getting started with code samples, webhook signatures, the API list, specs and notes." />
   <title>For developers (API) | MinaPay Crypto</title>
   <link rel="alternate" hreflang="ja" href="https://www.minapay-crypto.com/developers.html" /><link rel="alternate" hreflang="en" href="https://www.minapay-crypto.com/en/developers.html" /><link rel="alternate" hreflang="zh-Hans" href="https://www.minapay-crypto.com/zh/developers.html" /><link rel="alternate" hreflang="ko" href="https://www.minapay-crypto.com/ko/developers.html" /><link rel="alternate" hreflang="x-default" href="https://www.minapay-crypto.com/developers.html" />
   <!-- seo -->
@@ -11,7 +11,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="MinaPay Crypto" />
   <meta property="og:title" content="For developers (API) | MinaPay Crypto" />
-  <meta property="og:description" content="MinaPay Crypto for developers: create crypto payments from your website or business system and receive completion through webhooks. Covers the payment flow, pricing (the same initial and monthly cost as the online-only plan), getting started with code samples, webhook signatures, the API list, specs and notes." />
+  <meta property="og:description" content="MinaPay Crypto for developers: create crypto payments from your website or business system and receive completion through webhooks. Covers the payment flow, pricing (the API is included in the online plans at no extra cost), getting started with code samples, webhook signatures, the API list, specs and notes." />
   <meta property="og:url" content="https://www.minapay-crypto.com/en/developers.html" />
   <meta property="og:image" content="https://www.minapay-crypto.com/assets/og-image.jpg" />
   <meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" />
@@ -22,7 +22,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../styles.da5eddbaf994.css" />
+  <link rel="stylesheet" href="../styles.63a13be1bcb3.css" />
   <script>document.documentElement.classList.add('js')</script>
 </head>
 <body class="dev-page">
@@ -152,14 +152,14 @@ User-Agent: MinaPay-Webhooks/1.0
 
     <section class="section dev-pricing" id="pricing">
       <div class="container">
-        <div class="section-head" data-reveal="up"><div><div class="label"><span></span>PRICING</div><h2>API costs are<br /><em>the same as online-only.</em></h2></div><p>The API is available at the same initial and monthly cost as the online-only plan. There is no separate charge for the API; you pay the same payment fee as for the other ways to get paid.</p></div>
+        <div class="section-head" data-reveal="up"><div><div class="label"><span></span>PRICING</div><h2>The API is<br /><em>included in the online plans.</em></h2></div><p>The API and Webhooks are included in both "Online only" and "Terminal + online", with no separate API charge. "Online only" has the plan's own initial cost and monthly fee; with "Terminal + online" the API adds no cost at all. Payments carry the same payment fee as the other ways to pay.</p></div>
         <div class="dev-price-grid" data-stagger>
-          <article data-reveal="up"><span>Initial cost</span><strong>0<small>yen</small></strong><p>Same as online-only. No terminal is needed, and issuing keys costs nothing.</p></article>
+          <article data-reveal="up"><span>Initial cost (online only)</span><strong>43,780<small>yen (tax incl.)</small></strong><p>Invoiced when your application is approved; live payments start once payment is confirmed. Test mode is available before that. Issuing keys is free.</p></article>
           <article class="hot" data-reveal="up"><span>Payment fee</span><strong>6.5<small>% (excl. tax)</small></strong><p>Paid by the merchant or by the customer, as you choose. With the API you can also set it per payment.</p></article>
-          <article data-reveal="up"><span>Monthly fee</span><strong>0<small>yen</small></strong><p>Same as online-only. API calls and webhook deliveries are not charged per use.</p></article>
+          <article data-reveal="up"><span>Monthly fee (online only)</span><strong>11,000<small>yen (tax incl.)</small></strong><p>A full month from the first month, added to the month-end fee invoice. API calls and Webhook deliveries are not charged per use.</p></article>
           <article data-reveal="up"><span>Test mode</span><strong>0<small>yen</small></strong><p>Payments made with a test key carry no fee.</p></article>
         </div>
-        <p class="dev-note" data-reveal="fade">Fees close at the end of each month; a qualified invoice is sent the following month, payable by bank transfer by the end of that month. <a class="dev-link" href="./merchant.html#pricing">Pricing and plans in detail →</a></p>
+        <p class="dev-note" data-reveal="fade">With "Terminal + online", the API adds no initial cost or monthly fee (the initial cost is the terminal price only, and the monthly fee is ¥0). Fees close at the end of each month; a qualified invoice is sent the following month, payable by bank transfer by the end of that month. <a class="dev-link" href="./merchant.html#pricing">Pricing and plans in detail →</a></p>
       </div>
     </section>
 
@@ -506,6 +506,7 @@ app.listen(3000);</code></pre></div>
           <article data-reveal="up"><h3>Refunds cannot be sent through the API</h3><p>We never hold customer funds, so merchants refund customers directly. The API records the refund, and a crypto refund is checked against the transfer on chain by its transaction ID.</p></article>
           <article data-reveal="up"><h3>Use keys on your server only</h3><p>Never put a secret key in a browser, a mobile app or a public repository. Each key can be limited to up to 20 caller IP addresses. After a new key is issued the old one keeps working for 24 hours, so swap it within that time.</p></article>
           <article data-reveal="up"><h3>Webhook endpoints</h3><p>Only public URLs starting with https can be registered, up to 5 each for live and test.</p></article>
+          <article data-reveal="up"><h3>Live after the initial cost is paid</h3><p>For "Online only", we invoice the ¥43,780 initial cost (tax incl.) when your application is approved, payable by bank transfer within 14 days. Live payments start once payment is confirmed; until then you can keep building with a test key.</p></article>
           <article data-reveal="up"><h3>A plan that includes online</h3><p>Creating live payment links, invoices and webhook endpoints requires the "Online only" or "Terminal + online" plan. With "Terminal only" you can request a change in the dashboard.</p></article>
           <article data-reveal="up"><h3>Price changes</h3><p>You charge in Japanese yen; the crypto amount is calculated at the rate when the customer chooses a currency and locked for 15 minutes. The crypto you receive goes into your wallet, so later price changes are yours.</p></article>
           <article data-reveal="up"><h3>SDKs and plugins</h3><p>The OpenAPI 3.1 definition is published. PHP and Node.js SDKs and payment plugins for WooCommerce and EC-CUBE are in preparation. The samples on this page work without an SDK.</p></article>
@@ -516,7 +517,7 @@ app.listen(3000);</code></pre></div>
 
     <section class="dev-cta">
       <div class="container dev-cta-inner" data-reveal="up">
-        <div><div class="label"><span></span>START BUILDING</div><h2>API keys are issued<br />in the merchant dashboard.</h2><p>Not a merchant yet? Apply online. With "Online only" there are no initial or monthly fees.</p></div>
+        <div><div class="label"><span></span>START BUILDING</div><h2>API keys are issued<br />in the merchant dashboard.</h2><p>Not a merchant yet? Apply online. The API is included in both "Online only" (initial cost ¥43,780, monthly fee ¥11,000, tax incl.) and "Terminal + online" at no extra cost.</p></div>
         <div class="dev-cta-actions"><a class="button primary" href="https://merchant.minapay-crypto.com/apply?type=online">Apply for online only <b>↗</b></a><a class="button dev-ghost" href="https://merchant.minapay-crypto.com/login">Merchant login <b>↗</b></a><a class="button dev-ghost" href="./merchant.html#contact">Contact sales <b>→</b></a></div>
       </div>
     </section>

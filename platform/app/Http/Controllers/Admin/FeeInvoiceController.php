@@ -57,8 +57,8 @@ class FeeInvoiceController extends Controller
         $count = 0;
         $total = 0;
         $tax = (string) TaxRate::inForceOn(MonthClose::range($close->period)[1]->subDay())->firstOrFail()->rate;
-        foreach ($billing->totals($close->period) as $lines) {
-            $p = $billing->price($lines, $close->rates, $tax);
+        foreach ($billing->billables($close->period) as $b) {
+            $p = $billing->price($b['lines'], $close->rates, $tax, $b['online_monthly']);
             if ($p['total'] > 0) {
                 $count++;
                 $total += $p['total'];

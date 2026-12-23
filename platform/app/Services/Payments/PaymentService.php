@@ -9,6 +9,7 @@ use App\Models\MerchantWallet;
 use App\Models\Payment;
 use App\Models\Setting;
 use App\Models\TaxRate;
+use App\Services\Merchants\OnlineFees;
 use App\Services\Rates\RateService;
 use App\Services\Webhooks\Events;
 use App\Support\Base58;
@@ -49,6 +50,10 @@ class PaymentService
     {
         if (! $merchant->isActive()) {
             throw new PaymentException('merchant_suspended', __('この加盟店は現在停止中のため、決済を作成できません。'), 403);
+        }
+        // Live online payments wait for the online initial fee (OnlineFees); test mode and terminals are not affected.
+        if (($input['livemode'] ?? true) && $channel !== 'terminal' && $merchant->liveBlocked()) {
+            throw new PaymentException('initial_fee_unpaid', $channel === 'api' ? OnlineFees::API_MESSAGE : __(OnlineFees::CUSTOMER_MESSAGE), 403);
         }
         $amount = (int) $input['amount_jpy'];
         if ($amount < 1 || $amount > self::MAX_AMOUNT_JPY) {

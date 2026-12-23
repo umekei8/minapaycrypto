@@ -42,7 +42,7 @@
     @endif
   </div>
 
-  <h2>端末の価格・原価（税抜で登録）</h2>
+  <h2>端末の価格・原価・オンラインのみプランの費用（税抜で登録）</h2>
   <div>
     <div class="tw"><table><thead><tr><th>項目</th><th>適用開始日</th><th class="n">税抜</th><th class="n">税込</th><th>状態</th><th></th></tr></thead><tbody>
       @foreach (MC::PRICE_ITEMS as $item => $label)

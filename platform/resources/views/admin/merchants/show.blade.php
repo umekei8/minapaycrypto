@@ -44,7 +44,8 @@
         ・地図掲載：{{ $m->map_listed ? '掲載する' : '掲載しない' }}</dd>
       @if ($m->website)<dt>Webサイト</dt><dd>{{ $m->website }}</dd>@endif
       <dt>業種</dt><dd>{{ M::INDUSTRIES[$m->industry] ?? $m->industry }}</dd>
-      <dt>ご利用方法</dt><dd>{{ M::USAGES[$m->usage] ?? $m->usage }}</dd>
+      <dt>ご利用方法</dt><dd>{{ M::USAGES[$m->usage] ?? $m->usage }}@if ($m->liveBlocked()) <span class="b w">初期費用の入金待ち（本番決済は停止中）</span>@endif</dd>
+      <dt>オンライン月額費用</dt><dd>@if ($m->online_fees_from){{ $m->online_fees_from->format('Y年n月') }}分から{{ $m->online_fees_until ? $m->online_fees_until->format('Y年n月').'分まで' : '' }}請求@else請求しない@endif <a href="#t-invoices">設定</a></dd>
       <dt>決済モード</dt><dd>{{ M::PAYMENT_MODES[$m->payment_mode] ?? $m->payment_mode }}</dd>
       <dt>利用料の負担</dt><dd>{{ M::FEE_PAYERS[$m->fee_payer] ?? $m->fee_payer }}</dd>
       <dt>利用する通貨</dt><dd>{{ implode('・', (array) $m->enabled_currencies) }}</dd>
@@ -119,6 +120,35 @@
 
   </section>
   <section class="pane" id="t-invoices" role="tabpanel">
+  <div class="card" data-online-fees><h3>オンラインのみプランの費用</h3>
+    <dl class="kv">
+      <dt>本番の決済</dt><dd>@if ($m->liveBlocked())<span class="b w">停止中（オンライン初期費用の入金待ち）</span>@else<span class="b ok">利用可</span>@endif</dd>
+      <dt>オンライン月額費用</dt><dd>@if ($m->online_fees_from){{ $m->online_fees_from->format('Y-m-d') }}（{{ $m->online_fees_from->format('Y年n月') }}分）から{{ $m->online_fees_until ? ' '.$m->online_fees_until->format('Y-m-d').'（'.$m->online_fees_until->format('Y年n月').'分）まで' : '' }}・毎月の利用料の請求書に含めます@else請求しない（未設定）@endif</dd>
+    </dl>
+    <div class="tw"><table><thead><tr><th>請求番号</th><th>発行日</th><th class="n">請求額（税込）</th><th>支払期限</th><th>入金日</th><th>状態</th></tr></thead><tbody>
+      @forelse ($initialFees as $ifee)
+        <tr><td><a href="{{ route('admin.initial-fees.show', $ifee) }}">{{ $ifee->number }}</a></td><td>{{ $ifee->issued_on->format('Y-m-d') }}</td><td class="n">{{ PV::yen($ifee->amount_jpy) }}</td>
+          <td>{{ $ifee->due_on->format('Y-m-d') }}</td><td>{{ $ifee->paid_on?->format('Y-m-d') ?? '—' }}</td><td>{!! $ifee->badge() !!}</td></tr>
+      @empty<tr><td colspan="6" class="hint" style="text-align:center;padding:12px">オンライン初期費用の請求書はありません。</td></tr>@endforelse
+    </tbody></table></div>
+    @if ($canBill)
+      <div class="row" style="margin-top:12px">
+        @if ($m->usage === 'online' && ! $initialFees->whereIn('status', ['unpaid', 'paid'])->count())
+          <form method="post" action="{{ route('admin.initial-fees.issue', $m) }}" data-confirm="オンライン初期費用の請求書を発行し、加盟店にメールで送りますか？入金を確認するまで本番の決済は止まります。">@csrf<button class="btn s" type="submit">初期費用の請求書を発行</button></form>
+        @endif
+        @if ($m->liveBlocked() && ! $initialFees->where('status', 'unpaid')->count())
+          <form method="post" action="{{ route('admin.initial-fees.waive', $m) }}" data-confirm="オンライン初期費用を免除し、本番の決済を使えるようにする" data-reason>@csrf<button class="btn s o" type="submit">初期費用を免除して本番を開始</button></form>
+        @endif
+      </div>
+      <form class="row" method="post" action="{{ route('admin.initial-fees.months', $m) }}" style="align-items:flex-end;flex-wrap:wrap;margin-top:12px">@csrf
+        <div class="f"><label for="ofm-from">月額費用の開始月（空欄＝請求しない）</label><input id="ofm-from" type="month" name="online_fees_from" value="{{ old('online_fees_from', $m->online_fees_from?->format('Y-m')) }}">@error('online_fees_from')<div class="err">{{ $message }}</div>@enderror</div>
+        <div class="f"><label for="ofm-until">最終月（空欄＝継続）</label><input id="ofm-until" type="month" name="online_fees_until" value="{{ old('online_fees_until', $m->online_fees_until?->format('Y-m')) }}">@error('online_fees_until')<div class="err">{{ $message }}</div>@enderror</div>
+        <x-field name="reason" label="理由（記録に残ります）" maxlength="255" :required="true" />
+        <button class="btn s" type="submit" style="margin-bottom:16px">月額費用の適用を保存</button>
+      </form>
+      <p class="hint" style="margin:0">設定した月から、月末の締めで「オンライン月額費用」を利用料の請求書に含めます（利用停止中の月も含む）。締めの済んだ月の請求書は変わりません。登録済みの加盟店は、運営が決めるまで空欄のままにしてください。</p>
+    @endif
+  </div>
   <div class="tw"><table><thead><tr><th>請求番号</th><th>対象月</th><th class="n">請求額（税込）</th><th>支払期限</th><th>入金日</th><th>状態</th></tr></thead><tbody>
     @forelse ($feeInvoices as $i)
       <tr><td><a href="{{ route('admin.fee-invoices.show', $i) }}">{{ $i->number }}</a></td><td>{{ \App\Models\MonthClose::label($i->period) }}</td><td class="n">{{ PV::yen($i->total_jpy) }}</td>

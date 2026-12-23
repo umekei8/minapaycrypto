@@ -7,6 +7,7 @@ use App\Mail\ChangeRequestMail;
 use App\Models\AdminUser;
 use App\Models\AuditLog;
 use App\Models\MerchantChangeRequest as Change;
+use App\Services\Merchants\OnlineFees;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -63,7 +64,10 @@ class ChangeRequestController extends Controller
             if (isset($change->fields['bank_account'])) {
                 $values['bank_account'] = $change->bank_account;
             }
+            $oldUsage = $merchant->usage;
             $merchant->update($values);
+            // A change of plan starts or stops the online-only monthly fee (no initial fee on a change).
+            app(OnlineFees::class)->usageChanged($merchant, $oldUsage, $merchant->usage, $request->user('admin'));
             $change->update(['status' => 'approved', 'comment' => $data['comment'] ?? null, 'decided_by' => $request->user('admin')->id, 'decided_at' => now()]);
             // The payout account is logged by name only, never its details.
             $mark = isset($change->fields['bank_account']) ? ['bank_account' => '（変更あり）'] : [];

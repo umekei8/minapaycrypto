@@ -11,6 +11,7 @@ use App\Models\ApiKey;
 use App\Models\BusinessCardOrder;
 use App\Models\FeeInvoice;
 use App\Models\MerchantChangeRequest;
+use App\Models\MerchantInitialFee;
 use App\Models\MerchantInvoice;
 use App\Models\MerchantUser;
 use App\Models\Payment;
@@ -64,6 +65,7 @@ class PortalIdorTest extends TestCase
             'button' => [PaymentButton::class, 'merchant_id'], 'terminal' => [Terminal::class, 'merchant_id'],
             'invoice' => str_starts_with($route, 'merchant.fee-invoices.') ? [FeeInvoice::class, 'merchant_id'] : [MerchantInvoice::class, 'merchant_id'],
             'endpoint' => [WebhookEndpoint::class, 'merchant_id'], 'key' => [ApiKey::class, 'merchant_id'], 'change' => [MerchantChangeRequest::class, 'merchant_id'],
+            'fee' => [MerchantInitialFee::class, 'merchant_id'],
         ];
     }
 

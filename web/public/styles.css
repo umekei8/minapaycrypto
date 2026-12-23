@@ -452,7 +452,7 @@ html:not(.js) .tier:before{height:calc(var(--h) - 46px)}
 .plan-table tbody th{width:20%;background:var(--soft);font-size:13px;color:#4e5660;font-weight:700}
 .plan-table td.pick{background:#fff7f8}
 .plan-table .big{display:block;font:800 32px/1.1 'Inter',sans-serif;color:var(--red)}
-.plan-table .big small{font:700 15px 'Noto Sans JP',sans-serif;margin-left:2px}
+.plan-table .big small{font:700 15px 'Noto Sans JP',sans-serif;margin-left:2px;display:inline-block;white-space:nowrap}
 .plan-table td span{display:block;font-size:12px;color:var(--muted);line-height:1.6;margin-top:4px}
 .plan-table tfoot td{border-bottom:0;padding:20px 24px}
 .plan-table tfoot .button{width:100%;padding:16px 20px;font-size:14px}

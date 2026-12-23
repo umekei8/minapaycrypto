@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <meta name="description" content="MinaPay Crypto API·개발자 안내. 자사 사이트나 업무 시스템에서 암호자산 결제를 생성하고 Webhook으로 결제 완료를 받을 수 있습니다. 결제 흐름, 요금(온라인 전용과 같은 초기 비용·월 비용), 시작 방법과 코드 샘플, Webhook 서명, API 목록, 사양과 주의 사항을 정리했습니다." />
+  <meta name="description" content="MinaPay Crypto API·개발자 안내. 자사 사이트나 업무 시스템에서 암호자산 결제를 생성하고 Webhook으로 결제 완료를 받을 수 있습니다. 결제 흐름, 요금(API는 온라인 이용 방법에 포함되며 추가 비용 없음), 시작 방법과 코드 샘플, Webhook 서명, API 목록, 사양과 주의 사항을 정리했습니다." />
   <title>API·개발자용 안내 | MinaPay Crypto</title>
   <link rel="alternate" hreflang="ja" href="https://www.minapay-crypto.com/developers.html" /><link rel="alternate" hreflang="en" href="https://www.minapay-crypto.com/en/developers.html" /><link rel="alternate" hreflang="zh-Hans" href="https://www.minapay-crypto.com/zh/developers.html" /><link rel="alternate" hreflang="ko" href="https://www.minapay-crypto.com/ko/developers.html" /><link rel="alternate" hreflang="x-default" href="https://www.minapay-crypto.com/developers.html" />
   <!-- seo -->
@@ -11,7 +11,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="MinaPay Crypto" />
   <meta property="og:title" content="API·개발자용 안내 | MinaPay Crypto" />
-  <meta property="og:description" content="MinaPay Crypto API·개발자 안내. 자사 사이트나 업무 시스템에서 암호자산 결제를 생성하고 Webhook으로 결제 완료를 받을 수 있습니다. 결제 흐름, 요금(온라인 전용과 같은 초기 비용·월 비용), 시작 방법과 코드 샘플, Webhook 서명, API 목록, 사양과 주의 사항을 정리했습니다." />
+  <meta property="og:description" content="MinaPay Crypto API·개발자 안내. 자사 사이트나 업무 시스템에서 암호자산 결제를 생성하고 Webhook으로 결제 완료를 받을 수 있습니다. 결제 흐름, 요금(API는 온라인 이용 방법에 포함되며 추가 비용 없음), 시작 방법과 코드 샘플, Webhook 서명, API 목록, 사양과 주의 사항을 정리했습니다." />
   <meta property="og:url" content="https://www.minapay-crypto.com/ko/developers.html" />
   <meta property="og:image" content="https://www.minapay-crypto.com/assets/og-image.jpg" />
   <meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" />
@@ -22,7 +22,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../styles.da5eddbaf994.css" />
+  <link rel="stylesheet" href="../styles.63a13be1bcb3.css" />
   <script>document.documentElement.classList.add('js')</script>
 <style>body{font-family:'Noto Sans KR','Noto Sans JP',sans-serif}</style>
 </head>
@@ -153,14 +153,14 @@ User-Agent: MinaPay-Webhooks/1.0
 
     <section class="section dev-pricing" id="pricing">
       <div class="container">
-        <div class="section-head" data-reveal="up"><div><div class="label"><span></span>PRICING</div><h2>API 비용은<br /><em>온라인 전용과 같습니다.</em></h2></div><p>API는 '온라인 전용' 이용 방법과 같은 초기 비용·월 비용으로 이용할 수 있습니다. API를 위한 별도 요금은 없으며, 다른 수령 방법과 같은 결제 수수료만 발생합니다.</p></div>
+        <div class="section-head" data-reveal="up"><div><div class="label"><span></span>PRICING</div><h2>API는<br /><em>온라인 이용 방법에 포함됩니다.</em></h2></div><p>API·Webhook은 '온라인 전용'과 '단말기 + 온라인' 모두에 포함되며 API 전용 요금은 없습니다. '온라인 전용'은 이용 방법 자체의 초기 비용·월 이용료가 들고, '단말기 + 온라인'이라면 API 비용이 추가로 들지 않습니다. 결제에는 다른 결제 방식과 같은 결제 수수료가 듭니다.</p></div>
         <div class="dev-price-grid" data-stagger>
-          <article data-reveal="up"><span>초기 비용</span><strong>0<small>엔</small></strong><p>'온라인 전용'과 같습니다. 단말기가 필요 없고, 키 발급에도 비용이 들지 않습니다.</p></article>
+          <article data-reveal="up"><span>초기 비용(온라인 전용)</span><strong>43,780<small>엔(세금 포함)</small></strong><p>심사 승인 시 청구서를 보내 드리고, 입금 확인 후 실제 결제를 시작합니다. 테스트 모드는 그 전부터 사용할 수 있습니다. 키 발급에는 비용이 들지 않습니다.</p></article>
           <article class="hot" data-reveal="up"><span>결제 수수료</span><strong>6.5<small>% (세금 별도)</small></strong><p>가맹점 부담·고객 부담 중 선택할 수 있습니다. API에서는 결제마다 지정할 수도 있습니다.</p></article>
-          <article data-reveal="up"><span>월 이용료</span><strong>0<small>엔</small></strong><p>'온라인 전용'과 같습니다. API 호출이나 Webhook 전송에 횟수에 따른 요금은 없습니다.</p></article>
+          <article data-reveal="up"><span>월 이용료(온라인 전용)</span><strong>11,000<small>엔(세금 포함)</small></strong><p>시작 월부터 1개월분을 월말 마감 이용료 청구에 포함합니다. API 호출이나 Webhook 전송에 횟수에 따른 요금은 없습니다.</p></article>
           <article data-reveal="up"><span>테스트 모드</span><strong>0<small>엔</small></strong><p>테스트 키로 만든 결제에는 수수료가 들지 않습니다.</p></article>
         </div>
-        <p class="dev-note" data-reveal="fade">이용료는 월말 마감이며, 다음 달에 적격 청구서를 보내 드리고 다음 달 말까지 은행 송금으로 지불해 주십시오. <a class="dev-link" href="./merchant.html#pricing">요금과 이용 방법 자세히 →</a></p>
+        <p class="dev-note" data-reveal="fade">'단말기 + 온라인' 이용 방법이라면 API의 초기 비용·월 이용료가 추가로 들지 않습니다(초기 비용은 단말기 대금만, 월 이용료 0엔). 이용료는 월말 마감이며, 다음 달에 적격 청구서를 보내 드리고 다음 달 말까지 은행 송금으로 지불해 주십시오. <a class="dev-link" href="./merchant.html#pricing">요금과 이용 방법 자세히 →</a></p>
       </div>
     </section>
 
@@ -507,6 +507,7 @@ app.listen(3000);</code></pre></div>
           <article data-reveal="up"><h3>환불은 API로 송금할 수 없습니다</h3><p>고객의 자금을 보관하지 않으므로 환불은 가맹점이 고객에게 직접 합니다. API로는 환불 내용을 기록할 수 있으며, 암호자산 환불은 트랜잭션 ID로 체인상의 송금과 대조합니다.</p></article>
           <article data-reveal="up"><h3>키는 서버에서만 사용</h3><p>시크릿 키를 브라우저·스마트폰 앱·공개 저장소에 넣지 마십시오. 키마다 호출 출처 IP 주소를 20개까지 제한할 수 있습니다. 재발급해도 이전 키는 24시간 사용할 수 있으므로 그동안 교체합니다.</p></article>
           <article data-reveal="up"><h3>Webhook 수신처</h3><p>수신처는 https로 시작하는, 인터넷에 공개된 URL만 등록할 수 있습니다. 운영·테스트 각각 5개까지입니다.</p></article>
+          <article data-reveal="up"><h3>초기 비용 입금 후 실제 결제 시작</h3><p>'온라인 전용'의 초기 비용 43,780엔(세금 포함)은 심사 승인 시 청구서를 보내 드리며, 14일 이내에 은행 송금으로 지급해 주세요. 입금 확인 후 실제 결제를 시작하며, 그 전에도 테스트 키로 개발을 진행할 수 있습니다.</p></article>
           <article data-reveal="up"><h3>온라인을 포함한 이용 방법 필요</h3><p>운영 환경에서 결제 링크·청구서·Webhook 수신처를 생성하려면 '온라인 전용' 또는 '단말기+온라인' 이용 방법이 필요합니다. '단말기 전용'에서는 관리 화면에서 변경을 신청할 수 있습니다.</p></article>
           <article data-reveal="up"><h3>가격 변동에 대하여</h3><p>청구는 엔화 금액으로 하며, 고객이 통화를 선택한 시점의 환율로 수량을 계산해 15분간 고정합니다. 받은 암호자산은 가맹점의 지갑으로 들어가므로 이후의 가격 변동은 가맹점에 귀속됩니다.</p></article>
           <article data-reveal="up"><h3>SDK·플러그인</h3><p>OpenAPI 3.1 정의를 공개하고 있습니다. PHP·Node.js SDK와 WooCommerce·EC-CUBE 결제 플러그인은 준비 중입니다. 이 페이지의 샘플은 SDK 없이 동작합니다.</p></article>
@@ -517,7 +518,7 @@ app.listen(3000);</code></pre></div>
 
     <section class="dev-cta">
       <div class="container dev-cta-inner" data-reveal="up">
-        <div><div class="label"><span></span>START BUILDING</div><h2>API 키는<br />가맹점 관리 화면에서 발급할 수 있습니다.</h2><p>아직 가맹점이 아니신 분은 온라인으로 신청하실 수 있습니다. '온라인 전용'이라면 초기 비용·월 비용은 0엔입니다.</p></div>
+        <div><div class="label"><span></span>START BUILDING</div><h2>API 키는<br />가맹점 관리 화면에서 발급할 수 있습니다.</h2><p>아직 가맹점이 아니신 분은 온라인으로 신청할 수 있습니다. API는 '온라인 전용'(초기 비용 43,780엔·월 이용료 11,000엔, 세금 포함)과 '단말기 + 온라인' 모두에 포함되며 추가 비용이 없습니다.</p></div>
         <div class="dev-cta-actions"><a class="button primary" href="https://merchant.minapay-crypto.com/apply?type=online">온라인 전용으로 신청 <b>↗</b></a><a class="button dev-ghost" href="https://merchant.minapay-crypto.com/login">가맹점 로그인 <b>↗</b></a><a class="button dev-ghost" href="./merchant.html#contact">영업 담당자에게 문의 <b>→</b></a></div>
       </div>
     </section>

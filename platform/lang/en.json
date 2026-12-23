@@ -54,6 +54,7 @@
     "お支払期限 :date": "Due :date",
     "お支払期限を過ぎていますが、このままお支払いいただけます。": "The due date has passed, but you can still pay.",
     "お買い上げ代金": "Purchase",
+    "このお店では現在、オンラインでのお支払いを受け付けていません。": "This store is not accepting online payments at the moment.",
     "このお支払いはテスト用です。実際の送金はできません。": "This is a test payment. No real transfer can be made.",
     "このお支払いは取り消されました": "This payment has been canceled",
     "このお支払いは完了しています。ありがとうございました。": "This payment is complete. Thank you.",

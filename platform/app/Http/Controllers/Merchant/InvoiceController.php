@@ -8,6 +8,7 @@ use App\Models\Currency;
 use App\Models\Merchant;
 use App\Models\MerchantInvoice;
 use App\Models\MerchantWallet;
+use App\Services\Merchants\OnlineFees;
 use App\Services\Payments\MerchantInvoices;
 use App\Services\Payments\PaymentService;
 use App\Services\Webhooks\Events;
@@ -220,6 +221,9 @@ class InvoiceController extends Controller
         }
         if (! $merchant->usesOnline()) {
             return 'オンライン決済のご利用がない契約です。ご利用をご希望の場合は、サポートまでお問い合わせください。';
+        }
+        if ($merchant->liveBlocked()) {
+            return OnlineFees::PORTAL_MESSAGE;
         }
         $payable = Currency::where('enabled', true)->whereIn('code', $merchant->enabled_currencies ?? [])->pluck('code')
             ->filter(fn ($c) => MerchantWallet::activeFor($merchant->id, $c) !== null);

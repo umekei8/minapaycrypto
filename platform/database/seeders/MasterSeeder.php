@@ -70,6 +70,11 @@ class MasterSeeder extends Seeder
         ProductPrice::updateOrCreate(['item' => 'unit_cost', 'effective_from' => self::FROM], ['amount_excl_tax' => 30000, 'tax_rate' => '0.1000']);
         ProductPrice::updateOrCreate(['item' => 'shipping', 'effective_from' => self::FROM], ['amount_excl_tax' => 2000, 'tax_rate' => '0.1000']);   // ¥2,200 incl. tax per delivery, nationwide (owner, 2026-12)
 
+        // オンラインのみ plan (API included), owner 2026-12-23: initial fee ¥43,780 and monthly fee ¥11,000, tax-inclusive.
+        // Initial values only (firstOrCreate): a value edited in the admin portal is kept by later deploys.
+        ProductPrice::firstOrCreate(['item' => 'online_initial_fee', 'effective_from' => self::FROM], ['amount_excl_tax' => 39800, 'tax_rate' => '0.1000']);
+        ProductPrice::firstOrCreate(['item' => 'online_monthly_fee', 'effective_from' => self::FROM], ['amount_excl_tax' => 10000, 'tax_rate' => '0.1000']);
+
         // Initial values only: the admin portal can change them, and a deploy must not undo that.
         Setting::firstOrCreate(['key' => 'cashback_min_payout'], ['value' => 10000]);
         Setting::firstOrCreate(['key' => 'refunds_count_for_fee_and_cashback'], ['value' => true]);

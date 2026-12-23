@@ -30,7 +30,12 @@
     <div class="card"><h3>店舗情報</h3><dl class="kv">
       <dt>店舗名</dt><dd>{{ $m->store_name }}{!! $tag('store_name') !!}</dd>
       <dt>業種</dt><dd>{{ M::INDUSTRIES[$m->industry] ?? $m->industry }}{!! $tag('industry') !!}</dd>
-      <dt>ご利用方法</dt><dd>{{ M::USAGES[$m->usage] ?? $m->usage }}{!! $tag('usage') !!}</dd>
+      <dt>ご利用方法</dt><dd>{{ M::USAGES[$m->usage] ?? $m->usage }}{!! $tag('usage') !!}
+        @php([$onlineInitial, $onlineMonthly] = \App\Services\Merchants\OnlineFees::priceTexts())
+        <br><span class="hint" data-plan-fees>@if ($m->usage === 'online')
+          初期費用 {{ $onlineInitial }}・月額 {{ $onlineMonthly }}（税込）@if ($m->online_fees_from)・月額は{{ $m->online_fees_from->format('Y年n月') }}分から@else・月額は運営からのご案内後にご請求します@endif
+          @if ($m->liveBlocked())<br><b>初期費用のお支払い待ちです（本番の決済はご入金の確認後に使えます）。</b>@endif
+        @else初期費用 0円・月額 0円（端末代金は別途）@if ($m->online_fees_until && $m->online_fees_until->gte(today()->startOfMonth()))・オンラインのみの月額は{{ $m->online_fees_until->format('Y年n月') }}分まで@endif @endif</span></dd>
       <dt>住所</dt><dd>@if ($m->postal_code)〒{{ $m->postal_code }} @endif{{ $m->address }}{!! $tag('postal_code') !!}{!! $tag('address') !!}</dd>
       <dt>電話番号</dt><dd>{{ $m->phone }}{!! $tag('phone') !!}</dd>
       <dt>ウェブサイト</dt><dd>{{ $m->website ?: '—' }}{!! $tag('website') !!}</dd>

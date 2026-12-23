@@ -16,6 +16,7 @@ use App\Services\Billing\Dunning;
 use App\Services\Billing\FeeBilling;
 use App\Services\Billing\OrderDunning;
 use App\Services\Locations\Geocoder;
+use App\Services\Merchants\InitialFeeDunning;
 use App\Services\Payments\Alerts;
 use App\Services\Payments\PaymentMonitor;
 use App\Services\Payments\RefundVerifier;
@@ -123,6 +124,7 @@ Schedule::call(fn (FeeBilling $billing) => $billing->prepare(now()->format('Y-m'
 // Payment reminders for unpaid fee invoices (7 days before / day after / +7 days), once a day in the morning.
 Schedule::call(fn (Dunning $dunning) => $dunning->run())->dailyAt('10:17')->name('fee-invoice-reminders')->withoutOverlapping();
 Schedule::call(fn (JoinFeeDunning $dunning) => $dunning->run())->dailyAt('10:23')->name('join-fee-reminders')->withoutOverlapping();
+Schedule::call(fn (InitialFeeDunning $dunning) => $dunning->run())->dailyAt('10:26')->name('online-initial-fee-reminders')->withoutOverlapping();
 // Payment reminders for unpaid terminal and business card orders (never cancels them).
 Schedule::call(fn (OrderDunning $dunning) => $dunning->run())->dailyAt('10:29')->name('order-reminders')->withoutOverlapping();
 

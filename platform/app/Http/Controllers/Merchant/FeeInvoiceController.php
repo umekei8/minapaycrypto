@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Merchant;
 
 use App\Http\Controllers\Controller;
 use App\Models\FeeInvoice;
+use App\Models\MerchantInitialFee;
 use App\Models\MonthClose;
 use App\Models\Payment;
 use App\Services\Billing\FeeBilling;
@@ -23,7 +24,16 @@ class FeeInvoiceController extends Controller
         return view('merchant.fee-invoices.index', [
             'portal' => Portal::Merchant, 'merchant' => $merchant, 'est' => $billing->estimate($merchant),
             'invoices' => FeeInvoice::where('merchant_id', $merchant->id)->where('status', '!=', 'void')->orderByDesc('period')->get(),
+            'initialFees' => MerchantInitialFee::where('merchant_id', $merchant->id)->where('status', '!=', 'void')->orderByDesc('id')->get(),
         ]);
+    }
+
+    /** オンライン初期費用の請求書 (Merchants\OnlineFees). */
+    public function initialFee(Request $request, MerchantInitialFee $fee): View
+    {
+        abort_unless((int) $fee->merchant_id === (int) $request->user('merchant')->merchant_id && $fee->status !== 'void', 404);
+
+        return view('merchant.initial-fee', ['portal' => Portal::Merchant, 'f' => $fee->load('merchant')]);
     }
 
     public function show(Request $request, FeeInvoice $invoice): View

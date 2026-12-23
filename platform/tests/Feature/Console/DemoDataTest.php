@@ -34,9 +34,9 @@ class DemoDataTest extends TestCase
         // nothing but the two password-setup mails for the given address
         $sent = collect(Mail::mailer()->getSymfonyTransport()->messages())->map(fn ($m) => $m->getEnvelope()->getRecipients()[0]->getAddress());
         $this->assertSame(['owner@example.com', 'owner@example.com'], $sent->all());
-        $this->assertSame(6, Merchant::where('email', 'like', 'demo-%@example.com')->count());
+        $this->assertSame(7, Merchant::where('email', 'like', 'demo-%@example.com')->count());
         $this->artisan('mp:demo-data')->expectsOutputToContain('already')->assertSuccessful();
-        $this->assertSame(6, Merchant::count());
+        $this->assertSame(7, Merchant::count());
 
         $merchant = MerchantUser::where('email', 'owner@example.com')->sole();
         $agent = AgentUser::where('email', 'owner@example.com')->sole();
