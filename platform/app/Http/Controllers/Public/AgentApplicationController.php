@@ -41,7 +41,7 @@ class AgentApplicationController extends Controller
     public function create(Request $request): View
     {
         return view('public.apply-agent', [
-            'portal' => Portal::Agent, 'terms' => TermsVersion::current('agent'), 'merchantTerms' => TermsVersion::current('merchant'), 'ranks' => AgentRank::orderBy('sort')->get(),
+            'portal' => Portal::Agent, 'terms' => TermsVersion::current('agent'), 'merchantTerms' => TermsVersion::current('merchant'), 'ranks' => AgentRank::open()->orderBy('sort')->get(),
             'ref' => preg_match('/^[A-Za-z]-?\d{1,6}$/', (string) $request->query('ref')) ? strtoupper((string) $request->query('ref')) : null,
         ]);
     }
@@ -56,7 +56,7 @@ class AgentApplicationController extends Controller
         }
         $data = $request->validate([
             'referrer_code' => ['nullable', 'string', 'max:16'],
-            'agent_rank_id' => ['required', Rule::exists('agent_ranks', 'id')],
+            'agent_rank_id' => ['required', Rule::exists('agent_ranks', 'id'), AgentRank::openRule()],
             'business_type' => ['required', Rule::in(array_keys(Agent::BUSINESS_TYPES))],
             'company' => ['required', 'string', 'max:100'],
             'representative' => ['required', 'string', 'max:100'],

@@ -381,6 +381,7 @@ foreach (Portal::cases() as $portal) {
                 Route::get('masters', [MasterController::class, 'index'])->name('masters.index');
                 Route::middleware('admin.role:super,admin')->group(function () {
                     Route::post('masters/{kind}', [MasterController::class, 'store'])->whereIn('kind', ['fee', 'tax', 'price', 'rank'])->name('masters.store');
+                    Route::put('masters/ranks/{rank}/applications', [MasterController::class, 'rankApplications'])->name('masters.rank-applications');
                     Route::put('masters/shipping-prefectures', [MasterController::class, 'shippingPrefectures'])->name('masters.shipping');
                     Route::post('masters/cashback', [MasterController::class, 'cashbackTiers'])->name('masters.cashback');
                     Route::delete('masters/cashback/{date}', [MasterController::class, 'destroyCashbackTiers'])->where('date', '\d{4}-\d{2}-\d{2}')->name('masters.cashback.destroy');

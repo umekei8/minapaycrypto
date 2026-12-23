@@ -34,7 +34,7 @@ class AgentApplicationTest extends TestCase
 
     private function form(array $over = []): array
     {
-        return $over + ['agent_rank_id' => AgentRank::orderBy('sort')->skip(1)->value('id'), 'business_type' => 'corp', 'company' => '株式会社モック販売',
+        return $over + ['agent_rank_id' => AgentRank::open()->orderBy('sort')->skip(1)->value('id'), 'business_type' => 'corp', 'company' => '株式会社モック販売',
             'representative' => '山田 太郎', 'email' => 'Agent@Example.com', 'phone' => '03-1234-5678', 'address' => '東京都千代田区1-1', 'consent' => '1', 'consent_read' => '1', 'merchant_terms' => '1', 'merchant_terms_read' => '1', 'merchant_review' => '1', 'id_type' => 'license',
             'identity' => UploadedFile::fake()->create('id.pdf', 100, 'application/pdf'), 'registration' => UploadedFile::fake()->create('touki.pdf', 100, 'application/pdf'),
             'usage' => 'online', 'store_name' => 'モック販売 本店', 'industry' => 'retail', 'merchant_terms_version' => TermsVersion::current('merchant')->id];
@@ -52,6 +52,7 @@ class AgentApplicationTest extends TestCase
     public function test_apply_review_and_approve(): void
     {
         $this->seed(MasterSeeder::class);
+        AgentRank::where('code', 'L1')->update(['accepts_applications' => true]);   // these flows use the free rank (closed by default)
         Storage::fake('local');
         Mail::fake();
         Notification::fake();
@@ -100,7 +101,7 @@ class AgentApplicationTest extends TestCase
         $this->assertSame('contract', $app->fresh()->status);
         $this->actingAs($reviewer, 'admin')->get('/admin/agent-reviews/AR-1001')->assertOk()->assertSee('代理店コードを発行する');
 
-        $rank = AgentRank::orderBy('sort')->value('id');   // decided lower than applied
+        $rank = AgentRank::open()->orderBy('sort')->value('id');   // decided lower than applied
         $this->actingAs($reviewer, 'admin')->post('/admin/agent-reviews/AR-1001/approve', ['agent_rank_id' => $rank])->assertRedirect();
         $agent = Agent::where('email', 'agent@example.com')->firstOrFail();
         $this->assertSame(['A-002', $rank, $ref->id, 'active', $merchant->id], [$agent->code, $agent->agent_rank_id, $agent->referrer_agent_id, $agent->status, $agent->merchant_id]);
@@ -137,6 +138,7 @@ class AgentApplicationTest extends TestCase
     public function test_existing_merchant_applies_from_the_merchant_portal_and_opens_the_agent_screens(): void
     {
         $this->seed(MasterSeeder::class);
+        AgentRank::where('code', 'L1')->update(['accepts_applications' => true]);   // these flows use the free rank (closed by default)
         Mail::fake();
         Notification::fake();
         $merchant = Merchant::create(['code' => 'M-0001', 'business_type' => 'corp', 'company' => '株式会社喫茶', 'store_name' => '喫茶みなと', 'industry' => 'food',
@@ -152,15 +154,15 @@ class AgentApplicationTest extends TestCase
         $this->actingAs($staff, 'merchant')->get('/merchant/agent')->assertForbidden();
         $this->actingAs($owner, 'merchant')->get('/merchant')->assertOk()->assertSee('代理店に申し込む');
         $this->actingAs($owner, 'merchant')->get('/merchant/agent')->assertOk()->assertSee('再提出は不要')->assertSee($terms->version);
-        $this->actingAs($owner, 'merchant')->post('/merchant/agent', ['agent_rank_id' => AgentRank::orderBy('sort')->value('id'), 'terms_version' => $terms->id])
+        $this->actingAs($owner, 'merchant')->post('/merchant/agent', ['agent_rank_id' => AgentRank::open()->orderBy('sort')->value('id'), 'terms_version' => $terms->id])
             ->assertSessionHasErrors('consent');
-        $this->actingAs($owner, 'merchant')->post('/merchant/agent', ['agent_rank_id' => AgentRank::orderBy('sort')->value('id'), 'terms_version' => $terms->id, 'consent' => '1', 'consent_read' => '1', 'merchant_terms' => '1', 'merchant_terms_read' => '1'])
+        $this->actingAs($owner, 'merchant')->post('/merchant/agent', ['agent_rank_id' => AgentRank::open()->orderBy('sort')->value('id'), 'terms_version' => $terms->id, 'consent' => '1', 'consent_read' => '1', 'merchant_terms' => '1', 'merchant_terms_read' => '1'])
             ->assertRedirect('/merchant/agent');
         $app = AgentApplication::firstOrFail();
         $this->assertSame(['merchant', 'review', $merchant->id, '株式会社喫茶', 'cafe@example.com', []], [$app->source, $app->status, $app->merchant_id, $app->company, $app->email, $app->documents]);
         Mail::assertSent(AgentApplicationMail::class, fn ($m) => $m->kind === 'received' && str_contains($m->render(), 'ご登録済みの加盟店情報'));
         $this->actingAs($owner, 'merchant')->get('/merchant/agent')->assertSee('代理店のお申込み（AR-1001）')->assertSee('審査中');
-        $this->actingAs($owner, 'merchant')->post('/merchant/agent', ['agent_rank_id' => AgentRank::orderBy('sort')->value('id'), 'terms_version' => $terms->id, 'consent' => '1', 'consent_read' => '1', 'merchant_terms' => '1', 'merchant_terms_read' => '1'])
+        $this->actingAs($owner, 'merchant')->post('/merchant/agent', ['agent_rank_id' => AgentRank::open()->orderBy('sort')->value('id'), 'terms_version' => $terms->id, 'consent' => '1', 'consent_read' => '1', 'merchant_terms' => '1', 'merchant_terms_read' => '1'])
             ->assertStatus(409);
 
         // step 2 and 3 in the agent review
@@ -274,5 +276,48 @@ class AgentApplicationTest extends TestCase
         $this->assertSame('active', $agent->fresh()->status);
         Notification::assertSentTo($owner, InvitationNotification::class);
         $this->assertDatabaseHas('audit_logs', ['action' => 'agent.activated', 'reason' => '契約上の特例']);
+    }
+
+    /** L1 is for existing agents only: it is not offered nor accepted for new agents; an L1 agent keeps L1. */
+    public function test_l1_takes_no_new_applications(): void
+    {
+        $this->seed(MasterSeeder::class);
+        Storage::fake('local');
+        Mail::fake();
+        $terms = TermsVersion::create(['kind' => 'agent', 'version' => '第1.0版', 'body' => '本文', 'effective_at' => now()->subDay()]);
+        $l1 = AgentRank::where('code', 'L1')->firstOrFail();
+        $l2 = AgentRank::where('code', 'L2')->firstOrFail();
+        $this->assertFalse($l1->accepts_applications);
+
+        $page = $this->get('/agent/apply')->assertOk()->getContent();
+        $this->assertStringNotContainsString('L1 ベーシック（', $page);
+        $this->assertStringContainsString('L2 スタンダード（', $page);
+        $this->post('/agent/apply', $this->form(['terms_version' => $terms->id, 'agent_rank_id' => $l1->id]))->assertSessionHasErrors('agent_rank_id');
+        $this->assertSame(0, AgentApplication::count());
+        $this->post('/agent/apply', $this->form(['terms_version' => $terms->id, 'agent_rank_id' => $l2->id]))->assertRedirect('/agent/apply/done');
+
+        $admin0 = AdminUser::create(['name' => '閲覧', 'email' => 'view@example.com', 'password' => 'x', 'role' => 'viewer']);
+        $this->actingAs($admin0, 'admin')->get('/admin/agent-reviews')->assertOk()->assertSeeInOrder(['新規の申込：今日', '1', '件 ／ 今月', '1']);
+        $this->actingAs($admin0, 'admin')->get('/admin/agents')->assertOk()->assertSee('今月の新規登録')->assertSee('加盟金入金待ち');
+        $this->actingAs($admin0, 'admin')->get('/admin')->assertOk()->assertSee('代理店の加盟金入金待ち');
+        // An application made as L1 before the change cannot be approved as L1.
+        $app = AgentApplication::firstOrFail();
+        $app->update(['agent_rank_id' => $l1->id]);
+        $admin = AdminUser::create(['name' => '運営', 'email' => 'ops@example.com', 'password' => 'x', 'role' => 'super']);
+        $this->passSteps($admin);
+        $this->actingAs($admin, 'admin')->get('/admin/agent-reviews/AR-1001')->assertOk()->assertSee('新規申込を終了しています');
+        $this->actingAs($admin, 'admin')->post('/admin/agent-reviews/AR-1001/approve', ['agent_rank_id' => $l1->id])->assertSessionHasErrors('agent_rank_id');
+
+        // Existing L1 agent: editing keeps L1.
+        $agent = Agent::create(['code' => 'A-001', 'agent_rank_id' => $l1->id, 'business_type' => 'corp', 'company' => '既存代理店', 'representative' => '既存 太郎',
+            'email' => 'old@example.com', 'phone' => '03-0000-0000', 'address' => '東京都', 'status' => 'active']);
+        $this->actingAs($admin, 'admin')->get("/admin/agents/{$agent->id}/edit")->assertOk()->assertSee('L1 ベーシック');
+        $this->actingAs($admin, 'admin')->get('/admin/agents/create')->assertOk()->assertDontSee('L1 ベーシック');
+
+        // The operator can reopen a rank; the last open rank cannot be closed.
+        $this->actingAs($admin, 'admin')->put("/admin/masters/ranks/{$l1->id}/applications", ['accepts_applications' => '1'])->assertSessionHas('status');
+        $this->assertTrue($l1->fresh()->accepts_applications);
+        AgentRank::whereKeyNot($l2->id)->update(['accepts_applications' => false]);
+        $this->actingAs($admin, 'admin')->put("/admin/masters/ranks/{$l2->id}/applications", ['accepts_applications' => '0'])->assertStatus(409);
     }
 }

@@ -93,6 +93,15 @@
         @endforeach
       @endforeach
     </tbody></table></div>
+    <h3>新規申込の受付</h3>
+    <div class="tw"><table><thead><tr><th>ランク</th><th>新規申込</th><th></th></tr></thead><tbody>
+      @foreach ($ranks as $rank)
+        <tr><td>{{ $rank->code }} {{ $rank->name }}</td>
+          <td>{!! $rank->accepts_applications ? '<span class="b ok">受付中</span>' : '<span class="b">終了（既存代理店のみ）</span>' !!}</td>
+          <td class="act">@if ($canEdit)<form method="post" action="{{ route('admin.masters.rank-applications', $rank) }}" data-confirm="{{ $rank->code }} の新規申込を{{ $rank->accepts_applications ? '終了' : '再開' }}しますか？">@csrf @method('PUT')<input type="hidden" name="accepts_applications" value="{{ $rank->accepts_applications ? 0 : 1 }}"><button class="btn s" type="submit">{{ $rank->accepts_applications ? '受付を終了' : '受付を再開' }}</button></form>@endif</td></tr>
+      @endforeach
+    </tbody></table></div>
+    <p class="hint">終了したランクは、代理店の申込フォーム・加盟店からの代理店申込・審査の承認・新規登録で選べなくなります。すでにそのランクの代理店は変わりません。</p>
     @if ($canEdit)
       <form class="card form" method="post" action="{{ route('admin.masters.store', 'rank') }}" style="margin-top:16px;max-width:560px">@csrf
         <h3 style="margin:0">ランクの条件を変更する</h3>

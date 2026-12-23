@@ -62,6 +62,7 @@ class AgentController extends Controller
         return view('admin.agents.index', [
             'agents' => $agents, 'status' => $status, 'rank' => $rank, 'ranks' => AgentRank::orderBy('sort')->get(),
             'counts' => $this->listQuery(null, $rank)->toBase()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status'),
+            'joinedMonth' => Agent::where('created_at', '>=', today()->startOfMonth())->count(),
             'canEdit' => $request->user('admin')->hasRole('super', 'admin'),
         ]);
     }
@@ -98,7 +99,7 @@ class AgentController extends Controller
 
     public function create(): View
     {
-        return view('admin.agents.form', ['a' => new Agent(['agent_rank_id' => AgentRank::orderBy('sort')->value('id')]), 'ranks' => AgentRank::orderBy('sort')->get()]);
+        return view('admin.agents.form', ['a' => new Agent(['agent_rank_id' => AgentRank::open()->orderBy('sort')->value('id')]), 'ranks' => AgentRank::open()->orderBy('sort')->get()]);
     }
 
     public function store(Request $request, Onboarding $onboarding): RedirectResponse
@@ -194,7 +195,8 @@ class AgentController extends Controller
 
     public function edit(Agent $agent): View
     {
-        return view('admin.agents.form', ['a' => $agent, 'ranks' => AgentRank::orderBy('sort')->get()]);
+        // An existing agent keeps its rank (L1 included); a change goes to a rank that takes new agents.
+        return view('admin.agents.form', ['a' => $agent, 'ranks' => AgentRank::open()->orWhere('id', $agent->agent_rank_id)->orderBy('sort')->get()]);
     }
 
     public function update(Request $request, Agent $agent): RedirectResponse
@@ -283,7 +285,7 @@ class AgentController extends Controller
     private function rules(bool $creating, ?Agent $agent = null): array
     {
         return [
-            'agent_rank_id' => ['required', Rule::exists('agent_ranks', 'id')],
+            'agent_rank_id' => ['required', Rule::exists('agent_ranks', 'id'), AgentRank::openRule($agent?->agent_rank_id)],
             'referrer_code' => ['nullable', 'string', Rule::exists('agents', 'code'), Rule::notIn([$agent?->code])],
             'business_type' => ['required', Rule::in(array_keys(Agent::BUSINESS_TYPES))],
             'company' => ['required', 'string', 'max:255'],

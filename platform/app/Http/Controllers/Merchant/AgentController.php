@@ -37,7 +37,7 @@ class AgentController extends Controller
         return view('merchant.agent', [
             'portal' => Portal::Merchant, 'merchant' => $user->merchant, 'agent' => MerchantAgent::agentFor($user),
             'application' => MerchantAgent::openApplication($user), 'terms' => TermsVersion::current('agent'),
-            'ranks' => AgentRank::orderBy('sort')->get(),
+            'ranks' => AgentRank::open()->orderBy('sort')->get(),
         ]);
     }
 
@@ -50,7 +50,7 @@ class AgentController extends Controller
         abort_unless($terms, 404);
         abort_if(MerchantAgent::agentFor($user) || MerchantAgent::openApplication($user), 409);
         $data = $request->validate([
-            'agent_rank_id' => ['required', Rule::exists('agent_ranks', 'id')],
+            'agent_rank_id' => ['required', Rule::exists('agent_ranks', 'id'), AgentRank::openRule()],
             'referrer_code' => ['nullable', 'string', 'max:16'],
             'consent' => ['accepted'],
             'consent_read' => ['accepted'],

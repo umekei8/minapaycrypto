@@ -19,9 +19,10 @@
           <label style="font-weight:400"><input type="radio" name="ship" value="registered" @checked(old('ship', 'registered') === 'registered')> 登録住所（{{ $a->company }}　〒{{ $a->postal_code }} {{ $a->address }}）</label>
           <label style="font-weight:400"><input type="radio" name="ship" value="other" @checked(old('ship') === 'other')> 別の住所を指定</label>
           @error('ship')<div class="err">{{ $message }}</div>@enderror</div>
-        <fieldset style="border:1px solid var(--line);border-radius:12px;padding:12px"><legend class="hint">別の住所を指定する場合</legend>
+        <fieldset data-ship-when="other" @if (old('ship', $defaultShip ?? 'registered') !== 'other') hidden @endif style="border:1px solid var(--line);border-radius:12px;padding:12px"><legend class="hint">別の住所</legend>
           <x-field name="ship_name" label="宛名" /><x-field name="ship_postal" label="郵便番号" placeholder="100-0001" /><x-field name="ship_address" label="住所" /><x-field name="ship_phone" label="電話番号" /></fieldset>
         <div class="row"><button class="btn p" type="submit">注文内容の確認へ</button></div></form>
     </div>
   @endif
+<script src="{{ asset('js/ship-choice.js') }}?v={{ filemtime(public_path('js/ship-choice.js')) }}" defer></script>
 </x-app>

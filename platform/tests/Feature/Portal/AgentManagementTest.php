@@ -75,6 +75,7 @@ class AgentManagementTest extends TestCase
     public function test_proxy_registration_creates_the_agent_and_its_owner_and_sends_the_start_mail(): void
     {
         Notification::fake();
+        AgentRank::where('code', 'L1')->update(['accepts_applications' => true]);   // this flow uses the free rank (closed by default)
         $admin = $this->admin();
         $this->actingAs($admin, 'admin')->post('/admin/agents', $this->form(['consent' => null]))->assertSessionHasErrors('consent');
         $this->actingAs($admin, 'admin')->post('/admin/agents', $this->form(['merchant_review' => null]))->assertSessionHasErrors('merchant_review');

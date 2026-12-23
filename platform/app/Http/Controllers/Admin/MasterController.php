@@ -143,6 +143,18 @@ class MasterController extends Controller
         return redirect()->route('admin.masters.index')->with('status', 'キャッシュバックの最低振込額を保存しました（次に確定する月から使います）。');
     }
 
+    /** Whether a rank takes new agents (application forms and approval). Existing agents keep their rank. */
+    public function rankApplications(Request $request, AgentRank $rank): RedirectResponse
+    {
+        $open = $request->boolean('accepts_applications');
+        abort_if(! $open && AgentRank::open()->whereKeyNot($rank->id)->doesntExist(), 409);
+        $before = $rank->accepts_applications;
+        $rank->update(['accepts_applications' => $open]);
+        AuditLog::record('master.rank_applications', $request->user('admin'), null, ['rank' => $rank->code, 'accepts_applications' => $before], ['rank' => $rank->code, 'accepts_applications' => $open]);
+
+        return redirect()->route('admin.masters.index')->with('status', "{$rank->code} {$rank->name}の新規申込を".($open ? '受け付けるようにしました。' : '終了しました（既存の代理店はそのままです）。'));
+    }
+
     /** 送料の地域設定: a tax-exclusive amount per prefecture (blank = the nationwide rate). Applies to orders placed from now on. */
     public function shippingPrefectures(Request $request): RedirectResponse
     {

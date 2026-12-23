@@ -3,6 +3,7 @@
 @endphp
 <x-app :portal="$portal" title="代理店審査">
   @include('admin.agent-reviews._tabs', ['tab' => 'new'])
+  <p class="hint" style="margin:0 0 8px">新規の申込：今日 <b>{{ $newToday }}</b> 件 ／ 今月 <b>{{ $newMonth }}</b> 件 ／ 先月 <b>{{ $newLastMonth }}</b> 件</p>
   <div class="stat">
     <a href="{{ route('admin.agent-reviews.index') }}" @class(['on' => ! $status])><b>{{ $counts->sum() }}</b><span>すべて</span></a>
     @foreach (A::STATUS as $k => [$l])

@@ -9,7 +9,7 @@
   @if ($blocked)
     <div class="alert i">ただいま名刺のご注文を受け付けていません（お振込先の準備中）。準備ができしだい、この画面から注文できるようになります。</div>
   @else
-    <form class="sec" method="post" action="{{ route('agent.business-cards.confirm') }}" data-bc-form data-unit="{{ $unit }}" data-shipping="{{ $shipping }}" data-per="{{ $per }}">@csrf
+    <form class="sec" method="post" action="{{ route('agent.business-cards.confirm') }}" data-bc-form data-prefectures="{{ implode(',', $prefectures) }}" data-unit="{{ $unit }}" data-shipping="{{ $shipping }}" data-per="{{ $per }}">@csrf
       <div>
         <div class="card form" style="max-width:none"><h3>名刺の内容</h3>
           <p class="hint" style="margin:0">入力すると、右の名刺のイメージに反映されます。英語の項目は半角英数字で入力してください。</p>
@@ -25,10 +25,14 @@
         <div class="card form" style="max-width:none"><h3>発注数・配送先</h3>
           <x-field name="quantity" label="発注数（個）" type="number" :value="1" :required="true" min="1" max="{{ BCO::MAX_QUANTITY }}" hint="1〜{{ BCO::MAX_QUANTITY }}個" />
           <div class="f"><label>配送先 <span class="req">*</span></label>
-            <label style="font-weight:400"><input type="radio" name="ship" value="registered" @checked(old('ship', 'registered') === 'registered')> 登録住所（{{ $a->company }}　〒{{ $a->postal_code }} {{ $a->address }}）</label>
+            <label style="font-weight:400"><input type="radio" name="ship" value="registered" @checked(old('ship', $defaultShip) === 'registered')> 登録住所（{{ $a->company }}　〒{{ $a->postal_code }} {{ $a->address }}）</label>
+            @if ($defaultShip === 'card')<div class="hint" style="color:var(--red)">登録住所に都道府県がないため、このままでは選べません。名刺の住所か別の住所をご指定ください。</div>@endif
+            <label style="font-weight:400"><input type="radio" name="ship" value="card" @checked(old('ship', $defaultShip) === 'card')> 名刺に記載の住所に送る</label>
+            <div class="hint" data-ship-when="card" @if (old('ship', $defaultShip) !== 'card') hidden @endif style="margin:-4px 0 6px 1.6em">送り先：<span data-bc-shipto></span></div>
+            <div class="hint" data-bc-shipto-warn hidden style="color:var(--red)">名刺の住所（日本語）を都道府県名から入力してください。直すと、ここにすぐ反映されます。</div>
             <label style="font-weight:400"><input type="radio" name="ship" value="other" @checked(old('ship') === 'other')> 別の住所を指定</label>
             @error('ship')<div class="err">{{ $message }}</div>@enderror</div>
-          <fieldset style="border:1px solid var(--line);border-radius:12px;padding:12px"><legend class="hint">別の住所を指定する場合</legend>
+          <fieldset data-ship-when="other" @if (old('ship', $defaultShip ?? 'registered') !== 'other') hidden @endif style="border:1px solid var(--line);border-radius:12px;padding:12px"><legend class="hint">別の住所</legend>
             <x-field name="ship_name" label="宛名" /><x-field name="ship_postal" label="郵便番号" placeholder="100-0001" /><x-field name="ship_address" label="住所" /><x-field name="ship_phone" label="電話番号" /></fieldset>
           <div class="row"><button class="btn p" type="submit">ご注文内容の確認へ</button></div>
         </div>
@@ -48,6 +52,7 @@
         </div>
       </div>
     </form>
+    <script src="{{ asset('js/ship-choice.js') }}?v={{ filemtime(public_path('js/ship-choice.js')) }}" defer></script>
     <script src="{{ asset('js/business-card.js') }}?v={{ filemtime(public_path('js/business-card.js')) }}" defer></script>
   @endif
 </x-app>

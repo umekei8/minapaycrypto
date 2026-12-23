@@ -244,4 +244,23 @@ class BusinessCardOrderTest extends TestCase
         $this->actingAs($ou, 'agent')->get('/agent/business-cards')->assertOk()->assertDontSee($o3->number);
         $this->assertSame('unpaid', $o3->fresh()->status);
     }
+
+    /** Registered address without a prefecture: ship to the card's address, which uses the corrected input. */
+    public function test_ship_to_the_card_address_follows_a_corrected_prefecture(): void
+    {
+        $this->agent->update(['address' => '渋谷区1-1']);   // no prefecture
+        $this->user->unsetRelation('agent');
+        $this->actingAs($this->user, 'agent')->get('/agent/business-cards/order')->assertOk()
+            ->assertSee('名刺に記載の住所に送る')->assertSee('登録住所に都道府県がないため')
+            ->assertSee('name="ship" value="card" checked', false);
+
+        $post = fn (array $over) => $this->actingAs($this->user, 'agent')->post('/agent/business-cards/order/confirm', $this->input($over));
+        $post(['ship' => 'registered'])->assertSessionHasErrors('ship');
+        $post(['ship' => 'card', 'card_address_ja' => '千代田区1-2-3'])->assertSessionHasErrors('card_address_ja');
+        // corrected: the prefecture typed into the card goes to the delivery address
+        $post(['ship' => 'card', 'card_address_ja' => '東京都千代田区1-2-3'])->assertOk()
+            ->assertSee('株式会社サンプル商事 山田 太郎 様')->assertSee('〒100-0001 東京都千代田区1-2-3')->assertSee('TEL 03-2222-3333');
+        $order = $this->order(['ship' => 'card', 'card_address_ja' => '東京都千代田区1-2-3']);
+        $this->assertSame(['name' => '株式会社サンプル商事 山田 太郎 様', 'postal' => '100-0001', 'address' => '東京都千代田区1-2-3', 'phone' => '03-2222-3333'], $order->ship_to);
+    }
 }

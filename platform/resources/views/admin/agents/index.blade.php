@@ -10,6 +10,7 @@
     <a href="{{ route('admin.agents.index', array_filter(['rank' => $rank])) }}" @class(['on' => ! $status])><b>{{ $counts->sum() }}</b><span>すべて</span></a>
     @foreach (A::STATUS as $k => [$l])<a href="{{ route('admin.agents.index', array_filter(['status' => $k, 'rank' => $rank])) }}" @class(['on' => $status === $k])><b>{{ $counts[$k] ?? 0 }}</b><span>{{ $l }}</span></a>@endforeach
   </div>
+  <p class="hint" style="margin:0 0 8px">今月の新規登録 <b>{{ $joinedMonth }}</b> 件。状態：<b>稼働中</b>＝利用中、<b>加盟金入金待ち</b>＝承認済みで加盟金の入金確認前（機能は使えません）、<b>停止中</b>＝運営が一時停止（代理店詳細から再開できます）。</p>
   <form class="filters" method="get">@if ($status)<input type="hidden" name="status" value="{{ $status }}">@endif
     <select name="rank" aria-label="ランク" onchange="this.form.submit()"><option value="">ランク：すべて</option>@foreach ($ranks as $r)<option value="{{ $r->id }}" @selected($rank === $r->id)>{{ $r->code }} {{ $r->name }}</option>@endforeach</select>
     <noscript><button class="btn" type="submit">絞り込む</button></noscript></form>

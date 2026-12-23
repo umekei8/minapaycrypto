@@ -143,7 +143,7 @@ class AuthAndConsentTest extends TestCase
 
     private function agentForm(TermsVersion $terms, array $over = []): array
     {
-        return $over + ['agent_rank_id' => AgentRank::orderBy('sort')->value('id'), 'business_type' => 'corp', 'company' => '株式会社モック販売',
+        return $over + ['agent_rank_id' => AgentRank::open()->orderBy('sort')->value('id'), 'business_type' => 'corp', 'company' => '株式会社モック販売',
             'representative' => '山田 太郎', 'email' => 'agent@example.com', 'phone' => '03-1234-5678', 'address' => '東京都千代田区1-1',
             'consent' => '1', 'consent_read' => '1', 'merchant_terms' => '1', 'merchant_terms_read' => '1', 'merchant_review' => '1', 'id_type' => 'license',
             'identity' => UploadedFile::fake()->create('id.pdf', 100, 'application/pdf'), 'registration' => UploadedFile::fake()->create('touki.pdf', 100, 'application/pdf'),
@@ -182,7 +182,7 @@ class AuthAndConsentTest extends TestCase
     {
         $owner = $this->merchantUser();
         $terms = TermsVersion::current('agent');
-        $base = ['agent_rank_id' => AgentRank::orderBy('sort')->value('id'), 'terms_version' => $terms->id, 'consent' => '1', 'consent_read' => '1', 'merchant_terms' => '1', 'merchant_terms_read' => '1'];
+        $base = ['agent_rank_id' => AgentRank::open()->orderBy('sort')->value('id'), 'terms_version' => $terms->id, 'consent' => '1', 'consent_read' => '1', 'merchant_terms' => '1', 'merchant_terms_read' => '1'];
         $this->actingAs($owner, 'merchant')->post('/merchant/agent', ['consent_read' => null] + $base)->assertSessionHasErrors('consent_read');
         $this->assertSame(0, AgentApplication::count());
     }

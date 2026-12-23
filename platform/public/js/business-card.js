@@ -28,4 +28,21 @@
   };
   qty.addEventListener('input', quote);
   quote();
+  // 「名刺に記載の住所に送る」: shows the card's address as typed, and warns while it lacks a prefecture.
+  const shipTo = form.querySelector('[data-bc-shipto]');
+  if (shipTo) {
+    const prefs = (form.dataset.prefectures || '').split(',');
+    const val = (n) => (form.querySelector('[name="card_' + n + '"]') || {}).value || '';
+    const warn = form.querySelector('[data-bc-shipto-warn]');
+    const showShip = () => {
+      const addr = val('address_ja').trim();
+      shipTo.textContent = [val('company_ja').trim(), val('name_ja').trim() && val('name_ja').trim() + ' 様', val('postal').trim() && '〒' + val('postal').trim(), addr].filter(Boolean).join('　');
+      const ok = prefs.some((p) => p && addr.replace(/^[\s　]*(〒?\s*\d{3}-?\d{4}[\s　]*)?/, '').startsWith(p));
+      const card = form.querySelector('input[name=ship][value=card]');
+      if (warn) warn.hidden = ok || !(card && card.checked);
+    };
+    ['company_ja', 'name_ja', 'postal', 'address_ja'].forEach((n) => { const el = form.querySelector('[name="card_' + n + '"]'); if (el) el.addEventListener('input', showShip); });
+    form.querySelectorAll('input[name=ship]').forEach((r) => r.addEventListener('change', showShip));
+    showShip();
+  }
 })();

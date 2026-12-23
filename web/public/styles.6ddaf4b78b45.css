@@ -438,3 +438,5 @@ html:not(.js) .tier:before{height:calc(var(--h) - 46px)}
 .company-link-grid span{font:500 12px 'Inter';color:var(--muted)}
 @media(max-width:900px){.company-grid{grid-template-columns:1fr;gap:44px}.company-link-grid{grid-template-columns:1fr}}
 @media(max-width:560px){.company{padding:64px 0}.company-table>div{grid-template-columns:1fr;gap:6px}}
+.rank-table tbody th small{display:block;font:500 11px 'Noto Sans JP';color:var(--muted);margin-top:4px}.rank-table tr.closed td{color:var(--muted)}
+.doc-table td small{display:block;font-size:11px;color:var(--muted);line-height:1.5}.doc-table tr.closed td{color:var(--muted)}

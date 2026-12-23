@@ -84,7 +84,8 @@
   @if ($a->status === 'contract' && $canAct)
     <form class="card form" style="margin-top:16px" method="post" action="{{ route('admin.agent-reviews.approve', $a) }}" data-confirm="{{ $a->merchant_id ? '承認して代理店コードを発行し、加盟店管理画面で代理店機能が使えることをメールで知らせますか？' : '承認して代理店コードを発行し、パスワード設定のメールを送りますか？' }}">@csrf
       <h3 style="margin:0">ステップ3：契約・アカウント発行</h3>
-      <x-select name="agent_rank_id" label="ランク" :options="$ranks->mapWithKeys(fn ($r) => [$r->id => $r->code.' '.$r->name])->all()" :value="$a->agent_rank_id" :required="true" />
+      <x-select name="agent_rank_id" label="ランク" :options="$ranks->mapWithKeys(fn ($r) => [$r->id => $r->code.' '.$r->name])->all()" :value="$a->agent_rank_id" :required="true"
+        :hint="$a->rank->accepts_applications ? null : '希望ランク（'.$a->rank->code.'）は新規申込を終了しています。別のランクを選んで承認してください。'" />
       <button class="btn p" type="submit" @disabled($emailTaken)>代理店コードを発行する</button>
       <p class="hint" style="margin:0">承認すると代理店コードを発行します。加盟金のあるランクは請求書を発行してメールし、入金確認後に利用開始・パスワード設定のメールを送ります（紹介元への紹介報酬は入金確認後に計上）。</p>
     </form>

@@ -36,6 +36,9 @@ class AgentReviewController extends Controller
 
         return view('admin.agent-reviews.index', ['portal' => Portal::Admin, 'status' => $status,
             'counts' => AgentApplication::toBase()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status'),
+            'newToday' => AgentApplication::where('submitted_at', '>=', today())->count(),
+            'newMonth' => AgentApplication::where('submitted_at', '>=', today()->startOfMonth())->count(),
+            'newLastMonth' => AgentApplication::whereBetween('submitted_at', [today()->subMonthNoOverflow()->startOfMonth(), today()->startOfMonth()])->count(),
             'apps' => AgentApplication::with('rank', 'referrer')->when($status, fn ($q, $s) => $q->where('status', $s))
                 ->orderByRaw('case when status in ('.implode(',', array_fill(0, count(AgentApplication::OPEN), '?')).') then 0 else 1 end', AgentApplication::OPEN)->orderByDesc('id')->simplePaginate(50)->withQueryString()]);
     }
@@ -43,7 +46,7 @@ class AgentReviewController extends Controller
     public function show(Request $request, AgentApplication $application): View
     {
         return view('admin.agent-reviews.show', ['portal' => Portal::Admin, 'a' => $application->load('rank', 'referrer', 'agent', 'termsVersion'),
-            'ranks' => AgentRank::orderBy('sort')->get(), 'admins' => AdminUser::pluck('name', 'id'),
+            'ranks' => AgentRank::open()->orderBy('sort')->get(), 'admins' => AdminUser::pluck('name', 'id'),
             'logs' => AuditLog::where('subject_type', 'AgentApplication')->where('subject_id', $application->id)->orderBy('id')->get(),
             'emailTaken' => AgentUser::where('email', $application->email)->exists(),
             'canAssign' => $application->isOpen() && $application->assignee_id !== $request->user('admin')->id,
@@ -64,7 +67,7 @@ class AgentReviewController extends Controller
     public function approve(Request $request, AgentApplication $application, Onboarding $onboarding): RedirectResponse
     {
         abort_unless($application->status === 'contract', 409);
-        $data = $request->validate(['agent_rank_id' => ['required', Rule::exists('agent_ranks', 'id')], 'review_memo' => ['nullable', 'string', 'max:2000']],
+        $data = $request->validate(['agent_rank_id' => ['required', Rule::exists('agent_ranks', 'id'), AgentRank::openRule()], 'review_memo' => ['nullable', 'string', 'max:2000']],
             [], ['agent_rank_id' => 'ランク', 'review_memo' => '審査メモ']);
         if (AgentUser::where('email', $application->email)->exists()) {
             return back()->withErrors(['approve' => 'このメールアドレスは別の代理店のユーザーで使われています。申込者に別のアドレスを確認してください。']);

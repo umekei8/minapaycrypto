@@ -52,7 +52,8 @@ class MasterSeeder extends Seeder
             ['L5', 'マスター', 10000000, 0, 60000, '0.010', '0.10'],
         ];
         foreach ($ranks as $i => [$code, $name, $join, $monthly, $terminal, $cont, $ref]) {
-            $rank = AgentRank::updateOrCreate(['code' => $code], ['name' => $name, 'sort' => $i + 1]);
+            // L1 is for existing agents only: no new applications (agent terms).
+            $rank = AgentRank::updateOrCreate(['code' => $code], ['name' => $name, 'sort' => $i + 1, 'accepts_applications' => $code !== 'L1']);
             $rank->terms()->updateOrCreate(['effective_from' => self::FROM], [
                 'join_fee' => $join, 'monthly_fee' => $monthly, 'terminal_reward' => $terminal,
                 'continuing_rate' => $cont, 'referral_rate' => $ref,

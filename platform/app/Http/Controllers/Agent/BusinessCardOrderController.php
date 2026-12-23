@@ -31,6 +31,8 @@ class BusinessCardOrderController extends Controller
         $a = $user->agent;
 
         return view('agent.business-cards.shop', ['a' => $a, 'blocked' => (bool) $this->orders->blockers(),
+            // Without a prefecture in the registered address, start with the card's address (which the agent can correct).
+            'defaultShip' => Prefectures::of($a->address) ? 'registered' : 'card', 'prefectures' => Prefectures::LIST,
             'card' => ['name_ja' => $user->name, 'name_en' => '', 'email' => $user->email, 'company_ja' => $a->company, 'company_en' => '',
                 'postal' => (string) $a->postal_code, 'address_ja' => (string) $a->address, 'address_en' => ''],
             'unit' => BusinessCardOrders::UNIT_PRICE, 'shipping' => BusinessCardOrders::SHIPPING_PER_GROUP, 'per' => BusinessCardOrders::BOXES_PER_SHIPPING]);
@@ -94,6 +96,7 @@ class BusinessCardOrderController extends Controller
     private function validated(Request $request): array
     {
         $other = $request->input('ship') === 'other';
+        $ship = $request->input('ship');
         $data = $request->validate([
             'quantity' => ['required', 'integer', 'min:1', 'max:'.BusinessCardOrders::MAX_QUANTITY],
             'card_name_ja' => ['required', 'string', 'max:40'],
@@ -104,18 +107,23 @@ class BusinessCardOrderController extends Controller
             'card_postal' => ['required', 'string', 'regex:/^\d{3}-?\d{4}$/'],
             'card_address_ja' => ['required', 'string', 'max:120'],
             'card_address_en' => ['required', 'string', 'max:160', self::ASCII],
-            'ship' => ['required', 'in:registered,other'],
+            'ship' => ['required', 'in:registered,card,other'],
             'ship_name' => [$other ? 'required' : 'nullable', 'string', 'max:100'],
             'ship_postal' => [$other ? 'required' : 'nullable', 'string', 'regex:/^\d{3}-?\d{4}$/'],
             'ship_address' => [$other ? 'required' : 'nullable', 'string', 'max:255'],
             'ship_phone' => [$other ? 'required' : 'nullable', 'string', 'max:32', 'regex:/^[0-9+\-() ]{8,}$/'],
         ], ['card_name_en.regex' => ':attribute は半角英数字で入力してください。', 'card_company_en.regex' => ':attribute は半角英数字で入力してください。',
             'card_address_en.regex' => ':attribute は半角英数字で入力してください。'], self::LABELS);
-        // Delivery is domestic only.
+        // Delivery is domestic only: the address must start with a prefecture.
         if (! Prefectures::of($this->shipTo($request, $data)['address'])) {
-            throw ValidationException::withMessages([$other ? 'ship_address' : 'ship' => $other
-                ? '住所は都道府県名から入力してください（お届けは国内のみです）。'
-                : '登録住所から都道府県を読み取れません。「別の住所を指定」で都道府県名から入力するか、運営に登録住所の修正をご依頼ください（お届けは国内のみです）。']);
+            throw ValidationException::withMessages(match ($ship) {
+                'other' => ['ship_address' => '住所は都道府県名から入力してください（お届けは国内のみです）。'],
+                'card' => ['card_address_ja' => '名刺の住所（日本語）を都道府県名から入力してください。配送先にもこの住所を使います（お届けは国内のみです）。'],
+                default => ['ship' => '登録住所から都道府県を読み取れません。「名刺に記載の住所に送る」を選んで名刺の住所を都道府県名から入力するか、「別の住所を指定」を選んでください（お届けは国内のみです）。'],
+            });
+        }
+        if ($ship === 'card' && trim((string) $request->user('agent')->agent->phone) === '') {
+            throw ValidationException::withMessages(['ship' => '登録の電話番号がないため、名刺の住所には送れません。「別の住所を指定」で電話番号もご入力ください。']);
         }
 
         return $data;
@@ -138,6 +146,12 @@ class BusinessCardOrderController extends Controller
         $a = $request->user('agent')->agent;
         if ($data['ship'] === 'registered') {
             return ['name' => $a->company, 'postal' => (string) $a->postal_code, 'address' => (string) $a->address, 'phone' => (string) $a->phone];
+        }
+        if ($data['ship'] === 'card') {
+            // The address printed on the card, as typed now (so a corrected prefecture is used), with the registered phone.
+            $card = $this->card($data);
+
+            return ['name' => trim($card['company_ja'].' '.$card['name_ja'].' 様'), 'postal' => $card['postal'], 'address' => $card['address_ja'], 'phone' => (string) $a->phone];
         }
 
         return ['name' => $data['ship_name'], 'postal' => preg_replace('/^(\d{3})-?(\d{4})$/', '$1-$2', $data['ship_postal']),
