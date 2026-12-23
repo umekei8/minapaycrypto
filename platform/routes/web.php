@@ -475,6 +475,7 @@ foreach (Portal::cases() as $portal) {
                     Route::post('{invoice}/duplicate', 'duplicate')->whereNumber('invoice')->name('duplicate');
                     Route::delete('{invoice}', 'destroy')->whereNumber('invoice')->name('destroy');
                 });
+                Route::post('setup/hide', [DashboardController::class, 'hideSetup'])->name('setup.hide');
                 Route::get('profile', [ProfileController::class, 'show'])->name('profile');
                 Route::get('profile/change', [ProfileController::class, 'create'])->name('profile.change');
                 Route::post('profile/change', [ProfileController::class, 'store'])->middleware('throttle:10,1,profile-change-store')->name('profile.change.store');
@@ -515,6 +516,7 @@ foreach (Portal::cases() as $portal) {
                 Route::post('profile/change/{change}/cancel', [AgentProfile::class, 'cancel'])->whereNumber('change')->name('profile.change.cancel');
                 Route::get('shop', [AgentTerminalOrders::class, 'shop'])->name('shop');
                 Route::post('shop/confirm', [AgentTerminalOrders::class, 'confirm'])->name('shop.confirm');
+                Route::get('shop/confirm', [AgentTerminalOrders::class, 'review'])->name('shop.confirm.show');
                 Route::post('orders', [AgentTerminalOrders::class, 'store'])->middleware('throttle:10,1,orders-store')->name('orders.store');
                 Route::get('orders', [AgentTerminalOrders::class, 'index'])->name('orders.index');
                 Route::get('orders/{order}', [AgentTerminalOrders::class, 'show'])->name('orders.show');
@@ -524,7 +526,8 @@ foreach (Portal::cases() as $portal) {
                 Route::prefix('business-cards')->name('business-cards.')->controller(AgentBusinessCardOrders::class)->group(function () {
                     Route::get('order', 'shop')->name('shop');
                     Route::post('order/confirm', 'confirm')->name('confirm');
-                    Route::post('order/back', 'back')->name('back');
+                    Route::get('order/confirm', 'review')->name('confirm.show');
+                    Route::match(['get', 'post'], 'order/back', 'back')->name('back');
                     Route::post('/', 'store')->middleware('throttle:10,1,business-cards-store')->name('store');
                     Route::get('/', 'index')->name('index');
                     Route::get('{cardOrder}', 'show')->name('show');

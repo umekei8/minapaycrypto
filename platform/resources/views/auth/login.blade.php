@@ -10,4 +10,16 @@
       <p class="hint" style="text-align:center">ここは{{ $portal->label() }}のログインです。{{ $other->label() }}のID・パスワードを入力した場合は、自動で{{ $other->label() }}に切り替わります。<br><a href="{{ $other->route('login') }}">{{ $other->label() }}のログインへ</a></p>
     @endif
   </form>
+  <script>
+    // Just after setting a password (invite / reset) in this tab: the login ID is filled in, the password is next.
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('mp:login-id') || 'null');
+      sessionStorage.removeItem('mp:login-id');
+      const id = document.getElementById('f-login');
+      if (saved && saved.id && Date.now() - saved.at < 30 * 60 * 1000 && id && !id.value) {
+        id.value = saved.id;
+        document.getElementById('f-password')?.focus();
+      }
+    } catch (err) { /* storage unavailable */ }
+  </script>
 </x-guest>

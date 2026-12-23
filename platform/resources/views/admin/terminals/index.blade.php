@@ -11,7 +11,7 @@
   <form class="filters" method="get">@if ($status)<input type="hidden" name="status" value="{{ $status }}">@endif
     <select name="owner" aria-label="所有" onchange="this.form.submit()"><option value="">所有：すべて</option><option value="operator" @selected($owner === 'operator')>運営</option>
       @foreach ($agents as $code => $name)<option value="{{ $code }}" @selected($owner === $code)>{{ $code }} {{ $name }}</option>@endforeach</select>
-    <input name="q" value="{{ $q }}" type="search" placeholder="端末番号・シリアル・加盟店コード" aria-label="検索"><button class="btn" type="submit">検索</button></form>
+    <input name="q" value="{{ $q }}" type="search" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="端末番号・シリアル・加盟店コード" aria-label="検索"><button class="btn" type="submit">検索</button></form>
   <div class="tw"><table>
     <thead><tr><th>端末番号</th><th>シリアル</th><th>所有</th><th>設置加盟店</th><th>設置場所</th><th>アクティベート日</th><th>最終通信</th><th>アプリ版</th><th>状態</th></tr></thead>
     <tbody>
@@ -34,7 +34,7 @@
     <form class="card form" method="post" action="{{ route('admin.terminals.store') }}" style="margin-top:16px;max-width:640px">@csrf<h3>運営の在庫として登録（現在 {{ $operatorStock }}台）</h3>
       <p class="hint" style="margin-top:0">紹介代理店がない加盟店へ運営から出荷する端末です。代理店が注文した端末は、受注管理のシリアル割当で登録されます。</p>
       <div class="f"><label for="f-serials">シリアル（1行に1台）<span class="req">*</span></label>
-        <textarea id="f-serials" name="serials" rows="4" style="font-family:ui-monospace,monospace">{{ old('serials') }}</textarea>
+        <textarea id="f-serials" name="serials" autocapitalize="none" autocorrect="off" spellcheck="false" rows="4" style="font-family:ui-monospace,monospace">{{ old('serials') }}</textarea>
         @error('serial_list')<div class="err">{{ $message }}</div>@enderror
         @php($se = collect($errors->getMessages())->first(fn ($m, $k) => str_starts_with($k, 'serial_list.')))
         @if ($se)<div class="err">{{ $se[0] }}</div>@endif</div>

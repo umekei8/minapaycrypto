@@ -22,7 +22,7 @@
         @if ($canAct && $status === 'open')
           <td style="min-width:260px">
             <form class="row" method="post" action="{{ route('admin.unmatched.assign', $r) }}" style="gap:6px;flex-wrap:wrap">@csrf
-              <input name="payment" placeholder="決済ID（例：pay_…）" required style="width:170px" aria-label="決済ID">
+              <input name="payment" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="決済ID（例：pay_…）" required style="width:170px" aria-label="決済ID">
               <input name="note" placeholder="理由（例：数量違いをお客様に確認）" required style="width:220px" aria-label="割り当ての理由">
               <button class="btn s p" type="submit">決済に割り当て</button></form>
             <form method="post" action="{{ route('admin.unmatched.dismiss', $r) }}" data-confirm="この入金を決済の対象外にする" data-reason style="margin-top:6px">@csrf<button class="btn s" type="submit">対象外にする</button></form>

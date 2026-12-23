@@ -12,5 +12,5 @@
 <dl class="kv" style="margin-top:12px">
   <dt>配送先</dt><dd>{{ $st['name'] }}<br>〒{{ $st['postal'] }} {{ $st['address'] }}<br>TEL {{ $st['phone'] }}</dd>
   @if ($o->paid_on)<dt>入金確認</dt><dd>{{ $o->paid_on->format('Y-m-d') }}</dd>@endif
-  @if ($o->carrier)<dt>配送</dt><dd>{{ $o->carrier }} {{ $o->tracking_no }}（{{ $o->shipped_at?->format('Y-m-d') }} 発送）</dd>@endif
+  @if ($o->carrier)<dt>配送</dt><dd>@include('partials.tracking', ['carrier' => $o->carrier, 'number' => $o->tracking_no])（{{ $o->shipped_at?->format('Y-m-d') }} 発送）</dd>@endif
 </dl>

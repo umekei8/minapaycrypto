@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\Currency;
 use App\Models\ExchangeAddress;
 use App\Models\MerchantWallet;
+use App\Support\Input;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -35,6 +36,7 @@ class ExchangeAddressController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $request->merge(['address' => Input::token((string) $request->input('address')) ?: null]);
         $data = $request->validate([
             'currency' => ['nullable', Rule::in(array_keys($this->currencies()))],
             'address' => ['required', 'string', 'max:128', 'regex:/^[A-Za-z0-9:]+$/'],

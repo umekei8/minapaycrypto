@@ -2,18 +2,24 @@
 
 namespace App\Http\Controllers\Agent;
 
+use App\Http\Controllers\Concerns\ConfirmsDrafts;
 use App\Http\Controllers\Controller;
 use App\Models\BusinessCardOrder;
 use App\Services\BusinessCards\BusinessCardOrders;
 use App\Support\Prefectures;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /** 名刺発注 (order form with a live preview → confirm → order) and 名刺の注文履歴 in the agent portal. */
 class BusinessCardOrderController extends Controller
 {
+    use ConfirmsDrafts;
+
+    private const DRAFT = 'agent-business-card-order';
+
     /** Request field => label (card fields carry a "card_" prefix in the form). */
     private const LABELS = ['quantity' => '発注数', 'ship' => '配送先', 'ship_name' => '配送先の宛名', 'ship_postal' => '配送先の郵便番号',
         'ship_address' => '配送先の住所', 'ship_phone' => '配送先の電話番号', 'card_name_ja' => '名前（日本語）', 'card_name_en' => '名前（英語）',
@@ -29,6 +35,8 @@ class BusinessCardOrderController extends Controller
     {
         $user = $request->user('agent');
         $a = $user->agent;
+        // 修正する / Back from the confirm page: the form (and the card preview) show what was entered.
+        $this->refillFromDraft($request, self::DRAFT);
 
         return view('agent.business-cards.shop', ['a' => $a, 'blocked' => (bool) $this->orders->blockers(),
             // Without a prefecture in the registered address, start with the card's address (which the agent can correct).
@@ -38,21 +46,41 @@ class BusinessCardOrderController extends Controller
             'unit' => BusinessCardOrders::UNIT_PRICE, 'shipping' => BusinessCardOrders::SHIPPING_PER_GROUP, 'per' => BusinessCardOrders::BOXES_PER_SHIPPING]);
     }
 
-    public function confirm(Request $request): View|RedirectResponse
+    /** The form's POST: validate, keep the input as a draft and show the confirm page by GET. */
+    public function confirm(Request $request): RedirectResponse
     {
         if ($this->orders->blockers()) {
             return redirect()->route('agent.business-cards.shop');
         }
-        $data = $this->validated($request);
+        $this->putDraft($request, self::DRAFT, $this->validated($request, $request->all()));
 
-        return view('agent.business-cards.confirm', ['data' => $data, 'card' => $this->card($data), 'shipTo' => $this->shipTo($request, $data),
+        return redirect()->route('agent.business-cards.confirm.show');
+    }
+
+    public function review(Request $request): View|RedirectResponse
+    {
+        if ($this->orders->blockers()) {
+            return redirect()->route('agent.business-cards.shop');
+        }
+        if (! $draft = $this->draft($request, self::DRAFT)) {
+            return redirect()->route('agent.business-cards.shop')->with('error', self::DRAFT_EXPIRED);
+        }
+        try {
+            $data = $this->validated($request, $draft['data']);
+        } catch (ValidationException $e) {
+            return redirect()->route('agent.business-cards.shop')->withInput($draft['data'])->withErrors($e->errors());
+        }
+
+        return view('agent.business-cards.confirm', ['token' => $draft['token'], 'card' => $this->card($data), 'shipTo' => $this->shipTo($request, $data),
             'q' => BusinessCardOrders::quote((int) $data['quantity']), 'dueDays' => BusinessCardOrders::DUE_DAYS]);
     }
 
-    /** 修正する on the confirm page: back to the form with what was entered. */
+    /** 修正する on the confirm page: back to the form, filled from the draft (or from a posted form). */
     public function back(Request $request): RedirectResponse
     {
-        return redirect()->route('agent.business-cards.shop')->withInput($request->only(array_keys(self::LABELS)));
+        $to = redirect()->route('agent.business-cards.shop');
+
+        return $request->isMethod('POST') && $request->has('quantity') ? $to->withInput($request->only(array_keys(self::LABELS))) : $to;
     }
 
     public function store(Request $request): RedirectResponse
@@ -60,10 +88,36 @@ class BusinessCardOrderController extends Controller
         if ($this->orders->blockers()) {
             return redirect()->route('agent.business-cards.shop');
         }
-        $data = $this->validated($request);
-        $order = $this->orders->place($request->user('agent'), (int) $data['quantity'], $this->card($data), $this->shipTo($request, $data));
+        $placed = 'ご注文を受け付けました。お振込先をご確認のうえ、支払期限までにお振込みください。';
+        $token = (string) $request->input('draft', '');
+        if ($token === '' && ! $request->has('quantity')) {
+            return redirect()->route('agent.business-cards.shop')->with('error', self::DRAFT_EXPIRED);
+        }
+        if ($token === '') {
+            // A direct post of the whole form (no confirm page).
+            $data = $this->validated($request, $request->all());
+            $order = $this->orders->place($request->user('agent'), (int) $data['quantity'], $this->card($data), $this->shipTo($request, $data));
 
-        return redirect()->route('agent.business-cards.show', $order)->with('status', 'ご注文を受け付けました。お振込先をご確認のうえ、支払期限までにお振込みください。');
+            return redirect()->route('agent.business-cards.show', $order)->with('status', $placed);
+        }
+        // 購入を確定する pressed twice (or Back and again): the order placed the first time.
+        if ($done = $this->placedFor($request, self::DRAFT, $token)) {
+            return redirect()->route('agent.business-cards.show', $done)->with('status', 'このご注文はすでに受け付けています。');
+        }
+        $draft = $this->draft($request, self::DRAFT);
+        if (! $draft || ! hash_equals($draft['token'], $token)) {
+            return redirect()->route('agent.business-cards.shop')->with('error', self::DRAFT_EXPIRED);
+        }
+        try {
+            $data = $this->validated($request, $draft['data']);
+        } catch (ValidationException $e) {
+            return redirect()->route('agent.business-cards.shop')->withInput($draft['data'])->withErrors($e->errors());
+        }
+        $number = $this->placeOnce($request, self::DRAFT, $token,
+            fn () => $this->orders->place($request->user('agent'), (int) $data['quantity'], $this->card($data), $this->shipTo($request, $data))->number);
+        $this->forgetDraft($request, self::DRAFT);
+
+        return redirect()->route('agent.business-cards.show', $number)->with('status', $placed);
     }
 
     public function index(Request $request): View
@@ -95,11 +149,11 @@ class BusinessCardOrderController extends Controller
         abort_unless((int) $order->agent_id === (int) $request->user('agent')->agent_id, 404);
     }
 
-    private function validated(Request $request): array
+    private function validated(Request $request, array $input): array
     {
-        $other = $request->input('ship') === 'other';
-        $ship = $request->input('ship');
-        $data = $request->validate([
+        $ship = $input['ship'] ?? null;
+        $other = $ship === 'other';
+        $data = Validator::make($input, [
             'quantity' => ['required', 'integer', 'min:1', 'max:'.BusinessCardOrders::MAX_QUANTITY],
             'card_name_ja' => ['required', 'string', 'max:40'],
             'card_name_en' => ['required', 'string', 'max:60', self::ASCII],
@@ -115,7 +169,7 @@ class BusinessCardOrderController extends Controller
             'ship_address' => [$other ? 'required' : 'nullable', 'string', 'max:255'],
             'ship_phone' => [$other ? 'required' : 'nullable', 'string', 'max:32', 'regex:/^[0-9+\-() ]{8,}$/'],
         ], ['card_name_en.regex' => ':attribute は半角英数字で入力してください。', 'card_company_en.regex' => ':attribute は半角英数字で入力してください。',
-            'card_address_en.regex' => ':attribute は半角英数字で入力してください。'], self::LABELS);
+            'card_address_en.regex' => ':attribute は半角英数字で入力してください。'], self::LABELS)->validate();
         // Delivery is domestic only: the address must start with a prefecture.
         if (! Prefectures::of($this->shipTo($request, $data)['address'])) {
             throw ValidationException::withMessages(match ($ship) {

@@ -3,9 +3,12 @@
     use App\Models\MerchantChangeRequest as C;
     $portal = \App\Support\Portal::Merchant;
     $req = $pending ? $pending->fields : [];
-    $tag = fn ($f) => isset($req[$f]) ? ' <span class="b w">申請中</span>' : '';
+    // A field with a pending change: the badge and the requested new value under the current one.
+    $tag = fn ($f) => isset($req[$f]) ? ' <span class="b w">申請中</span><span class="req-new">申請中の新しい値：'
+        .e(C::display($f, $req[$f][1]) ?? '（空欄）').'</span>' : '';
 @endphp
 <x-app :portal="$portal" title="加盟店情報">
+  <link rel="stylesheet" href="{{ asset('css/portal-extra.css') }}?v={{ filemtime(public_path('css/portal-extra.css')) }}">
   <div class="alert i">審査で登録された内容です。変更は「変更を申請」から行い、運営の確認後に反映されます。申請中も決済はこれまでどおり使えます。</div>
   @error('change')<div class="alert err">{{ $message }}</div>@enderror
   @if ($isOwner && ! $pending)<div class="row" style="margin-bottom:12px"><span class="sp" style="flex:1"></span><a class="btn p" href="{{ route('merchant.profile.change') }}">変更を申請</a></div>@endif
@@ -28,7 +31,7 @@
       <dt>店舗名</dt><dd>{{ $m->store_name }}{!! $tag('store_name') !!}</dd>
       <dt>業種</dt><dd>{{ M::INDUSTRIES[$m->industry] ?? $m->industry }}{!! $tag('industry') !!}</dd>
       <dt>ご利用方法</dt><dd>{{ M::USAGES[$m->usage] ?? $m->usage }}{!! $tag('usage') !!}</dd>
-      <dt>住所</dt><dd>@if ($m->postal_code)〒{{ $m->postal_code }} @endif{{ $m->address }}{!! $tag('address') ?: $tag('postal_code') !!}</dd>
+      <dt>住所</dt><dd>@if ($m->postal_code)〒{{ $m->postal_code }} @endif{{ $m->address }}{!! $tag('postal_code') !!}{!! $tag('address') !!}</dd>
       <dt>電話番号</dt><dd>{{ $m->phone }}{!! $tag('phone') !!}</dd>
       <dt>ウェブサイト</dt><dd>{{ $m->website ?: '—' }}{!! $tag('website') !!}</dd>
     </dl>

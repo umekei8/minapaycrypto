@@ -51,7 +51,7 @@
     <tbody>
     @forelse ($links as $l)
       <tr><td>{{ $l->created_at->format('Y-m-d') }}</td><td><a href="{{ route('merchant.links.show', $l) }}">{{ $l->number }}</a></td>
-        <td>{{ $l->title }}</td><td class="n">{{ PV::yen($l->amount_jpy) }}</td><td>{{ $l->maskedEmail() }}</td>
+        <td>{{ $l->title }}</td><td class="n">{{ PV::yen($l->amount_jpy) }}</td><td>{{ $l->customer_email ?: '—' }}</td>
         <td>{{ $l->expires_at->format('m-d H:i') }}</td><td>{{ $l->usage() }}</td><td>{!! $l->badge() !!}</td>
         <td class="act"><a class="btn s" href="{{ route('merchant.links.show', $l) }}">詳細</a>
           <button type="button" class="btn s" data-copy="{{ $l->url() }}">コピー</button></td></tr>

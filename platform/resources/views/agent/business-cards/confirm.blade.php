@@ -25,8 +25,8 @@
   <div class="card">
     <p style="margin:0 0 12px;font-size:16px"><b>こちらで購入で間違い無いですか？</b>（合計 {{ PV::yen($q['total']) }}・税込）</p>
     <form method="post" action="{{ route('agent.business-cards.store') }}" class="row">@csrf
-      @foreach ($data as $k => $v)<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endforeach
-      <button class="btn" type="submit" formaction="{{ route('agent.business-cards.back') }}" formnovalidate>修正する</button>
+      <input type="hidden" name="draft" value="{{ $token }}">
+      <a class="btn" href="{{ route('agent.business-cards.shop') }}">修正する</a>
       <button class="btn p" type="submit">購入を確定する</button></form>
     <p class="hint">購入を確定するとご注文を受け付け、メールでお知らせします。運営が手配を始める（手配中）までは、注文詳細からキャンセルできます（ご入金後のキャンセルは、運営からお振込みで返金します）。</p></div>
 </x-app>

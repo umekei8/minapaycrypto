@@ -13,6 +13,7 @@ use App\Models\Payment;
 use App\Services\Auth\TwoFactorService;
 use App\Services\Wallets\AddressValidator;
 use App\Services\Wallets\XrplAccountCheck;
+use App\Support\Input;
 use Brick\Math\BigDecimal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -65,6 +66,8 @@ class WalletController extends Controller
     {
         $c = $this->currency($request, $currency);
         $this->ensureOwner($request);
+        // A wallet address pasted from a phone may carry spaces, line breaks or full-width characters.
+        $request->merge(['address' => Input::token((string) $request->input('address')) ?: null]);
         $data = $request->validate([
             'address' => ['required', 'string', 'max:128'],
             'destination_tag' => ['nullable', 'integer', 'min:0', 'max:4294967295'],

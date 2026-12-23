@@ -12,7 +12,7 @@
       <select name="industry" aria-label="業種"><option value="">業種：すべて</option>@foreach (M::INDUSTRIES as $k => $l)<option value="{{ $k }}" @selected($f['industry'] === $k)>{{ $l }}</option>@endforeach</select>
       <select name="usage" aria-label="ご利用方法"><option value="">ご利用方法：すべて</option>@foreach (M::USAGES as $k => $l)<option value="{{ $k }}" @selected($f['usage'] === $k)>{{ $l }}</option>@endforeach</select>
       <select name="business_type" aria-label="法人／個人"><option value="">法人／個人：すべて</option>@foreach (M::BUSINESS_TYPES as $k => $l)<option value="{{ $k }}" @selected($f['business_type'] === $k)>{{ $l }}</option>@endforeach</select>
-      <input name="agent" value="{{ $f['agent'] }}" placeholder="代理店コード（なし＝NONE）" aria-label="紹介代理店" style="width:180px">
+      <input name="agent" autocapitalize="characters" autocorrect="off" spellcheck="false" value="{{ $f['agent'] }}" placeholder="代理店コード（なし＝NONE）" aria-label="紹介代理店" style="width:180px">
       <button class="btn" type="submit">絞り込む</button>
       @if ($keep)<a class="btn s" href="{{ route('admin.merchants.index', array_filter(['status' => $status])) }}">クリア</a>@endif</form>
     <span class="sp" style="flex:1"></span>

@@ -7,6 +7,7 @@ use App\Http\Controllers\Public\MerchantApplicationController;
 use App\Models\AuditLog;
 use App\Models\Merchant;
 use App\Models\MerchantChangeRequest as Change;
+use App\Models\Terminal;
 use App\Support\BankAccount;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -40,7 +41,9 @@ class ProfileController extends Controller
             return redirect()->route('merchant.profile')->withErrors(['change' => '申請中の変更があります。運営の確認が終わるか、申請を取り消してから申請してください。']);
         }
 
-        return view('merchant.profile.form', ['m' => $merchant]);
+        // Terminals in use: what changing to オンラインのみ means for them is shown before the request is sent.
+        return view('merchant.profile.form', ['m' => $merchant,
+            'activeTerminals' => Terminal::where('merchant_id', $merchant->id)->where('status', 'active')->count()]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -108,6 +111,11 @@ class ProfileController extends Controller
         $this->ownerOnly($request);
         $user = $request->user('merchant');
         $merchant = $user->merchant;
+        // "35.6812, 139.7671" copied from a map app into the latitude field fills both fields.
+        if ($request->filled('latitude') && ! $request->filled('longitude')
+            && preg_match('/^\s*(-?\d+(?:\.\d+)?)\s*[,、，]\s*(-?\d+(?:\.\d+)?)\s*$/u', (string) $request->input('latitude'), $m)) {
+            $request->merge(['latitude' => $m[1], 'longitude' => $m[2]]);
+        }
         $data = $request->validate([
             'map_listed' => ['nullable', 'boolean'],
             'map_description' => ['nullable', 'string', 'max:200'],

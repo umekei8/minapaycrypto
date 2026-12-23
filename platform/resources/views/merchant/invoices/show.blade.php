@@ -17,16 +17,16 @@
 <x-app :portal="$portal" :title="'請求書：'.$invoice->label()" :crumbs="[['請求書決済', route('merchant.invoices.index')]]">
   <div class="row" style="margin-bottom:12px;flex-wrap:wrap">
     {!! $invoice->badge() !!}
-    <span class="hint">宛先 {{ $invoice->maskedEmail() }}@if ($invoice->sent_at) ／ {{ $invoice->sent_at->format('Y-m-d H:i') }} 送信@endif @if ($invoice->opened_at) ／ {{ $invoice->opened_at->format('Y-m-d H:i') }} お客様が開封@endif</span>
+    <span class="hint">宛先 {{ $invoice->customer_email }}@if ($invoice->sent_at) ／ {{ $invoice->sent_at->format('Y-m-d H:i') }} 送信@endif @if ($invoice->opened_at) ／ {{ $invoice->opened_at->format('Y-m-d H:i') }} お客様が開封@endif</span>
     <span class="sp"></span>
     @if ($state === 'draft')
       <a class="btn" href="{{ route('merchant.invoices.edit', $invoice) }}">編集</a>
       <form method="post" action="{{ route('merchant.invoices.destroy', $invoice) }}" data-confirm="この下書きを削除しますか？" data-danger>@csrf @method('DELETE')<button class="btn o" type="submit">削除</button></form>
-      <form method="post" action="{{ route('merchant.invoices.issue', $invoice) }}" data-confirm="請求書を発行し、{{ $invoice->maskedEmail() }} にメールで送りますか？発行後は内容を変更できません。">@csrf<button class="btn p" type="submit">発行してメール送信</button></form>
+      <form method="post" action="{{ route('merchant.invoices.issue', $invoice) }}" data-confirm="請求書を発行し、{{ $invoice->customer_email }} にメールで送りますか？発行後は内容を変更できません。">@csrf<button class="btn p" type="submit">発行してメール送信</button></form>
     @else
       @if ($invoice->acceptsPayments())
         <button type="button" class="btn" data-copy="{{ $invoice->url() }}">URLをコピー</button>
-        <form method="post" action="{{ route('merchant.invoices.resend', $invoice) }}" data-confirm="{{ $invoice->maskedEmail() }} に請求書のメールを再送しますか？">@csrf<button class="btn" type="submit">再送</button></form>
+        <form method="post" action="{{ route('merchant.invoices.resend', $invoice) }}" data-confirm="{{ $invoice->customer_email }} に請求書のメールを再送しますか？">@csrf<button class="btn" type="submit">再送</button></form>
       @endif
       <form method="post" action="{{ route('merchant.invoices.duplicate', $invoice) }}">@csrf<button class="btn" type="submit">複製して作成</button></form>
       @if (in_array($state, ['sent', 'overdue', 'paying'], true))

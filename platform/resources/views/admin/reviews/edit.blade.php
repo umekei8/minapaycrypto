@@ -12,7 +12,7 @@
         <x-field name="representative" label="代表者名" :value="$a->representative" :required="true" maxlength="100" hint="発行時、最初のログインユーザー（オーナー）の名前になります。" />
         <x-field name="email" label="メールアドレス" type="email" :value="$a->email" :required="true" maxlength="255" hint="発行時、オーナーのログインIDになり、パスワード設定の案内を送ります。" />
         <x-field name="phone" label="電話番号" type="tel" :value="$a->phone" :required="true" maxlength="20" />
-        <x-field name="postal_code" label="郵便番号" :value="$a->postal_code" placeholder="例：100-0001" maxlength="8" />
+        <x-field name="postal_code" label="郵便番号" :value="$a->postal_code" placeholder="例：100-0001" maxlength="10" />
         <x-field name="address" label="店舗住所" :value="$a->address" :required="true" maxlength="200" />
       </div>
       <div class="card form"><h3>店舗・ご利用内容</h3>

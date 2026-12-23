@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\Payment;
 use App\Models\UnmatchedTransfer;
 use App\Services\Payments\PaymentMonitor;
+use App\Support\Input;
 use Brick\Math\BigDecimal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -38,7 +39,7 @@ class UnmatchedTransferController extends Controller
         abort_unless($transfer->status === 'open', 409);
         $data = $request->validate(['payment' => ['required', 'string', 'max:32'], 'note' => ['required', 'string', 'max:255']], [],
             ['payment' => '決済ID', 'note' => '割り当ての理由']);
-        $payment = Payment::where('public_id', trim($data['payment']))->first();
+        $payment = Payment::where('public_id', Input::token($data['payment']))->first();
         if (! $payment || $payment->merchant_id !== $transfer->merchant_id || $payment->currency !== $transfer->currency) {
             throw ValidationException::withMessages(['payment' => '同じ加盟店・同じ通貨の決済IDを入力してください。']);
         }

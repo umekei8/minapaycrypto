@@ -5,6 +5,11 @@
     $plain = $amount !== null ? PV::amount($amount, $c) : null;
     $done = in_array($p->status, ['confirmed', 'overpaid'], true);
     $polling = in_array($p->status, ['awaiting_payment', 'detected', 'underpaid'], true);
+    $awaiting = $p->status === 'awaiting_payment';
+    // Seconds left by the server's clock (the countdown counts from it, so a phone with a wrong clock still counts right).
+    $left = $awaiting ? max(0, (int) now()->diffInSeconds($p->expires_at, false)) : 0;
+    // Past its time but not yet closed by the monitor: shown as expired, never with where to send.
+    $timeUp = $awaiting && $left === 0;
 @endphp
 <x-pay.layout :merchant="$merchant" :title="$p->description ?: __('お支払い')">
   @if ($p->description)<p class="hint" style="margin:2px 0 10px">{{ $p->description }}</p>@endif
@@ -12,9 +17,11 @@
     <div class="alert w" role="note" style="margin-bottom:10px"><b>{{ __('テストモード') }}</b>　{{ __('このお支払いはテスト用です。実際の送金はできません。') }}</div>
   @endif
   <div @if ($polling) data-poll="{{ route('pay.status', $p) }}" data-status="{{ $p->status }}" @endif>
-    @if ($c)
+    @if ($c && ! $timeUp)
+      <div @if ($awaiting) data-expire-hide @endif>
       <div class="big">{!! PV::coinIcon($c, 40) !!}<div><b>{{ $plain }}</b> <small>{{ $c }}</small></div></div>
       <p class="yen" style="text-align:center;margin:0">{{ PV::yen($p->total_jpy) }}　<span class="hint">1 {{ $c }} = {{ PV::yen($p->rate_jpy) }}</span></p>
+      </div>
     @endif
 
     @switch($p->status)
@@ -53,31 +60,64 @@
         @endif
         @break
       @case('awaiting_payment')
+        @php
+            $until = 'data-until="'.e($p->expires_at->toIso8601String()).'" data-left="'.$left.'"';
+            $minutes = __(':minutes分', ['minutes' => intdiv($left, 60)]);
+            // The control that lets the customer start again (another currency, or end the order).
+            $restart = $p->channel === 'api'
+                ? ['label' => __('このお支払いを取り消す'), 'confirm' => __('このお支払いを取り消しますか？すでに送金した場合は押さないでください。'), 'danger' => true]
+                : ['label' => __('通貨を変える'), 'confirm' => __('通貨を選び直しますか？すでに送金した場合は押さないでください。'), 'danger' => false];
+        @endphp
+        @if ($timeUp)
+          <div class="payexp" role="alert"><b>{{ __('有効期限が切れました。送金しないでください。') }}</b>{{ __('この数量での送金は受け付けを終了しました。') }} {{ __('すでに送金された場合は、:store にお問い合わせください。', ['store' => $merchant->store_name]) }}</div>
+          <form method="post" action="{{ route('pay.cancel', $p) }}">@csrf
+            <button class="btn w" type="submit">{{ $p->channel === 'api' && $p->cancel_url ? __('お支払いをやめて :store に戻る', ['store' => $merchant->store_name]) : $restart['label'] }}</button></form>
+          @break
+        @endif
         @if (! $p->livemode)
           <p style="text-align:center">{!! __('送金数量 :amount（残り :time）', [
             'amount' => '<b>'.e($plain.' '.$c).'</b>',
-            'time' => '<span data-until="'.e($p->expires_at->toIso8601String()).'">'.e(__(':minutes分', ['minutes' => max(0, (int) now()->diffInMinutes($p->expires_at))])).'</span>',
+            'time' => '<span '.$until.'>'.e($minutes).'</span>',
           ]) !!}</p>
           @include('pay._test')
           @break
         @endif
-        <div class="qrbox">{!! $qr !!}{!! PV::coinIcon($c, 44) !!}</div>
-        <dl class="kv" style="grid-template-columns:96px minmax(0,1fr);font-size:13px">
-          <dt>{{ __('ネットワーク') }}</dt><dd>{{ PV::NETWORK[$p->network] ?? $p->network }}</dd>
-          <dt>{{ __('送金先') }}</dt><dd><code style="word-break:break-all">{{ $p->pay_to_address }}</code> <button type="button" class="btn s" data-copy="{{ $p->pay_to_address }}">{{ __('コピー') }}</button></dd>
-          <dt>{{ __('送金数量') }}</dt><dd><b>{{ $plain }} {{ $c }}</b> <button type="button" class="btn s" data-copy="{{ $plain }}">{{ __('コピー') }}</button></dd>
-          @if ($p->destination_tag !== null)<dt>{{ __('メモ（宛先タグ）') }}</dt><dd><b>{{ $p->destination_tag }}</b>{{ __('（ウォレットの「メモ」「宛先タグ」欄に入力してください。入力できない場合は、送金数量を端数まで正確に送れば確認できます）') }} <button type="button" class="btn s" data-copy="{{ $p->destination_tag }}">{{ __('コピー') }}</button></dd>@endif
-          <dt>{{ __('残り時間') }}</dt><dd><span data-until="{{ $p->expires_at->toIso8601String() }}">{{ __(':minutes分', ['minutes' => max(0, (int) now()->diffInMinutes($p->expires_at))]) }}</span></dd>
-        </dl>
-        @if (isset(\App\Support\Chains::TOKENS[$c]))<div class="alert w">{{ __(':coin は必ず Ethereum ネットワークで送ってください。ほかのネットワーク（Polygon・Solana・Base など）で送ると、届かず取り戻せないことがあります。', ['coin' => $c]) }}</div>@endif
-        <p class="hint">{{ __('数量は1桁でも違うと自動で確認できません。表示どおりの数量を送ってください。取引所から送る場合は、手数料が差し引かれない設定かご確認ください。') }}</p>
+        @php
+            // A tag fixed by the merchant's registered wallet (an exchange account) must be entered, or the
+            // exchange cannot credit the transfer. A tag assigned to this payment only helps matching.
+            $fixedTag = $p->destination_tag !== null && \App\Models\MerchantWallet::where('merchant_id', $p->merchant_id)
+                ->where('currency', $c)->where('address', $p->pay_to_address)->where('tag_required', true)
+                ->where('destination_tag', $p->destination_tag)->exists();
+            // Wallet apps open payment URIs (bitcoin:, ethereum:, solana:); the bare XRP address is not one.
+            $walletUri = is_string($data['payment_uri'] ?? null) && preg_match('/^(bitcoin|ethereum|solana):/', $data['payment_uri']) ? $data['payment_uri'] : null;
+        @endphp
+        <div class="paytop" data-expire-hide><span class="st">{{ __('送金をお待ちしています') }}</span><span>{{ __('残り時間') }} <span class="left" {!! $until !!}>{{ $minutes }}</span></span></div>
+        <div data-expire-hide>
+          <div class="qrbox">{!! $qr !!}{!! PV::coinIcon($c, 44) !!}</div>
+          @if ($walletUri)<a class="btn p w walletbtn" href="{{ $walletUri }}">{{ __('ウォレットアプリで開く') }}</a>@endif
+          @if ($fixedTag)
+            <div class="alert r" role="note" style="margin:6px 0 8px"><b>{{ __('宛先タグ（メモ）を必ず入力してください。入力しないと着金を確認できません。') }}</b>
+              <div style="margin-top:6px">{{ __('メモ（宛先タグ）') }}：<b style="font-size:17px">{{ $p->destination_tag }}</b> <button type="button" class="btn s" data-copy="{{ $p->destination_tag }}">{{ __('コピー') }}</button></div></div>
+          @endif
+          <dl class="kv" style="grid-template-columns:96px minmax(0,1fr);font-size:13px">
+            <dt>{{ __('ネットワーク') }}</dt><dd>{{ PV::NETWORK[$p->network] ?? $p->network }}</dd>
+            <dt>{{ __('送金先') }}</dt><dd><code style="word-break:break-all">{{ $p->pay_to_address }}</code> <button type="button" class="btn s" data-copy="{{ $p->pay_to_address }}">{{ __('コピー') }}</button></dd>
+            <dt>{{ __('送金数量') }}</dt><dd><b>{{ $plain }} {{ $c }}</b> <button type="button" class="btn s" data-copy="{{ $plain }}">{{ __('コピー') }}</button></dd>
+            @if ($p->destination_tag !== null)
+              <dt>{{ __('メモ（宛先タグ）') }}</dt><dd><b>{{ $p->destination_tag }}</b>@if ($fixedTag){{ __('（ウォレットの「メモ」「宛先タグ」欄に必ず入力してください）') }}@else{{ __('（ウォレットの「メモ」「宛先タグ」欄に入力してください。入力できない場合は、送金数量を端数まで正確に送れば確認できます）') }}@endif <button type="button" class="btn s" data-copy="{{ $p->destination_tag }}">{{ __('コピー') }}</button></dd>
+            @endif
+          </dl>
+          @if (isset(\App\Support\Chains::TOKENS[$c]))<div class="alert w">{{ __(':coin は必ず Ethereum ネットワークで送ってください。ほかのネットワーク（Polygon・Solana・Base など）で送ると、届かず取り戻せないことがあります。', ['coin' => $c]) }}</div>@endif
+          <p class="hint">{{ __('数量は1桁でも違うと自動で確認できません。表示どおりの数量を送ってください。取引所から送る場合は、手数料が差し引かれない設定かご確認ください。') }}</p>
+        </div>
+        <div class="payexp" data-expire-show role="alert" hidden><b>{{ __('有効期限が切れました。送金しないでください。') }}</b>{{ __('この数量での送金は受け付けを終了しました。') }} {{ __('すでに送金された場合は、:store にお問い合わせください。', ['store' => $merchant->store_name]) }}</div>
         @if ($p->channel === 'api')
           {{-- An API payment is one order of the merchant's site: canceling ends it (the site makes a new one). --}}
-          <form method="post" action="{{ route('pay.cancel', $p) }}" data-confirm="{{ __('このお支払いを取り消しますか？すでに送金した場合は押さないでください。') }}" data-danger>
-            <button class="btn w" type="submit">{{ __('このお支払いを取り消す') }}</button></form>
+          <form method="post" action="{{ route('pay.cancel', $p) }}" data-confirm="{{ $restart['confirm'] }}" data-danger>
+            <button class="btn w" type="submit">{{ $restart['label'] }}</button></form>
         @else
-          <form method="post" action="{{ route('pay.cancel', $p) }}" data-confirm="{{ __('通貨を選び直しますか？すでに送金した場合は押さないでください。') }}">@csrf
-            <button class="btn w" type="submit">{{ __('通貨を変える') }}</button></form>
+          <form method="post" action="{{ route('pay.cancel', $p) }}" data-confirm="{{ $restart['confirm'] }}">@csrf
+            <button class="btn w" type="submit">{{ $restart['label'] }}</button></form>
         @endif
         @break
       @case('detected')

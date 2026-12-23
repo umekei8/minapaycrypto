@@ -17,6 +17,9 @@ class AddressValidator
 
     private const BECH32M = 0x2BC830A3;
 
+    /** Added when the address starts like a valid one but with a capital letter (e.g. "Bc1…", "R…", "0X…"). */
+    private const CAPITAL = '先頭の文字が大文字になっていないかご確認ください。';
+
     /** Error message in Japanese, or null when the address is valid. */
     public function error(string $currency, string $address): ?string
     {
@@ -37,6 +40,9 @@ class AddressValidator
         if (preg_match('/^(bc1|BC1)/', $a)) {
             return $this->segwit($a) ? null : 'Bitcoin のアドレスとして正しくありません（bc1… の形式・チェックサムを確認してください）。';
         }
+        if (preg_match('/^bc1/i', $a)) {
+            return 'Bitcoin のアドレスは小文字の bc1… で始まります。'.self::CAPITAL;
+        }
         if (preg_match('/^[13]/', $a)) {
             $p = Base58::decodeCheck($a);
 
@@ -52,6 +58,12 @@ class AddressValidator
     {
         if (preg_match('/^(tb1|TB1)/', $a)) {
             return $this->segwit($a, 'tb') ? null : 'Bitcoin テストネットのアドレスとして正しくありません（tb1… の形式・チェックサムを確認してください）。';
+        }
+        if (preg_match('/^tb1/i', $a)) {
+            return 'Bitcoin テストネットのアドレスは小文字の tb1… で始まります。'.self::CAPITAL;
+        }
+        if (preg_match('/^[MN]/', $a)) {
+            return 'Bitcoin テストネットのアドレス（tb1… / m… / n… / 2… で始まる）を入力してください。'.self::CAPITAL;
         }
         if (preg_match('/^[mn2]/', $a)) {
             $p = Base58::decodeCheck($a);
@@ -137,6 +149,9 @@ class AddressValidator
 
     private function ethereum(string $a): ?string
     {
+        if (str_starts_with($a, '0X')) {
+            return 'Ethereum のアドレスは小文字の 0x で始まります。'.self::CAPITAL;
+        }
         if (! preg_match('/^0x[0-9a-fA-F]{40}$/', $a)) {
             return 'Ethereum のアドレス（0x で始まる42文字）を入力してください。';
         }
@@ -168,6 +183,9 @@ class AddressValidator
     {
         if (str_starts_with($a, 'X')) {
             return 'X アドレスには対応していません。r で始まるアドレスと宛先タグを入力してください。';
+        }
+        if (str_starts_with($a, 'R')) {
+            return 'XRP のアドレスは小文字の r で始まります。'.self::CAPITAL;
         }
         $p = str_starts_with($a, 'r') ? Base58::decodeCheck($a, Base58::RIPPLE) : null;
 

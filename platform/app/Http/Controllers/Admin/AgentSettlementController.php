@@ -12,6 +12,7 @@ use App\Services\Agents\AlreadyConfirmed;
 use App\Services\Agents\Rewards;
 use App\Services\Agents\Settlements;
 use App\Support\BankAccount;
+use App\Support\Input;
 use App\Support\PaymentView;
 use App\Support\Portal;
 use App\Support\Zengin;
@@ -47,6 +48,7 @@ class AgentSettlementController extends Controller
                 $fail(":attributeは、カナ・英数字と ( ) . - / , で{$max}文字以内（半角換算）で入力してください。");
             }
         };
+        $request->merge(['number' => Input::digits((string) $request->input('number')) ?: null]);   // account number; the other codes by NormalizeInput
         $data = $request->validate([
             'requester_code' => ['required', 'regex:/^\d{10}$/'], 'requester_name' => ['required', 'string', $kana(40)],
             'bank_code' => ['required', 'regex:/^\d{4}$/'], 'bank_name' => ['required', 'string', $kana(15)],

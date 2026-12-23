@@ -51,16 +51,23 @@ class LoginController extends Controller
     {
         $portal = Portal::fromRequest($request);
         $data = $request->validate(['login' => ['required', 'string', 'max:255'], 'password' => ['required', 'string', 'max:255']]);
-        $key = 'login:'.$portal->value.':'.Str::lower(LoginInput::id($data['login']));
+        // Merchant and agent pages share one lock: each page also tries the other portal's password (carry-over),
+        // so a lock on one page alone could be sidestepped on the other. Locks also follow the account, whether
+        // it was typed as a code or as an e-mail address.
+        $key = 'login:'.($portal === Portal::Admin ? 'admin' : 'portal').':'.Str::lower(LoginInput::id($data['login']));
         $ipKey = 'login-ip:'.$request->ip();
+        $user = $portal->findUser($data['login']);
+        $other = $this->otherPortal($portal);
+        $alt = $other?->findUser($data['login']);
+        $keys = array_merge([$key], array_map(self::accountKey(...), array_values(array_filter([$user, $alt]))));
 
-        if (RateLimiter::tooManyAttempts($key, self::MAX_ATTEMPTS) || RateLimiter::tooManyAttempts($ipKey, 30)) {
+        if (collect($keys)->contains(fn ($k) => RateLimiter::tooManyAttempts($k, self::MAX_ATTEMPTS)) || RateLimiter::tooManyAttempts($ipKey, 30)) {
             $this->history($portal, null, $data['login'], null, 'locked', $request);
+            $wait = max(RateLimiter::availableIn($ipKey), ...array_map(fn ($k) => RateLimiter::tooManyAttempts($k, self::MAX_ATTEMPTS) ? RateLimiter::availableIn($k) : 0, $keys));
             throw ValidationException::withMessages(['login' => 'ログインに続けて失敗したため、一時的にロックしています。'
-                .ceil(max(RateLimiter::availableIn($key), RateLimiter::availableIn($ipKey)) / 60).'分後にもう一度お試しください。']);
+                .ceil($wait / 60).'分後にもう一度お試しください。']);
         }
 
-        $user = $portal->findUser($data['login']);
         // Always run one hash check so response time does not reveal whether the account exists.
         $ok = Hash::check($data['password'], $user?->password ?? self::DUMMY_HASH);
         // A phone keyboard may have typed the password in full-width or added a space: try it as meant.
@@ -68,11 +75,11 @@ class LoginController extends Controller
         if (! $ok && $user && $plain !== $data['password'] && $plain !== '') {
             $ok = Hash::check($plain, $user->password);
         }
-        if (! ($user && $ok) && ($other = $this->otherPortal($portal))) {
+        if (! ($user && $ok) && $alt) {
             // The ID and password may be for the other portal (merchant <-> agent): carry the login over there.
-            $alt = $other->findUser($data['login']);
-            if ($alt && $alt->canLogIn() && (Hash::check($data['password'], $alt->password) || ($plain !== '' && $plain !== $data['password'] && Hash::check($plain, $alt->password)))) {
+            if ($alt->canLogIn() && (Hash::check($data['password'], $alt->password) || ($plain !== '' && $plain !== $data['password'] && Hash::check($plain, $alt->password)))) {
                 RateLimiter::clear($key);
+                RateLimiter::clear(self::accountKey($alt));
                 $token = Str::random(48);
                 Cache::put('login-carry:'.hash('sha256', $token), ['portal' => $other->value, 'id' => $alt->getKey()], 60);
 
@@ -80,12 +87,14 @@ class LoginController extends Controller
             }
         }
         if (! $user || ! $ok || ! $user->canLogIn()) {
-            RateLimiter::hit($key, self::LOCK_SECONDS);
-            RateLimiter::hit($ipKey, self::LOCK_SECONDS);
+            foreach ([...$keys, $ipKey] as $k) {
+                RateLimiter::hit($k, self::LOCK_SECONDS);
+            }
             $this->history($portal, $user, $data['login'], null, 'failed', $request);
             throw ValidationException::withMessages(['login' => $user && $ok ? 'このアカウントは現在停止中のため、ログインできません。運営にお問い合わせください。' : 'ログインID またはパスワードが違います。']);
         }
         RateLimiter::clear($key);
+        RateLimiter::clear(self::accountKey($user));
 
         return $this->proceed($request, $user, $portal);
     }
@@ -102,6 +111,12 @@ class LoginController extends Controller
 
         return $this->proceed($request, $user, $portal)
             ->with('status', '入力されたID・パスワードは'.$portal->label().'のものでした。'.$portal->label().'にログインします。');
+    }
+
+    /** Lock key of one account, however its ID was typed. */
+    private static function accountKey(User $user): string
+    {
+        return 'login-account:'.$user->portal()->value.':'.$user->getKey();
     }
 
     private function otherPortal(Portal $portal): ?Portal
@@ -144,7 +159,27 @@ class LoginController extends Controller
         }
         $this->history($portal, $user, $user->email, $method, 'success', $request);
 
-        return redirect()->intended($portal->route('dashboard'));
+        // A page remembered before login is followed only when it belongs to this portal: opening an agent page
+        // and then logging in as a merchant must not land on the agent login again.
+        $home = $portal->route('dashboard');
+        $intended = $request->session()->pull('url.intended');
+
+        return redirect()->to(is_string($intended) && self::within($intended, $home) ? $intended : $home);
+    }
+
+    /** Whether $url is $home itself or a page under it, on the same scheme and host. */
+    private static function within(string $url, string $home): bool
+    {
+        $u = parse_url($url);
+        $h = parse_url($home);
+        if (! $u || ! $h || ($u['scheme'] ?? null) !== ($h['scheme'] ?? null) || ($u['host'] ?? null) !== ($h['host'] ?? null)
+            || ($u['port'] ?? null) !== ($h['port'] ?? null) || isset($u['user']) || isset($u['pass'])) {
+            return false;
+        }
+        $base = rtrim($h['path'] ?? '', '/');
+        $path = $u['path'] ?? '/';
+
+        return $base === '' || $path === $base || str_starts_with($path, $base.'/');
     }
 
     public function logout(Request $request): RedirectResponse

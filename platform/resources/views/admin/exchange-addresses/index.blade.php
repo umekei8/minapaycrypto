@@ -32,7 +32,7 @@
       <form class="card form" method="post" action="{{ route('admin.exchange-addresses.store') }}">@csrf
         <h3 style="margin:0">1件ずつ登録</h3>
         <x-select name="currency" label="通貨（空欄＝すべて）" :options="['' => 'すべて'] + $currencies" />
-        <x-field name="address" label="アドレス" required maxlength="128" />
+        <x-field name="address" label="アドレス" required maxlength="128" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" />
         <x-field name="exchange" label="取引所名" required maxlength="80" />
         <x-field name="memo" label="メモ（出典など）" maxlength="255" />
         <div><button class="btn p" type="submit">登録する</button></div>

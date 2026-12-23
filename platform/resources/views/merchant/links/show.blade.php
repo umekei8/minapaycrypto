@@ -23,7 +23,7 @@
         <dt>金額</dt><dd>{{ PV::yen($link->amount_jpy) }}</dd>
         <dt>状態</dt><dd>{!! $link->badge() !!}</dd>
         <dt>宛名</dt><dd>{{ $link->addressee() ?? 'お客様（未入力）' }}</dd>
-        <dt>送信先</dt><dd>{{ $link->maskedEmail() }}</dd>
+        <dt>送信先</dt><dd>{{ $link->customer_email ?: '—' }}</dd>
         <dt>有効期限</dt><dd>{{ $link->expires_at->format('Y-m-d H:i') }}</dd>
         <dt>利用回数</dt><dd>{{ $link->usage() }}</dd>
         @if ($link->message)<dt>メッセージ</dt><dd style="white-space:pre-line">{{ $link->message }}</dd>@endif
@@ -31,7 +31,7 @@
       </dl>
       <div class="row" style="margin-top:12px;flex-wrap:wrap">
         @if ($open && $link->customer_email)
-          <form method="post" action="{{ route('merchant.links.resend', $link) }}" data-confirm="{{ $link->maskedEmail() }} にメールを再送しますか？">@csrf<button class="btn" type="submit">メールを再送</button></form>
+          <form method="post" action="{{ route('merchant.links.resend', $link) }}" data-confirm="{{ $link->customer_email ?: '—' }} にメールを再送しますか？">@csrf<button class="btn" type="submit">メールを再送</button></form>
         @endif
         @if (in_array($state, ['issued', 'sent', 'expired', 'paying'], true))
           <form method="post" action="{{ route('merchant.links.disable', $link) }}" data-confirm="このリンクを無効にしますか？お客様は支払えなくなります。" data-danger>@csrf<button class="btn o" type="submit">無効にする</button></form>

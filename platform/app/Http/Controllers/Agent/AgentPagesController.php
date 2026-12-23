@@ -5,6 +5,10 @@ namespace App\Http\Controllers\Agent;
 use App\Http\Controllers\Controller;
 use App\Models\MerchantApplication;
 use App\Models\Payment;
+use BaconQrCode\Renderer\Image\SvgImageBackEnd;
+use BaconQrCode\Renderer\ImageRenderer;
+use BaconQrCode\Renderer\RendererStyle\RendererStyle;
+use BaconQrCode\Writer;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -19,13 +23,19 @@ class AgentPagesController extends Controller
         $code = $request->user('agent')->agent->code;
         $apply = route('merchant.apply.create');
 
-        return view('agent.urls', ['code' => $code, 'urls' => [
+        $urls = [
             '加盟店申込：端末あり' => $apply.'?ref='.$code.'&type=terminal',
             '加盟店申込：オンラインのみ' => $apply.'?ref='.$code.'&type=online',
             '加盟店申込：お店が選ぶ' => $apply.'?ref='.$code,
             '代理店申込' => route('agent.apply.create').'?ref='.$code,
-        ], 'counts' => MerchantApplication::where('agent_id', $request->user('agent')->agent_id)->toBase()
-            ->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status')]);
+        ];
+        // A QR code per URL (SVG drawn on the server), to show on a phone or print on a flyer.
+        $writer = new Writer(new ImageRenderer(new RendererStyle(240, 2), new SvgImageBackEnd));
+
+        return view('agent.urls', ['code' => $code, 'urls' => $urls,
+            'qrs' => array_map(fn ($url) => $writer->writeString($url), $urls),
+            'counts' => MerchantApplication::where('agent_id', $request->user('agent')->agent_id)->toBase()
+                ->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status')]);
     }
 
     public function merchants(Request $request): View

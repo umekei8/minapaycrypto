@@ -45,7 +45,7 @@ class AdminViewController extends Controller
         $admin = $data ? AdminUser::find($data['admin_id']) : null;
         $user = $data ? MerchantUser::find($data['merchant_user_id']) : null;
         if (! $admin || ! $admin->canLogIn() || ! $user || ! $user->canLogIn()) {
-            return redirect(Portal::Merchant->route('login'))->withErrors(['email' => 'リンクの有効期限が切れました。管理画面の加盟店詳細から、もう一度開いてください。']);
+            return redirect(Portal::Merchant->route('login'))->withErrors(['login' => 'リンクの有効期限が切れました。管理画面の加盟店詳細から、もう一度開いてください。']);
         }
         Auth::guard('merchant')->login($user);
         $request->session()->regenerate();

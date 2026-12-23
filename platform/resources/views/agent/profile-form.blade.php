@@ -7,9 +7,9 @@
     <x-field name="representative" label="代表者" :value="$a->representative" :required="true" maxlength="100" />
     <x-field name="email" label="連絡先メール" type="email" :value="$a->email" :required="true" maxlength="255" hint="精算書・お知らせの送信先です。ログインに使うメールアドレスは変わりません。" />
     <x-field name="phone" label="電話番号" type="tel" :value="$a->phone" :required="true" maxlength="32" />
-    <x-field name="postal_code" label="郵便番号" :value="$a->postal_code" placeholder="例：100-0001" maxlength="8" />
+    <x-field name="postal_code" label="郵便番号" :value="$a->postal_code" placeholder="例：100-0001" maxlength="10" />
     <x-field name="address" label="住所" :value="$a->address" :required="true" maxlength="255" />
-    <x-field name="invoice_registration_number" label="インボイス登録番号" :value="$a->invoice_registration_number" placeholder="例：T1234567890123" maxlength="14" hint="適格請求書発行事業者の場合に入力します。支払通知書に記載します。" />
+    <x-field name="invoice_registration_number" label="インボイス登録番号" :value="$a->invoice_registration_number" placeholder="例：T1234567890123" maxlength="20" hint="適格請求書発行事業者の場合に入力します（ハイフンや「T」は省略できます）。支払通知書に記載します。" />
     <h3 style="margin:8px 0 0">報酬の振込口座</h3>
     <p class="hint" style="margin:0">現在：{{ \App\Support\BankAccount::masked($a->bank_account) ?? '未登録' }}</p>
     <label class="chk"><input type="checkbox" name="change_bank" value="1" @checked(old('change_bank'))> 振込口座を登録・変更する</label>

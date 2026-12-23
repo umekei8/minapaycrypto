@@ -69,7 +69,7 @@ class PaymentLinkTest extends TestCase
         Mail::assertSentCount(1);
         $this->assertSame('L-0002', PaymentLink::latest('id')->value('number'));
 
-        $this->actingAs($this->user, 'merchant')->get('/merchant/links')->assertOk()->assertSee('L-0001')->assertSee('k***@example.com')->assertSee('送信済');
+        $this->actingAs($this->user, 'merchant')->get('/merchant/links')->assertOk()->assertSee('L-0001')->assertSee('kana@example.com')->assertSee('送信済');
         $this->actingAs($this->user, 'merchant')->get('/merchant/links?status=issued')->assertOk()->assertSee('L-0002')->assertDontSee('L-0001</a>', false);
         $this->actingAs($this->user, 'merchant')->get('/merchant/links/L-0001')->assertOk()->assertSee($l->url())->assertSee('佐藤 花子 様');
 

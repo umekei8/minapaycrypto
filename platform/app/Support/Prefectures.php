@@ -15,7 +15,7 @@ final class Prefectures
     /** The prefecture an address starts with (an optional 〒 postal code first), or null (e.g. an address abroad). */
     public static function of(?string $address): ?string
     {
-        $a = preg_replace('/^[\s　]*(〒?\s*\d{3}-?\d{4}[\s　]*)?/u', '', (string) $address);
+        $a = preg_replace('/^[\s　]*(〒?[\s　]*[0-9０-９]{3}[-－ー‐]?[0-9０-９]{4}[\s　]*)?/u', '', (string) $address);   // also typed full-width
         foreach (self::LIST as $p) {
             if (str_starts_with($a, $p)) {
                 return $p;

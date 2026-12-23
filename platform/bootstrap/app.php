@@ -8,6 +8,7 @@ use App\Http\Middleware\CheckMaintenance;
 use App\Http\Middleware\EnsureAccountActive;
 use App\Http\Middleware\EnsureAdminRole;
 use App\Http\Middleware\FormRequests;
+use App\Http\Middleware\NormalizeInput;
 use App\Models\MailLog;
 use App\Services\Payments\PaymentException;
 use App\Support\Portal;
@@ -40,6 +41,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->appendToGroup('web', CheckMaintenance::class);
         $middleware->appendToGroup('web', AdminViewReadOnly::class);
         $middleware->appendToGroup('web', FormRequests::class);   // inside the session, so it can take flashed errors back
+        $middleware->appendToGroup('web', NormalizeInput::class); // full-width digits, "ー" and spaces from phone keyboards, by field name
         $middleware->appendToGroup('api', CheckMaintenance::class);
         $middleware->validateCsrfTokens(except: ['b/*', 'pay/*/currency', 'pay/*/cancel', 'pay/*/receipt', 'pay/*/test/*', 'inquiry']);
     })

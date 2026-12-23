@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Services\Auth\TrustedBrowsers;
 use App\Services\Auth\TwoFactorService;
+use App\Support\LoginInput;
 use App\Support\Portal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,11 +25,25 @@ class PasswordResetController extends Controller
     public function email(Request $request): RedirectResponse
     {
         $portal = Portal::fromRequest($request);
+        self::normalize($request);
         $data = $request->validate(['email' => ['required', 'email', 'max:255']]);
         // Same answer whether or not the address exists, so accounts cannot be probed.
         Password::broker($portal->passwordBroker())->sendResetLink(['email' => mb_strtolower($data['email'])]);
 
         return back()->with('status', 'ご登録のメールアドレスであれば、パスワード再設定のご案内を送りました。メールをご確認ください。');
+    }
+
+    /**
+     * What a phone keyboard types (full-width letters, ＠, ー, spaces) is turned back into what was meant:
+     * the address as registered, and the password half-width so it also works from a PC keyboard.
+     */
+    private static function normalize(Request $request): void
+    {
+        foreach (['email' => LoginInput::email(...), 'password' => LoginInput::password(...), 'password_confirmation' => LoginInput::password(...)] as $field => $fn) {
+            if (is_string($value = $request->input($field))) {
+                $request->merge([$field => $fn($value)]);
+            }
+        }
     }
 
     public function edit(Request $request, string $token): View
@@ -39,8 +54,9 @@ class PasswordResetController extends Controller
     public function update(Request $request, TrustedBrowsers $browsers, TwoFactorService $twoFactor): RedirectResponse
     {
         $portal = Portal::fromRequest($request);
+        self::normalize($request);
         $data = $request->validate([
-            'token' => ['required'], 'email' => ['required', 'email'],
+            'token' => ['required', 'string', 'max:255'], 'email' => ['required', 'email'],
             'password' => ['required', 'confirmed', PasswordRule::min(12)->letters()->numbers()],
         ]);
         $invite = $request->boolean('invite');
@@ -57,6 +73,7 @@ class PasswordResetController extends Controller
             throw ValidationException::withMessages(['email' => 'リンクの有効期限が切れているか、正しくありません。もう一度お手続きください。']);
         }
 
-        return redirect($portal->route('login'))->with('status', $invite ? 'パスワードを設定しました。ログインしてください。' : 'パスワードを再設定しました。新しいパスワードでログインしてください。');
+        // The login form opens with the address filled in (old('login')), in any tab.
+        return redirect($portal->route('login'))->withInput(['login' => mb_strtolower($data['email'])])->with('status', $invite ? 'パスワードを設定しました。ログインしてください。' : 'パスワードを再設定しました。新しいパスワードでログインしてください。');
     }
 }

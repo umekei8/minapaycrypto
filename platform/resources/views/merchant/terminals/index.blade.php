@@ -13,8 +13,12 @@
       </div>
     </div>
   @endif
+  @if (! $hasWallet)
+    <div class="alert w" style="margin-bottom:10px" data-no-wallet>お支払いを受け取るウォレットがまだ登録されていません。端末で決済を受け付けるには、先にウォレットを登録してください（登録後にアクティベートキーを発行できます）。
+      <a class="btn s p" href="{{ route('merchant.wallets.index') }}">ウォレットを登録する</a></div>
+  @endif
   @if ($canEdit)
-    <form class="row" method="post" action="{{ route('merchant.terminals.key') }}" style="margin-bottom:10px">@csrf<span class="sp" style="flex:1"></span><button class="btn p" type="submit">＋ アクティベートキーを発行</button></form>
+    <form class="row" method="post" action="{{ route('merchant.terminals.key') }}" style="margin-bottom:10px">@csrf<span class="sp" style="flex:1"></span><button class="btn p" type="submit" @disabled(! $hasWallet)>＋ アクティベートキーを発行</button></form>
   @else
     <div class="alert i">アクティベートキーの発行と端末の停止は、オーナー権限のユーザーだけが行えます。</div>
   @endif

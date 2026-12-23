@@ -19,9 +19,9 @@
     @if (session('status'))<div class="alert ok" role="status" style="margin-top:10px">{{ session('status') }}</div>@endif
     @if (session('error'))<div class="alert err" role="alert" style="margin-top:10px">{{ session('error') }}</div>@endif
     {{ $slot }}
-    <p class="hint" style="text-align:center;margin:10px 0 0;font-size:11px"><a href="{{ route('terms.user') }}" target="_blank" rel="noopener">{{ __('決済サービス利用規約') }}</a></p>
+    <p class="pfoot" style="margin-top:10px"><a href="{{ route('terms.user') }}" target="_blank" rel="noopener">{{ __('決済サービス利用規約') }}</a></p>
     {{-- Language switch: the same page (and query) in the other language; each name is written in its own language. --}}
-    <nav class="hint" data-lang-switch aria-label="Language" style="text-align:center;margin:6px 0 0;font-size:11px">
+    <nav class="pfoot" data-lang-switch aria-label="Language">
       @foreach (['ja' => '日本語', 'en' => 'English'] as $code => $name)
         @if (! $loop->first) / @endif
         @if (app()->getLocale() === $code)<b lang="{{ $code }}" aria-current="true">{{ $name }}</b>@else<a href="{{ request()->fullUrlWithQuery(['lang' => $code]) }}" lang="{{ $code }}" hreflang="{{ $code }}">{{ $name }}</a>@endif

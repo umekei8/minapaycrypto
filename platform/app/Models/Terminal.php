@@ -70,4 +70,16 @@ class Terminal extends Model
 
         return sprintf('T-%05d', $last ? (int) substr($last, 2) + 1 : 1);
     }
+
+    /**
+     * A serial that differs from a registered one only in upper / lower case ("abc123" vs "ABC123"): the same
+     * unit typed twice. The stored serial keeps its case, as the terminal reports it when it is activated.
+     */
+    public static function serialClash(string $serial, ?int $ignoreId = null, ?int $orderId = null): bool
+    {
+        return static::whereRaw('lower(serial) = ?', [mb_strtolower($serial)])->where('serial', '!=', $serial)
+            ->when($ignoreId, fn ($q) => $q->whereKeyNot($ignoreId))
+            ->when($orderId, fn ($q) => $q->where(fn ($w) => $w->whereNull('terminal_order_id')->orWhere('terminal_order_id', '!=', $orderId)))
+            ->exists();
+    }
 }

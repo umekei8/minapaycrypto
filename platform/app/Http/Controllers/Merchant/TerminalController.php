@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Merchant;
 use App\Http\Controllers\Controller;
 use App\Models\AppRelease;
 use App\Models\AuditLog;
+use App\Models\MerchantWallet;
 use App\Models\Payment;
 use App\Models\Terminal;
 use App\Models\TerminalActivationKey;
@@ -25,6 +26,13 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class TerminalController extends Controller
 {
+    public const NO_WALLET = 'お支払いを受け取るウォレットが登録されていないため、アクティベートキーを発行できません。先に「ウォレット管理」でウォレットを登録してください。';
+
+    private function hasWallet(int $merchantId): bool
+    {
+        return MerchantWallet::where('merchant_id', $merchantId)->where('status', 'active')->exists();
+    }
+
     public function index(Request $request): View
     {
         $merchantId = $request->user('merchant')->merchant_id;
@@ -39,6 +47,7 @@ class TerminalController extends Controller
             'qr' => $key ? (new Writer(new ImageRenderer(new RendererStyle(180, 1), new SvgImageBackEnd)))->writeString($key) : null,
             'canEdit' => $this->isOwner($request),
             'release' => AppRelease::latest(),
+            'hasWallet' => $this->hasWallet($merchantId),
         ]);
     }
 
@@ -60,6 +69,10 @@ class TerminalController extends Controller
     {
         $this->ensureOwner($request);
         $user = $request->user('merchant');
+        // A terminal without a receiving wallet could not take a single payment.
+        if (! $this->hasWallet($user->merchant_id)) {
+            return redirect()->route('merchant.terminals.index')->with('error', self::NO_WALLET);
+        }
         $plain = TerminalActivationKey::issue($user->merchant, $user->id);
         AuditLog::record('terminal.key_issued', $user, $user->merchant);
 

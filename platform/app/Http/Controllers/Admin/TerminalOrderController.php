@@ -10,6 +10,7 @@ use App\Models\TerminalOrder;
 use App\Services\Banking\Receivables;
 use App\Services\Billing\OrderRefunds;
 use App\Services\Terminals\TerminalOrders;
+use App\Support\Input;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -70,12 +71,13 @@ class TerminalOrderController extends Controller
         if (! in_array($order->status, ['paid', 'preparing'], true)) {
             return back()->with('error', TerminalOrders::STALE);
         }
-        $serials = collect(preg_split('/\R/u', (string) $request->input('serials')))->map(fn ($s) => trim($s))->filter()->values();
+        $serials = collect(preg_split('/\R/u', (string) $request->input('serials')))->map(fn ($s) => Input::code($s))->filter()->values();
         $request->merge(['serial_list' => $serials->all()]);
         $request->validate([
             'serial_list' => ['required', 'array', 'size:'.$order->quantity],
-            'serial_list.*' => ['string', 'max:64', 'regex:/^[A-Za-z0-9\-_.]+$/', 'distinct',
-                Rule::unique('terminals', 'serial')->where(fn ($q) => $q->where(fn ($w) => $w->whereNull('terminal_order_id')->orWhere('terminal_order_id', '!=', $order->id)))],
+            'serial_list.*' => ['string', 'max:64', 'regex:/^[A-Za-z0-9\-_.]+$/', 'distinct:ignore_case',
+                Rule::unique('terminals', 'serial')->where(fn ($q) => $q->where(fn ($w) => $w->whereNull('terminal_order_id')->orWhere('terminal_order_id', '!=', $order->id))),
+                fn ($a, $v, $fail) => is_string($v) && Terminal::serialClash($v, null, $order->id) && $fail("{$v} はすでに登録されている端末です（大文字・小文字だけが違うシリアル）。")],
         ], ['serial_list.size' => 'シリアルは注文台数と同じ :size 件を入力してください。', 'serial_list.required' => 'シリアルを入力してください。',
             'serial_list.*.unique' => ':input はすでに登録されている端末です。', 'serial_list.*.distinct' => 'シリアルが重複しています。',
             'serial_list.*.regex' => ':input に使えない文字が含まれています。'], ['serial_list' => 'シリアル', 'serial_list.*' => 'シリアル']);

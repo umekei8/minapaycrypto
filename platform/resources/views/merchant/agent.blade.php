@@ -10,7 +10,7 @@
     <div class="card"><h3>代理店 {{ $agent->code }}</h3>
       <dl class="kv"><dt>ランク</dt><dd>{{ $agent->rank->code }} {{ $agent->rank->name }}</dd><dt>状態</dt><dd>{!! $agent->badge() !!}</dd></dl>
       @if ($agent->status === 'active')
-        <p>代理店の機能は、左のメニュー「代理店」から開けます（加盟店管理画面と同じログインのまま使えます）。</p>
+        <p>代理店の機能は、メニューの「代理店」から開けます（加盟店管理画面と同じログインのまま使えます）。</p>
         <div class="row" style="flex-wrap:wrap">@foreach (MerchantAgent::TARGETS as $route => [$label]) @if (Route::has($route))<a class="btn s" href="{{ route('merchant.agent.open', ['to' => $route]) }}">{{ $label }}</a>@endif @endforeach</div>
       @elseif ($agent->status === 'awaiting_fee')
         @php($fee = $agent->joinFees()->where('status', 'unpaid')->latest('id')->first())

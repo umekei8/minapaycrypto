@@ -1,9 +1,17 @@
 /*
+ * Everything runs inside one function: a page written over the current one (document.write after a
+ * form, see below) loads this file again, and top-level const declarations would then clash
+ * ("Identifier has already been declared") and stop the whole file.
+ */
+(() => {
+/*
  * Wording used on the customer payment pages, which can be shown in English (<html lang="en">).
  * The portals stay in Japanese.
  */
 const MP_EN = document.documentElement.lang === 'en';
 const mpT = (ja, en) => (MP_EN ? en : ja);
+// Runs fn once the page is parsed, also when this file runs after DOMContentLoaded (a rewritten page).
+const ready = fn => (document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', fn) : fn());
 
 /*
  * In-app confirmation dialog (no browser confirm()). A form with
@@ -21,16 +29,28 @@ const mpT = (ja, en) => (MP_EN ? en : ja);
 
   function close() { host.innerHTML = ''; }
 
-  function open(form, btn) {
+  // The text on the button that was pressed (or the form's only submit button), as the OK button's label.
+  function buttonLabel(form, submitter) {
+    const b = submitter || form.querySelector('button[type=submit], button:not([type]), input[type=submit]');
+    const t = b ? (b.tagName === 'INPUT' ? b.value : b.textContent).replace(/\s+/g, ' ').trim() : '';
+    return t.length > 0 && t.length <= 24 ? t : '';
+  }
+
+  function open(form, btn, submitter) {
     const label = btn && btn.dataset.confirm ? btn.dataset.confirm : form.dataset.confirm;
     const danger = form.hasAttribute('data-danger'), reason = form.hasAttribute('data-reason');
+    // A label written as a sentence or question is shown as it is; a short action name is wrapped.
+    const sentence = /[？?。.！!]$/.test(String(label).trim());
+    const okText = buttonLabel(form, submitter || btn) || (danger ? mpT('実行する', 'Continue') : 'OK');
+    // "Cancel" next to an OK button that itself cancels something would be ambiguous.
+    const noText = /取り?消|キャンセル|cancel/i.test(okText) ? mpT('戻る', 'Go back') : mpT('キャンセル', 'Cancel');
     host.innerHTML = `<div class="modal-bg"><div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="cfmT">
       <div class="dlg-ic ${danger ? 'r' : ''}">${icon(danger ? ALERT : CHECK)}</div>
       <h3 id="cfmT">${danger ? mpT('この操作を実行しますか？', 'Continue with this action?') : mpT('内容を確認してください', 'Please confirm')}</h3>
-      <p>${MP_EN ? esc(label) : `「${esc(label)}」を実行します。`}</p>
+      <p>${MP_EN || sentence ? esc(label) : `「${esc(label)}」を実行します。`}</p>
       ${reason ? '<div class="f" style="text-align:left;margin-top:12px"><label for="cfmR">' + mpT('理由（必須・操作ログに記録）', 'Reason (required, recorded in the log)') + '</label><textarea id="cfmR" maxlength="255"></textarea></div>' : ''}
-      <div class="row" style="justify-content:flex-end;margin-top:16px"><button type="button" class="btn" data-cf="no">${mpT('キャンセル', 'Cancel')}</button>
-      <button type="button" class="btn ${danger ? 'o' : 'p'}" data-cf="ok" ${danger ? 'style="background:var(--red);color:#fff"' : ''}>${danger ? mpT('実行する', 'Continue') : 'OK'}</button></div></div></div>`;
+      <div class="row" style="justify-content:flex-end;margin-top:16px"><button type="button" class="btn" data-cf="no">${noText}</button>
+      <button type="button" class="btn ${danger ? 'o' : 'p'}" data-cf="ok" ${danger ? 'style="background:var(--red);color:#fff"' : ''}>${esc(okText)}</button></div></div></div>`;
     const ok = host.querySelector('[data-cf=ok]'), ta = host.querySelector('textarea');
     if (ta) { ok.disabled = true; ta.addEventListener('input', () => { ok.disabled = !ta.value.trim(); }); ta.focus(); } else ok.focus();
     host.querySelector('[data-cf=no]').onclick = close;
@@ -42,19 +62,22 @@ const mpT = (ja, en) => (MP_EN ? en : ja);
       }
       form.dataset.confirmed = '1';
       close();
-      form.requestSubmit(btn || undefined);
+      // The pressed button goes along (its name/value, e.g. name="action").
+      form.requestSubmit(submitter || btn || undefined);
     };
   }
 
-  document.addEventListener('DOMContentLoaded', () => {
+  ready(() => {
     host = document.createElement('div'); host.id = 'cfm'; document.body.appendChild(host);
     document.addEventListener('submit', e => {
       const form = e.target, btn = e.submitter && e.submitter.matches('[data-confirm]') ? e.submitter : null;
       if (!(btn || form.matches('form[data-confirm]')) || form.dataset.confirmed) return;
       e.preventDefault();
-      open(form, btn);
+      open(form, btn, e.submitter || null);
     });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && host.innerHTML) close(); });
+    // A tap outside the dialog cancels it.
+    host.addEventListener('click', e => { if (e.target.classList.contains('modal-bg')) close(); });
   });
 })();
 
@@ -70,7 +93,7 @@ const mpT = (ja, en) => (MP_EN ? en : ja);
     const value = field && field.type === 'checkbox' ? (field.checked ? field.value : '') : field?.value;
     if (field) el.hidden = !values.split(',').includes(value);
   });
-  document.addEventListener('DOMContentLoaded', sync);
+  ready(sync);
   document.addEventListener('change', e => { if (e.target.matches('select, input[type=checkbox]')) sync(); });
 })();
 
@@ -95,7 +118,7 @@ const mpT = (ja, en) => (MP_EN ? en : ja);
  * reloads the page when the payment's status changes; a countdown for [data-until].
  */
 (() => {
-  document.addEventListener('DOMContentLoaded', () => {
+  ready(() => {
     const el = document.querySelector('[data-poll]');
     if (el) {
       const tick = async () => {
@@ -107,12 +130,23 @@ const mpT = (ja, en) => (MP_EN ? en : ja);
       };
       setTimeout(tick, 3000);
     }
+    // Countdown. data-left (seconds, from the server) is preferred over data-until, so a phone whose
+    // clock is wrong still counts the real time left.
+    let expired = false;
+    const expire = () => {
+      if (expired) return;
+      expired = true;
+      // At 0:00 the QR code, address and amount go away: nothing may be sent to an expired payment.
+      document.querySelectorAll('[data-expire-hide]').forEach(el => { el.hidden = true; });
+      document.querySelectorAll('[data-expire-show]').forEach(el => { el.hidden = false; });
+    };
     document.querySelectorAll('[data-until]').forEach(t => {
-      const end = Date.parse(t.dataset.until);
+      const left = Number(t.dataset.left);
+      const end = t.dataset.left !== undefined && Number.isFinite(left) ? Date.now() + left * 1000 : Date.parse(t.dataset.until);
       const draw = () => {
         const s = Math.max(0, Math.round((end - Date.now()) / 1000));
         t.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-        if (s > 0) setTimeout(draw, 1000);
+        if (s > 0) setTimeout(draw, 1000); else expire();
       };
       draw();
     });
@@ -125,7 +159,7 @@ const mpT = (ja, en) => (MP_EN ? en : ja);
  */
 (() => {
   const yen = n => '¥' + n.toLocaleString('ja-JP');
-  const int = v => { const n = parseInt(String(v).replace(/[^0-9]/g, ''), 10); return Number.isFinite(n) ? n : 0; };
+  const int = v => { const n = parseInt(String(v).replace(/[０-９]/g, d => String.fromCharCode(d.charCodeAt(0) - 0xFEE0)).replace(/[^0-9]/g, ''), 10); return Number.isFinite(n) ? n : 0; };
   function recalc(form) {
     const incl = form.querySelector('[name=price_mode]').value === 'incl';
     const groups = {};
@@ -145,7 +179,7 @@ const mpT = (ja, en) => (MP_EN ? en : ja);
     form.querySelector('[data-tax]').textContent = yen(tax);
     form.querySelector('[data-total]').textContent = yen(incl ? sum : sum + tax);
   }
-  document.addEventListener('DOMContentLoaded', () => {
+  ready(() => {
     const form = document.querySelector('[data-inv-form]');
     if (!form) return;
     const body = form.querySelector('[data-lines]');
@@ -182,7 +216,7 @@ const mpT = (ja, en) => (MP_EN ? en : ja);
  * merchant's page (HTMLタグ決済 modal), tell the host page, whose script takes the customer back.
  */
 (() => {
-  document.addEventListener('DOMContentLoaded', () => {
+  ready(() => {
     const el = document.querySelector('[data-paid]');
     const framed = window.parent !== window;
     // In the merchant's page (modal) the host script takes the customer back; else this page does.
@@ -212,7 +246,7 @@ document.addEventListener('input', e => {
 
 /* <div data-reload-every="60">: reload the page every N seconds while it is visible (Live MAP). */
 (() => {
-  document.addEventListener('DOMContentLoaded', () => {
+  ready(() => {
     const el = document.querySelector('[data-reload-every]');
     if (!el) return;
     const ms = Math.max(15, Number(el.dataset.reloadEvery) || 60) * 1000;
@@ -339,7 +373,7 @@ document.addEventListener('input', e => {
     }
   }
 
-  document.addEventListener('DOMContentLoaded', () => {
+  ready(() => {
     try {
       const saved = JSON.parse(sessionStorage.getItem(KEY) || 'null');
       sessionStorage.removeItem(KEY);
@@ -423,4 +457,69 @@ document.addEventListener('input', e => {
     t.querySelector('[data-terms-open]')?.addEventListener('click', unlock);
     if (atEnd()) unlock();   // short enough to be read without scrolling
   });
+})();
+
+/*
+ * Phone menu: the side menu is a drawer opened by the ☰ button in the top bar ([data-menu-toggle]).
+ * Closes on a menu link, Escape, the dark backdrop or a wider window. Without this script the menu
+ * stays visible above the page (mp.css shows the drawer only when <html> has the "js" class).
+ */
+ready(() => {
+  const btn = document.querySelector('[data-menu-toggle]');
+  const side = btn && document.getElementById(btn.getAttribute('aria-controls'));
+  if (!side) return;
+  const bg = document.querySelector('[data-menu-close]');
+  const top = document.querySelector('header.top');
+  const set = open => {
+    document.documentElement.classList.toggle('menu-open', open);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.setAttribute('aria-label', open ? 'メニューを閉じる' : 'メニューを開く');
+    const word = btn.querySelector('.bars + span');
+    if (word) word.textContent = open ? '閉じる' : 'メニュー';
+    if (bg) bg.hidden = !open;
+    if (open) {
+      // Below the top bar wherever the page is scrolled (the staging note above it scrolls away).
+      side.style.top = Math.max(0, top ? top.getBoundingClientRect().bottom : 0) + 'px';
+      (side.querySelector('a.on') || side.querySelector('a[href], button'))?.focus({preventScroll: true});
+    } else {
+      side.style.top = '';
+    }
+  };
+  btn.addEventListener('click', () => set(btn.getAttribute('aria-expanded') !== 'true'));
+  if (bg) bg.addEventListener('click', () => set(false));
+  side.addEventListener('click', e => { if (e.target.closest('a[href]') && btn.getAttribute('aria-expanded') === 'true') set(false); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && btn.getAttribute('aria-expanded') === 'true') { set(false); btn.focus(); }
+  });
+  matchMedia('(min-width: 761px)').addEventListener?.('change', m => { if (m.matches) set(false); });
+});
+
+/*
+ * Wide tables (.tw) that do not fit: a short "scroll sideways" note above and a fade on the right edge
+ * (gone once scrolled to the end). Only when the table really overflows.
+ */
+ready(() => {
+  const boxes = [...document.querySelectorAll('.tw')];
+  if (!boxes.length) return;
+  const check = tw => {
+    const over = tw.scrollWidth > tw.clientWidth + 1;
+    tw.classList.toggle('is-scroll', over);
+    tw.classList.toggle('at-end', !over || tw.scrollLeft + tw.clientWidth >= tw.scrollWidth - 2);
+    let hint = tw.previousElementSibling;
+    if (!(hint && hint.classList.contains('tw-hint'))) {
+      if (!over) return;
+      hint = document.createElement('div');
+      hint.className = 'tw-hint'; hint.setAttribute('aria-hidden', 'true');
+      hint.textContent = mpT('← 横にスクロールできます →', '← Scroll sideways →');
+      tw.before(hint);
+    }
+    hint.hidden = !over;
+  };
+  boxes.forEach(tw => {
+    check(tw);
+    tw.addEventListener('scroll', () => tw.classList.toggle('at-end', tw.scrollLeft + tw.clientWidth >= tw.scrollWidth - 2), {passive: true});
+  });
+  if (window.ResizeObserver) { const ro = new ResizeObserver(es => es.forEach(e => check(e.target))); boxes.forEach(tw => ro.observe(tw)); }
+  else addEventListener('resize', () => boxes.forEach(check));
+});
 })();

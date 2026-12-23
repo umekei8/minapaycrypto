@@ -3,8 +3,30 @@
     use App\Services\Dashboard\Stats;
     $change = Stats::change($s['count'], $s['prev_count']);
     $openAlerts = $alerts->sum();
+    // Every item as [label, url, count, show count]; the box at the top lists only those with something to do.
+    $items = collect([[ '承認アラート（未処理）', route('admin.alerts.index'), $openAlerts, true], ['承認待ちの決済', route('admin.payments.index', ['tab' => 'detected']), $s['detected'], true]])
+        ->concat(collect($todo)->map(fn ($t) => [$t[0], $t[1], $t[2], ! str_contains($t[0], '月末レート')]));
+    $due = $items->filter(fn ($i) => $i[2] > 0);
 @endphp
 <x-app :portal="$portal" title="ダッシュボード">
+  <section class="card" style="margin-bottom:16px" aria-labelledby="todoT" data-todo>
+    <h3 id="todoT">対応が必要なもの @if ($due->isNotEmpty())<span class="b w">{{ $due->count() }}項目</span>@endif</h3>
+    @if ($due->isEmpty())
+      <p style="margin:0" data-todo-none>対応が必要なものはありません。</p>
+    @else
+      <ul style="margin:0;padding-left:18px;line-height:2">
+        @foreach ($due as [$label, $url, $n, $showCount])
+          <li><a href="{{ $url }}" style="font-weight:600">{{ $label }}@if ($showCount) {{ number_format($n) }}件@endif</a></li>
+        @endforeach
+      </ul>
+    @endif
+    <details style="margin-top:8px"><summary class="hint" style="cursor:pointer">すべての項目を表示（0件を含む）</summary>
+      <ul style="margin:6px 0 0;padding-left:18px;line-height:2">
+        @foreach ($items as [$label, $url, $n, $showCount])
+          <li @if (! $n) class="hint" @endif><a href="{{ $url }}">{{ $label }}@if ($showCount) {{ number_format($n) }}件@endif</a></li>
+        @endforeach
+      </ul></details>
+  </section>
   <div class="grid g4">
     <div class="card kpi" style="margin:0"><div class="l">今月の決済件数（完了）</div><div class="v">{{ number_format($s['count']) }}件</div><div class="d">@if ($change)前月同期比 {{ $change }}@else前月同期 {{ number_format($s['prev_count']) }}件@endif</div></div>
     <div class="card kpi" style="margin:0"><div class="l">今月の受取総額（現在レート）</div><div class="v">≒ {{ \App\Support\PaymentView::yen($s['total_yen']) }}</div><div class="d">下の通貨別の合計</div></div>
@@ -17,13 +39,7 @@
   @include('dashboard._parts', ['part' => 'charts'])
   <div class="sec">
     @include('dashboard._parts', ['part' => 'channels'])
-    <div class="card"><h3>対応が必要なもの</h3><ul style="margin:0;padding-left:18px;line-height:2">
-      <li><a href="{{ route('admin.alerts.index') }}">承認アラート（未処理） {{ $openAlerts }}件</a></li>
-      <li><a href="{{ route('admin.payments.index', ['tab' => 'detected']) }}">承認待ちの決済 {{ $s['detected'] }}件</a></li>
-      @foreach ($todo as [$label, $url, $n])
-        <li @if (! $n) class="hint" @endif><a href="{{ $url }}">{{ $label }}</a>@if (! str_contains($label, '月末レート')) {{ $n }}件@endif</li>
-      @endforeach
-    </ul></div>
+    @include('dashboard._parts', ['part' => 'hours'])
   </div>
   @if (auth('admin')->user()->hasRole('super', 'admin', 'accounting'))
     <h2>収益サマリー（運営・{{ \App\Models\MonthClose::label($revenue['period']) }}分）</h2>

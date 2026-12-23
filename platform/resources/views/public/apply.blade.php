@@ -13,6 +13,7 @@
     @else
       @if ($errors->any())<div class="alert err" role="alert">入力内容を確認してください（{{ $errors->count() }}件）。書類のファイルは、もう一度選び直してください。</div>@endif
       <form class="form" style="margin:0 auto" method="post" action="{{ route('merchant.apply.store') }}" enctype="multipart/form-data">@csrf
+        <input type="hidden" name="submission_id" value="{{ old('submission_id', (string) \Illuminate\Support\Str::uuid()) }}">
         <input type="hidden" name="terms_version" value="{{ $terms->id }}">
         <div style="position:absolute;left:-9999px" aria-hidden="true"><label>確認用（入力しないでください）<input type="text" name="website_confirm" tabindex="-1" autocomplete="off"></label></div>
         <x-field name="agent_code" label="紹介者コード" :value="$ref" placeholder="例：A-001" maxlength="16" hint="紹介URLからお越しの場合は自動で入ります。紹介を受けた方はコードを入力してください（任意）。" />
@@ -30,7 +31,7 @@
         <x-field name="representative" label="代表者名" :required="true" maxlength="100" />
         <x-field name="email" label="メールアドレス" type="email" :required="true" maxlength="255" autocomplete="email" hint="審査結果のお知らせと、ログイン用のご案内をお送りします。" />
         <x-field name="phone" label="電話番号" type="tel" :required="true" maxlength="20" autocomplete="tel" />
-        <x-field name="postal_code" label="郵便番号" placeholder="例：100-0001" maxlength="8" autocomplete="postal-code" />
+        <x-field name="postal_code" label="郵便番号" placeholder="例：100-0001" maxlength="10" autocomplete="postal-code" />
         <x-field name="address" label="店舗住所" :required="true" maxlength="200" />
         <x-field name="website" label="ウェブサイト" type="url" maxlength="255" placeholder="https://" />
         <x-select name="monthly_volume" label="月間の想定決済額" :options="A::VOLUMES" />

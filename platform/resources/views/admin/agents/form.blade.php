@@ -13,9 +13,9 @@
         <x-field name="representative" label="代表者名" :value="$a->representative" :required="true" maxlength="100" :hint="$new ? '最初のログインユーザー（オーナー）の名前になります。' : null" />
         <x-field name="email" label="メールアドレス" type="email" :value="$a->email" :required="true" maxlength="255" :hint="$new ? 'オーナーのログインIDになり、パスワード設定の案内を送ります。' : '代理店への連絡先です（ログインIDは変わりません）。'" />
         <x-field name="phone" label="電話番号" type="tel" :value="$a->phone" :required="true" maxlength="32" />
-        <x-field name="postal_code" label="郵便番号" :value="$a->postal_code" placeholder="例：100-0001" maxlength="8" />
+        <x-field name="postal_code" label="郵便番号" :value="$a->postal_code" placeholder="例：100-0001" maxlength="10" />
         <x-field name="address" label="住所" :value="$a->address" :required="true" maxlength="255" />
-        <x-field name="invoice_registration_number" label="インボイス登録番号" :value="$a->invoice_registration_number" placeholder="例：T1234567890123" maxlength="14" hint="適格請求書発行事業者の場合。支払通知書に記載します。" />
+        <x-field name="invoice_registration_number" label="インボイス登録番号" :value="$a->invoice_registration_number" placeholder="例：T1234567890123" maxlength="20" hint="適格請求書発行事業者の場合。支払通知書に記載します。" />
       </div>
       <div class="card form"><h3>契約</h3>
         <x-select name="agent_rank_id" label="ランク" :options="$ranks->mapWithKeys(fn ($r) => [$r->id => $r->code.' '.$r->name])->all()" :value="$a->agent_rank_id" :required="true" hint="報酬の料率・月額費用は「料率・ランクマスタ」のランクの値を使います。" />
@@ -27,7 +27,7 @@
         <x-field name="bank_branch" label="支店名" :value="$bank['branch'] ?? null" maxlength="50" />
         <x-field name="branch_code" label="支店コード（3桁）" :value="$bank['branch_code'] ?? null" inputmode="numeric" maxlength="3" />
         <x-select name="bank_type" label="口座種別" :options="A::BANK_TYPES" :value="$bank['type'] ?? null" />
-        <x-field name="bank_number" label="口座番号（7桁）" :value="$bank['number'] ?? null" inputmode="numeric" maxlength="7" />
+        <x-field name="bank_number" label="口座番号（7桁）" :value="$bank['number'] ?? null" inputmode="numeric" maxlength="10" />
         <x-field name="bank_holder" label="口座名義（カナ）" :value="$bank['holder'] ?? null" maxlength="60" placeholder="例：カ）リンクパートナーズ" />
       </div>
     </div>

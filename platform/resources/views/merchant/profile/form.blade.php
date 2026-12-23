@@ -5,7 +5,7 @@
   <form class="card form" method="post" action="{{ route('merchant.profile.change.store') }}" enctype="multipart/form-data">@csrf
     <h3 style="margin:0">店舗情報</h3>
     <x-field name="store_name" label="店舗名" :value="$m->store_name" :required="true" maxlength="255" />
-    <x-field name="postal_code" label="郵便番号" :value="$m->postal_code" placeholder="例：100-0001" maxlength="8" />
+    <x-field name="postal_code" label="郵便番号" :value="$m->postal_code" placeholder="例：100-0001" maxlength="10" />
     <x-field name="address" label="住所" :value="$m->address" :required="true" maxlength="255" />
     <x-field name="phone" label="電話番号" type="tel" :value="$m->phone" :required="true" maxlength="32" />
     <x-field name="website" label="ウェブサイト" type="url" :value="$m->website" maxlength="255" />
@@ -13,6 +13,12 @@
     <h3 style="margin:8px 0 0">ご利用方法（プラン）</h3>
     <x-select name="usage" label="ご利用方法" :options="\App\Models\Merchant::USAGES" :value="$m->usage" :required="true"
       hint="端末の利用をやめる・オンライン決済を始めるなど、契約はそのまま（紹介代理店も変わりません）ご利用方法だけを変えられます。端末をやめる場合、端末の停止・返却は運営からご案内します。" />
+    @if ($activeTerminals > 0 && $m->usage !== 'online')
+      <div class="alert w" data-show-when="usage:online" hidden data-usage-online-warning>
+        <b>ご利用中の端末が{{ $activeTerminals }}台あります。</b>「オンラインのみ」に変更しても、承認と同時に端末が止まることはありません。
+        運営から端末の停止・返却の方法をご案内し、停止するまでは端末での決済もこれまでどおり使えます。
+        端末を引き続き使う場合は「端末＋オンライン」を選んでください。</div>
+    @endif
     <h3 style="margin:8px 0 0">事業者情報</h3>
     <x-field name="company" label="会社名・屋号" :value="$m->company" :required="true" maxlength="255" />
     <x-field name="representative" label="代表者" :value="$m->representative" :required="true" maxlength="100" />

@@ -44,7 +44,7 @@
           </div>
           <form class="form" method="post" action="{{ $portal->route('security.totp.confirm') }}">
             @csrf
-            <x-field name="code" label="アプリに表示された6桁のコード" :required="true" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" />
+            <x-field name="code" label="アプリに表示された6桁のコード" :required="true" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" />
             <button class="btn p" type="submit">確認して有効にする</button>
             <p class="hint">有効にすると、次回から認証アプリのコードでログインします。アプリが使えない時は、ログイン画面からメールでコードを受け取れます。</p>
           </form>
@@ -63,7 +63,7 @@
       <form class="form" method="post" action="{{ $portal->route('security.backup') }}" style="max-width:420px;margin-top:16px">
         @csrf
         <x-field name="current_password" label="現在のパスワード" type="password" :required="true" autocomplete="current-password" />
-        <x-field name="code" label="認証アプリのコード" :required="true" inputmode="numeric" maxlength="6" />
+        <x-field name="code" label="認証アプリのコード" :required="true" inputmode="numeric" maxlength="8" />
         <button class="btn" type="submit">バックアップコードを再発行する（以前のコードは無効）</button>
       </form>
     </div>
@@ -72,7 +72,7 @@
       <form class="form" method="post" action="{{ $portal->route('security.totp.disable') }}" style="max-width:420px">
         @csrf @method('DELETE')
         <x-field name="current_password" label="現在のパスワード" type="password" :required="true" autocomplete="current-password" />
-        <x-field name="code" label="認証アプリのコード" :required="true" inputmode="numeric" maxlength="6" />
+        <x-field name="code" label="認証アプリのコード" :required="true" inputmode="numeric" maxlength="8" />
         <button class="btn" type="submit">メールに戻す</button>
         <p class="hint">スマホを紛失してコードもバックアップコードも無い場合は、運営にご連絡ください。本人確認のうえメールに戻します。</p>
       </form>
@@ -83,7 +83,7 @@
       <h3>2段階認証をオフにする</h3>
       <form class="form" method="post" action="{{ $portal->route('security.off') }}" style="max-width:420px" data-confirm="2段階認証をオフにして、パスワードだけでログインする" data-danger>@csrf
         <x-field name="current_password" label="現在のパスワード" type="password" :required="true" autocomplete="current-password" />
-        @if ($usesTotp)<x-field name="code" label="認証アプリのコード" :required="true" inputmode="numeric" maxlength="6" />@endif
+        @if ($usesTotp)<x-field name="code" label="認証アプリのコード" :required="true" inputmode="numeric" maxlength="8" />@endif
         <button class="btn o" type="submit">オフにする</button>
         <p class="hint">オフにすると、確認コードなしでログインできます。安全のため、オンのままにすることをおすすめします。</p>
       </form>

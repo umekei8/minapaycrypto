@@ -17,7 +17,7 @@
       <dt>状態</dt><dd>{!! $o->badge() !!}</dd>
       @if ($o->paid_on)<dt>入金確認</dt><dd>{{ $o->paid_on->format('Y-m-d') }}</dd>@endif
       @if ($o->refundText())<dt>返金</dt><dd><b>{{ $o->refundText() }}</b>（{{ PV::yen($o->refund_amount_jpy) }}）@if ($o->refund_status === 'pending')<br><span class="hint">ご入金済みの代金は、運営からお振込みで返金します。</span>@endif</dd>@endif
-      @if ($o->carrier)<dt>配送</dt><dd>{{ $o->carrier }} {{ $o->tracking_no }}（{{ $o->shipped_at?->format('Y-m-d') }} 発送）</dd>@endif
+      @if ($o->carrier)<dt>配送</dt><dd>@include('partials.tracking', ['carrier' => $o->carrier, 'number' => $o->tracking_no])（{{ $o->shipped_at?->format('Y-m-d') }} 発送）</dd>@endif
     </dl>
       <div class="row" style="margin-top:12px">
         @if ($o->status === 'unpaid')

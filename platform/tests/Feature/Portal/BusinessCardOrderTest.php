@@ -95,7 +95,7 @@ class BusinessCardOrderTest extends TestCase
     public function test_agent_confirms_and_orders_and_both_mails_go_out(): void
     {
         Mail::fake();
-        $this->actingAs($this->user, 'agent')->post('/agent/business-cards/order/confirm', $this->input(['quantity' => 30]))->assertOk()
+        $this->actingAs($this->user, 'agent')->followingRedirects()->post('/agent/business-cards/order/confirm', $this->input(['quantity' => 30]))->assertOk()
             ->assertSee('こちらで購入で間違い無いですか？')->assertSee('修正する')->assertSee('購入を確定する')
             ->assertSee('Taro Yamada')->assertSee('〒100-0001')->assertSee('¥33,000')->assertSee('¥2,400')->assertSee('¥35,400')->assertSee('¥3,218')
             ->assertSee('東京都渋谷区1-1')->assertSee('2026-12-17')->assertSee('data-bc="name_en"', false);
@@ -269,7 +269,7 @@ class BusinessCardOrderTest extends TestCase
         $post(['ship' => 'registered'])->assertSessionHasErrors('ship');
         $post(['ship' => 'card', 'card_address_ja' => '千代田区1-2-3'])->assertSessionHasErrors('card_address_ja');
         // corrected: the prefecture typed into the card goes to the delivery address
-        $post(['ship' => 'card', 'card_address_ja' => '東京都千代田区1-2-3'])->assertOk()
+        $this->actingAs($this->user, 'agent')->followingRedirects()->post('/agent/business-cards/order/confirm', $this->input(['ship' => 'card', 'card_address_ja' => '東京都千代田区1-2-3']))->assertOk()
             ->assertSee('株式会社サンプル商事 山田 太郎 様')->assertSee('〒100-0001 東京都千代田区1-2-3')->assertSee('TEL 03-2222-3333');
         $order = $this->order(['ship' => 'card', 'card_address_ja' => '東京都千代田区1-2-3']);
         $this->assertSame(['name' => '株式会社サンプル商事 山田 太郎 様', 'postal' => '100-0001', 'address' => '東京都千代田区1-2-3', 'phone' => '03-2222-3333'], $order->ship_to);

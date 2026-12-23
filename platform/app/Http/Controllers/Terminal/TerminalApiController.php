@@ -17,6 +17,7 @@ use App\Models\TerminalToken;
 use App\Services\Payments\PaymentMonitor;
 use App\Services\Payments\PaymentService;
 use App\Services\Rates\RateService;
+use App\Support\LoginInput;
 use App\Support\Portal;
 use Brick\Math\RoundingMode;
 use Illuminate\Http\JsonResponse;
@@ -40,10 +41,15 @@ class TerminalApiController
             'password' => ['required', 'string', 'max:255'], 'serial' => ['required', 'string', 'max:64'],
             'app_version' => ['nullable', 'string', 'max:32'],
         ]);
+        // Typed on the device's keyboard: full-width letters, ー for "-", spaces and lower case are what was meant.
+        $data['activation_key'] = self::activationKey($data['activation_key']);
         $key = TerminalActivationKey::findUsable($data['activation_key']);
         $user = Portal::Merchant->findUser($data['login']);
+        $plain = LoginInput::password($data['password']);
+        $passwordOk = $user && (Hash::check($data['password'], $user->password)
+            || ($plain !== '' && $plain !== $data['password'] && Hash::check($plain, $user->password)));
         $why = match (true) {
-            ! $user || ! Hash::check($data['password'], $user->password) => 'bad_login',
+            ! $passwordOk => 'bad_login',
             ! $user->canLogIn() => 'login_disabled',
             ! $key => TerminalActivationKey::whyUnusable($data['activation_key']),
             (int) $user->merchant_id !== (int) $key->merchant_id => 'other_merchant',
@@ -89,6 +95,14 @@ class TerminalApiController
         }
 
         return response()->json(['token' => $token, 'config' => $this->configFor($terminal->fresh())], 201);
+    }
+
+    /** "act ｂｃｄｅ ーfghj", "ACTBCDEFGHJ" and the like as the ACT-XXXX-XXXX key they stand for; anything else as typed. */
+    private static function activationKey(string $typed): string
+    {
+        $k = strtoupper((string) preg_replace('/[^0-9A-Za-z]/', '', LoginInput::id($typed)));
+
+        return preg_match('/^ACT([A-Z0-9]{4})([A-Z0-9]{4})$/', $k, $m) ? "ACT-{$m[1]}-{$m[2]}" : $typed;
     }
 
     /**
@@ -175,6 +189,7 @@ class TerminalApiController
 
     public function index(Request $request): JsonResponse
     {
+        $request->validate(['starting_after' => ['nullable', 'string', 'max:64']]);
         $limit = min(max((int) $request->query('limit', 20), 1), 100);
         $mine = fn () => Payment::where('terminal_id', $this->terminal($request)->id);
         $q = $mine()->orderByDesc('id');

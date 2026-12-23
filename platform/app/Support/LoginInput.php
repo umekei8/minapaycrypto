@@ -20,10 +20,16 @@ class LoginInput
         return preg_replace('/[\s\x{200B}-\x{200D}\x{FEFF}]+/u', '', $v) ?? $v;
     }
 
-    /** A password as it may have been meant: full-width to half-width and no surrounding spaces. */
+    /** An e-mail address typed on a phone: half-width, no spaces, lower case. */
+    public static function email(string $value): string
+    {
+        return mb_strtolower(self::id($value));
+    }
+
+    /** A password as it may have been meant: full-width to half-width, dashes unified, no surrounding spaces. */
     public static function password(string $value): string
     {
-        return trim(mb_convert_kana($value, 'as'));
+        return trim(str_replace(self::DASHES, '-', mb_convert_kana($value, 'as')));
     }
 
     /** A confirmation code: full-width digits and letters to half-width. */

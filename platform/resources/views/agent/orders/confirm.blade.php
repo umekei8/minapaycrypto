@@ -16,7 +16,7 @@
       <dt>支払期限</dt><dd>{{ today()->addDays($dueDays)->format('Y-m-d') }}（注文日から{{ $dueDays }}日）</dd>
       <dt>お届け先</dt><dd>{{ $shipTo['name'] }}<br>〒{{ $shipTo['postal'] }} {{ $shipTo['address'] }}<br>TEL {{ $shipTo['phone'] }}</dd></dl>
       <form method="post" action="{{ route('agent.orders.store') }}" class="row" style="margin-top:14px">@csrf
-        @foreach ($data as $k => $v)<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endforeach
+        <input type="hidden" name="draft" value="{{ $token }}">
         <a class="btn" href="{{ route('agent.shop') }}">戻って修正</a><button class="btn p" type="submit">注文を確定する</button></form>
       <p class="hint">注文を確定すると請求書を発行し、メールでお知らせします。入金前であれば注文詳細からキャンセルできます。</p></div>
 </x-app>

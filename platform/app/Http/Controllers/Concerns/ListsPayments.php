@@ -6,6 +6,7 @@ use App\Models\Merchant;
 use App\Models\Payment;
 use App\Support\Chains;
 use App\Support\Csv;
+use App\Support\Input;
 use App\Support\PaymentView;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -42,7 +43,7 @@ trait ListsPayments
             ->when($f['mode'], fn ($q, $v) => $q->where('mode', $v))
             ->when($f['from'], fn ($q, $v) => $q->where('created_at', '>=', Carbon::parse($v)->startOfDay()))
             ->when($f['to'], fn ($q, $v) => $q->where('created_at', '<', Carbon::parse($v)->addDay()->startOfDay()))
-            ->when($f['q'], fn ($q, $v) => $q->where(fn ($w) => $w->where('public_id', $v)->orWhere('order_id', $v)));
+            ->when($f['q'], fn ($q, $v) => $q->where(fn ($w) => $w->whereIn('public_id', array_unique([$v, Input::token($v)]))->orWhereIn('order_id', array_unique([$v, Input::token($v)]))));
 
         return $f;
     }

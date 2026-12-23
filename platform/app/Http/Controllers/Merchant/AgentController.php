@@ -55,13 +55,13 @@ class AgentController extends Controller
             'consent' => ['accepted'],
             'consent_read' => ['accepted'],
             'terms_version' => ['required', Rule::in([(string) $terms->id])],
-        ], ['terms_version.in' => '規約が更新されました。最新の規約を確認して、もう一度お申し込みください。', 'consent_read.accepted' => '規約を最後までお読みください（規約の枠を一番下までスクロールするか、全文を開いてください）。', 'merchant_terms_read.accepted' => '加盟店規約を最後までお読みください。', 'merchant_terms.accepted' => '加盟店規約への同意が必要です。'],
+        ], ['consent.accepted' => '代理店規約に同意してください。', 'terms_version.in' => '規約が更新されました。最新の規約を確認して、もう一度お申し込みください。', 'consent_read.accepted' => '規約を最後までお読みください（規約の枠を一番下までスクロールするか、全文を開いてください）。', 'merchant_terms_read.accepted' => '加盟店規約を最後までお読みください。', 'merchant_terms.accepted' => '加盟店規約への同意が必要です。'],
             ['agent_rank_id' => '希望ランク', 'referrer_code' => '紹介者コード', 'consent' => '規約への同意']);
         $referrer = null;
         if (! empty($data['referrer_code'])) {
             $referrer = Agent::where('code', strtoupper($data['referrer_code']))->where('status', 'active')->value('id');
             if (! $referrer) {
-                return back()->withInput()->withErrors(['referrer_code' => '紹介者コードが見つかりません。紹介元にご確認いただくか、空欄のままお申し込みください。']);
+                return back()->withInput()->withErrors(['referrer_code' => '紹介者コードが見つかりません。コードをご確認ください。紹介者に正しいコードをお問い合わせください。']);
             }
         }
         $app = DB::transaction(function () use ($merchant, $data, $terms, $referrer, $request, $user) {

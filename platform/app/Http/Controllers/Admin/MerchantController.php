@@ -27,6 +27,7 @@ use App\Services\Merchants\Onboarding;
 use App\Support\BankAccount;
 use App\Support\Csv;
 use App\Support\IdentityDocuments;
+use App\Support\Input;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -100,7 +101,7 @@ class MerchantController extends Controller
             'q' => trim((string) $request->query('q')),
             'industry' => $pick('industry', Merchant::INDUSTRIES), 'usage' => $pick('usage', Merchant::USAGES),
             'business_type' => $pick('business_type', Merchant::BUSINESS_TYPES),
-            'agent' => strtoupper(trim((string) $request->query('agent'))) ?: null,
+            'agent' => Input::partnerCode((string) $request->query('agent')) ?: null,
         ];
     }
 
@@ -114,7 +115,7 @@ class MerchantController extends Controller
             ->when($f['usage'], fn ($w, $v) => $w->where('usage', $v))
             ->when($f['business_type'], fn ($w, $v) => $w->where('business_type', $v))
             ->when($f['agent'], fn ($w, $v) => $v === 'NONE' ? $w->whereNull('agent_id') : $w->whereIn('agent_id', Agent::where('code', $v)->select('id')))
-            ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x->where('code', strtoupper($q))
+            ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x->where('code', Input::partnerCode($q))
                 ->orWhere('store_name', 'like', '%'.addcslashes($q, '%_\\').'%')->orWhere('company', 'like', '%'.addcslashes($q, '%_\\').'%')));
     }
 

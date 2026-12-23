@@ -69,8 +69,15 @@
     <div class="card" style="margin-top:16px"><h3>ステップ2：審査（加盟店審査と同じ基準）</h3>
       @if ($canAct && $a->status === 'review')
         <form class="form" method="post" action="{{ route('admin.agent-reviews.screen', $a) }}">@csrf
-          <x-select name="screening" label="反社チェック結果" :options="A::SCREENING" :value="$a->screening" :required="true" />
-          <x-select name="industry_check" label="事業内容の判定" :options="A::INDUSTRY_CHECK" :value="$a->industry_check" :required="true" />
+          {{-- No preset answer: each judgement is chosen on purpose (an untouched select would pass as 問題なし／取扱可). --}}
+          @foreach (['screening' => ['反社チェック結果', A::SCREENING], 'industry_check' => ['事業内容の判定', A::INDUSTRY_CHECK]] as $fname => [$flabel, $fopts])
+            <div class="f"><label for="f-{{ $fname }}">{{ $flabel }} <span class="req">*</span></label>
+              <select id="f-{{ $fname }}" name="{{ $fname }}" required @if ($errors->has($fname)) aria-invalid="true" @endif>
+                <option value="" @selected((string) old($fname, $a->{$fname}) === '')>選択してください</option>
+                @foreach ($fopts as $k => $l)<option value="{{ $k }}" @selected((string) old($fname, $a->{$fname}) === (string) $k)>{{ $l }}</option>@endforeach
+              </select>
+              @error($fname)<div class="err">{{ $message }}</div>@enderror</div>
+          @endforeach
           <div class="f"><label for="f-memo">審査メモ（社内用）</label><textarea id="f-memo" name="review_memo" rows="4" maxlength="2000" style="height:auto;padding:12px 16px">{{ old('review_memo', $a->review_memo) }}</textarea></div>
           <div><button class="btn p" type="submit">保存してステップ3へ進める</button></div>
           <p class="hint" style="margin:0">「問題なし」「取扱可」のときだけステップ3へ進みます。それ以外は保存のみで、必要なら却下してください。</p>

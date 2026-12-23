@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Agent;
 
+use App\Http\Controllers\Concerns\ConfirmsDrafts;
 use App\Http\Controllers\Controller;
 use App\Models\Terminal;
 use App\Models\TerminalOrder;
@@ -10,12 +11,17 @@ use App\Services\Terminals\TerminalOrders;
 use App\Support\Prefectures;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /** 端末購入（仕入れ）, 注文・請求管理 and 保有端末 in the agent portal. */
 class TerminalOrderController extends Controller
 {
+    use ConfirmsDrafts;
+
+    private const DRAFT = 'agent-terminal-order';
+
     private const LABELS = ['quantity' => '台数', 'ship' => 'お届け先', 'ship_name' => 'お届け先の宛名', 'ship_postal' => '郵便番号',
         'ship_address' => '住所', 'ship_phone' => '電話番号'];
 
@@ -24,22 +30,42 @@ class TerminalOrderController extends Controller
     public function shop(Request $request): View
     {
         $blocked = (bool) $this->orders->blockers();
+        // 戻って修正 / Back from the confirm page: the form shows what was entered.
+        $this->refillFromDraft($request, self::DRAFT);
 
         return view('agent.orders.shop', ['a' => $request->user('agent')->agent, 'blocked' => $blocked,
             'unit' => $blocked ? null : $this->orders->quote(1)]);
     }
 
-    public function confirm(Request $request): View|RedirectResponse
+    /** The form's POST: validate, keep the input as a draft and show the confirm page by GET. */
+    public function confirm(Request $request): RedirectResponse
     {
         if ($this->orders->blockers()) {
             return redirect()->route('agent.shop');
         }
-        $data = $this->validated($request);
+        $this->putDraft($request, self::DRAFT, $this->validated($request, $request->all()));
 
+        return redirect()->route('agent.shop.confirm.show');
+    }
+
+    public function review(Request $request): View|RedirectResponse
+    {
+        if ($this->orders->blockers()) {
+            return redirect()->route('agent.shop');
+        }
+        if (! $draft = $this->draft($request, self::DRAFT)) {
+            return redirect()->route('agent.shop')->with('error', self::DRAFT_EXPIRED);
+        }
+        try {
+            $data = $this->validated($request, $draft['data']);
+        } catch (ValidationException $e) {
+            // e.g. the registered address changed since: back to the form with the input and the reason.
+            return redirect()->route('agent.shop')->withInput($draft['data'])->withErrors($e->errors());
+        }
         $shipTo = $this->shipTo($request, $data);
 
-        return view('agent.orders.confirm', ['data' => $data, 'shipTo' => $shipTo, 'q' => $this->orders->quote((int) $data['quantity'], Prefectures::of($shipTo['address'])),
-            'dueDays' => TerminalOrders::DUE_DAYS]);
+        return view('agent.orders.confirm', ['token' => $draft['token'], 'shipTo' => $shipTo,
+            'q' => $this->orders->quote((int) $data['quantity'], Prefectures::of($shipTo['address'])), 'dueDays' => TerminalOrders::DUE_DAYS]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -47,10 +73,35 @@ class TerminalOrderController extends Controller
         if ($this->orders->blockers()) {
             return redirect()->route('agent.shop');
         }
-        $data = $this->validated($request);
-        $order = $this->orders->place($request->user('agent'), (int) $data['quantity'], $this->shipTo($request, $data));
+        $token = (string) $request->input('draft', '');
+        if ($token === '' && ! $request->has('quantity')) {
+            return redirect()->route('agent.shop')->with('error', self::DRAFT_EXPIRED);
+        }
+        if ($token === '') {
+            // A direct post of the whole form (no confirm page).
+            $data = $this->validated($request, $request->all());
+            $order = $this->orders->place($request->user('agent'), (int) $data['quantity'], $this->shipTo($request, $data));
 
-        return redirect()->route('agent.orders.show', $order)->with('status', 'ご注文を受け付けました。請求書をメールでもお送りしています。');
+            return redirect()->route('agent.orders.show', $order)->with('status', 'ご注文を受け付けました。請求書をメールでもお送りしています。');
+        }
+        // 注文を確定する pressed twice (or Back and again): the order placed the first time.
+        if ($done = $this->placedFor($request, self::DRAFT, $token)) {
+            return redirect()->route('agent.orders.show', $done)->with('status', 'このご注文はすでに受け付けています。');
+        }
+        $draft = $this->draft($request, self::DRAFT);
+        if (! $draft || ! hash_equals($draft['token'], $token)) {
+            return redirect()->route('agent.shop')->with('error', self::DRAFT_EXPIRED);
+        }
+        try {
+            $data = $this->validated($request, $draft['data']);
+        } catch (ValidationException $e) {
+            return redirect()->route('agent.shop')->withInput($draft['data'])->withErrors($e->errors());
+        }
+        $number = $this->placeOnce($request, self::DRAFT, $token,
+            fn () => $this->orders->place($request->user('agent'), (int) $data['quantity'], $this->shipTo($request, $data))->number);
+        $this->forgetDraft($request, self::DRAFT);
+
+        return redirect()->route('agent.orders.show', $number)->with('status', 'ご注文を受け付けました。請求書をメールでもお送りしています。');
     }
 
     public function index(Request $request): View
@@ -107,18 +158,18 @@ class TerminalOrderController extends Controller
         abort_unless((int) $order->agent_id === (int) $request->user('agent')->agent_id, 404);
     }
 
-    private function validated(Request $request): array
+    private function validated(Request $request, array $input): array
     {
-        $other = $request->input('ship') === 'other';
+        $other = ($input['ship'] ?? null) === 'other';
 
-        $data = $request->validate([
+        $data = Validator::make($input, [
             'quantity' => ['required', 'integer', 'min:1', 'max:'.TerminalOrders::MAX_QUANTITY],
             'ship' => ['required', 'in:registered,other'],
             'ship_name' => [$other ? 'required' : 'nullable', 'string', 'max:100'],
             'ship_postal' => [$other ? 'required' : 'nullable', 'string', 'regex:/^\d{3}-?\d{4}$/'],
             'ship_address' => [$other ? 'required' : 'nullable', 'string', 'max:255'],
             'ship_phone' => [$other ? 'required' : 'nullable', 'string', 'max:32', 'regex:/^[0-9+\-() ]{8,}$/'],
-        ], [], self::LABELS);
+        ], [], self::LABELS)->validate();
         // Delivery is domestic only, and the shipping fee depends on the prefecture.
         if (! Prefectures::of($this->shipTo($request, $data)['address'])) {
             throw ValidationException::withMessages([$other ? 'ship_address' : 'ship' => $other

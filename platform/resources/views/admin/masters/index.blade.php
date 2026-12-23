@@ -60,7 +60,7 @@
         <h3 style="margin:0">価格を変更する</h3>
         <x-select name="item" label="項目" :options="MC::PRICE_ITEMS" :required="true" />
         <div class="f"><label for="price-from">適用開始日 <span class="req">*</span></label><input id="price-from" type="date" name="effective_from" min="{{ $tomorrow }}" value="{{ $tomorrow }}" required>@error('effective_from', 'price')<div class="err">{{ $message }}</div>@enderror</div>
-        <div class="f"><label for="price-amt">金額（円・税抜） <span class="req">*</span></label><input id="price-amt" name="amount" type="number" min="0" step="1" required>@error('amount', 'price')<div class="err">{{ $message }}</div>@enderror</div>
+        <div class="f"><label for="price-amt">金額（円・税抜） <span class="req">*</span></label><input id="price-amt" name="amount" inputmode="numeric" autocomplete="off" required>@error('amount', 'price')<div class="err">{{ $message }}</div>@enderror</div>
         <x-select name="tax_percent" label="消費税率" :options="['10' => '10%', '8' => '8%', '0' => '0%（非課税）']" :required="true" />
         <div><button class="btn p" type="submit">登録する</button></div>
       </form>
@@ -74,7 +74,7 @@
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px 14px">
         @foreach (\App\Support\Prefectures::LIST as $i => $p)
           <label style="display:flex;align-items:center;gap:6px;font-size:13px"><span style="width:5em">{{ $p }}</span>
-            <input name="ship[{{ $i }}]" type="number" min="0" step="1" value="{{ old('ship.'.$i, $shipOwn[$p] ?? '') }}" placeholder="一律" style="width:90px" @disabled(! $canEdit) aria-label="{{ $p }}の送料（税抜）"></label>
+            <input name="ship[{{ $i }}]" inputmode="numeric" autocomplete="off" value="{{ old('ship.'.$i, $shipOwn[$p] ?? '') }}" placeholder="一律" style="width:90px" @disabled(! $canEdit) aria-label="{{ $p }}の送料（税抜）"></label>
         @endforeach
       </div>
       @error('ship.*')<div class="err">{{ $message }}</div>@enderror
@@ -136,7 +136,7 @@
         <div class="f"><label for="cb-from">適用開始日（月の1日） <span class="req">*</span></label><input id="cb-from" type="date" name="effective_from" min="{{ $tomorrow }}" value="{{ old('effective_from', $firstOfNext) }}" required>@error('effective_from', 'cashback')<div class="err">{{ $message }}</div>@enderror</div>
         <table style="max-width:360px"><thead><tr><th>決済回数目</th><th>料率（%）</th></tr></thead><tbody>
           @for ($i = 0; $i < 6; $i++)
-            <tr><td><input name="tiers[{{ $i }}][nth]" type="number" min="1" max="255" value="{{ old("tiers.$i.nth", $base[$i]->nth ?? ($i === 0 ? 1 : '')) }}" aria-label="{{ $i + 1 }}段目の決済回数目" style="width:90px"></td>
+            <tr><td><input name="tiers[{{ $i }}][nth]" inputmode="numeric" autocomplete="off" value="{{ old("tiers.$i.nth", $base[$i]->nth ?? ($i === 0 ? 1 : '')) }}" aria-label="{{ $i + 1 }}段目の決済回数目" style="width:90px"></td>
               <td><input name="tiers[{{ $i }}][percent]" inputmode="decimal" value="{{ old("tiers.$i.percent", isset($base[$i]) ? rtrim(rtrim(number_format((float) $base[$i]->rate * 100, 4), '0'), '.') : '') }}" aria-label="{{ $i + 1 }}段目の料率" style="width:90px"></td></tr>
           @endfor
         </tbody></table>
@@ -150,7 +150,7 @@
   <div class="card">
     <h3 style="margin-top:0">最低振込額</h3>
     <form class="row" method="post" action="{{ route('admin.masters.cashback.min') }}" style="align-items:flex-end;gap:10px">@csrf @method('PUT')
-      <div class="f" style="margin:0"><label for="cb-min">金額（円）</label><input id="cb-min" name="min_payout" type="number" min="0" step="1" value="{{ old('min_payout', $minPayout) }}" @disabled(! $canEdit) style="width:160px">@error('min_payout', 'minpay')<div class="err">{{ $message }}</div>@enderror</div>
+      <div class="f" style="margin:0"><label for="cb-min">金額（円）</label><input id="cb-min" name="min_payout" inputmode="numeric" autocomplete="off" value="{{ old('min_payout', $minPayout) }}" @disabled(! $canEdit) style="width:160px">@error('min_payout', 'minpay')<div class="err">{{ $message }}</div>@enderror</div>
       @if ($canEdit)<button class="btn p" type="submit">保存する</button>@endif
     </form>
     <p class="hint" style="margin:8px 0 0">月の合計（繰越分を含む）がこの金額に満たない場合は、翌月に繰り越します。0 円なら毎月振り込みます。保存すると、次に確定する月から使います（確定済みの明細は変わりません）。</p>

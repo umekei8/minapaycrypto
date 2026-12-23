@@ -54,6 +54,11 @@ class AgentApplicationController extends Controller
         if ($request->filled('website_confirm')) {      // honeypot
             return redirect()->route('agent.apply.done');
         }
+        // A double tap (or a resend after a slow upload) of the same form returns the application already received.
+        $submission = preg_match('/^[A-Za-z0-9-]{16,40}$/', (string) $request->input('submission_id')) ? (string) $request->input('submission_id') : null;
+        if ($submission && ($done = AgentApplication::where('submission_id', $submission)->value('public_id'))) {
+            return redirect()->route('agent.apply.done')->with('application', $done);
+        }
         $data = $request->validate([
             'referrer_code' => ['nullable', 'string', 'max:16'],
             'agent_rank_id' => ['required', Rule::exists('agent_ranks', 'id'), AgentRank::openRule()],
@@ -78,7 +83,7 @@ class AgentApplicationController extends Controller
             'merchant_review' => ['accepted'],
             'terms_version' => ['required', Rule::in([(string) $terms->id])],
             'merchant_terms_version' => ['required', Rule::in([(string) $merchantTerms->id])],
-        ], ['terms_version.in' => '規約が更新されました。最新の規約を確認して、もう一度お申し込みください。', 'consent_read.accepted' => '規約を最後までお読みください（規約の枠を一番下までスクロールするか、全文を開いてください）。', 'merchant_terms_read.accepted' => '加盟店規約を最後までお読みください。', 'merchant_terms.accepted' => '加盟店規約への同意が必要です。',
+        ], ['consent.accepted' => '代理店規約に同意してください。', 'merchant_review.accepted' => '加盟店審査をあわせて受けることに同意してください。', 'terms_version.in' => '規約が更新されました。最新の規約を確認して、もう一度お申し込みください。', 'consent_read.accepted' => '規約を最後までお読みください（規約の枠を一番下までスクロールするか、全文を開いてください）。', 'merchant_terms_read.accepted' => '加盟店規約を最後までお読みください。', 'merchant_terms.accepted' => '加盟店規約への同意が必要です。',
             'merchant_terms_version.in' => '規約が更新されました。最新の規約を確認して、もう一度お申し込みください。',
             'phone.regex' => '電話番号は数字とハイフンで入力してください。', 'postal_code.regex' => '郵便番号は 123-4567 の形式で入力してください。'], self::LABELS);
 
@@ -89,12 +94,12 @@ class AgentApplicationController extends Controller
         if (! empty($data['referrer_code'])) {
             $referrer = Agent::where('code', strtoupper($data['referrer_code']))->where('status', 'active')->value('id');
             if (! $referrer) {
-                return back()->withInput()->withErrors(['referrer_code' => '紹介者コードが見つかりません。紹介元にご確認いただくか、空欄のままお申し込みください。']);
+                return back()->withInput()->withErrors(['referrer_code' => '紹介者コードが見つかりません。コードをご確認ください。紹介者に正しいコードをお問い合わせください。']);
             }
         }
         $stored = [];
         try {
-            $app = DB::transaction(function () use ($data, $terms, $merchantTerms, $referrer, $request, &$stored) {
+            $app = DB::transaction(function () use ($data, $terms, $merchantTerms, $referrer, $request, $submission, &$stored) {
                 $email = mb_strtolower(trim($data['email']));
                 $postal = isset($data['postal_code']) ? preg_replace('/^(\d{3})-?(\d{4})$/', '$1-$2', $data['postal_code']) : null;
                 // The merchant review: documents are kept (and checked) on the merchant application.
@@ -111,7 +116,7 @@ class AgentApplicationController extends Controller
                 }
                 AuditLog::record('application.submitted', null, $merchantApp, null, ['terms_version' => $merchantTerms->version, 'via' => 'agent_application']);
                 $app = AgentApplication::create(collect($data)->only(['agent_rank_id', 'business_type', 'company', 'representative', 'phone', 'address'])->all() + [
-                    'public_id' => AgentApplication::nextId(), 'referrer_agent_id' => $referrer, 'email' => $email, 'postal_code' => $postal,
+                    'public_id' => AgentApplication::nextId(), 'submission_id' => $submission, 'referrer_agent_id' => $referrer, 'email' => $email, 'postal_code' => $postal,
                     'merchant_application_id' => $merchantApp->id, 'status' => AgentApplication::MERCHANT_REVIEW, 'documents' => [],
                     'terms_version_id' => $terms->id, 'terms_agreed_at' => now(), 'merchant_review_agreed_at' => now(), 'ip' => $request->ip(), 'submitted_at' => now(),
                 ]);
@@ -122,6 +127,9 @@ class AgentApplicationController extends Controller
         } catch (Throwable $e) {
             foreach ($stored as $path) {
                 Storage::disk('local')->delete($path);
+            }
+            if ($submission && ($done = AgentApplication::where('submission_id', $submission)->value('public_id'))) {
+                return redirect()->route('agent.apply.done')->with('application', $done);   // the twin request won the race
             }
             throw $e;
         }

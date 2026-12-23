@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Mail\TestMail;
 use App\Models\AuditLog;
 use App\Models\MailLog;
+use App\Support\Input;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
@@ -30,6 +31,7 @@ class MailLogController extends Controller
 
     public function test(Request $request): RedirectResponse
     {
+        $request->merge(['to' => Input::email((string) $request->input('to')) ?: null]);
         $data = $request->validate(['to' => ['required', 'email:rfc', 'max:254']], [], ['to' => '送信先']);
         $admin = $request->user('admin');
         try {

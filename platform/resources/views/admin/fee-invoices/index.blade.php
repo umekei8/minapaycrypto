@@ -55,7 +55,7 @@
     @endforeach
   </div>
   <form class="filters" method="get">@if ($status)<input type="hidden" name="status" value="{{ $status }}">@endif
-    <input name="merchant" value="{{ $merchant }}" placeholder="加盟店コード" aria-label="加盟店コード" style="width:160px"><button class="btn" type="submit">絞り込む</button></form>
+    <input name="merchant" autocapitalize="characters" autocorrect="off" spellcheck="false" value="{{ $merchant }}" placeholder="加盟店コード" aria-label="加盟店コード" style="width:160px"><button class="btn" type="submit">絞り込む</button></form>
   <div class="tw"><table>
     <thead><tr><th>請求番号・状態</th><th>加盟店</th><th>対象月</th><th class="n">請求額（税込）</th><th>支払期限</th><th>入金日</th></tr></thead>
     <tbody>

@@ -11,6 +11,7 @@ use App\Models\Setting;
 use App\Models\TaxRate;
 use App\Services\Banking\Receivables;
 use App\Services\Billing\FeeBilling;
+use App\Support\Input;
 use App\Support\Portal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,7 +25,7 @@ class FeeInvoiceController extends Controller
         $last = now()->subMonthNoOverflow()->format('Y-m');
         $close = MonthClose::where('period', $last)->first();
         $status = in_array($request->query('status'), ['unpaid', 'overdue', 'dunning', 'suspend', 'paid', 'void'], true) ? $request->query('status') : null;
-        $merchant = trim((string) $request->query('merchant')) ?: null;
+        $merchant = Input::partnerCode((string) $request->query('merchant')) ?: null;
         $base = FeeInvoice::query()->when($merchant, fn ($q, $v) => $q->whereIn('merchant_id', Merchant::where('code', $v)->select('id')));
         $overdue = fn ($q) => $q->where('status', 'unpaid')->where('due_on', '<', today());
         $filters = ['overdue' => $overdue, 'dunning' => fn ($q) => FeeInvoice::filterDunning($q), 'suspend' => fn ($q) => FeeInvoice::filterSuspensionReview($q)];

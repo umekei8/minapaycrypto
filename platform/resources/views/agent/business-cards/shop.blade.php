@@ -12,7 +12,7 @@
     <form class="sec" method="post" action="{{ route('agent.business-cards.confirm') }}" data-bc-form data-prefectures="{{ implode(',', $prefectures) }}" data-unit="{{ $unit }}" data-shipping="{{ $shipping }}" data-per="{{ $per }}">@csrf
       <div>
         <div class="card form" style="max-width:none"><h3>名刺の内容</h3>
-          <p class="hint" style="margin:0">入力すると、右の名刺のイメージに反映されます。英語の項目は半角英数字で入力してください。</p>
+          <p class="hint" style="margin:0">入力した内容は「名刺のイメージ」にすぐ反映されます。英語の項目は半角英数字で入力してください。</p>
           <x-field name="card_name_ja" label="名前（日本語）" :value="$card['name_ja']" :required="true" maxlength="40" data-bc-input="name_ja" placeholder="山田 太郎" />
           <x-field name="card_name_en" label="名前（英語）" :value="$card['name_en']" :required="true" maxlength="60" data-bc-input="name_en" placeholder="Taro Yamada" />
           <x-field name="card_email" label="メール" type="email" :value="$card['email']" :required="true" maxlength="100" data-bc-input="email" placeholder="taro.yamada@example.com" />

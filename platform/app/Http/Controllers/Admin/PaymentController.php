@@ -11,6 +11,7 @@ use App\Models\Merchant;
 use App\Models\Payment;
 use App\Models\Terminal;
 use App\Services\Payments\PaymentMonitor;
+use App\Support\Input;
 use App\Support\Portal;
 use Brick\Math\BigDecimal;
 use Illuminate\Http\RedirectResponse;
@@ -47,8 +48,8 @@ class PaymentController extends Controller
     {
         $q = Payment::query();
         $f = $this->filtered($request, $q);
-        $f['merchant'] = strtoupper(trim((string) $request->query('merchant'))) ?: null;
-        $f['agent'] = strtoupper(trim((string) $request->query('agent'))) ?: null;
+        $f['merchant'] = Input::partnerCode((string) $request->query('merchant')) ?: null;
+        $f['agent'] = Input::partnerCode((string) $request->query('agent')) ?: null;
         if ($f['merchant']) {
             $q->whereIn('merchant_id', Merchant::where('code', $f['merchant'])->select('id'));
         }

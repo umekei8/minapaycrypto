@@ -15,6 +15,7 @@
     @else
       @if ($errors->any())<div class="alert err" role="alert">入力内容を確認してください（{{ $errors->count() }}件）。書類のファイルは、もう一度選び直してください。</div>@endif
       <form class="form" style="margin:0 auto" method="post" action="{{ route('agent.apply.store') }}" enctype="multipart/form-data">@csrf
+        <input type="hidden" name="submission_id" value="{{ old('submission_id', (string) \Illuminate\Support\Str::uuid()) }}">
         <input type="hidden" name="terms_version" value="{{ $terms->id }}">
         <input type="hidden" name="merchant_terms_version" value="{{ $merchantTerms->id }}">
         <div class="alert i" style="margin:0">すでに加盟店の方は、<a href="{{ \App\Support\Portal::Merchant->route('login') }}">加盟店管理画面</a>にログインし、メニューの「代理店に申し込む」からお申し込みください（登録済みの情報を使うため、入力は最小限です）。</div>
@@ -28,7 +29,7 @@
         <x-field name="representative" label="代表者名" :required="true" maxlength="100" />
         <x-field name="email" label="メールアドレス" type="email" :required="true" maxlength="255" autocomplete="email" hint="審査結果のお知らせと、ログイン用のご案内をお送りします。" />
         <x-field name="phone" label="電話番号" type="tel" :required="true" maxlength="20" autocomplete="tel" />
-        <x-field name="postal_code" label="郵便番号" placeholder="例：100-0001" maxlength="8" autocomplete="postal-code" />
+        <x-field name="postal_code" label="郵便番号" placeholder="例：100-0001" maxlength="10" autocomplete="postal-code" />
         <x-field name="address" label="住所（店舗住所）" :required="true" maxlength="200" />
         <h3 style="margin:18px 0 0">加盟店としての情報</h3>
         <p class="hint" style="margin:0">代理店は加盟店としてもご登録いただきます（加盟店審査）。審査後は、加盟店管理画面から代理店の機能もご利用いただけます。</p>

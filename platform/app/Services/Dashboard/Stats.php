@@ -75,6 +75,10 @@ class Stats
         return [
             'count' => $month->count(),
             'prev_count' => $prevCount,
+            // Today (Japan time) and this month: completed payments and the sum of their billed yen amounts (請求額).
+            'today_count' => ($today = $rows->filter(fn ($p) => $p->confirmed_at->gte($now->copy()->startOfDay())))->count(),
+            'today_jpy' => (int) $today->sum('total_jpy'),
+            'month_jpy' => (int) $month->sum('total_jpy'),
             'coins' => $coins,
             'total_yen' => (int) (string) $total,
             'missing_rates' => array_keys(array_filter($coins, fn ($c) => $c['rate'] === null && $c['count'] > 0)),
@@ -114,6 +118,6 @@ class Stats
     private function completed(int|array|null $merchantId, Carbon $from): Collection
     {
         return $this->query($merchantId)->where('confirmed_at', '>=', $from)
-            ->get(['id', 'currency', 'received_amount', 'channel', 'confirmed_at']);
+            ->get(['id', 'currency', 'received_amount', 'channel', 'confirmed_at', 'total_jpy']);
     }
 }

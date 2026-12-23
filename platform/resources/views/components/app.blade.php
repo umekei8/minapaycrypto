@@ -4,10 +4,18 @@
     [$who, $whoSub] = $user->menuIdentity();
     $icons = config('icons');
     $icon = fn ($k) => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="'.e($icons[$k] ?? $icons['info']).'"/></svg>';
+    // Owners who are both merchant and agent: one tap to the other portal ([url, label, short label for the phone top bar]).
+    $switch = null;
+    if ($portal === \App\Support\Portal::Merchant && $user->role === 'owner' && \App\Support\MerchantAgent::agentFor($user)?->status === 'active') {
+        $switch = [route('merchant.agent.open', ['to' => 'agent.dashboard']), '代理店管理画面に切り替える', '代理店へ切替'];
+    } elseif ($portal === \App\Support\Portal::Agent && $user->role === 'owner' && $user->agent?->merchant_id) {
+        $switch = [route('agent.to-merchant'), '加盟店管理画面に切り替える', '加盟店へ切替'];
+    }
 @endphp
-<x-layouts.base :portal="$portal" :title="$title">
+<x-layouts.base :portal="$portal" :title="$title" :menu="true" :switch="$switch">
 <div class="shell app">
-  <nav class="side" aria-label="メニュー">
+  <div class="side-bg" data-menu-close hidden></div>
+  <nav class="side" id="side" aria-label="メニュー">
     <div class="sidehead"><span class="hint">{{ $portal->label() }}</span><b>{{ $who }}</b><br><span class="hint">{{ $whoSub }}</span></div>
     @foreach (config('menus.'.$portal->value) as [$section, $items])
       <div class="grp">
@@ -41,14 +49,6 @@
   </nav>
   <main>
     @if ($portal !== \App\Support\Portal::Admin)
-      @php
-        $switch = null;
-        if ($portal === \App\Support\Portal::Merchant && $user->role === 'owner' && \App\Support\MerchantAgent::agentFor($user)?->status === 'active') {
-            $switch = [route('merchant.agent.open', ['to' => 'agent.dashboard']), '代理店管理画面に切り替える'];
-        } elseif ($portal === \App\Support\Portal::Agent && $user->role === 'owner' && $user->agent?->merchant_id) {
-            $switch = [route('agent.to-merchant'), '加盟店管理画面に切り替える'];
-        }
-      @endphp
       <div class="pbar pbar-{{ $portal->value }}"><b>いまは「{{ $portal->label() }}」です</b>@if ($switch)<a class="btn s" href="{{ $switch[0] }}">{{ $switch[1] }}</a>@endif</div>
     @endif
     <div class="crumb">

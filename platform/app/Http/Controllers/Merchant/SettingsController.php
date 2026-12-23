@@ -41,6 +41,9 @@ class SettingsController extends Controller
         $before = $merchant->only(array_keys($data));
         $changed = array_keys(array_filter($data, fn ($v, $k) => $v != $before[$k], ARRAY_FILTER_USE_BOTH));
         if (! $changed) {
+            // Saved as it is: the settings were looked at (はじめにやること on the dashboard counts this as done).
+            AuditLog::record('merchant.settings_confirmed', $user, $merchant);
+
             return back()->with('status', '変更はありませんでした。');
         }
         $merchant->update($data);
@@ -63,6 +66,9 @@ class SettingsController extends Controller
         $before = $merchant->only(array_keys($data));
         $changed = array_keys(array_filter($data, fn ($v, $k) => $v !== $before[$k], ARRAY_FILTER_USE_BOTH));
         if (! $changed) {
+            // Saved as it is: the settings were looked at (はじめにやること on the dashboard counts this as done).
+            AuditLog::record('merchant.settings_confirmed', $user, $merchant);
+
             return back()->with('status', '変更はありませんでした。');
         }
         $merchant->update($data);

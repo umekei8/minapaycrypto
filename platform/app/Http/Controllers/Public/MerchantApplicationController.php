@@ -33,7 +33,7 @@ class MerchantApplicationController extends Controller
         'agent_code' => '紹介者コード', 'usage' => 'ご利用方法', 'business_type' => '法人／個人', 'company' => '会社名・屋号',
         'store_name' => '店舗名', 'industry' => '業種', 'representative' => '代表者名', 'email' => 'メールアドレス', 'phone' => '電話番号',
         'postal_code' => '郵便番号', 'address' => '店舗住所', 'website' => 'ウェブサイト', 'monthly_volume' => '月間の想定決済額',
-        'terminal_count' => '端末の台数', 'consent' => '規約への同意',
+        'terminal_count' => '端末の台数', 'consent' => '加盟店規約への同意',
     ] + IdentityDocuments::LABELS;
 
     public function create(Request $request): View
@@ -51,6 +51,11 @@ class MerchantApplicationController extends Controller
         abort_unless($terms, 404);
         if ($request->filled('website_confirm')) {      // honeypot: hidden from people, filled by bots
             return redirect()->route('merchant.apply.done');
+        }
+        // A double tap (or a resend after a slow upload) of the same form returns the application already received.
+        $submission = preg_match('/^[A-Za-z0-9-]{16,40}$/', (string) $request->input('submission_id')) ? (string) $request->input('submission_id') : null;
+        if ($submission && ($done = MerchantApplication::where('submission_id', $submission)->value('public_id'))) {
+            return redirect()->route('merchant.apply.done')->with('application', $done);
         }
         $data = $request->validate([
             'agent_code' => ['nullable', 'string', 'max:16'],
@@ -71,23 +76,23 @@ class MerchantApplicationController extends Controller
             'consent' => ['accepted'],
             'consent_read' => ['accepted'],
             'terms_version' => ['required', Rule::in([(string) $terms->id])],
-        ], ['terms_version.in' => '規約が更新されました。最新の規約を確認して、もう一度お申し込みください。', 'consent_read.accepted' => '規約を最後までお読みください（規約の枠を一番下までスクロールするか、全文を開いてください）。', 'merchant_terms_read.accepted' => '加盟店規約を最後までお読みください。', 'merchant_terms.accepted' => '加盟店規約への同意が必要です。',
+        ], ['consent.accepted' => '加盟店規約に同意してください。', 'terms_version.in' => '規約が更新されました。最新の規約を確認して、もう一度お申し込みください。', 'consent_read.accepted' => '規約を最後までお読みください（規約の枠を一番下までスクロールするか、全文を開いてください）。', 'merchant_terms_read.accepted' => '加盟店規約を最後までお読みください。', 'merchant_terms.accepted' => '加盟店規約への同意が必要です。',
             'phone.regex' => '電話番号は数字とハイフンで入力してください。', 'postal_code.regex' => '郵便番号は 123-4567 の形式で入力してください。'], self::LABELS);
 
         $agentId = null;
         if (! empty($data['agent_code'])) {
             $agentId = Agent::where('code', strtoupper($data['agent_code']))->where('status', 'active')->value('id');
             if (! $agentId) {
-                return back()->withInput()->withErrors(['agent_code' => '紹介者コードが見つかりません。紹介元にご確認いただくか、空欄のままお申し込みください。']);
+                return back()->withInput()->withErrors(['agent_code' => '紹介者コードが見つかりません。コードをご確認ください。紹介者に正しいコードをお問い合わせください。']);
             }
         }
 
         $stored = [];
         try {
-            $app = DB::transaction(function () use ($data, $terms, $agentId, $request, &$stored) {
+            $app = DB::transaction(function () use ($data, $terms, $agentId, $request, $submission, &$stored) {
                 $app = MerchantApplication::create(collect($data)->only(['usage', 'business_type', 'company', 'store_name', 'industry',
                     'representative', 'phone', 'address', 'website', 'monthly_volume'])->all() + [
-                        'public_id' => MerchantApplication::nextId(), 'agent_id' => $agentId, 'email' => mb_strtolower(trim($data['email'])),
+                        'public_id' => MerchantApplication::nextId(), 'submission_id' => $submission, 'agent_id' => $agentId, 'email' => mb_strtolower(trim($data['email'])),
                         'postal_code' => isset($data['postal_code']) ? preg_replace('/^(\d{3})-?(\d{4})$/', '$1-$2', $data['postal_code']) : null,
                         'terminal_count' => $data['usage'] === 'both' ? (int) $data['terminal_count'] : null,
                         'terms_version_id' => $terms->id, 'terms_agreed_at' => now(), 'ip' => $request->ip(), 'submitted_at' => now(),
@@ -104,6 +109,9 @@ class MerchantApplicationController extends Controller
         } catch (Throwable $e) {
             foreach ($stored as $path) {
                 Storage::disk('local')->delete($path);
+            }
+            if ($submission && ($done = MerchantApplication::where('submission_id', $submission)->value('public_id'))) {
+                return redirect()->route('merchant.apply.done')->with('application', $done);   // the twin request won the race
             }
             throw $e;
         }

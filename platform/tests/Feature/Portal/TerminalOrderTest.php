@@ -73,14 +73,14 @@ class TerminalOrderTest extends TestCase
         $this->actingAs($this->user, 'agent')->post('/agent/shop/confirm', ['quantity' => 2, 'ship' => 'other'])
             ->assertSessionHasErrors(['ship_name', 'ship_postal', 'ship_address', 'ship_phone']);
         // shipping once per delivery: 180,000 + 1,001 = 181,001; tax 18,100
-        $this->actingAs($this->user, 'agent')->post('/agent/shop/confirm', ['quantity' => 3, 'ship' => 'registered'])->assertOk()
+        $this->actingAs($this->user, 'agent')->followingRedirects()->post('/agent/shop/confirm', ['quantity' => 3, 'ship' => 'registered'])->assertOk()
             ->assertSee('送料（東京都）')->assertSee('¥199,101')->assertSee('2026-12-17');
         // domestic only
         $this->actingAs($this->user, 'agent')->post('/agent/shop/confirm', ['quantity' => 1, 'ship' => 'other', 'ship_name' => 'x', 'ship_postal' => '1000001',
             'ship_address' => '123 Main St, Seoul', 'ship_phone' => '03-1111-2222'])->assertSessionHasErrors('ship_address');
         // a prefecture's own rate (Okinawa ¥5,000) applies to orders delivered there
         $this->actingAs($this->admin(), 'admin')->put('/admin/masters/shipping-prefectures', ['ship' => [46 => '5000']])->assertSessionHas('status');
-        $this->actingAs($this->user, 'agent')->post('/agent/shop/confirm', ['quantity' => 1, 'ship' => 'other', 'ship_name' => 'x', 'ship_postal' => '9000001',
+        $this->actingAs($this->user, 'agent')->followingRedirects()->post('/agent/shop/confirm', ['quantity' => 1, 'ship' => 'other', 'ship_name' => 'x', 'ship_postal' => '9000001',
             'ship_address' => '沖縄県那覇市1-1', 'ship_phone' => '03-1111-2222'])->assertOk()->assertSee('送料（沖縄県）')->assertSee('¥71,500');   // (60,000 + 5,000) × 1.1
         $this->assertSame(0, TerminalOrder::count());
 

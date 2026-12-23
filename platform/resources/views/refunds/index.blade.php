@@ -26,7 +26,7 @@
     @foreach (R::STATUS as $k => [$label])<a href="{{ $link(['status' => $k]) }}" @class(['on' => $status === $k])><b>{{ $counts[$k] ?? 0 }}</b><span>{{ $label }}</span></a>@endforeach
   </div>
   <form class="filters" method="get">@if ($status)<input type="hidden" name="status" value="{{ $status }}">@endif
-    @if ($admin)<input name="merchant" value="{{ $f['merchant'] }}" placeholder="加盟店コード" aria-label="加盟店コード" style="width:140px">@endif
+    @if ($admin)<input name="merchant" autocapitalize="characters" autocorrect="off" spellcheck="false" value="{{ $f['merchant'] }}" placeholder="加盟店コード" aria-label="加盟店コード" style="width:140px">@endif
     <select name="method" aria-label="返金方法"><option value="">返金方法：すべて</option>@foreach (R::METHODS as $k => $l)<option value="{{ $k }}" @selected($f['method'] === $k)>{{ $l }}</option>@endforeach</select>
     <select name="currency" aria-label="通貨"><option value="">通貨：すべて</option>@foreach (PV::coins() as $c)<option @selected($f['currency'] === $c)>{{ $c }}</option>@endforeach</select>
     <input type="date" name="from" value="{{ $f['from'] }}" aria-label="記録日（から）"><span class="hint">〜</span><input type="date" name="to" value="{{ $f['to'] }}" aria-label="記録日（まで）">

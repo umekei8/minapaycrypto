@@ -35,8 +35,8 @@
           <div class="f"><label for="f-comment">コメント（却下時は必須・代理店にメールで通知）</label>
             <textarea id="f-comment" name="comment" rows="3" maxlength="500" style="height:auto;padding:12px 16px">{{ old('comment') }}</textarea></div>
           <div class="row">
-            <button class="btn p" type="submit">承認して反映</button>
-            <button class="btn o" type="submit" formaction="{{ route('admin.agent-changes.reject', $c) }}">却下</button>
+            <button class="btn p" type="submit" data-confirm="この変更申請を承認し、代理店情報に反映（代理店にメールで通知）">承認して反映</button>
+            <button class="btn o" type="submit" data-confirm="この変更申請を却下（コメントを代理店にメールで通知）" formaction="{{ route('admin.agent-changes.reject', $c) }}">却下</button>
           </div>
         </form>
       </div>

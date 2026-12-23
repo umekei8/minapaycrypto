@@ -8,7 +8,7 @@
   <dt>台数</dt><dd>{{ $s->quantity }}台</dd>
   <dt>出荷期限</dt><dd>{{ $s->due_on->format('Y-m-d') }} {!! $s->badge() !!}</dd>
   @if ($s->status === 'shipped')
-    <dt>発送</dt><dd>{{ $s->shipped_on->format('Y-m-d') }} {{ $s->carrier }} {{ $s->tracking_no }}</dd>
+    <dt>発送</dt><dd>{{ $s->shipped_on->format('Y-m-d') }} @include('partials.tracking', ['carrier' => $s->carrier, 'number' => $s->tracking_no])</dd>
     <dt>端末</dt><dd>@foreach ($shipped as $t)<code>{{ $t->device_no }}</code> {{ $t->serial }}<br>@endforeach</dd>
   @endif
   @if ($s->status === 'canceled')<dt>取消</dt><dd>{{ $s->canceled_at->format('Y-m-d') }}：{{ $s->cancel_reason }}</dd>@endif

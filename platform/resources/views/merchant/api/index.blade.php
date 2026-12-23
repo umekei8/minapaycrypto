@@ -33,7 +33,7 @@
                     <td>@if ($k->allowed_ips)<span class="b w">{{ count($k->allowed_ips) }}件に制限</span><br><span class="hint" style="word-break:break-all">{{ implode(', ', $k->allowed_ips) }}</span>@else<span class="hint">制限なし</span>@endif
                       @if ($isOwner)<details style="margin-top:4px"><summary class="hint" style="cursor:pointer">変更</summary>
                         <form class="form" method="post" action="{{ route('merchant.api.keys.ips', $k) }}" style="margin-top:6px">@csrf
-                          <textarea name="ips" rows="3" aria-label="許可するIPアドレス（末尾 {{ $k->last4 }}）" placeholder="203.0.113.10&#10;198.51.100.0/24">{{ implode("\n", $k->allowed_ips ?? []) }}</textarea>
+                          <textarea name="ips" autocapitalize="none" autocorrect="off" spellcheck="false" rows="3" aria-label="許可するIPアドレス（末尾 {{ $k->last4 }}）" placeholder="203.0.113.10&#10;198.51.100.0/24">{{ implode("\n", $k->allowed_ips ?? []) }}</textarea>
                           <p class="hint" style="margin:4px 0">1行に1件。範囲は 198.51.100.0/24 の形。空にすると制限なし。最大{{ \App\Models\ApiKey::MAX_IPS }}件。</p>
                           <button class="btn s" type="submit">保存</button></form></details>@endif</td>
                     <td class="act">@if ($isOwner)<form method="post" action="{{ route('merchant.api.keys.revoke', $k) }}" data-confirm="このキーをすぐに失効させますか？このキーを使っているシステムは動かなくなります。" data-danger>@csrf<button class="btn s o" type="submit">失効</button></form>@endif</td></tr>

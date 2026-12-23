@@ -45,7 +45,7 @@
         @endforeach
       </div>
     </form>
-    <p class="hint" style="margin-top:10px">{{ __('通貨を選ぶと、その時点のレートで送金数量を計算し、15分間固定します。有効期限：:date', ['date' => $link->expires_at->format('Y-m-d H:i')]) }}</p>
+    <p class="hint" style="margin-top:10px">{{ __('通貨を選ぶと、その時点のレートで送金数量を計算し、15分間固定します。有効期限：:date', ['date' => $link->expires_at->copy()->setTimezone('Asia/Tokyo')->format('Y-m-d H:i').(app()->getLocale() === 'en' ? ' (JST)' : '')]) }}</p>
   @endif
   <p class="hint" style="text-align:center;margin:10px 0 0;font-size:11px">@include('pay._terms', ['about' => 'goods'])</p>
 </x-pay.layout>

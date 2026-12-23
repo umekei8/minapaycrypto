@@ -37,7 +37,7 @@
     <form method="post" action="{{ route('merchant.settings.notifications') }}">@csrf @method('PUT')
       <fieldset @disabled(! $isOwner) class="form" style="border:0;padding:0;margin:0">
         <div class="f"><label for="notify_email">通知メールの送信先</label>
-          <input id="notify_email" type="email" name="notify_email" value="{{ old('notify_email', $m->notify_email) }}" placeholder="{{ $m->email }}" maxlength="191">
+          <input id="notify_email" type="text" name="notify_email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" value="{{ old('notify_email', $m->notify_email) }}" placeholder="{{ $m->email }}" maxlength="191">
           <span class="hint">空欄なら、登録メールアドレス（{{ $m->email }}）に送ります。</span>
           @error('notify_email')<div class="err">{{ $message }}</div>@enderror</div>
         <div class="f"><label for="notify_level">通知するイベント</label>

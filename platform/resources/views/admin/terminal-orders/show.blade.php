@@ -26,7 +26,7 @@
       <dt>商品</dt><dd>MinaPay 決済端末 × {{ $o->quantity }}台</dd>
       <dt>金額（税込）</dt><dd>{{ PV::yen($o->total_jpy) }}</dd>
       <dt>お届け先</dt><dd>{{ $st['name'] }}<br>〒{{ $st['postal'] }} {{ $st['address'] }}<br>TEL {{ $st['phone'] }}</dd>
-      @if ($o->carrier)<dt>配送</dt><dd>{{ $o->carrier }} {{ $o->tracking_no }}（{{ $o->shipped_at?->format('Y-m-d H:i') }}）</dd>@endif
+      @if ($o->carrier)<dt>配送</dt><dd>@include('partials.tracking', ['carrier' => $o->carrier, 'number' => $o->tracking_no])（{{ $o->shipped_at?->format('Y-m-d H:i') }}）</dd>@endif
     </dl></div>
     <div class="card"><h3>端末番号（{{ $terminals->count() }}／{{ $o->quantity }}台）</h3>
       @if ($terminals->isEmpty())<p class="hint">入金確認後に、出荷する端末のシリアルを登録します。</p>
@@ -43,7 +43,7 @@
   @if ($canShip && in_array($o->status, ['paid', 'preparing'], true))
     <form class="card form" method="post" action="{{ route('admin.terminal-orders.assign', $o) }}" style="margin-bottom:16px">@csrf<h3>端末番号の割当</h3>
       <div class="f"><label for="f-serials">シリアル（1行に1台、{{ $o->quantity }}台分）<span class="req">*</span></label>
-        <textarea id="f-serials" name="serials" rows="{{ min(10, max(3, $o->quantity)) }}" required style="font-family:ui-monospace,monospace">{{ old('serials', $terminals->pluck('serial')->implode("\n")) }}</textarea>
+        <textarea id="f-serials" name="serials" autocapitalize="none" autocorrect="off" spellcheck="false" rows="{{ min(10, max(3, $o->quantity)) }}" required style="font-family:ui-monospace,monospace">{{ old('serials', $terminals->pluck('serial')->implode("\n")) }}</textarea>
         @error('serial_list')<div class="err">{{ $message }}</div>@enderror
         @php($se = collect($errors->getMessages())->first(fn ($m, $k) => str_starts_with($k, 'serial_list.')))
         @if ($se)<div class="err">{{ $se[0] }}</div>@endif

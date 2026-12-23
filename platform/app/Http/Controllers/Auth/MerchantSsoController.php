@@ -20,7 +20,7 @@ class MerchantSsoController extends Controller
         $data = Cache::pull('agent-sso:'.hash('sha256', $token));
         $user = $data ? AgentUser::find($data['agent_user_id']) : null;
         if (! $user || ! $user->agent?->merchant_id || ! $user->canLogIn() || ! array_key_exists($data['to'], MerchantAgent::TARGETS)) {
-            return redirect(Portal::Agent->route('login'))->withErrors(['email' => 'リンクの有効期限が切れました。加盟店管理画面のメニューから、もう一度開いてください。']);
+            return redirect(Portal::Agent->route('login'))->withErrors(['login' => 'リンクの有効期限が切れました。加盟店管理画面のメニューから、もう一度開いてください。']);
         }
         $login->complete($request, $user, 'merchant_sso');
         $request->session()->put('agent_from_merchant_user', $data['merchant_user_id']);
@@ -52,7 +52,7 @@ class MerchantSsoController extends Controller
         $user = $data ? MerchantUser::find($data['merchant_user_id']) : null;
         $agentUser = $data ? AgentUser::find($data['agent_user_id']) : null;
         if (! $user || ! $agentUser || $agentUser->agent?->merchant_id !== $user->merchant_id || ! $user->canLogIn()) {
-            return redirect(Portal::Merchant->route('login'))->withErrors(['email' => 'リンクの有効期限が切れました。代理店管理画面のメニューから、もう一度開いてください。']);
+            return redirect(Portal::Merchant->route('login'))->withErrors(['login' => 'リンクの有効期限が切れました。代理店管理画面のメニューから、もう一度開いてください。']);
         }
         $login->complete($request, $user, 'agent_sso');
 

@@ -6,6 +6,7 @@ use App\Models\Merchant;
 use App\Models\Payment;
 use App\Models\Refund;
 use App\Support\Csv;
+use App\Support\Input;
 use App\Support\PaymentView;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -25,7 +26,7 @@ trait ListsRefunds
             'method' => array_key_exists((string) $request->query('method'), Refund::METHODS) ? $request->query('method') : null,
             'currency' => in_array($request->query('currency'), PaymentView::COINS, true) ? $request->query('currency') : null,
             'from' => $date($request->query('from')), 'to' => $date($request->query('to')),
-            'merchant' => $admin ? (strtoupper(trim((string) $request->query('merchant'))) ?: null) : null,
+            'merchant' => $admin ? (Input::partnerCode((string) $request->query('merchant')) ?: null) : null,
         ];
     }
 

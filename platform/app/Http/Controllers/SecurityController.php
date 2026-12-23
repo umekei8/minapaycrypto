@@ -6,9 +6,13 @@ use App\Models\AuditLog;
 use App\Models\LoginHistory;
 use App\Services\Auth\TrustedBrowsers;
 use App\Services\Auth\TwoFactorService;
+use App\Support\LoginInput;
 use App\Support\Portal;
+use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\Validation\ValidationException;
@@ -20,9 +24,31 @@ use Illuminate\View\View;
  * current password (and the app code when one is set), is audit-logged,
  * e-mailed to the user and revokes trusted browsers.
  */
-class SecurityController extends Controller
+class SecurityController extends Controller implements HasMiddleware
 {
     public function __construct(private TwoFactorService $twoFactor, private TrustedBrowsers $browsers) {}
+
+    /**
+     * What a phone keyboard types: the app code with full-width digits, spaces or a dash ("１２３ ４５６"),
+     * and a new password in full-width (stored half-width, as the password reset does, so a PC keyboard works too).
+     */
+    public static function middleware(): array
+    {
+        return [new Middleware(function (Request $request, Closure $next) {
+            if (! $request->isMethod('GET')) {
+                if (is_string($code = $request->input('code'))) {
+                    $request->merge(['code' => preg_replace('/[\s\-]+/u', '', LoginInput::code($code))]);
+                }
+                foreach (['password', 'password_confirmation'] as $f) {
+                    if (is_string($v = $request->input($f))) {
+                        $request->merge([$f => LoginInput::password($v)]);
+                    }
+                }
+            }
+
+            return $next($request);
+        })];
+    }
 
     private function user(Request $request)
     {
@@ -49,7 +75,10 @@ class SecurityController extends Controller
     private function confirmIdentity(Request $request, bool $needAppCode): void
     {
         $user = $this->user($request);
-        if (! Hash::check((string) $request->input('current_password'), $user->password)) {
+        // As at login: the password as typed, else as meant (full-width or dashes from a phone keyboard).
+        $typed = (string) $request->input('current_password');
+        $plain = LoginInput::password($typed);
+        if (! Hash::check($typed, $user->password) && ($plain === '' || $plain === $typed || ! Hash::check($plain, $user->password))) {
             throw ValidationException::withMessages(['current_password' => '現在のパスワードが違います。']);
         }
         if ($needAppCode && ! $this->twoFactor->verifyTotp($user->twoFactor(), (string) $request->input('code'))) {

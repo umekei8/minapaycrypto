@@ -21,7 +21,7 @@
   const unit = Number(form.dataset.unit), ship = Number(form.dataset.shipping), per = Number(form.dataset.per), max = Number(qty.max);
   const out = (k, v) => document.querySelectorAll('[data-bc-amount="' + k + '"]').forEach((el) => { el.textContent = v; });
   const quote = () => {
-    const q = Math.floor(Number(qty.value));
+    const q = Math.floor(Number(qty.value.replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xFEE0)).replace(/[\s,，]/g, '')));   // full-width digits as typed on a phone
     if (!(q >= 1 && q <= max)) { ['subtotal', 'shipping', 'total', 'tax'].forEach((k) => out(k, '—')); return; }
     const subtotal = unit * q, shipping = ship * Math.ceil(q / per), total = subtotal + shipping;
     out('subtotal', yen(subtotal)); out('shipping', yen(shipping)); out('total', yen(total)); out('tax', yen(Math.floor(total * 10 / 110)));
@@ -37,7 +37,7 @@
     const showShip = () => {
       const addr = val('address_ja').trim();
       shipTo.textContent = [val('company_ja').trim(), val('name_ja').trim() && val('name_ja').trim() + ' 様', val('postal').trim() && '〒' + val('postal').trim(), addr].filter(Boolean).join('　');
-      const ok = prefs.some((p) => p && addr.replace(/^[\s　]*(〒?\s*\d{3}-?\d{4}[\s　]*)?/, '').startsWith(p));
+      const ok = prefs.some((p) => p && addr.replace(/^[\s　]*(〒?[\s　]*[0-9０-９]{3}[-－ー‐]?[0-9０-９]{4}[\s　]*)?/, '').startsWith(p));
       const card = form.querySelector('input[name=ship][value=card]');
       if (warn) warn.hidden = ok || !(card && card.checked);
     };

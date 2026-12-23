@@ -10,6 +10,7 @@ use App\Models\Merchant;
 use App\Models\Payment;
 use App\Models\Terminal;
 use App\Models\TerminalToken;
+use App\Support\Input;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -29,8 +30,8 @@ class TerminalController extends Controller
             ->when($status, fn ($w) => $w->where('status', $status))
             ->when($owner === 'operator', fn ($w) => $w->whereNull('owner_agent_id'))
             ->when($owner && $owner !== 'operator', fn ($w) => $w->where('owner_agent_id', $agentId ?? 0))
-            ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x->where('device_no', $q)->orWhere('serial', $q)
-                ->orWhereIn('merchant_id', Merchant::where('code', strtoupper($q))->select('id'))))
+            ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x->where('device_no', Input::partnerCode($q))->orWhereRaw('lower(serial) = ?', [mb_strtolower(Input::code($q))])
+                ->orWhereIn('merchant_id', Merchant::where('code', Input::partnerCode($q))->select('id'))))
             ->orderByDesc('device_no')->simplePaginate(50)->withQueryString();
 
         return view('admin.terminals.index', ['terminals' => $terminals, 'status' => $status, 'owner' => $owner, 'q' => $q,
@@ -43,11 +44,12 @@ class TerminalController extends Controller
     /** Terminals bought by the operator, kept for merchants without an agent. */
     public function store(Request $request): RedirectResponse
     {
-        $serials = collect(preg_split('/\R/u', (string) $request->input('serials')))->map(fn ($s) => trim($s))->filter()->values();
+        $serials = collect(preg_split('/\R/u', (string) $request->input('serials')))->map(fn ($s) => Input::code($s))->filter()->values();
         $request->merge(['serial_list' => $serials->all()]);
         $request->validate([
             'serial_list' => ['required', 'array', 'max:200'],
-            'serial_list.*' => ['string', 'max:64', 'regex:/^[A-Za-z0-9\-_.]+$/', 'distinct', Rule::unique('terminals', 'serial')],
+            'serial_list.*' => ['string', 'max:64', 'regex:/^[A-Za-z0-9\-_.]+$/', 'distinct:ignore_case', Rule::unique('terminals', 'serial'),
+                fn ($a, $v, $fail) => is_string($v) && Terminal::serialClash($v) && $fail("{$v} はすでに登録されている端末です（大文字・小文字だけが違うシリアル）。")],
         ], ['serial_list.required' => 'シリアルを入力してください。', 'serial_list.*.unique' => ':input はすでに登録されている端末です。',
             'serial_list.*.distinct' => 'シリアルが重複しています。', 'serial_list.*.regex' => ':input に使えない文字が含まれています。'],
             ['serial_list' => 'シリアル', 'serial_list.*' => 'シリアル']);
@@ -76,7 +78,8 @@ class TerminalController extends Controller
     public function update(Request $request, Terminal $terminal): RedirectResponse
     {
         $data = $request->validate([
-            'serial' => ['sometimes', 'required', 'string', 'max:64', 'regex:/^[A-Za-z0-9\-_.]+$/', Rule::unique('terminals', 'serial')->ignore($terminal->id)],
+            'serial' => ['sometimes', 'required', 'string', 'max:64', 'regex:/^[A-Za-z0-9\-_.]+$/', Rule::unique('terminals', 'serial')->ignore($terminal->id),
+                fn ($a, $v, $fail) => is_string($v) && Terminal::serialClash($v, $terminal->id) && $fail('このシリアルはほかの端末に登録されています（大文字・小文字だけが違うシリアル）。')],
             'owner_agent_id' => ['nullable', Rule::exists('agents', 'id')],
             'location' => ['nullable', 'string', 'max:64'],
             'receipt_name' => ['nullable', 'string', 'max:64'],
