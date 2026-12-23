@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="description" content="MinaPay Crypto 面向开发者的 API 说明。可从自有网站或业务系统创建加密资产支付，并通过 Webhook 接收支付完成通知。汇总了支付流程、费用（API 免费使用）、入门步骤与代码示例、Webhook 签名、API 列表、规格与注意事项。" />
+  <title>API 与开发者｜MinaPay Crypto</title>
+  <link rel="alternate" hreflang="ja" href="https://www.minapay-crypto.com/developers.html" /><link rel="alternate" hreflang="en" href="https://www.minapay-crypto.com/en/developers.html" /><link rel="alternate" hreflang="zh-Hans" href="https://www.minapay-crypto.com/zh/developers.html" /><link rel="alternate" hreflang="ko" href="https://www.minapay-crypto.com/ko/developers.html" /><link rel="alternate" hreflang="x-default" href="https://www.minapay-crypto.com/developers.html" />
+  <!-- seo -->
+  <link rel="canonical" href="https://www.minapay-crypto.com/zh/developers.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="MinaPay Crypto" />
+  <meta property="og:title" content="API 与开发者｜MinaPay Crypto" />
+  <meta property="og:description" content="MinaPay Crypto 面向开发者的 API 说明。可从自有网站或业务系统创建加密资产支付，并通过 Webhook 接收支付完成通知。汇总了支付流程、费用（API 免费使用）、入门步骤与代码示例、Webhook 签名、API 列表、规格与注意事项。" />
+  <meta property="og:url" content="https://www.minapay-crypto.com/zh/developers.html" />
+  <meta property="og:image" content="https://www.minapay-crypto.com/assets/og-image.jpg" />
+  <meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" />
+  <meta property="og:locale" content="zh_CN" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://ganecci.net/#organization","name":"GANECCI Inc.","alternateName":"GANECCI株式会社","url":"https://ganecci.net/","email":"contact@ganecci.net","address":{"@type":"PostalAddress","postalCode":"135-0091","addressCountry":"JP","addressRegion":"東京都","addressLocality":"港区","streetAddress":"台場2-3-1 トレードピアお台場20階"},"parentOrganization":{"@type":"Organization","name":"売れるネット広告社グループ株式会社","url":"https://group.ureru.co.jp/"}},{"@type":"WebSite","@id":"https://www.minapay-crypto.com/#website","name":"MinaPay Crypto","url":"https://www.minapay-crypto.com/zh/","inLanguage":"zh-Hans","publisher":{"@id":"https://ganecci.net/#organization"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MinaPay Crypto","item":"https://www.minapay-crypto.com/zh/"},{"@type":"ListItem","position":2,"name":"API 与开发者","item":"https://www.minapay-crypto.com/zh/developers.html"}]}]}</script>
+  <!-- /seo -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../styles.da5eddbaf994.css" />
+  <script>document.documentElement.classList.add('js')</script>
+<style>body{font-family:'Noto Sans SC','Noto Sans JP',sans-serif}</style>
+</head>
+<body class="dev-page">
+  <header class="header">
+    <div class="container header-inner">
+      <a class="brand" href="./index.html"><img src="../assets/minapay-crypto-logo.png" alt="MinaPay Crypto" /></a>
+      <nav class="nav" aria-label="主导航">
+        <a href="./index.html">什么是MinaPay Crypto？</a><a href="./cashback.html">返现</a><a href="./merchant.html">招募加盟店</a><a href="./agent.html">招募代理商</a><a href="./developers.html" aria-current="page">API 与开发者</a><a class="nav-apply" href="https://merchant.minapay-crypto.com/apply">申请成为商户</a><a class="nav-apply" href="https://agent.minapay-crypto.com/apply">申请成为代理商</a><a href="./merchant.html#contact">咨询</a>
+      </nav>
+      <details class="lang" data-i18n-skip><summary aria-label="Language">简体中文</summary><div><a lang="ja" hreflang="ja" href="/developers.html">日本語</a><a lang="en" hreflang="en" href="/en/developers.html">English</a><a aria-current="page" lang="zh-Hans" hreflang="zh-Hans" href="/zh/developers.html">简体中文</a><a lang="ko" hreflang="ko" href="/ko/developers.html">한국어</a></div></details>
+      <button class="menu" type="button" aria-label="菜单" aria-expanded="false">MENU</button>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="dev-hero">
+      <div class="container dev-hero-grid">
+        <div class="dev-hero-copy">
+          <div class="label" data-hero><span></span>FOR DEVELOPERS</div>
+          <h1 data-hero>在自有网站中，<br /><em>嵌入加密资产支付。</em></h1>
+          <p class="dev-lead" data-hero>使用 MinaPay Crypto 的 API，可从网店或业务系统创建支付，并通过 Webhook 接收支付完成通知。顾客的加密资产直接转入加盟店的钱包，本公司不代为保管。</p>
+          <div class="hero-actions" data-hero><a class="button primary" href="https://merchant.minapay-crypto.com/docs/api">API 参考文档 <b>↗</b></a><a class="button dev-ghost" href="#start">查看入门步骤 <b>↓</b></a></div>
+        </div>
+        <div class="dev-window dev-hero-window" data-hero>
+          <div class="dev-window-bar"><span></span><span></span><span></span><em>POST /v1/payments</em></div>
+          <pre class="dev-code" data-i18n-skip><code>$ curl https://api.minapay-crypto.com/v1/payments \
+    -H "Authorization: Bearer $MINAPAY_SECRET_KEY" \
+    -H "Idempotency-Key: order-10023" \
+    -d '{"amount_jpy": 5500, "order_id": "10023"}'
+
+HTTP/1.1 201 Created
+{
+  "id": "pay_3fQ9xKc2LmT8xVwN7aRb",
+  "status": "requires_currency",
+  "amount_jpy": 5500,
+  "checkout_url": "https://app.minapay-crypto.com/pay/pay_3f..."
+}</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="dev-stats" aria-label="API 主要规格">
+      <div class="container dev-stats-grid">
+        <div><strong>39</strong><span>API 端点</span></div>
+        <div><strong>HMAC-SHA256</strong><span>Webhook 签名</span></div>
+        <div><strong>24小时</strong><span>幂等键保留期限</span></div>
+        <div><strong>最多16次</strong><span>Webhook 发送（约3天）</span></div>
+      </div>
+    </section>
+
+    <div class="dev-subnav"><nav class="container" aria-label="本页目录"><a href="#flow">支付流程</a><a href="#pricing">费用</a><a href="#start">入门</a><a href="#webhooks">Webhook</a><a href="#endpoints">API 列表</a><a href="#specs">规格</a><a href="#notes">注意事项</a></nav></div>
+
+    <section class="section dev-flow" id="flow">
+      <div class="container">
+        <div class="section-head" data-reveal="up"><div><div class="label"><span></span>HOW IT WORKS</div><h2>支付流程<br /><em>分为4个步骤。</em></h2></div><p>只需通过 API 创建支付，并将顾客引导至支付页面。币种选择、汇率锁定、转账检测及链上确认均由 MinaPay Crypto 处理，并通过 Webhook 通知结果。</p></div>
+        <div class="dev-flow-box" data-tabs data-autoplay="6000" data-reveal="up">
+          <div class="dev-steps" role="tablist" aria-label="支付流程">
+            <button type="button" role="tab" id="flow-1-tab" aria-controls="flow-1" aria-selected="true"><b>01</b><strong>创建</strong><span>发送金额（日元）和订单号，即返回支付页面的 URL。</span><i></i></button>
+            <button type="button" role="tab" id="flow-2-tab" aria-controls="flow-2" aria-selected="false" tabindex="-1"><b>02</b><strong>引导</strong><span>顾客在支付页面选择币种后，按当时的汇率确定数量，并锁定15分钟。</span><i></i></button>
+            <button type="button" role="tab" id="flow-3-tab" aria-controls="flow-3" aria-selected="false" tabindex="-1"><b>03</b><strong>支付</strong><span>顾客通过钱包应用转账。本公司监控链上状态并检测转账。</span><i></i></button>
+            <button type="button" role="tab" id="flow-4-tab" aria-controls="flow-4" aria-selected="false" tabindex="-1"><b>04</b><strong>接收</strong><span>达到所需确认数后支付即确定，并发送带签名的 Webhook。此时确认订单。</span><i></i></button>
+          </div>
+          <div class="dev-flow-panels">
+            <div class="dev-panel is-active" role="tabpanel" id="flow-1" aria-labelledby="flow-1-tab"><p class="dev-panel-name">01 创建</p><div class="dev-window"><div class="dev-window-bar"><span></span><span></span><span></span><em>加盟店服务器 → MinaPay Crypto</em></div><pre class="dev-code" data-i18n-skip><code>POST /v1/payments
+Idempotency-Key: order-10023
+
+{ "amount_jpy": 5500, "order_id": "10023",
+  "success_url": "https://shop.example.com/thanks" }
+
+HTTP/1.1 201 Created
+{
+  "id": "pay_3fQ9xKc2LmT8xVwN7aRb",
+  "status": "requires_currency",
+  "amount_jpy": 5500,
+  "currency": null,
+  "checkout_url": "https://app.minapay-crypto.com/pay/pay_3fQ9xKc2LmT8xVwN7aRb",
+  "expires_at": "2026-12-08T15:02:00+09:00"
+}</code></pre></div></div>
+            <div class="dev-panel" role="tabpanel" id="flow-2" aria-labelledby="flow-2-tab"><p class="dev-panel-name">02 引导</p><div class="dev-window"><div class="dev-window-bar"><span></span><span></span><span></span><em>顾客选择币种（节选）</em></div><pre class="dev-code" data-i18n-skip><code>event: payment.currency_selected
+{
+  "id": "pay_3fQ9xKc2LmT8xVwN7aRb",
+  "status": "awaiting_payment",
+  "amount_jpy": 5500,
+  "currency": "BTC",
+  "network": "bitcoin",
+  "crypto_amount": "0.00037811",
+  "rate_jpy": "14552300",
+  "rate_locked_until": "2026-12-08T14:17:00+09:00"
+}</code></pre></div></div>
+            <div class="dev-panel" role="tabpanel" id="flow-3" aria-labelledby="flow-3-tab"><p class="dev-panel-name">03 支付</p><div class="dev-window"><div class="dev-window-bar"><span></span><span></span><span></span><em>检测到转账（节选）</em></div><pre class="dev-code" data-i18n-skip><code>event: payment.detected
+{
+  "id": "pay_3fQ9xKc2LmT8xVwN7aRb",
+  "status": "detected",
+  "currency": "BTC",
+  "received_amount": "0.00037811",
+  "confirmations": { "current": 0, "required": 1 },
+  "detected_at": "2026-12-08T14:05:41+09:00"
+}</code></pre></div></div>
+            <div class="dev-panel" role="tabpanel" id="flow-4" aria-labelledby="flow-4-tab"><p class="dev-panel-name">04 接收</p><div class="dev-window"><div class="dev-window-bar"><span></span><span></span><span></span><em>MinaPay Crypto → 加盟店服务器</em></div><pre class="dev-code" data-i18n-skip><code>POST https://shop.example.com/webhooks/minapay
+Content-Type: application/json
+MinaPay-Signature: t=1765170842,v1=5257a869e7ec...
+User-Agent: MinaPay-Webhooks/1.0
+
+{
+  "id": "evt_6Tz1Hk8QwM2rBv4Nc9Xp3Ka",
+  "object": "event",
+  "type": "payment.confirmed",
+  "api_version": "2026-12-01",
+  "livemode": true,
+  "data": {
+    "object": {
+      "id": "pay_3fQ9xKc2LmT8xVwN7aRb",
+      "status": "confirmed",
+      "amount_jpy": 5500,
+      "currency": "BTC",
+      "crypto_amount": "0.00037811",
+      "order_id": "10023",
+      "confirmed_at": "2026-12-08T14:14:02+09:00"
+    }
+  }
+}</code></pre></div></div>
+          </div>
+        </div>
+        <p class="dev-note" data-reveal="fade">代码示例中的值仅供测试，不显示钱包地址等实际值。</p>
+      </div>
+    </section>
+
+    <section class="section dev-pricing" id="pricing">
+      <div class="container">
+        <div class="section-head" data-reveal="up"><div><div class="label"><span></span>PRICING</div><h2>API 的使用<br /><em>免费。</em></h2></div><p>使用 API 不产生额外费用。只需支付与其他收款方式相同的支付手续费。</p></div>
+        <div class="dev-price-grid" data-stagger>
+          <article data-reveal="up"><span>API 使用费</span><strong>0<small>日元</small></strong><p>密钥发行、API 调用及 Webhook 发送均不收费。</p></article>
+          <article class="hot" data-reveal="up"><span>支付手续费</span><strong>6.5<small>%（不含税）</small></strong><p>可选择由加盟店或顾客承担。通过 API 还可按每笔支付指定。</p></article>
+          <article data-reveal="up"><span>初始费用与月费</span><strong>0<small>日元</small></strong><p>适用于不使用终端的“仅线上”使用方式。</p></article>
+          <article data-reveal="up"><span>测试模式</span><strong>0<small>日元</small></strong><p>使用测试密钥创建的支付不收取手续费。</p></article>
+        </div>
+        <p class="dev-note" data-reveal="fade">使用费于月末结算，次月寄送合格账单，请于次月末前通过银行转账支付。 <a class="dev-link" href="./merchant.html#pricing">费用与使用方式详情 →</a></p>
+      </div>
+    </section>
+
+    <section class="section dev-start" id="start">
+      <div class="container">
+        <div class="section-head" data-reveal="up"><div><div class="label"><span></span>GET STARTED</div><h2>通过3个步骤，<br /><em>完成首笔支付。</em></h2></div><p>使用测试密钥，无需实际转账即可确认支付流程和 Webhook。</p></div>
+        <ol class="dev-start-steps">
+          <li data-reveal="up">
+            <div class="dev-start-text"><b>STEP 01</b><h3>发行测试密钥</h3><p>在加盟店管理后台的“API 与开发者”中发行测试用密钥。完整密钥仅在发行时显示一次。</p><p class="dev-keys"><code>sk_test_</code><span>测试用。不进行实际转账和邮件发送</span><code>sk_live_</code><span>正式用。接受实际转账</span></p><a class="dev-link" href="https://merchant.minapay-crypto.com/login">加盟店登录 ↗</a></div>
+          </li>
+          <li data-reveal="up">
+            <div class="dev-start-text"><b>STEP 02</b><h3>创建支付并引导顾客</h3><p>创建支付后，将顾客跳转至返回的 checkout_url。附加 Idempotency-Key 后，即使连接中断后重发，也不会重复创建。</p></div>
+            <div class="dev-tabs" data-tabs>
+              <div class="dev-tablist" role="tablist" aria-label="代码语言">
+                <button type="button" role="tab" id="create-curl-tab" aria-controls="create-curl" aria-selected="true">cURL</button><button type="button" role="tab" id="create-php-tab" aria-controls="create-php" aria-selected="false" tabindex="-1">PHP</button><button type="button" role="tab" id="create-node-tab" aria-controls="create-node" aria-selected="false" tabindex="-1">Node.js</button>
+              </div>
+              <div class="dev-panel is-active" role="tabpanel" id="create-curl" aria-labelledby="create-curl-tab"><p class="dev-panel-name">cURL</p><pre class="dev-code" data-i18n-skip><code># MINAPAY_SECRET_KEY: your sk_test_... key (sk_live_... in production)
+curl https://api.minapay-crypto.com/v1/payments \
+  -H "Authorization: Bearer $MINAPAY_SECRET_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: order-10023" \
+  -d '{
+    "amount_jpy": 5500,
+    "description": "T-shirt (white, M)",
+    "order_id": "10023",
+    "success_url": "https://shop.example.com/thanks",
+    "cancel_url": "https://shop.example.com/cart"
+  }'</code></pre></div>
+              <div class="dev-panel" role="tabpanel" id="create-php" aria-labelledby="create-php-tab"><p class="dev-panel-name">PHP</p><pre class="dev-code" data-i18n-skip><code>&lt;?php
+$ch = curl_init('https://api.minapay-crypto.com/v1/payments');
+curl_setopt_array($ch, [
+    CURLOPT_POST =&gt; true,
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_HTTPHEADER =&gt; [
+        'Authorization: Bearer ' . getenv('MINAPAY_SECRET_KEY'),
+        'Content-Type: application/json',
+        'Idempotency-Key: order-10023',
+    ],
+    CURLOPT_POSTFIELDS =&gt; json_encode([
+        'amount_jpy' =&gt; 5500,
+        'description' =&gt; 'T-shirt (white, M)',
+        'order_id' =&gt; '10023',
+        'success_url' =&gt; 'https://shop.example.com/thanks',
+        'cancel_url' =&gt; 'https://shop.example.com/cart',
+    ]),
+]);
+$payment = json_decode(curl_exec($ch), true);
+if (curl_getinfo($ch, CURLINFO_RESPONSE_CODE) !== 201) {
+    throw new RuntimeException($payment['error']['code'] ?? 'request_failed');
+}
+header('Location: ' . $payment['checkout_url']);   // send the customer to the payment page</code></pre></div>
+              <div class="dev-panel" role="tabpanel" id="create-node" aria-labelledby="create-node-tab"><p class="dev-panel-name">Node.js</p><pre class="dev-code" data-i18n-skip><code>// Node.js 18+ (ES module)
+const res = await fetch('https://api.minapay-crypto.com/v1/payments', {
+  method: 'POST',
+  headers: {
+    Authorization: `Bearer ${process.env.MINAPAY_SECRET_KEY}`,
+    'Content-Type': 'application/json',
+    'Idempotency-Key': 'order-10023',
+  },
+  body: JSON.stringify({
+    amount_jpy: 5500,
+    description: 'T-shirt (white, M)',
+    order_id: '10023',
+    success_url: 'https://shop.example.com/thanks',
+    cancel_url: 'https://shop.example.com/cart',
+  }),
+});
+const payment = await res.json();
+if (res.status !== 201) throw new Error(payment.error.code);
+// Send the customer to payment.checkout_url</code></pre></div>
+              <p class="dev-code-title">响应（节选）</p>
+              <pre class="dev-code" data-i18n-skip><code>HTTP/1.1 201 Created
+Request-Id: req_9Rk2Wm4Qx7Vb
+
+{
+  "id": "pay_3fQ9xKc2LmT8xVwN7aRb",
+  "object": "payment",
+  "status": "requires_currency",
+  "amount_jpy": 5500,
+  "total_jpy": 5500,
+  "currency": null,
+  "crypto_amount": null,
+  "platform_fee": { "payer": "merchant", "amount_jpy": 0 },
+  "order_id": "10023",
+  "expires_at": "2026-12-08T15:02:00+09:00",
+  "livemode": false,
+  "checkout_url": "https://app.minapay-crypto.com/pay/pay_3fQ9xKc2LmT8xVwN7aRb",
+  ...
+}</code></pre>
+            </div>
+          </li>
+          <li data-reveal="up">
+            <div class="dev-start-text"><b>STEP 03</b><h3>通过 Webhook 接收完成通知</h3><p>注册 Webhook 接收地址，收到 payment.confirmed 后确认订单。接收地址可在管理后台或通过 API 注册，签名密钥（whsec_）仅在注册时显示一次。</p><p>在测试模式下，可通过测试操作 API 或测试支付页面上的按钮重现链上动作。确认运行无误后，注册正式收款钱包，并切换为正式密钥和正式接收地址。</p></div>
+            <div class="dev-tabs" data-tabs>
+              <div class="dev-tablist" role="tablist" aria-label="代码示例">
+                <button type="button" role="tab" id="hook-add-tab" aria-controls="hook-add" aria-selected="true">注册接收地址</button><button type="button" role="tab" id="hook-test-tab" aria-controls="hook-test" aria-selected="false" tabindex="-1">测试操作</button>
+              </div>
+              <div class="dev-panel is-active" role="tabpanel" id="hook-add" aria-labelledby="hook-add-tab"><p class="dev-panel-name">注册接收地址</p><pre class="dev-code" data-i18n-skip><code>curl https://api.minapay-crypto.com/v1/webhook_endpoints \
+  -H "Authorization: Bearer $MINAPAY_SECRET_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "url": "https://shop.example.com/webhooks/minapay",
+    "enabled_events": ["payment.confirmed", "payment.overpaid", "payment.expired"]
+  }'
+
+# The response includes "secret": "whsec_..." (shown only once)</code></pre></div>
+              <div class="dev-panel" role="tabpanel" id="hook-test" aria-labelledby="hook-test-tab"><p class="dev-panel-name">测试操作</p><pre class="dev-code" data-i18n-skip><code># Test keys only: choose a currency, then reproduce the confirmations on chain
+curl https://api.minapay-crypto.com/v1/payments/pay_3fQ9xKc2LmT8xVwN7aRb \
+  -H "Authorization: Bearer $MINAPAY_SECRET_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"currency": "BTC"}'
+
+curl -X POST https://api.minapay-crypto.com/v1/test/payments/pay_3fQ9xKc2LmT8xVwN7aRb/confirm \
+  -H "Authorization: Bearer $MINAPAY_SECRET_KEY"</code></pre></div>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section dev-webhooks" id="webhooks">
+      <div class="container">
+        <div class="section-head" data-reveal="up"><div><div class="label"><span></span>WEBHOOK</div><h2>务必验证<br /><em>Webhook 签名。</em></h2></div><p>每条通知都附带 MinaPay-Signature 标头。请用收到的正文和签名密钥计算 HMAC-SHA256，只处理一致的通知。</p></div>
+        <div class="dev-hook-grid">
+          <dl class="dev-specs" data-reveal="up">
+            <div><dt>标头</dt><dd><code>MinaPay-Signature: t=1765170842,v1=5257a869…</code><span>t 为发送时间（Unix 秒），v1 为签名（16进制）。</span></dd></div>
+            <div><dt>计算方法</dt><dd><code>HMAC-SHA256(whsec_…, t + "." + body)</code><span>使用收到的原始字节计算，不要先解析为 JSON。</span></dd></div>
+            <div><dt>更换密钥</dt><dd><span>重新发行签名密钥后的24小时内，新旧密钥的 v1 会并列。只要其中一个一致即为有效通知。</span></dd></div>
+            <div><dt>过期通知</dt><dd><span>丢弃 t 过旧的通知可防止重放攻击。示例中丢弃超过5分钟的通知。</span></dd></div>
+            <div><dt>响应</dt><dd><span>请在10秒内返回 2xx。耗时的处理请在响应后进行。不跟随重定向。</span></dd></div>
+            <div><dt>重发</dt><dd><span>遇到非 2xx、超时或无法连接时，从1分钟后开始逐步拉长间隔重发，包括首次在内最多16次（约3天）。连续5天失败的接收地址将自动停用，并通过邮件通知。</span></dd></div>
+            <div><dt>重复与顺序</dt><dd><span>同一事件可能重复送达或顺序颠倒。请按事件 id 去重，必要时获取支付以确认最新状态。</span></dd></div>
+          </dl>
+          <div class="dev-tabs" data-tabs data-reveal="up">
+            <div class="dev-tablist" role="tablist" aria-label="代码语言">
+              <button type="button" role="tab" id="verify-php-tab" aria-controls="verify-php" aria-selected="true">PHP</button><button type="button" role="tab" id="verify-node-tab" aria-controls="verify-node" aria-selected="false" tabindex="-1">Node.js（Express）</button>
+            </div>
+            <div class="dev-panel is-active" role="tabpanel" id="verify-php" aria-labelledby="verify-php-tab"><p class="dev-panel-name">PHP</p><pre class="dev-code" data-i18n-skip><code>&lt;?php
+$payload = file_get_contents('php://input');   // raw body, before json_decode
+$header = $_SERVER['HTTP_MINAPAY_SIGNATURE'] ?? '';
+$secret = getenv('MINAPAY_WEBHOOK_SECRET');    // whsec_...
+
+$t = null;
+$signatures = [];
+foreach (explode(',', $header) as $part) {
+    [$k, $v] = array_pad(explode('=', trim($part), 2), 2, '');
+    if ($k === 't') $t = $v;
+    if ($k === 'v1') $signatures[] = $v;
+}
+$fresh = $t !== null &amp;&amp; ctype_digit($t) &amp;&amp; abs(time() - (int) $t) &lt;= 300;
+$expected = hash_hmac('sha256', $t . '.' . $payload, $secret);
+$valid = false;
+foreach ($signatures as $s) {
+    $valid = $valid || hash_equals($expected, $s);
+}
+if (!$fresh || !$valid) {
+    http_response_code(400);
+    exit;
+}
+
+$event = json_decode($payload, true);
+if ($event['type'] === 'payment.confirmed') {
+    $payment = $event['data']['object'];
+    // Mark order $payment['order_id'] as paid (ignore an $event['id'] you have already handled)
+}
+http_response_code(200);</code></pre></div>
+            <div class="dev-panel" role="tabpanel" id="verify-node" aria-labelledby="verify-node-tab"><p class="dev-panel-name">Node.js（Express）</p><pre class="dev-code" data-i18n-skip><code>import crypto from 'node:crypto';
+import express from 'express';
+
+const app = express();
+
+app.post('/webhooks/minapay', express.raw({ type: 'application/json' }), (req, res) =&gt; {
+  const parts = (req.get('MinaPay-Signature') || '').split(',').map((p) =&gt; p.trim().split('='));
+  const t = parts.find(([k]) =&gt; k === 't')?.[1] ?? '';
+  const signatures = parts.filter(([k]) =&gt; k === 'v1').map(([, v]) =&gt; v);
+  const expected = crypto.createHmac('sha256', process.env.MINAPAY_WEBHOOK_SECRET)
+    .update(`${t}.`).update(req.body).digest('hex');
+  const fresh = /^\d+$/.test(t) &amp;&amp; Math.abs(Date.now() / 1000 - Number(t)) &lt;= 300;
+  const valid = signatures.some((s) =&gt; s.length === expected.length
+    &amp;&amp; crypto.timingSafeEqual(Buffer.from(s), Buffer.from(expected)));
+  if (!fresh || !valid) return res.status(400).end();
+
+  const event = JSON.parse(req.body.toString('utf8'));
+  if (event.type === 'payment.confirmed') {
+    const payment = event.data.object;
+    // Mark order payment.order_id as paid (ignore an event.id you have already handled)
+  }
+  res.status(200).end();
+});
+
+app.listen(3000);</code></pre></div>
+          </div>
+        </div>
+        <h3 class="dev-h3" data-reveal="up">接收的事件</h3>
+        <div class="dev-table-wrap" data-reveal="up">
+          <table class="dev-table">
+            <thead><tr><th scope="col">type</th><th scope="col">内容</th></tr></thead>
+            <tbody>
+              <tr><td><code>payment.created</code></td><td>创建支付</td></tr>
+              <tr><td><code>payment.currency_selected</code></td><td>顾客选择了币种，数量和汇率已锁定</td></tr>
+              <tr><td><code>payment.detected</code></td><td>检测到转账（尚未确定）</td></tr>
+              <tr class="hot"><td><code>payment.confirmed</code></td><td>已确定（请等待此事件后再确认订单或发货）</td></tr>
+              <tr><td><code>payment.underpaid</code></td><td>付款不足</td></tr>
+              <tr><td><code>payment.overpaid</code></td><td>超额付款并确定</td></tr>
+              <tr><td><code>payment.expired</code></td><td>已过期</td></tr>
+              <tr><td><code>payment.canceled</code></td><td>已取消</td></tr>
+              <tr><td><code>payment.failed</code></td><td>在链上失效</td></tr>
+              <tr><td><code>payment.confirmation_delayed</code></td><td>确认延迟（BTC 120分钟，其他30分钟）</td></tr>
+              <tr><td><code>payment.late_received</code></td><td>过期后检测到入账（支付仍为 expired）</td></tr>
+              <tr><td><code>refund.created</code></td><td>已登记退款记录</td></tr>
+              <tr><td><code>refund.updated</code></td><td>已更新退款记录</td></tr>
+              <tr><td><code>refund.canceled</code></td><td>已取消退款记录</td></tr>
+              <tr><td><code>refund.verified</code></td><td>退款交易 ID 与链上转账一致</td></tr>
+              <tr><td><code>refund.verification_failed</code></td><td>退款交易 ID 不一致或未找到</td></tr>
+              <tr><td><code>invoice.sent</code></td><td>已通过邮件向顾客发送账单（含重发）</td></tr>
+              <tr><td><code>invoice.paid</code></td><td>账单已付款</td></tr>
+              <tr><td><code>invoice.voided</code></td><td>账单已作废</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section dev-endpoints" id="endpoints">
+      <div class="container">
+        <div class="section-head" data-reveal="up"><div><div class="label"><span></span>API LIST</div><h2>API 列表</h2></div><p>正式与测试使用相同的端点，通过密钥切换。参数与响应详情请参阅 API 参考文档。</p></div>
+        <div class="dev-api-grid">
+          <article data-reveal="up"><h3>支付<small>6</small></h3><ul>
+            <li><em class="post">POST</em><code>/v1/payments</code><span>创建支付</span></li>
+            <li><em>GET</em><code>/v1/payments</code><span>支付列表</span></li>
+            <li><em>GET</em><code>/v1/payments/{id}</code><span>获取支付</span></li>
+            <li><em class="post">POST</em><code>/v1/payments/{id}</code><span>更改支付（选择币种、说明、元数据）</span></li>
+            <li><em class="post">POST</em><code>/v1/payments/{id}/cancel</code><span>取消支付（仅限检测到转账之前）</span></li>
+            <li><em>GET</em><code>/v1/payments/{id}/qr</code><span>支付二维码（SVG）</span></li>
+          </ul></article>
+          <article data-reveal="up"><h3>退款记录<small>6</small></h3><ul>
+            <li><em class="post">POST</em><code>/v1/payments/{id}/refunds</code><span>记录退款</span></li>
+            <li><em>GET</em><code>/v1/payments/{id}/refunds</code><span>按支付查看退款记录</span></li>
+            <li><em>GET</em><code>/v1/refunds</code><span>退款记录列表</span></li>
+            <li><em>GET</em><code>/v1/refunds/{id}</code><span>获取退款记录</span></li>
+            <li><em class="post">POST</em><code>/v1/refunds/{id}</code><span>更新退款记录</span></li>
+            <li><em class="post">POST</em><code>/v1/refunds/{id}/cancel</code><span>取消退款记录</span></li>
+          </ul></article>
+          <article data-reveal="up"><h3>支付链接<small>4</small></h3><ul>
+            <li><em class="post">POST</em><code>/v1/payment_links</code><span>创建支付链接</span></li>
+            <li><em>GET</em><code>/v1/payment_links</code><span>支付链接列表</span></li>
+            <li><em>GET</em><code>/v1/payment_links/{id}</code><span>获取支付链接</span></li>
+            <li><em class="post">POST</em><code>/v1/payment_links/{id}/deactivate</code><span>停用支付链接</span></li>
+          </ul></article>
+          <article data-reveal="up"><h3>账单<small>8</small></h3><ul>
+            <li><em class="post">POST</em><code>/v1/invoices</code><span>创建账单</span></li>
+            <li><em>GET</em><code>/v1/invoices</code><span>账单列表</span></li>
+            <li><em>GET</em><code>/v1/invoices/{id}</code><span>获取账单</span></li>
+            <li><em class="post">POST</em><code>/v1/invoices/{id}</code><span>更改草稿</span></li>
+            <li><em class="del">DELETE</em><code>/v1/invoices/{id}</code><span>删除草稿</span></li>
+            <li><em class="post">POST</em><code>/v1/invoices/{id}/finalize</code><span>确定账单</span></li>
+            <li><em class="post">POST</em><code>/v1/invoices/{id}/send</code><span>通过邮件发送账单</span></li>
+            <li><em class="post">POST</em><code>/v1/invoices/{id}/void</code><span>作废账单</span></li>
+          </ul></article>
+          <article data-reveal="up"><h3>Webhook 与事件<small>10</small></h3><ul>
+            <li><em class="post">POST</em><code>/v1/webhook_endpoints</code><span>创建接收地址</span></li>
+            <li><em>GET</em><code>/v1/webhook_endpoints</code><span>接收地址列表</span></li>
+            <li><em>GET</em><code>/v1/webhook_endpoints/{id}</code><span>获取接收地址</span></li>
+            <li><em class="post">POST</em><code>/v1/webhook_endpoints/{id}</code><span>更改、停用或恢复接收地址</span></li>
+            <li><em class="del">DELETE</em><code>/v1/webhook_endpoints/{id}</code><span>删除接收地址</span></li>
+            <li><em class="post">POST</em><code>/v1/webhook_endpoints/{id}/rotate_secret</code><span>重新发行签名密钥（旧密钥24小时内仍有效）</span></li>
+            <li><em>GET</em><code>/v1/webhook_endpoints/{id}/deliveries</code><span>发送记录</span></li>
+            <li><em>GET</em><code>/v1/events</code><span>事件列表（最近30天）</span></li>
+            <li><em>GET</em><code>/v1/events/{id}</code><span>获取事件</span></li>
+            <li><em class="post">POST</em><code>/v1/events/{id}/redeliver</code><span>重发事件</span></li>
+          </ul></article>
+          <article data-reveal="up"><h3>汇率、统计与账户<small>4</small></h3><ul>
+            <li><em>GET</em><code>/v1/rates</code><span>参考汇率</span></li>
+            <li><em>GET</em><code>/v1/quote</code><span>报价（不创建支付即可获得使用费和数量的参考）</span></li>
+            <li><em>GET</em><code>/v1/reports/summary</code><span>销售统计（日本时间）</span></li>
+            <li><em>GET</em><code>/v1/account</code><span>加盟店信息</span></li>
+          </ul></article>
+          <article data-reveal="up"><h3>测试<small>1</small></h3><ul>
+            <li><em class="post">POST</em><code>/v1/test/payments/{id}/{action}</code><span>测试操作（仅限测试密钥）。action 为 detect、confirm、expire、delay、fail</span></li>
+          </ul></article>
+          <article class="dev-api-more" data-reveal="up"><h3>参考文档与定义</h3><p>所有参数、响应示例和错误代码均已在 API 参考文档中公开。OpenAPI 3.1 定义可导入 Postman 等工具或用于生成代码。</p><a class="button primary" href="https://merchant.minapay-crypto.com/docs/api">API 参考文档 <b>↗</b></a><a class="button secondary" href="https://merchant.minapay-crypto.com/docs/api/openapi.json">OpenAPI（openapi.json） <b>↗</b></a></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section dev-spec" id="specs">
+      <div class="container">
+        <div class="section-head" data-reveal="up"><div><div class="label"><span></span>SPECIFICATIONS</div><h2>规格汇总</h2></div><p>对接前需要确认的通用规格。</p></div>
+        <dl class="dev-specs wide" data-reveal="up">
+          <div><dt>基础 URL</dt><dd><code>https://api.minapay-crypto.com/v1</code><span>HTTPS 与 JSON（UTF-8）。正式与测试使用相同的 URL。</span></dd></div>
+          <div><dt>认证</dt><dd><code>Authorization: Bearer sk_live_…</code><span>在标头中附加密钥。测试密钥以 sk_test_ 开头。缺少密钥或密钥无效时返回 401。</span></dd></div>
+          <div><dt>金额</dt><dd><code>"amount_jpy": 5500 / "crypto_amount": "0.00037811"</code><span>日元为整数，加密资产数量为保持精度使用字符串。每笔支付为1日元至10,000,000日元。</span></dd></div>
+          <div><dt>日期时间</dt><dd><code>2026-12-08T14:14:02+09:00</code><span>ISO 8601（日本时间）。</span></dd></div>
+          <div><dt>ID</dt><dd><code>pay_ / RF- / plink_ / inv_ / evt_ / we_</code><span>依次为支付、退款记录、支付链接、账单、事件、Webhook 接收地址。</span></dd></div>
+          <div><dt>期限与汇率</dt><dd><code>expires_in: 300〜86400</code><span>支付页面默认期限为60分钟（以秒指定）。选择币种后，以锁定汇率的15分钟为期限。</span></dd></div>
+          <div><dt>幂等键</dt><dd><code>Idempotency-Key: order-10023</code><span>可附加在创建与更改的 POST 上（最多255个字符）。24小时内以相同键、相同内容重发时，返回首次的响应。内容不同时返回 409。</span></dd></div>
+          <div><dt>列表</dt><dd><code>?limit=20&amp;starting_after=pay_…</code><span>按从新到旧的游标方式。limit 为1至100（默认20），has_more 为 false 时结束。</span></dd></div>
+          <div><dt>错误</dt><dd><code>{"error": {"type", "code", "message", "param"}}</code><span>以 HTTP 状态码和通用的 error 对象返回。请使用 code 进行判断。</span></dd></div>
+          <div><dt>调用次数限制</dt><dd><code>X-RateLimit-Limit / Retry-After</code><span>每个加盟店正式环境每秒最多100次，测试环境每秒最多25次。超出时返回 429。</span></dd></div>
+          <div><dt>请求 ID</dt><dd><code>Request-Id: req_…</code><span>所有响应均附带。咨询时请告知。也可在管理后台确认最近的请求。</span></dd></div>
+          <div><dt>测试模式</dt><dd><code>"livemode": false</code><span>测试密钥的数据与正式数据分开，不进行转账和邮件发送。状态按与正式环境相同的顺序变化，Webhook 也会发送到测试用接收地址。</span></dd></div>
+        </dl>
+        <div class="dev-two">
+          <div data-reveal="up">
+            <h3 class="dev-h3">支付状态（status）</h3>
+            <div class="dev-table-wrap"><table class="dev-table">
+              <tbody>
+                <tr><td><code>requires_currency</code></td><td>等待顾客选择币种</td></tr>
+                <tr><td><code>awaiting_payment</code></td><td>等待转账（汇率锁定中）</td></tr>
+                <tr><td><code>detected</code></td><td>已检测到转账，等待确认</td></tr>
+                <tr class="hot"><td><code>confirmed</code></td><td>已确定</td></tr>
+                <tr><td><code>underpaid</code></td><td>付款不足</td></tr>
+                <tr><td><code>overpaid</code></td><td>超额付款并确定</td></tr>
+                <tr><td><code>expired</code></td><td>已过期</td></tr>
+                <tr><td><code>canceled</code></td><td>已取消</td></tr>
+                <tr><td><code>failed</code></td><td>检测到的转账在链上失效</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+          <div data-reveal="up">
+            <h3 class="dev-h3">支持的币种（currency）</h3>
+            <div class="dev-table-wrap"><table class="dev-table">
+              <tbody>
+                <tr><td><code>BTC</code></td><td>比特币（bitcoin）</td></tr>
+                <tr><td><code>ETH</code></td><td>以太坊（ethereum）</td></tr>
+                <tr><td><code>SOL</code></td><td>Solana（solana）</td></tr>
+                <tr><td><code>XRP</code></td><td>XRP（xrpl）</td></tr>
+                <tr><td><code>JPYC</code></td><td>JPYC（ethereum）</td></tr>
+                <tr><td><code>USDC</code></td><td>USD Coin（ethereum）</td></tr>
+              </tbody>
+            </table></div>
+            <p class="dev-note">仅接受已登记收款钱包的币种。括号内为响应中 network 的值。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section dev-notes" id="notes">
+      <div class="container">
+        <div class="section-head" data-reveal="up"><div><div class="label"><span></span>BEFORE YOU START</div><h2>导入之前，<br /><em>需要了解的事项。</em></h2></div><p>汇总了安全运营的注意事项及常见问题。</p></div>
+        <div class="dev-note-grid" data-stagger>
+          <article data-reveal="up"><h3>等待 confirmed 后再确认订单</h3><p>顾客返回 success_url 并不能证明已付款。请在收到 Webhook 的 payment.confirmed（或 payment.overpaid），或获取支付并确认状态后，再确认订单或发货。</p></article>
+          <article data-reveal="up"><h3>付款不足、超额及过期后入账</h3><p>金额不足为 underpaid，金额超出则以 overpaid 确定。过期后到账的转账通过 payment.late_received 通知，支付仍为 expired。</p></article>
+          <article data-reveal="up"><h3>无法通过 API 转账退款</h3><p>由于不代为保管顾客资金，退款由加盟店直接向顾客进行。可通过 API 记录退款内容，加密资产退款将通过交易 ID 与链上转账进行核对。</p></article>
+          <article data-reveal="up"><h3>密钥仅在服务器端使用</h3><p>请勿将密钥放入浏览器、手机应用或公开代码库。每个密钥可将调用来源 IP 地址限制在20个以内。重新发行后旧密钥仍可使用24小时，请在此期间完成替换。</p></article>
+          <article data-reveal="up"><h3>Webhook 接收地址</h3><p>只能注册以 https 开头、在互联网上公开的 URL。正式与测试各最多5个。</p></article>
+          <article data-reveal="up"><h3>需要包含线上的使用方式</h3><p>在正式环境中创建支付链接、账单和 Webhook 接收地址，需要“仅线上”或“终端＋线上”的使用方式。“仅终端”可在管理后台申请变更。</p></article>
+          <article data-reveal="up"><h3>关于价格波动</h3><p>以日元金额收费，按顾客选择币种时的汇率计算数量并锁定 15 分钟。收到的加密资产进入商户钱包，此后的价格变动由商户承担。</p></article>
+          <article data-reveal="up"><h3>SDK 与插件</h3><p>已公开 OpenAPI 3.1 定义。PHP、Node.js 的 SDK 以及 WooCommerce、EC-CUBE 的支付插件正在准备中。本页的示例无需 SDK 即可运行。</p></article>
+          <article data-reveal="up"><h3>上线时间</h3><p>MinaPay Crypto 计划于 2027 年 1 月底上线。现已接受事先咨询。</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="dev-cta">
+      <div class="container dev-cta-inner" data-reveal="up">
+        <div><div class="label"><span></span>START BUILDING</div><h2>API 密钥<br />可在加盟店管理后台发行。</h2><p>尚未成为加盟店的用户可在线申请。选择“仅线上”时，初始费用和月费均为0日元。</p></div>
+        <div class="dev-cta-actions"><a class="button primary" href="https://merchant.minapay-crypto.com/apply?type=online">申请“仅线上” <b>↗</b></a><a class="button dev-ghost" href="https://merchant.minapay-crypto.com/login">商户登录 <b>↗</b></a><a class="button dev-ghost" href="./merchant.html#contact">咨询销售负责人 <b>→</b></a></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer"><div class="container footer-top"><div class="footer-brand"><a class="footer-logo" href="./index.html"><img src="../assets/minapay-crypto-logo.png" alt="MinaPay Crypto" loading="lazy" /></a><p>面向店铺和企业的加密资产支付服务。通过店内专用终端和线上渠道，即可接受BTC、ETH、SOL、XRP、JPYC、USDC付款。</p><p class="footer-company">运营公司：<a href="./company.html">GANECCI株式会社</a><br />Ureru Net Advertising Group Co., Ltd.的合并子公司</p><a class="footer-corp" href="https://ganecci.net/" target="_blank" rel="noopener">GANECCI 企业网站 <span aria-hidden="true">↗</span></a></div><nav class="footer-nav" aria-label="网站地图"><div class="footer-col"><h2>服务</h2><ul><li><a href="./index.html">关于MinaPay Crypto</a></li><li><a href="./index.html#non-custodial">非托管型机制</a></li><li><a href="./index.html#flow">终端付款流程</a></li><li><a href="./index.html#faq">常见问题</a></li><li><a href="./cashback.html">加盟店返现</a></li></ul></div><div class="footer-col"><h2>加盟店</h2><ul><li><a href="./merchant.html">招募加盟店</a></li><li><a href="./merchant.html#pricing">关于费用</a></li><li><a href="./merchant.html#start">从申请到开始收款</a></li><li><a href="https://merchant.minapay-crypto.com/apply">申请成为商户 <span aria-hidden="true">↗</span></a></li><li><a href="https://merchant.minapay-crypto.com/login">商户登录 <span aria-hidden="true">↗</span></a></li><li><a href="./developers.html">API 与开发者</a></li><li><a href="https://merchant.minapay-crypto.com/docs/api">API 参考文档 <span aria-hidden="true">↗</span></a></li></ul></div><div class="footer-col"><h2>代理商</h2><ul><li><a href="./agent.html">招募代理商</a></li><li><a href="./agent.html#rewards">奖励机制</a></li><li><a href="./agent-guide.html">代理商指南</a></li><li><a href="https://agent.minapay-crypto.com/apply">申请成为代理商 <span aria-hidden="true">↗</span></a></li><li><a href="https://agent.minapay-crypto.com/login">代理商登录 <span aria-hidden="true">↗</span></a></li></ul></div><div class="footer-col"><h2>公司信息与条款</h2><ul><li><a href="./company.html">公司概况</a></li><li><a href="./merchant.html#contact">咨询</a></li><li><a href="https://merchant.minapay-crypto.com/terms/merchant">商户条款（日语） <span aria-hidden="true">↗</span></a></li><li><a href="https://agent.minapay-crypto.com/terms/agent">代理商条款（日语） <span aria-hidden="true">↗</span></a></li><li><a href="https://merchant.minapay-crypto.com/terms/user">支付服务使用条款（顾客用、日语） <span aria-hidden="true">↗</span></a></li></ul></div></nav></div><div class="container footer-bottom"><p>© 2026 GANECCI Inc.</p><nav class="footer-lang" aria-label="Language" data-i18n-skip><a hreflang="ja" href="/developers.html">日本語</a><a hreflang="en" href="/en/developers.html">English</a><a hreflang="zh-Hans" href="/zh/developers.html">简体中文</a><a hreflang="ko" href="/ko/developers.html">한국어</a></nav></div><div class="container"><p class="i18n-note">本页为供参考的中文译文。申请表、后台演示画面及各条款均为日语，以日语版本为准。</p></div></footer>
+  <script src="../script.js"></script>
+  <script src="../motion.js"></script>
+  <script>
+  // Tabs (code languages, payment flow). Without JS every panel is shown with its own heading.
+  document.querySelectorAll('[data-tabs]').forEach(box=>{
+    const tabs=[...box.querySelector('[role=tablist]').children];let timer=null;
+    const show=(t,focus)=>{tabs.forEach(b=>{const on=b===t;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;document.getElementById(b.getAttribute('aria-controls')).classList.toggle('is-active',on)});if(focus)t.focus()};
+    const stop=()=>{clearInterval(timer);timer=null;box.classList.remove('is-playing')};
+    tabs.forEach((t,i)=>{
+      t.addEventListener('click',()=>{stop();show(t)});
+      t.addEventListener('keydown',e=>{const d=e.key==='ArrowRight'||e.key==='ArrowDown'?1:e.key==='ArrowLeft'||e.key==='ArrowUp'?-1:0;if(d){e.preventDefault();stop();show(tabs[(i+d+tabs.length)%tabs.length],true)}});
+    });
+    const ms=+box.dataset.autoplay;
+    if(ms&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&'IntersectionObserver'in window){
+      const next=()=>{const i=tabs.findIndex(b=>b.getAttribute('aria-selected')==='true');show(tabs[(i+1)%tabs.length])};
+      box.style.setProperty('--play',ms+'ms');
+      const io=new IntersectionObserver(([e])=>{if(e.isIntersecting&&!timer&&!box.dataset.stopped){box.classList.add('is-playing');timer=setInterval(next,ms)}else if(!e.isIntersecting&&timer){clearInterval(timer);timer=null;box.classList.remove('is-playing')}},{threshold:.35});
+      io.observe(box);
+      box.addEventListener('pointerdown',()=>{box.dataset.stopped=1;stop()},{once:true});
+    }
+  });
+  </script>
+</body>
+</html>

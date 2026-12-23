@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="description" content="MinaPay Crypto for developers. Create crypto payments from your website or business system and receive payment completion by webhook. The payment flow, pricing (the API is free to use), getting started with code samples, webhook signatures, the list of APIs, specifications and points to note." />
+  <title>For developers (API) | MinaPay Crypto</title>
+  <link rel="alternate" hreflang="ja" href="https://www.minapay-crypto.com/developers.html" /><link rel="alternate" hreflang="en" href="https://www.minapay-crypto.com/en/developers.html" /><link rel="alternate" hreflang="zh-Hans" href="https://www.minapay-crypto.com/zh/developers.html" /><link rel="alternate" hreflang="ko" href="https://www.minapay-crypto.com/ko/developers.html" /><link rel="alternate" hreflang="x-default" href="https://www.minapay-crypto.com/developers.html" />
+  <!-- seo -->
+  <link rel="canonical" href="https://www.minapay-crypto.com/en/developers.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="MinaPay Crypto" />
+  <meta property="og:title" content="For developers (API) | MinaPay Crypto" />
+  <meta property="og:description" content="MinaPay Crypto for developers. Create crypto payments from your website or business system and receive payment completion by webhook. The payment flow, pricing (the API is free to use), getting started with code samples, webhook signatures, the list of APIs, specifications and points to note." />
+  <meta property="og:url" content="https://www.minapay-crypto.com/en/developers.html" />
+  <meta property="og:image" content="https://www.minapay-crypto.com/assets/og-image.jpg" />
+  <meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" />
+  <meta property="og:locale" content="en_US" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://ganecci.net/#organization","name":"GANECCI Inc.","alternateName":"GANECCI株式会社","url":"https://ganecci.net/","email":"contact@ganecci.net","address":{"@type":"PostalAddress","postalCode":"135-0091","addressCountry":"JP","addressRegion":"東京都","addressLocality":"港区","streetAddress":"台場2-3-1 トレードピアお台場20階"},"parentOrganization":{"@type":"Organization","name":"売れるネット広告社グループ株式会社","url":"https://group.ureru.co.jp/"}},{"@type":"WebSite","@id":"https://www.minapay-crypto.com/#website","name":"MinaPay Crypto","url":"https://www.minapay-crypto.com/en/","inLanguage":"en","publisher":{"@id":"https://ganecci.net/#organization"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MinaPay Crypto","item":"https://www.minapay-crypto.com/en/"},{"@type":"ListItem","position":2,"name":"For developers (API)","item":"https://www.minapay-crypto.com/en/developers.html"}]}]}</script>
+  <!-- /seo -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../styles.da5eddbaf994.css" />
+  <script>document.documentElement.classList.add('js')</script>
+</head>
+<body class="dev-page">
+  <header class="header">
+    <div class="container header-inner">
+      <a class="brand" href="./index.html"><img src="../assets/minapay-crypto-logo.png" alt="MinaPay Crypto" /></a>
+      <nav class="nav" aria-label="Main navigation">
+        <a href="./index.html">What is MinaPay Crypto?</a><a href="./cashback.html">Cashback</a><a href="./merchant.html">For merchants</a><a href="./agent.html">Agents</a><a href="./developers.html" aria-current="page">For developers (API)</a><a class="nav-apply" href="https://merchant.minapay-crypto.com/apply">Apply as a merchant</a><a class="nav-apply" href="https://agent.minapay-crypto.com/apply">Apply as an agent</a><a href="./merchant.html#contact">Contact</a>
+      </nav>
+      <details class="lang" data-i18n-skip><summary aria-label="Language">English</summary><div><a lang="ja" hreflang="ja" href="/developers.html">日本語</a><a aria-current="page" lang="en" hreflang="en" href="/en/developers.html">English</a><a lang="zh-Hans" hreflang="zh-Hans" href="/zh/developers.html">简体中文</a><a lang="ko" hreflang="ko" href="/ko/developers.html">한국어</a></div></details>
+      <button class="menu" type="button" aria-label="Menu" aria-expanded="false">MENU</button>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="dev-hero">
+      <div class="container dev-hero-grid">
+        <div class="dev-hero-copy">
+          <div class="label" data-hero><span></span>FOR DEVELOPERS</div>
+          <h1 data-hero>Build crypto payments<br /><em>into your own site.</em></h1>
+          <p class="dev-lead" data-hero>With the MinaPay Crypto API, your online shop or business system creates payments and receives their completion by webhook. The customer's crypto goes straight to the merchant's wallet; we never hold it.</p>
+          <div class="hero-actions" data-hero><a class="button primary" href="https://merchant.minapay-crypto.com/docs/api">API reference <b>↗</b></a><a class="button dev-ghost" href="#start">Get started <b>↓</b></a></div>
+        </div>
+        <div class="dev-window dev-hero-window" data-hero>
+          <div class="dev-window-bar"><span></span><span></span><span></span><em>POST /v1/payments</em></div>
+          <pre class="dev-code" data-i18n-skip><code>$ curl https://api.minapay-crypto.com/v1/payments \
+    -H "Authorization: Bearer $MINAPAY_SECRET_KEY" \
+    -H "Idempotency-Key: order-10023" \
+    -d '{"amount_jpy": 5500, "order_id": "10023"}'
+
+HTTP/1.1 201 Created
+{
+  "id": "pay_3fQ9xKc2LmT8xVwN7aRb",
+  "status": "requires_currency",
+  "amount_jpy": 5500,
+  "checkout_url": "https://app.minapay-crypto.com/pay/pay_3f..."
+}</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="dev-stats" aria-label="Key API facts">
+      <div class="container dev-stats-grid">
+        <div><strong>39</strong><span>API endpoints</span></div>
+        <div><strong>HMAC-SHA256</strong><span>Webhook signature</span></div>
+        <div><strong>24 hours</strong><span>Idempotency keys are kept</span></div>
+        <div><strong>Up to 16</strong><span>Webhook attempts (about 3 days)</span></div>
+      </div>
+    </section>
+
+    <div class="dev-subnav"><nav class="container" aria-label="On this page"><a href="#flow">Payment flow</a><a href="#pricing">Pricing</a><a href="#start">Get started</a><a href="#webhooks">Webhook</a><a href="#endpoints">List of APIs</a><a href="#specs">Specifications</a><a href="#notes">Points to note</a></nav></div>
+
+    <section class="section dev-flow" id="flow">
+      <div class="container">
+        <div class="section-head" data-reveal="up"><div><div class="label"><span></span>HOW IT WORKS</div><h2>The payment flow<br /><em>in four steps.</em></h2></div><p>Create a payment with the API and send the customer to the payment page. MinaPay Crypto handles the currency choice, the rate lock, detecting the transfer and checking confirmations on chain, and tells you the result by webhook.</p></div>
+        <div class="dev-flow-box" data-tabs data-autoplay="6000" data-reveal="up">
+          <div class="dev-steps" role="tablist" aria-label="Payment flow">
+            <button type="button" role="tab" id="flow-1-tab" aria-controls="flow-1" aria-selected="true"><b>01</b><strong>Create</strong><span>Send the amount (yen) and your order number; the payment page URL comes back.</span><i></i></button>
+            <button type="button" role="tab" id="flow-2-tab" aria-controls="flow-2" aria-selected="false" tabindex="-1"><b>02</b><strong>Redirect</strong><span>When the customer chooses a currency on the payment page, the amount is set at the rate of that moment and locked for 15 minutes.</span><i></i></button>
+            <button type="button" role="tab" id="flow-3-tab" aria-controls="flow-3" aria-selected="false" tabindex="-1"><b>03</b><strong>Pay</strong><span>The customer sends from a wallet app. We watch the chain and detect the transfer.</span><i></i></button>
+            <button type="button" role="tab" id="flow-4-tab" aria-controls="flow-4" aria-selected="false" tabindex="-1"><b>04</b><strong>Receive</strong><span>Once the required confirmations are reached the payment is confirmed and a signed webhook arrives. This is when you confirm the order.</span><i></i></button>
+          </div>
+          <div class="dev-flow-panels">
+            <div class="dev-panel is-active" role="tabpanel" id="flow-1" aria-labelledby="flow-1-tab"><p class="dev-panel-name">01 Create</p><div class="dev-window"><div class="dev-window-bar"><span></span><span></span><span></span><em>Merchant server → MinaPay Crypto</em></div><pre class="dev-code" data-i18n-skip><code>POST /v1/payments
+Idempotency-Key: order-10023
+
+{ "amount_jpy": 5500, "order_id": "10023",
+  "success_url": "https://shop.example.com/thanks" }
+
+HTTP/1.1 201 Created
+{
+  "id": "pay_3fQ9xKc2LmT8xVwN7aRb",
+  "status": "requires_currency",
+  "amount_jpy": 5500,
+  "currency": null,
+  "checkout_url": "https://app.minapay-crypto.com/pay/pay_3fQ9xKc2LmT8xVwN7aRb",
+  "expires_at": "2026-12-08T15:02:00+09:00"
+}</code></pre></div></div>
+            <div class="dev-panel" role="tabpanel" id="flow-2" aria-labelledby="flow-2-tab"><p class="dev-panel-name">02 Redirect</p><div class="dev-window"><div class="dev-window-bar"><span></span><span></span><span></span><em>The customer chooses a currency (excerpt)</em></div><pre class="dev-code" data-i18n-skip><code>event: payment.currency_selected
+{
+  "id": "pay_3fQ9xKc2LmT8xVwN7aRb",
+  "status": "awaiting_payment",
+  "amount_jpy": 5500,
+  "currency": "BTC",
+  "network": "bitcoin",
+  "crypto_amount": "0.00037811",
+  "rate_jpy": "14552300",
+  "rate_locked_until": "2026-12-08T14:17:00+09:00"
+}</code></pre></div></div>
+            <div class="dev-panel" role="tabpanel" id="flow-3" aria-labelledby="flow-3-tab"><p class="dev-panel-name">03 Pay</p><div class="dev-window"><div class="dev-window-bar"><span></span><span></span><span></span><em>Transfer detected (excerpt)</em></div><pre class="dev-code" data-i18n-skip><code>event: payment.detected
+{
+  "id": "pay_3fQ9xKc2LmT8xVwN7aRb",
+  "status": "detected",
+  "currency": "BTC",
+  "received_amount": "0.00037811",
+  "confirmations": { "current": 0, "required": 1 },
+  "detected_at": "2026-12-08T14:05:41+09:00"
+}</code></pre></div></div>
+            <div class="dev-panel" role="tabpanel" id="flow-4" aria-labelledby="flow-4-tab"><p class="dev-panel-name">04 Receive</p><div class="dev-window"><div class="dev-window-bar"><span></span><span></span><span></span><em>MinaPay Crypto → merchant server</em></div><pre class="dev-code" data-i18n-skip><code>POST https://shop.example.com/webhooks/minapay
+Content-Type: application/json
+MinaPay-Signature: t=1765170842,v1=5257a869e7ec...
+User-Agent: MinaPay-Webhooks/1.0
+
+{
+  "id": "evt_6Tz1Hk8QwM2rBv4Nc9Xp3Ka",
+  "object": "event",
+  "type": "payment.confirmed",
+  "api_version": "2026-12-01",
+  "livemode": true,
+  "data": {
+    "object": {
+      "id": "pay_3fQ9xKc2LmT8xVwN7aRb",
+      "status": "confirmed",
+      "amount_jpy": 5500,
+      "currency": "BTC",
+      "crypto_amount": "0.00037811",
+      "order_id": "10023",
+      "confirmed_at": "2026-12-08T14:14:02+09:00"
+    }
+  }
+}</code></pre></div></div>
+          </div>
+        </div>
+        <p class="dev-note" data-reveal="fade">The code examples use sample values. No real values, such as wallet addresses, are shown.</p>
+      </div>
+    </section>
+
+    <section class="section dev-pricing" id="pricing">
+      <div class="container">
+        <div class="section-head" data-reveal="up"><div><div class="label"><span></span>PRICING</div><h2>Using the API<br /><em>is free.</em></h2></div><p>The API costs nothing extra. You only pay the same payment fee as for the other ways to get paid.</p></div>
+        <div class="dev-price-grid" data-stagger>
+          <article data-reveal="up"><span>API usage</span><strong>0<small>yen</small></strong><p>Issuing keys, calling the API and sending webhooks cost nothing.</p></article>
+          <article class="hot" data-reveal="up"><span>Payment fee</span><strong>6.5<small>% (excl. tax)</small></strong><p>Paid by the merchant or by the customer, as you choose. With the API you can also set it per payment.</p></article>
+          <article data-reveal="up"><span>Initial and monthly fees</span><strong>0<small>yen</small></strong><p>With the "Online only" plan, which uses no terminal.</p></article>
+          <article data-reveal="up"><span>Test mode</span><strong>0<small>yen</small></strong><p>Payments made with a test key carry no fee.</p></article>
+        </div>
+        <p class="dev-note" data-reveal="fade">Fees close at the end of each month; a qualified invoice is sent the following month, payable by bank transfer by the end of that month. <a class="dev-link" href="./merchant.html#pricing">Pricing and plans in detail →</a></p>
+      </div>
+    </section>
+
+    <section class="section dev-start" id="start">
+      <div class="container">
+        <div class="section-head" data-reveal="up"><div><div class="label"><span></span>GET STARTED</div><h2>Three steps<br /><em>to your first payment.</em></h2></div><p>With a test key you can check the payment flow and webhooks without real transfers.</p></div>
+        <ol class="dev-start-steps">
+          <li data-reveal="up">
+            <div class="dev-start-text"><b>STEP 01</b><h3>Issue a test key</h3><p>Issue a test secret key under "API & developers" in the merchant dashboard. The full key is shown only once, when it is issued.</p><p class="dev-keys"><code>sk_test_</code><span>Test: no real transfers or e-mails</span><code>sk_live_</code><span>Live: accepts real transfers</span></p><a class="dev-link" href="https://merchant.minapay-crypto.com/login">Merchant login ↗</a></div>
+          </li>
+          <li data-reveal="up">
+            <div class="dev-start-text"><b>STEP 02</b><h3>Create a payment and redirect the customer</h3><p>Create a payment and send the customer to the checkout_url you get back. With an Idempotency-Key, a request resent after a dropped connection never creates a second payment.</p></div>
+            <div class="dev-tabs" data-tabs>
+              <div class="dev-tablist" role="tablist" aria-label="Code language">
+                <button type="button" role="tab" id="create-curl-tab" aria-controls="create-curl" aria-selected="true">cURL</button><button type="button" role="tab" id="create-php-tab" aria-controls="create-php" aria-selected="false" tabindex="-1">PHP</button><button type="button" role="tab" id="create-node-tab" aria-controls="create-node" aria-selected="false" tabindex="-1">Node.js</button>
+              </div>
+              <div class="dev-panel is-active" role="tabpanel" id="create-curl" aria-labelledby="create-curl-tab"><p class="dev-panel-name">cURL</p><pre class="dev-code" data-i18n-skip><code># MINAPAY_SECRET_KEY: your sk_test_... key (sk_live_... in production)
+curl https://api.minapay-crypto.com/v1/payments \
+  -H "Authorization: Bearer $MINAPAY_SECRET_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: order-10023" \
+  -d '{
+    "amount_jpy": 5500,
+    "description": "T-shirt (white, M)",
+    "order_id": "10023",
+    "success_url": "https://shop.example.com/thanks",
+    "cancel_url": "https://shop.example.com/cart"
+  }'</code></pre></div>
+              <div class="dev-panel" role="tabpanel" id="create-php" aria-labelledby="create-php-tab"><p class="dev-panel-name">PHP</p><pre class="dev-code" data-i18n-skip><code>&lt;?php
+$ch = curl_init('https://api.minapay-crypto.com/v1/payments');
+curl_setopt_array($ch, [
+    CURLOPT_POST =&gt; true,
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_HTTPHEADER =&gt; [
+        'Authorization: Bearer ' . getenv('MINAPAY_SECRET_KEY'),
+        'Content-Type: application/json',
+        'Idempotency-Key: order-10023',
+    ],
+    CURLOPT_POSTFIELDS =&gt; json_encode([
+        'amount_jpy' =&gt; 5500,
+        'description' =&gt; 'T-shirt (white, M)',
+        'order_id' =&gt; '10023',
+        'success_url' =&gt; 'https://shop.example.com/thanks',
+        'cancel_url' =&gt; 'https://shop.example.com/cart',
+    ]),
+]);
+$payment = json_decode(curl_exec($ch), true);
+if (curl_getinfo($ch, CURLINFO_RESPONSE_CODE) !== 201) {
+    throw new RuntimeException($payment['error']['code'] ?? 'request_failed');
+}
+header('Location: ' . $payment['checkout_url']);   // send the customer to the payment page</code></pre></div>
+              <div class="dev-panel" role="tabpanel" id="create-node" aria-labelledby="create-node-tab"><p class="dev-panel-name">Node.js</p><pre class="dev-code" data-i18n-skip><code>// Node.js 18+ (ES module)
+const res = await fetch('https://api.minapay-crypto.com/v1/payments', {
+  method: 'POST',
+  headers: {
+    Authorization: `Bearer ${process.env.MINAPAY_SECRET_KEY}`,
+    'Content-Type': 'application/json',
+    'Idempotency-Key': 'order-10023',
+  },
+  body: JSON.stringify({
+    amount_jpy: 5500,
+    description: 'T-shirt (white, M)',
+    order_id: '10023',
+    success_url: 'https://shop.example.com/thanks',
+    cancel_url: 'https://shop.example.com/cart',
+  }),
+});
+const payment = await res.json();
+if (res.status !== 201) throw new Error(payment.error.code);
+// Send the customer to payment.checkout_url</code></pre></div>
+              <p class="dev-code-title">Response (excerpt)</p>
+              <pre class="dev-code" data-i18n-skip><code>HTTP/1.1 201 Created
+Request-Id: req_9Rk2Wm4Qx7Vb
+
+{
+  "id": "pay_3fQ9xKc2LmT8xVwN7aRb",
+  "object": "payment",
+  "status": "requires_currency",
+  "amount_jpy": 5500,
+  "total_jpy": 5500,
+  "currency": null,
+  "crypto_amount": null,
+  "platform_fee": { "payer": "merchant", "amount_jpy": 0 },
+  "order_id": "10023",
+  "expires_at": "2026-12-08T15:02:00+09:00",
+  "livemode": false,
+  "checkout_url": "https://app.minapay-crypto.com/pay/pay_3fQ9xKc2LmT8xVwN7aRb",
+  ...
+}</code></pre>
+            </div>
+          </li>
+          <li data-reveal="up">
+            <div class="dev-start-text"><b>STEP 03</b><h3>Receive completion by webhook</h3><p>Register a webhook endpoint and confirm the order when payment.confirmed arrives. Endpoints can be registered in the dashboard or with the API; the signing secret (whsec_) is shown only once, at registration.</p><p>In test mode you can reproduce what happens on chain with the test actions API or the buttons on the test payment page. Once everything works, register your live receiving wallets and switch to a live key and a live endpoint.</p></div>
+            <div class="dev-tabs" data-tabs>
+              <div class="dev-tablist" role="tablist" aria-label="Code examples">
+                <button type="button" role="tab" id="hook-add-tab" aria-controls="hook-add" aria-selected="true">Register an endpoint</button><button type="button" role="tab" id="hook-test-tab" aria-controls="hook-test" aria-selected="false" tabindex="-1">Test actions</button>
+              </div>
+              <div class="dev-panel is-active" role="tabpanel" id="hook-add" aria-labelledby="hook-add-tab"><p class="dev-panel-name">Register an endpoint</p><pre class="dev-code" data-i18n-skip><code>curl https://api.minapay-crypto.com/v1/webhook_endpoints \
+  -H "Authorization: Bearer $MINAPAY_SECRET_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "url": "https://shop.example.com/webhooks/minapay",
+    "enabled_events": ["payment.confirmed", "payment.overpaid", "payment.expired"]
+  }'
+
+# The response includes "secret": "whsec_..." (shown only once)</code></pre></div>
+              <div class="dev-panel" role="tabpanel" id="hook-test" aria-labelledby="hook-test-tab"><p class="dev-panel-name">Test actions</p><pre class="dev-code" data-i18n-skip><code># Test keys only: choose a currency, then reproduce the confirmations on chain
+curl https://api.minapay-crypto.com/v1/payments/pay_3fQ9xKc2LmT8xVwN7aRb \
+  -H "Authorization: Bearer $MINAPAY_SECRET_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"currency": "BTC"}'
+
+curl -X POST https://api.minapay-crypto.com/v1/test/payments/pay_3fQ9xKc2LmT8xVwN7aRb/confirm \
+  -H "Authorization: Bearer $MINAPAY_SECRET_KEY"</code></pre></div>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section dev-webhooks" id="webhooks">
+      <div class="container">
+        <div class="section-head" data-reveal="up"><div><div class="label"><span></span>WEBHOOK</div><h2>Always verify<br /><em>the webhook signature.</em></h2></div><p>Every notice carries a MinaPay-Signature header. Compute HMAC-SHA256 from the body you received and your signing secret, and only process notices that match.</p></div>
+        <div class="dev-hook-grid">
+          <dl class="dev-specs" data-reveal="up">
+            <div><dt>Header</dt><dd><code>MinaPay-Signature: t=1765170842,v1=5257a869…</code><span>t is the sending time (Unix seconds), v1 the signature (hex).</span></dd></div>
+            <div><dt>How it is calculated</dt><dd><code>HMAC-SHA256(whsec_…, t + "." + body)</code><span>Use the raw bytes of the body as received, before parsing it as JSON.</span></dd></div>
+            <div><dt>Rotating the secret</dt><dd><span>For 24 hours after a new signing secret is issued, there is a v1 for both the old and the new secret. The notice is genuine if any one of them matches.</span></dd></div>
+            <div><dt>Old notices</dt><dd><span>Dropping notices with an old t protects against replay attacks. The samples drop anything older than 5 minutes.</span></dd></div>
+            <div><dt>Response</dt><dd><span>Answer with a 2xx within 10 seconds and do slow work after responding. Redirects are not followed.</span></dd></div>
+            <div><dt>Retries</dt><dd><span>On anything other than a 2xx, a timeout or no connection, we retry from 1 minute later at growing intervals, up to 16 attempts including the first (about 3 days). An endpoint that keeps failing for 5 days is disabled automatically and you are told by e-mail.</span></dd></div>
+            <div><dt>Duplicates and order</dt><dd><span>The same event may arrive more than once or out of order. Remove duplicates by the event id and, when needed, retrieve the payment to check its latest status.</span></dd></div>
+          </dl>
+          <div class="dev-tabs" data-tabs data-reveal="up">
+            <div class="dev-tablist" role="tablist" aria-label="Code language">
+              <button type="button" role="tab" id="verify-php-tab" aria-controls="verify-php" aria-selected="true">PHP</button><button type="button" role="tab" id="verify-node-tab" aria-controls="verify-node" aria-selected="false" tabindex="-1">Node.js (Express)</button>
+            </div>
+            <div class="dev-panel is-active" role="tabpanel" id="verify-php" aria-labelledby="verify-php-tab"><p class="dev-panel-name">PHP</p><pre class="dev-code" data-i18n-skip><code>&lt;?php
+$payload = file_get_contents('php://input');   // raw body, before json_decode
+$header = $_SERVER['HTTP_MINAPAY_SIGNATURE'] ?? '';
+$secret = getenv('MINAPAY_WEBHOOK_SECRET');    // whsec_...
+
+$t = null;
+$signatures = [];
+foreach (explode(',', $header) as $part) {
+    [$k, $v] = array_pad(explode('=', trim($part), 2), 2, '');
+    if ($k === 't') $t = $v;
+    if ($k === 'v1') $signatures[] = $v;
+}
+$fresh = $t !== null &amp;&amp; ctype_digit($t) &amp;&amp; abs(time() - (int) $t) &lt;= 300;
+$expected = hash_hmac('sha256', $t . '.' . $payload, $secret);
+$valid = false;
+foreach ($signatures as $s) {
+    $valid = $valid || hash_equals($expected, $s);
+}
+if (!$fresh || !$valid) {
+    http_response_code(400);
+    exit;
+}
+
+$event = json_decode($payload, true);
+if ($event['type'] === 'payment.confirmed') {
+    $payment = $event['data']['object'];
+    // Mark order $payment['order_id'] as paid (ignore an $event['id'] you have already handled)
+}
+http_response_code(200);</code></pre></div>
+            <div class="dev-panel" role="tabpanel" id="verify-node" aria-labelledby="verify-node-tab"><p class="dev-panel-name">Node.js (Express)</p><pre class="dev-code" data-i18n-skip><code>import crypto from 'node:crypto';
+import express from 'express';
+
+const app = express();
+
+app.post('/webhooks/minapay', express.raw({ type: 'application/json' }), (req, res) =&gt; {
+  const parts = (req.get('MinaPay-Signature') || '').split(',').map((p) =&gt; p.trim().split('='));
+  const t = parts.find(([k]) =&gt; k === 't')?.[1] ?? '';
+  const signatures = parts.filter(([k]) =&gt; k === 'v1').map(([, v]) =&gt; v);
+  const expected = crypto.createHmac('sha256', process.env.MINAPAY_WEBHOOK_SECRET)
+    .update(`${t}.`).update(req.body).digest('hex');
+  const fresh = /^\d+$/.test(t) &amp;&amp; Math.abs(Date.now() / 1000 - Number(t)) &lt;= 300;
+  const valid = signatures.some((s) =&gt; s.length === expected.length
+    &amp;&amp; crypto.timingSafeEqual(Buffer.from(s), Buffer.from(expected)));
+  if (!fresh || !valid) return res.status(400).end();
+
+  const event = JSON.parse(req.body.toString('utf8'));
+  if (event.type === 'payment.confirmed') {
+    const payment = event.data.object;
+    // Mark order payment.order_id as paid (ignore an event.id you have already handled)
+  }
+  res.status(200).end();
+});
+
+app.listen(3000);</code></pre></div>
+          </div>
+        </div>
+        <h3 class="dev-h3" data-reveal="up">Events you receive</h3>
+        <div class="dev-table-wrap" data-reveal="up">
+          <table class="dev-table">
+            <thead><tr><th scope="col">type</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><code>payment.created</code></td><td>Create a payment</td></tr>
+              <tr><td><code>payment.currency_selected</code></td><td>The customer chose a currency; amount and rate are locked</td></tr>
+              <tr><td><code>payment.detected</code></td><td>Transfer detected (not yet confirmed)</td></tr>
+              <tr class="hot"><td><code>payment.confirmed</code></td><td>Confirmed (wait for this before confirming or shipping the order)</td></tr>
+              <tr><td><code>payment.underpaid</code></td><td>Underpaid</td></tr>
+              <tr><td><code>payment.overpaid</code></td><td>Confirmed with overpayment</td></tr>
+              <tr><td><code>payment.expired</code></td><td>Expired</td></tr>
+              <tr><td><code>payment.canceled</code></td><td>Canceled</td></tr>
+              <tr><td><code>payment.failed</code></td><td>Invalidated on chain</td></tr>
+              <tr><td><code>payment.confirmation_delayed</code></td><td>Confirmations are delayed (BTC 120 min, others 30 min)</td></tr>
+              <tr><td><code>payment.late_received</code></td><td>Transfer detected after expiry (the payment stays expired)</td></tr>
+              <tr><td><code>refund.created</code></td><td>Refund record created</td></tr>
+              <tr><td><code>refund.updated</code></td><td>Refund record updated</td></tr>
+              <tr><td><code>refund.canceled</code></td><td>Refund record canceled</td></tr>
+              <tr><td><code>refund.verified</code></td><td>The refund transaction ID matches a transfer on chain</td></tr>
+              <tr><td><code>refund.verification_failed</code></td><td>The refund transaction ID does not match or was not found</td></tr>
+              <tr><td><code>invoice.sent</code></td><td>Invoice e-mailed to the customer (including resends)</td></tr>
+              <tr><td><code>invoice.paid</code></td><td>Invoice paid</td></tr>
+              <tr><td><code>invoice.voided</code></td><td>Invoice voided</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section dev-endpoints" id="endpoints">
+      <div class="container">
+        <div class="section-head" data-reveal="up"><div><div class="label"><span></span>API LIST</div><h2>List of APIs</h2></div><p>Live and test use the same endpoints; the key decides which. See the API reference for parameters and responses.</p></div>
+        <div class="dev-api-grid">
+          <article data-reveal="up"><h3>Payments<small>6</small></h3><ul>
+            <li><em class="post">POST</em><code>/v1/payments</code><span>Create a payment</span></li>
+            <li><em>GET</em><code>/v1/payments</code><span>List payments</span></li>
+            <li><em>GET</em><code>/v1/payments/{id}</code><span>Retrieve a payment</span></li>
+            <li><em class="post">POST</em><code>/v1/payments/{id}</code><span>Update a payment (currency choice, description, metadata)</span></li>
+            <li><em class="post">POST</em><code>/v1/payments/{id}/cancel</code><span>Cancel a payment (only before a transfer is detected)</span></li>
+            <li><em>GET</em><code>/v1/payments/{id}/qr</code><span>Payment QR code (SVG)</span></li>
+          </ul></article>
+          <article data-reveal="up"><h3>Refund records<small>6</small></h3><ul>
+            <li><em class="post">POST</em><code>/v1/payments/{id}/refunds</code><span>Record a refund</span></li>
+            <li><em>GET</em><code>/v1/payments/{id}/refunds</code><span>Refund records of a payment</span></li>
+            <li><em>GET</em><code>/v1/refunds</code><span>List refund records</span></li>
+            <li><em>GET</em><code>/v1/refunds/{id}</code><span>Retrieve a refund record</span></li>
+            <li><em class="post">POST</em><code>/v1/refunds/{id}</code><span>Update a refund record</span></li>
+            <li><em class="post">POST</em><code>/v1/refunds/{id}/cancel</code><span>Cancel a refund record</span></li>
+          </ul></article>
+          <article data-reveal="up"><h3>Payment links<small>4</small></h3><ul>
+            <li><em class="post">POST</em><code>/v1/payment_links</code><span>Create a payment link</span></li>
+            <li><em>GET</em><code>/v1/payment_links</code><span>List payment links</span></li>
+            <li><em>GET</em><code>/v1/payment_links/{id}</code><span>Retrieve a payment link</span></li>
+            <li><em class="post">POST</em><code>/v1/payment_links/{id}/deactivate</code><span>Deactivate a payment link</span></li>
+          </ul></article>
+          <article data-reveal="up"><h3>Invoices<small>8</small></h3><ul>
+            <li><em class="post">POST</em><code>/v1/invoices</code><span>Create an invoice</span></li>
+            <li><em>GET</em><code>/v1/invoices</code><span>List invoices</span></li>
+            <li><em>GET</em><code>/v1/invoices/{id}</code><span>Retrieve an invoice</span></li>
+            <li><em class="post">POST</em><code>/v1/invoices/{id}</code><span>Update a draft</span></li>
+            <li><em class="del">DELETE</em><code>/v1/invoices/{id}</code><span>Delete a draft</span></li>
+            <li><em class="post">POST</em><code>/v1/invoices/{id}/finalize</code><span>Finalize an invoice</span></li>
+            <li><em class="post">POST</em><code>/v1/invoices/{id}/send</code><span>E-mail an invoice</span></li>
+            <li><em class="post">POST</em><code>/v1/invoices/{id}/void</code><span>Void an invoice</span></li>
+          </ul></article>
+          <article data-reveal="up"><h3>Webhooks and events<small>10</small></h3><ul>
+            <li><em class="post">POST</em><code>/v1/webhook_endpoints</code><span>Create an endpoint</span></li>
+            <li><em>GET</em><code>/v1/webhook_endpoints</code><span>List endpoints</span></li>
+            <li><em>GET</em><code>/v1/webhook_endpoints/{id}</code><span>Retrieve an endpoint</span></li>
+            <li><em class="post">POST</em><code>/v1/webhook_endpoints/{id}</code><span>Update, disable or re-enable an endpoint</span></li>
+            <li><em class="del">DELETE</em><code>/v1/webhook_endpoints/{id}</code><span>Delete an endpoint</span></li>
+            <li><em class="post">POST</em><code>/v1/webhook_endpoints/{id}/rotate_secret</code><span>Rotate the signing secret (the old one stays valid for 24 hours)</span></li>
+            <li><em>GET</em><code>/v1/webhook_endpoints/{id}/deliveries</code><span>Delivery history</span></li>
+            <li><em>GET</em><code>/v1/events</code><span>List events (last 30 days)</span></li>
+            <li><em>GET</em><code>/v1/events/{id}</code><span>Retrieve an event</span></li>
+            <li><em class="post">POST</em><code>/v1/events/{id}/redeliver</code><span>Redeliver an event</span></li>
+          </ul></article>
+          <article data-reveal="up"><h3>Rates, reports and account<small>4</small></h3><ul>
+            <li><em>GET</em><code>/v1/rates</code><span>Reference rates</span></li>
+            <li><em>GET</em><code>/v1/quote</code><span>Quote (fee and approximate amounts without creating a payment)</span></li>
+            <li><em>GET</em><code>/v1/reports/summary</code><span>Sales summary (Japan time)</span></li>
+            <li><em>GET</em><code>/v1/account</code><span>Merchant account</span></li>
+          </ul></article>
+          <article data-reveal="up"><h3>Test<small>1</small></h3><ul>
+            <li><em class="post">POST</em><code>/v1/test/payments/{id}/{action}</code><span>Test actions (test keys only). action is detect, confirm, expire, delay or fail</span></li>
+          </ul></article>
+          <article class="dev-api-more" data-reveal="up"><h3>Reference and definition</h3><p>Every parameter, example response and error code is published in the API reference. The OpenAPI 3.1 definition can be imported into Postman and similar tools or used to generate code.</p><a class="button primary" href="https://merchant.minapay-crypto.com/docs/api">API reference <b>↗</b></a><a class="button secondary" href="https://merchant.minapay-crypto.com/docs/api/openapi.json">OpenAPI (openapi.json) <b>↗</b></a></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section dev-spec" id="specs">
+      <div class="container">
+        <div class="section-head" data-reveal="up"><div><div class="label"><span></span>SPECIFICATIONS</div><h2>Specifications at a glance</h2></div><p>The common rules to check before you integrate.</p></div>
+        <dl class="dev-specs wide" data-reveal="up">
+          <div><dt>Base URL</dt><dd><code>https://api.minapay-crypto.com/v1</code><span>HTTPS and JSON (UTF-8). The same URL for live and test.</span></dd></div>
+          <div><dt>Authentication</dt><dd><code>Authorization: Bearer sk_live_…</code><span>Send your secret key in the header. Test keys start with sk_test_. A missing or invalid key returns 401.</span></dd></div>
+          <div><dt>Amounts</dt><dd><code>"amount_jpy": 5500 / "crypto_amount": "0.00037811"</code><span>Yen are integers; crypto amounts are strings to keep their precision. One payment is from 1 to 10,000,000 yen.</span></dd></div>
+          <div><dt>Dates and times</dt><dd><code>2026-12-08T14:14:02+09:00</code><span>ISO 8601 (Japan time).</span></dd></div>
+          <div><dt>ID</dt><dd><code>pay_ / RF- / plink_ / inv_ / evt_ / we_</code><span>Payment, refund record, payment link, invoice, event and webhook endpoint.</span></dd></div>
+          <div><dt>Expiry and rate</dt><dd><code>expires_in: 300〜86400</code><span>The payment page expires after 60 minutes by default (set in seconds). Once a currency is chosen, the 15-minute rate lock is the deadline.</span></dd></div>
+          <div><dt>Idempotency key</dt><dd><code>Idempotency-Key: order-10023</code><span>Accepted on the POSTs that create or change things (up to 255 characters). For 24 hours, a resend with the same key and the same content gets the first response again. Different content returns 409.</span></dd></div>
+          <div><dt>Lists</dt><dd><code>?limit=20&amp;starting_after=pay_…</code><span>Cursor-based, newest first. limit is 1 to 100 (default 20); you are done when has_more is false.</span></dd></div>
+          <div><dt>Errors</dt><dd><code>{"error": {"type", "code", "message", "param"}}</code><span>An HTTP status plus a common error object. Use code to decide what happened.</span></dd></div>
+          <div><dt>Rate limits</dt><dd><code>X-RateLimit-Limit / Retry-After</code><span>Per merchant, up to 100 requests per second live and 25 per second in test. Beyond that you get 429.</span></dd></div>
+          <div><dt>Request ID</dt><dd><code>Request-Id: req_…</code><span>On every response. Please quote it when you contact us. Recent requests can also be checked in the dashboard.</span></dd></div>
+          <div><dt>Test mode</dt><dd><code>"livemode": false</code><span>Test-key data is kept apart from live data, with no transfers or e-mails. Statuses change in the same order as live, and webhooks go to your test endpoints.</span></dd></div>
+        </dl>
+        <div class="dev-two">
+          <div data-reveal="up">
+            <h3 class="dev-h3">Payment status (status)</h3>
+            <div class="dev-table-wrap"><table class="dev-table">
+              <tbody>
+                <tr><td><code>requires_currency</code></td><td>Waiting for the customer to choose a currency</td></tr>
+                <tr><td><code>awaiting_payment</code></td><td>Waiting for the transfer (rate locked)</td></tr>
+                <tr><td><code>detected</code></td><td>Transfer detected, waiting for confirmations</td></tr>
+                <tr class="hot"><td><code>confirmed</code></td><td>Confirmed</td></tr>
+                <tr><td><code>underpaid</code></td><td>Underpaid</td></tr>
+                <tr><td><code>overpaid</code></td><td>Confirmed with overpayment</td></tr>
+                <tr><td><code>expired</code></td><td>Expired</td></tr>
+                <tr><td><code>canceled</code></td><td>Canceled</td></tr>
+                <tr><td><code>failed</code></td><td>The detected transfer became invalid on chain</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+          <div data-reveal="up">
+            <h3 class="dev-h3">Accepted currencies (currency)</h3>
+            <div class="dev-table-wrap"><table class="dev-table">
+              <tbody>
+                <tr><td><code>BTC</code></td><td>Bitcoin (bitcoin)</td></tr>
+                <tr><td><code>ETH</code></td><td>Ethereum (ethereum)</td></tr>
+                <tr><td><code>SOL</code></td><td>Solana (solana)</td></tr>
+                <tr><td><code>XRP</code></td><td>XRP (xrpl)</td></tr>
+                <tr><td><code>JPYC</code></td><td>JPYC (ethereum)</td></tr>
+                <tr><td><code>USDC</code></td><td>USD Coin (ethereum)</td></tr>
+              </tbody>
+            </table></div>
+            <p class="dev-note">Only currencies with a registered receiving wallet are accepted. In brackets: the network value in responses.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section dev-notes" id="notes">
+      <div class="container">
+        <div class="section-head" data-reveal="up"><div><div class="label"><span></span>BEFORE YOU START</div><h2>Before you start,<br /><em>good to know.</em></h2></div><p>Points for running safely, and answers to common questions.</p></div>
+        <div class="dev-note-grid" data-stagger>
+          <article data-reveal="up"><h3>Wait for confirmed before confirming orders</h3><p>A customer coming back to your success_url does not prove payment. Confirm or ship the order only after receiving the payment.confirmed (or payment.overpaid) webhook, or after retrieving the payment and checking its status.</p></article>
+          <article data-reveal="up"><h3>Underpaid, overpaid and late transfers</h3><p>Too little becomes underpaid; too much is confirmed as overpaid. A transfer arriving after expiry is reported with payment.late_received, and the payment stays expired.</p></article>
+          <article data-reveal="up"><h3>Refunds cannot be sent through the API</h3><p>We never hold customer funds, so merchants refund customers directly. The API records the refund, and a crypto refund is checked against the transfer on chain by its transaction ID.</p></article>
+          <article data-reveal="up"><h3>Use keys on your server only</h3><p>Never put a secret key in a browser, a mobile app or a public repository. Each key can be limited to up to 20 caller IP addresses. After a new key is issued the old one keeps working for 24 hours, so swap it within that time.</p></article>
+          <article data-reveal="up"><h3>Webhook endpoints</h3><p>Only public URLs starting with https can be registered, up to 5 each for live and test.</p></article>
+          <article data-reveal="up"><h3>A plan that includes online</h3><p>Creating live payment links, invoices and webhook endpoints requires the "Online only" or "Terminal + online" plan. With "Terminal only" you can request a change in the dashboard.</p></article>
+          <article data-reveal="up"><h3>Price changes</h3><p>You charge in Japanese yen; the crypto amount is calculated at the rate when the customer chooses a currency and locked for 15 minutes. The crypto you receive goes into your wallet, so later price changes are yours.</p></article>
+          <article data-reveal="up"><h3>SDKs and plugins</h3><p>The OpenAPI 3.1 definition is published. PHP and Node.js SDKs and payment plugins for WooCommerce and EC-CUBE are in preparation. The samples on this page work without an SDK.</p></article>
+          <article data-reveal="up"><h3>Launch date</h3><p>MinaPay Crypto is planned to launch at the end of January 2027. We are already taking enquiries.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="dev-cta">
+      <div class="container dev-cta-inner" data-reveal="up">
+        <div><div class="label"><span></span>START BUILDING</div><h2>API keys are issued<br />in the merchant dashboard.</h2><p>Not a merchant yet? Apply online. With "Online only" there are no initial or monthly fees.</p></div>
+        <div class="dev-cta-actions"><a class="button primary" href="https://merchant.minapay-crypto.com/apply?type=online">Apply for online only <b>↗</b></a><a class="button dev-ghost" href="https://merchant.minapay-crypto.com/login">Merchant login <b>↗</b></a><a class="button dev-ghost" href="./merchant.html#contact">Contact sales <b>→</b></a></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer"><div class="container footer-top"><div class="footer-brand"><a class="footer-logo" href="./index.html"><img src="../assets/minapay-crypto-logo.png" alt="MinaPay Crypto" loading="lazy" /></a><p>A crypto payment service for stores and businesses. Accept BTC, ETH, SOL, XRP, JPYC and USDC at the counter with a dedicated terminal and online.</p><p class="footer-company">Operated by: <a href="./company.html">GANECCI Inc.</a><br />A consolidated subsidiary of Ureru Net Advertising Group Co., Ltd.</p><a class="footer-corp" href="https://ganecci.net/" target="_blank" rel="noopener">GANECCI corporate site <span aria-hidden="true">↗</span></a></div><nav class="footer-nav" aria-label="Site map"><div class="footer-col"><h2>Service</h2><ul><li><a href="./index.html">About MinaPay Crypto</a></li><li><a href="./index.html#non-custodial">How non-custodial works</a></li><li><a href="./index.html#flow">Paying at the terminal</a></li><li><a href="./index.html#faq">FAQ</a></li><li><a href="./cashback.html">Merchant cashback</a></li></ul></div><div class="footer-col"><h2>For merchants</h2><ul><li><a href="./merchant.html">For merchants</a></li><li><a href="./merchant.html#pricing">Pricing</a></li><li><a href="./merchant.html#start">From application to first payment</a></li><li><a href="https://merchant.minapay-crypto.com/apply">Apply as a merchant <span aria-hidden="true">↗</span></a></li><li><a href="https://merchant.minapay-crypto.com/login">Merchant login <span aria-hidden="true">↗</span></a></li><li><a href="./developers.html">For developers (API)</a></li><li><a href="https://merchant.minapay-crypto.com/docs/api">API reference <span aria-hidden="true">↗</span></a></li></ul></div><div class="footer-col"><h2>For agents</h2><ul><li><a href="./agent.html">Agents</a></li><li><a href="./agent.html#rewards">How rewards work</a></li><li><a href="./agent-guide.html">Agent guide</a></li><li><a href="https://agent.minapay-crypto.com/apply">Apply as an agent <span aria-hidden="true">↗</span></a></li><li><a href="https://agent.minapay-crypto.com/login">Agent login <span aria-hidden="true">↗</span></a></li></ul></div><div class="footer-col"><h2>Company and terms</h2><ul><li><a href="./company.html">Company profile</a></li><li><a href="./merchant.html#contact">Contact</a></li><li><a href="https://merchant.minapay-crypto.com/terms/merchant">Merchant Terms (Japanese) <span aria-hidden="true">↗</span></a></li><li><a href="https://agent.minapay-crypto.com/terms/agent">Agent Terms (Japanese) <span aria-hidden="true">↗</span></a></li><li><a href="https://merchant.minapay-crypto.com/terms/user">Payment Service Terms for customers (Japanese) <span aria-hidden="true">↗</span></a></li></ul></div></nav></div><div class="container footer-bottom"><p>© 2026 GANECCI Inc.</p><nav class="footer-lang" aria-label="Language" data-i18n-skip><a hreflang="ja" href="/developers.html">日本語</a><a hreflang="en" href="/en/developers.html">English</a><a hreflang="zh-Hans" href="/zh/developers.html">简体中文</a><a hreflang="ko" href="/ko/developers.html">한국어</a></nav></div><div class="container"><p class="i18n-note">This page is an English translation for reference. Applications, the dashboards' demo screens and the terms are in Japanese, and the Japanese version prevails.</p></div></footer>
+  <script src="../script.js"></script>
+  <script src="../motion.js"></script>
+  <script>
+  // Tabs (code languages, payment flow). Without JS every panel is shown with its own heading.
+  document.querySelectorAll('[data-tabs]').forEach(box=>{
+    const tabs=[...box.querySelector('[role=tablist]').children];let timer=null;
+    const show=(t,focus)=>{tabs.forEach(b=>{const on=b===t;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;document.getElementById(b.getAttribute('aria-controls')).classList.toggle('is-active',on)});if(focus)t.focus()};
+    const stop=()=>{clearInterval(timer);timer=null;box.classList.remove('is-playing')};
+    tabs.forEach((t,i)=>{
+      t.addEventListener('click',()=>{stop();show(t)});
+      t.addEventListener('keydown',e=>{const d=e.key==='ArrowRight'||e.key==='ArrowDown'?1:e.key==='ArrowLeft'||e.key==='ArrowUp'?-1:0;if(d){e.preventDefault();stop();show(tabs[(i+d+tabs.length)%tabs.length],true)}});
+    });
+    const ms=+box.dataset.autoplay;
+    if(ms&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&'IntersectionObserver'in window){
+      const next=()=>{const i=tabs.findIndex(b=>b.getAttribute('aria-selected')==='true');show(tabs[(i+1)%tabs.length])};
+      box.style.setProperty('--play',ms+'ms');
+      const io=new IntersectionObserver(([e])=>{if(e.isIntersecting&&!timer&&!box.dataset.stopped){box.classList.add('is-playing');timer=setInterval(next,ms)}else if(!e.isIntersecting&&timer){clearInterval(timer);timer=null;box.classList.remove('is-playing')}},{threshold:.35});
+      io.observe(box);
+      box.addEventListener('pointerdown',()=>{box.dataset.stopped=1;stop()},{once:true});
+    }
+  });
+  </script>
+</body>
+</html>
