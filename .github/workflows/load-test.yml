@@ -98,8 +98,8 @@ jobs:
           # production watch: one line per probe "<seconds> <http code>"
           ( while true; do curl -s -o /dev/null -w '%{time_total} %{http_code}\n' --max-time 5 "$PROD_HEALTH" >> prod.log || echo "5 000" >> prod.log; sleep 2; done ) &
           watch=$!
-          echo "| 新規決済/秒 | 作成できた件数 | 失敗率 | 作成 p95 | 支払い画面 p95 | 状況確認 p95 | 本番の応答（最大） | 判定 |" > report.md
-          echo "|---|---|---|---|---|---|---|---|" >> report.md
+          echo "| 新規決済/秒 | 作成できた件数 | 失敗率 | 作成 p95 | 支払い画面 p95 | 状況確認 p95 | 本番の応答（最大） | 支払い画面の回数制限 | 判定 |" > report.md
+          echo "|---|---|---|---|---|---|---|---|---|" >> report.md
           for rate in 1 2 5 10 20 40; do
             [ "$rate" -le "$max" ] || break
             : > prod.log
@@ -121,7 +121,8 @@ jobs:
           worst = max((float(t) for t, c in prod), default=0)
           bad_prod = any(c != '200' or float(t) > 2 for t, c in prod)
           verdict = '本番が遅延→中止' if bad_prod else ('上限超え→中止' if code != 0 else 'OK')
-          print(f"| {rate} | {made} | {fail * 100:.1f}% | {p95('create')} | {p95('page')} | {p95('status')} | {worst:.2f}秒 | {verdict} |")
+          limited = int(m.get('page_limited', {}).get('count', 0))
+          print(f"| {rate} | {made} | {fail * 100:.1f}% | {p95('create')} | {p95('page')} | {p95('status')} | {worst:.2f}秒 | {limited}回 | {verdict} |")
           open('stop', 'w').write('1') if verdict != 'OK' else None
           PY
             if [ -f stop ]; then break; fi
