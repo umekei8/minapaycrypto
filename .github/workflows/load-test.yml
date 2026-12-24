@@ -72,7 +72,7 @@ jobs:
       - name: Check that the test merchants can be created and removed
         if: steps.when.outputs.run == 'true' && steps.when.outputs.wait != '0'
         run: |
-          f="~/.lt-keys-check-$GITHUB_RUN_ID"
+          f='$HOME/.lt-keys-check-'"$GITHUB_RUN_ID"
           $SSH "$SSH_USER@$SSH_HOST" "cd '$APP' && PHP=\$(command -v php8.4 || ls /usr/bin/php8.4 /opt/php-8.4*/bin/php 2>/dev/null | head -1) && echo \"php: \$PHP\" && \$PHP artisan mp:load-test setup --merchants=1 --keys-file=$f && test -s $f && rm -f $f && \$PHP artisan mp:load-test teardown"
 
       - name: Wait for the night
@@ -84,7 +84,7 @@ jobs:
       - name: Create the test merchants
         if: steps.when.outputs.run == 'true'
         run: |
-          f="~/.lt-keys-$GITHUB_RUN_ID"
+          f='$HOME/.lt-keys-'"$GITHUB_RUN_ID"
           $SSH "$SSH_USER@$SSH_HOST" "cd '$APP' && PHP=\$(command -v php8.4 || ls /usr/bin/php8.4 /opt/php-8.4*/bin/php 2>/dev/null | head -1) && \$PHP artisan mp:load-test setup --merchants=10 --keys-file=$f >&2 && cat $f && rm -f $f" > keys.txt
           while read -r k; do [ -n "$k" ] && echo "::add-mask::$k"; done < keys.txt
           test "$(grep -c '^sk_test_' keys.txt)" -ge 1 || { echo "::error::no keys"; exit 1; }
