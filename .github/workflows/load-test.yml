@@ -10,8 +10,13 @@ name: load-test
 # Test-mode payments of temporary merchants LT-01… (mp:load-test) never ask a blockchain; they are
 # removed at the end whatever happens. Keys never appear in the log.
 
-# Scheduled runs only fire on the default branch, so on this branch it is started by hand (workflow_dispatch).
+# Scheduled runs only fire on the default branch, and a hand start needs the file there too, so on this
+# branch a push of this file starts it: the test merchants are created and removed at once (a check),
+# then the job waits until 02:13 JST on 2026-12-25 and runs the load.
 on:
+  push:
+    branches: [claude/platform]
+    paths: ['.github/workflows/load-test.yml']
   schedule:
     - cron: '13 17 24 12 *'   # 2026-12-25 02:13 JST; the guard below skips any other year
   workflow_dispatch:
@@ -33,7 +38,7 @@ concurrency: { group: load-test, cancel-in-progress: false }
 jobs:
   load:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 330
     env:
       SSH_KEY: ${{ secrets.XSERVER_SSH_KEY || secrets.SSH_PRIVATE_KEY || secrets.DEPLOY_SSH_KEY || secrets.SSH_KEY }}
       SSH_PASSPHRASE: ${{ secrets.XSERVER_SSH_PASSPHRASE }}
@@ -41,10 +46,13 @@ jobs:
       - name: Only on the planned night
         id: when
         run: |
-          if [ "${{ github.event_name }}" = "schedule" ] && [ "$(TZ=Asia/Tokyo date +%Y-%m-%d)" != "2026-12-25" ]; then
+          target="$(TZ=Asia/Tokyo date -d '2026-12-25 02:13' +%s)"
+          now="$(date +%s)"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; echo "wait=0" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "$now" -gt "$((target + 3600))" ] || [ "$((target - now))" -gt 18000 ]; then
             echo "run=false" >> "$GITHUB_OUTPUT"; echo "::notice::Not the planned night: skipped."; exit 0
           fi
-          echo "run=true" >> "$GITHUB_OUTPUT"
+          echo "run=true" >> "$GITHUB_OUTPUT"; echo "wait=$(( target > now ? target - now : 0 ))" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v4
         if: steps.when.outputs.run == 'true'
@@ -60,6 +68,18 @@ jobs:
           if [ -n "$SSH_PASSPHRASE" ]; then ssh-keygen -p -q -P "$SSH_PASSPHRASE" -N '' -f ~/.ssh/id_deploy >/dev/null; fi
           ssh-keyscan -p "$SSH_PORT" "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
           echo "SSH=ssh -p $SSH_PORT -i $HOME/.ssh/id_deploy -o BatchMode=yes" >> "$GITHUB_ENV"
+
+      - name: Check that the test merchants can be created and removed
+        if: steps.when.outputs.run == 'true' && steps.when.outputs.wait != '0'
+        run: |
+          f="~/.lt-keys-check-$GITHUB_RUN_ID"
+          $SSH "$SSH_USER@$SSH_HOST" "cd '$APP' && php8.4 artisan mp:load-test setup --merchants=1 --keys-file=$f >/dev/null && test -s $f && rm -f $f && php8.4 artisan mp:load-test teardown"
+
+      - name: Wait for the night
+        if: steps.when.outputs.run == 'true' && steps.when.outputs.wait != '0'
+        run: |
+          echo "Waiting ${{ steps.when.outputs.wait }} s (until 02:13 JST)."
+          sleep ${{ steps.when.outputs.wait }}
 
       - name: Create the test merchants
         if: steps.when.outputs.run == 'true'
