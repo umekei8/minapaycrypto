@@ -1,0 +1,122 @@
+name: load-test
+
+# Night-time load test of STAGING (owner's request, 2026-12-24): how many payments a second the server
+# handles. Staging shares the Xserver account with production, so:
+#   - it runs at night (02:13 JST on 2026-12-25 by the schedule, or by hand),
+#   - the rate goes up in steps (1, 2, 5, 10, 20, 40 new payments a second, 40 s each) and stops at the
+#     first step where more than 5% of requests fail or the 95th percentile is over 3 s,
+#   - production is watched the whole time (merchant.minapay-crypto.com/up every 2 s) and the test stops
+#     as soon as production answers slowly (over 2 s) or not at all.
+# Test-mode payments of temporary merchants LT-01… (mp:load-test) never ask a blockchain; they are
+# removed at the end whatever happens. Keys never appear in the log.
+
+on:
+  schedule:
+    - cron: '13 17 24 12 *'   # 2026-12-25 02:13 JST; the guard below skips any other year
+  workflow_dispatch:
+    inputs:
+      max_rate: { description: 'Highest step (new payments a second)', default: '40' }
+
+env:
+  SSH_HOST: mpcrypto.xsrv.jp
+  SSH_PORT: '10022'
+  SSH_USER: mpcrypto
+  APP: /home/mpcrypto/apps/minapay-staging/current
+  BASE: https://staging.minapay-crypto.com/api/v1
+  PROD_HEALTH: https://merchant.minapay-crypto.com/up
+  K6_NO_USAGE_REPORT: 'true'
+
+concurrency: { group: load-test, cancel-in-progress: false }
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SSH_KEY: ${{ secrets.XSERVER_SSH_KEY || secrets.SSH_PRIVATE_KEY || secrets.DEPLOY_SSH_KEY || secrets.SSH_KEY }}
+      SSH_PASSPHRASE: ${{ secrets.XSERVER_SSH_PASSPHRASE }}
+    steps:
+      - name: Only on the planned night
+        id: when
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$(TZ=Asia/Tokyo date +%Y-%m-%d)" != "2026-12-25" ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"; echo "::notice::Not the planned night: skipped."; exit 0
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: steps.when.outputs.run == 'true'
+      - uses: grafana/setup-k6-action@v1
+        if: steps.when.outputs.run == 'true'
+
+      - name: SSH
+        if: steps.when.outputs.run == 'true'
+        run: |
+          test -n "$SSH_KEY" || { echo "::error::No SSH key secret."; exit 1; }
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          if [ -n "$SSH_PASSPHRASE" ]; then ssh-keygen -p -q -P "$SSH_PASSPHRASE" -N '' -f ~/.ssh/id_deploy >/dev/null; fi
+          ssh-keyscan -p "$SSH_PORT" "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          echo "SSH=ssh -p $SSH_PORT -i $HOME/.ssh/id_deploy -o BatchMode=yes" >> "$GITHUB_ENV"
+
+      - name: Create the test merchants
+        if: steps.when.outputs.run == 'true'
+        run: |
+          f="~/.lt-keys-$GITHUB_RUN_ID"
+          $SSH "$SSH_USER@$SSH_HOST" "cd '$APP' && php8.4 artisan mp:load-test setup --merchants=10 --keys-file=$f >/dev/null && cat $f && rm -f $f" > keys.txt
+          while read -r k; do [ -n "$k" ] && echo "::add-mask::$k"; done < keys.txt
+          test "$(grep -c '^sk_test_' keys.txt)" -ge 1 || { echo "::error::no keys"; exit 1; }
+          echo "LT_KEYS=$(paste -sd, keys.txt)" >> "$GITHUB_ENV"
+          rm -f keys.txt
+
+      - name: Run the steps
+        if: steps.when.outputs.run == 'true'
+        run: |
+          max="${{ github.event.inputs.max_rate || '40' }}"
+          # production watch: one line per probe "<seconds> <http code>"
+          ( while true; do curl -s -o /dev/null -w '%{time_total} %{http_code}\n' --max-time 5 "$PROD_HEALTH" >> prod.log || echo "5 000" >> prod.log; sleep 2; done ) &
+          watch=$!
+          echo "| 新規決済/秒 | 作成できた件数 | 失敗率 | 作成 p95 | 支払い画面 p95 | 状況確認 p95 | 本番の応答（最大） | 判定 |" > report.md
+          echo "|---|---|---|---|---|---|---|---|" >> report.md
+          for rate in 1 2 5 10 20 40; do
+            [ "$rate" -le "$max" ] || break
+            : > prod.log
+            set +e
+            RATE=$rate k6 run --quiet --no-color --summary-export "step-$rate.json" tools/load-test/payments.js > "k6-$rate.txt" 2>&1
+            code=$?
+            set -e
+            sleep 3
+            python3 - "$rate" "$code" >> report.md <<'PY'
+          import json, sys
+          rate, code = sys.argv[1], int(sys.argv[2])
+          m = json.load(open(f'step-{rate}.json'))['metrics']
+          def p95(kind):
+              v = m.get(f'http_req_duration{{kind:{kind}}}', {})
+              return f"{v.get('p(95)', 0) / 1000:.2f}秒" if v else '-'
+          fail = m.get('http_req_failed', {}).get('value', 0)
+          made = int(m.get('payments_created', {}).get('count', 0))
+          prod = [l.split() for l in open('prod.log') if l.strip()]
+          worst = max((float(t) for t, c in prod), default=0)
+          bad_prod = any(c != '200' or float(t) > 2 for t, c in prod)
+          verdict = '本番が遅延→中止' if bad_prod else ('上限超え→中止' if code != 0 else 'OK')
+          print(f"| {rate} | {made} | {fail * 100:.1f}% | {p95('create')} | {p95('page')} | {p95('status')} | {worst:.2f}秒 | {verdict} |")
+          open('stop', 'w').write('1') if verdict != 'OK' else None
+          PY
+            if [ -f stop ]; then break; fi
+          done
+          kill $watch || true
+          cat report.md
+          { echo "## ステージング負荷テスト（$(TZ=Asia/Tokyo date '+%Y-%m-%d %H:%M') JST）"; echo; cat report.md; echo; echo "1件の決済 = 作成1回＋支払い画面1回＋状況確認3回（1秒おき）。テストモードのためブロックチェーンへの問い合わせは含みません。"; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the test merchants
+        if: always() && steps.when.outputs.run == 'true'
+        run: $SSH "$SSH_USER@$SSH_HOST" "cd '$APP' && php8.4 artisan mp:load-test teardown"
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.when.outputs.run == 'true'
+        with:
+          name: load-test-results
+          if-no-files-found: ignore
+          path: |
+            step-*.json
+            report.md
