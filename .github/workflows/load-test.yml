@@ -73,7 +73,7 @@ jobs:
         if: steps.when.outputs.run == 'true' && steps.when.outputs.wait != '0'
         run: |
           f="~/.lt-keys-check-$GITHUB_RUN_ID"
-          $SSH "$SSH_USER@$SSH_HOST" "cd '$APP' && php8.4 artisan mp:load-test setup --merchants=1 --keys-file=$f >/dev/null && test -s $f && rm -f $f && php8.4 artisan mp:load-test teardown"
+          $SSH "$SSH_USER@$SSH_HOST" "cd '$APP' && PHP=\$(command -v php8.4 || ls /usr/bin/php8.4 /opt/php-8.4*/bin/php 2>/dev/null | head -1) && echo \"php: \$PHP\" && \$PHP artisan mp:load-test setup --merchants=1 --keys-file=$f && test -s $f && rm -f $f && \$PHP artisan mp:load-test teardown"
 
       - name: Wait for the night
         if: steps.when.outputs.run == 'true' && steps.when.outputs.wait != '0'
@@ -85,7 +85,7 @@ jobs:
         if: steps.when.outputs.run == 'true'
         run: |
           f="~/.lt-keys-$GITHUB_RUN_ID"
-          $SSH "$SSH_USER@$SSH_HOST" "cd '$APP' && php8.4 artisan mp:load-test setup --merchants=10 --keys-file=$f >/dev/null && cat $f && rm -f $f" > keys.txt
+          $SSH "$SSH_USER@$SSH_HOST" "cd '$APP' && PHP=\$(command -v php8.4 || ls /usr/bin/php8.4 /opt/php-8.4*/bin/php 2>/dev/null | head -1) && \$PHP artisan mp:load-test setup --merchants=10 --keys-file=$f >&2 && cat $f && rm -f $f" > keys.txt
           while read -r k; do [ -n "$k" ] && echo "::add-mask::$k"; done < keys.txt
           test "$(grep -c '^sk_test_' keys.txt)" -ge 1 || { echo "::error::no keys"; exit 1; }
           echo "LT_KEYS=$(paste -sd, keys.txt)" >> "$GITHUB_ENV"
@@ -132,7 +132,7 @@ jobs:
 
       - name: Remove the test merchants
         if: always() && steps.when.outputs.run == 'true'
-        run: $SSH "$SSH_USER@$SSH_HOST" "cd '$APP' && php8.4 artisan mp:load-test teardown"
+        run: $SSH "$SSH_USER@$SSH_HOST" "cd '$APP' && PHP=\$(command -v php8.4 || ls /usr/bin/php8.4 /opt/php-8.4*/bin/php 2>/dev/null | head -1) && \$PHP artisan mp:load-test teardown"
 
       - uses: actions/upload-artifact@v4
         if: always() && steps.when.outputs.run == 'true'
