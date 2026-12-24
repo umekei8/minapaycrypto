@@ -10,12 +10,14 @@ name: load-test
 # Test-mode payments of temporary merchants LT-01… (mp:load-test) never ask a blockchain; they are
 # removed at the end whatever happens. Keys never appear in the log.
 
+# Scheduled runs only fire on the default branch, so on this branch it is started by hand (workflow_dispatch).
 on:
   schedule:
     - cron: '13 17 24 12 *'   # 2026-12-25 02:13 JST; the guard below skips any other year
   workflow_dispatch:
     inputs:
       max_rate: { description: 'Highest step (new payments a second)', default: '40' }
+      check_only: { description: 'Only create and remove the test merchants (no load)', type: boolean, default: false }
 
 env:
   SSH_HOST: mpcrypto.xsrv.jp
@@ -70,7 +72,7 @@ jobs:
           rm -f keys.txt
 
       - name: Run the steps
-        if: steps.when.outputs.run == 'true'
+        if: steps.when.outputs.run == 'true' && github.event.inputs.check_only != 'true'
         run: |
           max="${{ github.event.inputs.max_rate || '40' }}"
           # production watch: one line per probe "<seconds> <http code>"
