@@ -26,8 +26,13 @@ class Session(context: Context) {
 
     /** Print position of this terminal's printer in mm (negative: to the left); kept across logins. */
     var printShiftMm: Int
-        get() = prefs.getInt("print_shift_mm_v3", 0)
-        set(v) { prefs.edit().putInt("print_shift_mm_v3", v).apply() }
+        get() = prefs.getInt("print_shift_mm_v4", 0)
+        set(v) { prefs.edit().putInt("print_shift_mm_v4", v).apply() }
+
+    /** 用紙幅 80mm: print at the 80 mm width even when the printer does not report it; kept across logins. */
+    var paper80mm: Boolean
+        get() = prefs.getBoolean("paper_80mm", false)
+        set(v) { prefs.edit().putBoolean("paper_80mm", v).apply() }
 
     fun save(token: String, config: TerminalConfig) {
         this.token = token
@@ -37,7 +42,9 @@ class Session(context: Context) {
     fun clear() {
         val lang = customerLang
         val shift = printShiftMm
+        val wide = paper80mm
         prefs.edit().clear().apply()
+        paper80mm = wide
         customerLang = lang
         printShiftMm = shift
     }

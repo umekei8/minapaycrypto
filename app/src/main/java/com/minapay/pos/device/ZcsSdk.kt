@@ -206,6 +206,10 @@ object ZcsSdk {
             val st = p.javaClass.getMethod("getPrinterStatus").invoke(p) as Int
             "状態コード $st" + (ReceiptPrinter.describeCode(st)?.let { "（$it）" } ?: "")
         } catch (e: Throwable) { "例外 ${describe(e)}" }
+        out += "プリンター幅（プリンターの答え）" to if (p == null) "取得できません" else try {
+            if (p.javaClass.getMethod("is80MMPrinter").invoke(p) == true) "80mm" else "80mmではない"
+        } catch (e: Throwable) { "例外 ${describe(e)}" }
+        out += "アプリ版" to "${com.minapay.pos.BuildConfig.VERSION_NAME}（${com.minapay.pos.BuildConfig.VERSION_CODE}）"
         out += "シリアル" to (serialNumber() ?: "取得できません")
         val sys = sys()
         out += "お客様側画面" to if (sys == null) "なし" else if (!initialized) "SDK初期化の失敗で確認できません" else try {

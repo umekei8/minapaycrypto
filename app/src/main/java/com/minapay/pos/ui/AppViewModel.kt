@@ -68,6 +68,8 @@ data class UiState(
     val customerLang: Lang = Lang.JA,
     // Print position of this terminal's printer in mm (negative: to the left).
     val printShiftMm: Int = 0,
+    // 用紙幅 80mm forced in the settings.
+    val paper80mm: Boolean = false,
 )
 
 class AppViewModel(app: Application, background: Boolean) : AndroidViewModel(app) {
@@ -76,11 +78,11 @@ class AppViewModel(app: Application, background: Boolean) : AndroidViewModel(app
 
     private val session = Session(app)
     private val api = TerminalApi({ session.token })
-    private val printer = ReceiptPrinter(app).apply { shiftMm = session.printShiftMm }
+    private val printer = ReceiptPrinter(app).apply { shiftMm = session.printShiftMm; force80mm = session.paper80mm }
     private val display = CustomerDisplay(app)
     private val updater = AppUpdater(app)
 
-    private val _state = MutableStateFlow(UiState(customerLang = Lang.of(session.customerLang), printShiftMm = session.printShiftMm))
+    private val _state = MutableStateFlow(UiState(customerLang = Lang.of(session.customerLang), printShiftMm = session.printShiftMm, paper80mm = session.paper80mm))
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     /** Server time minus device time, from the last heartbeat (for the QR countdown). */
@@ -373,6 +375,12 @@ class AppViewModel(app: Application, background: Boolean) : AndroidViewModel(app
         session.printShiftMm = mm
         printer.shiftMm = mm
         _state.update { it.copy(printShiftMm = mm) }
+    }
+
+    fun setPaper80mm(on: Boolean) {
+        session.paper80mm = on
+        printer.force80mm = on
+        _state.update { it.copy(paper80mm = on) }
     }
 
     fun printTest() {

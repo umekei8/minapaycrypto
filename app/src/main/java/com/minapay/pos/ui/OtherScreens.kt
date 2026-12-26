@@ -96,6 +96,17 @@ fun HistoryScreen(s: UiState, vm: AppViewModel) {
     }
 }
 
+/** 用紙幅: 自動 follows the printer's answer; 80mm forces the 80 mm width for printers that do not report it. */
+@Composable
+private fun PaperWidth(on80: Boolean, vm: AppViewModel) {
+    KeyValue("用紙幅", if (on80) "80mm" else "自動")
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SecondaryButton(if (on80) "自動" else "✓ 自動", modifier = Modifier.weight(1f)) { vm.setPaper80mm(false) }
+        SecondaryButton(if (on80) "✓ 80mm" else "80mm", modifier = Modifier.weight(1f)) { vm.setPaper80mm(true) }
+    }
+    Hint("80mmの用紙で印刷が小さいときは「80mm」にして、テスト印刷で確かめてください。")
+}
+
 /** 印字位置: moves the receipt left or right in 1 mm steps; the buttons are never disabled (the view model keeps the range). */
 @Composable
 private fun PrintPosition(shift: Int, vm: AppViewModel) {
@@ -133,6 +144,7 @@ fun SettingsScreen(s: UiState, vm: AppViewModel) {
             KeyValue("通信", if (s.online) "オンライン" else "オフライン")
             Hint("設定の変更は加盟店管理画面で行います。")
             SecondaryButton("プリンターのテスト印刷") { vm.printTest() }
+            PaperWidth(s.paper80mm, vm)
             PrintPosition(s.printShiftMm, vm)
             SecondaryButton("最新の設定を取得") { vm.refreshConfig() }
             SecondaryButton("端末の診断") { vm.diagnose() }

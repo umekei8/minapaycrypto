@@ -32,12 +32,12 @@ class PrintShiftUiTest {
         compose.waitForIdle()
         compose.onNodeWithText("右へ 1mm").assertExists()
         // The buttons stay pressable at the end of the range and after a test print.
-        repeat(8) { compose.onNodeWithText("← 左へ1mm").performClick() }
-        compose.onNodeWithText("左へ 6mm").assertExists()
+        repeat(14) { compose.onNodeWithText("← 左へ1mm").performClick() }
+        compose.onNodeWithText("左へ 12mm").assertExists()
         vm.printTest()
         compose.waitForIdle()
         compose.onNodeWithText("右へ1mm →").performScrollTo().performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("左へ 5mm").assertExists()
+        compose.onNodeWithText("左へ 11mm").assertExists()
     }
 }

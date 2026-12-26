@@ -128,6 +128,15 @@ class ReceiptPrinter(private val context: Context) {
      */
     @Volatile var shiftMm: Int = 0
 
+    /**
+     * 用紙幅 80mm, set in the terminal's settings: print 576-dot lines even when the printer does not
+     * report itself as an 80 mm one (is80MMPrinter false on some units with an 80 mm head).
+     */
+    @Volatile var force80mm: Boolean = false
+
+    /** Whether this app put the printer in the 80 mm type, so it is put back when that is turned off. */
+    @Volatile private var setWide = false
+
     companion object {
         private const val TAG = "ReceiptPrinter"
         private const val FMT = "com.zcs.sdk.print.PrnStrFormat"
@@ -151,7 +160,7 @@ class ReceiptPrinter(private val context: Context) {
         /** 1 mm on the 58 mm printer (8 dots per mm). */
         const val DOTS_PER_MM = 8
         /** How far the print can be moved to either side, in mm. */
-        const val MAX_SHIFT_MM = 6
+        const val MAX_SHIFT_MM = 12
 
         /** Column widths in dots, computed as the SDK does. */
         fun columnDots(weights: IntArray): IntArray = weights.sum().let { sum -> IntArray(weights.size) { (weights[it].toFloat() / sum * PAPER_DOTS).toInt() } }
@@ -264,21 +273,8 @@ class ReceiptPrinter(private val context: Context) {
         step("待機2") { waitIdle(p) }
         // Back to the normal (58 mm) print type: the type is kept by the printer, and a label or 80 mm
         // type left by another app would change how the printer handles the lines it gets.
-        step("⑥通常(58mm)モードに切替") { m("setPrinterWidthType", Boolean::class.java).invoke(p, false); null }
-        step("切替後のプリンター情報") {
-            val buf = ByteArray(64)
-            val code = m("getPrnInfo", ByteArray::class.java).invoke(p, buf) as Int
-            "結果コード $code / " + buf.take(8).joinToString(" ") { "%02X".format(it) }
-        }
-        step("⑦通常モードで文字と黒い帯") {
-            val fmtClass = Class.forName(FMT)
-            val f = fmtClass.getDeclaredConstructor().newInstance()
-            fmtClass.getMethod("setTextSize", Int::class.java).invoke(f, 30)
-            m("setPrintAppendString", String::class.java, fmtClass).invoke(p, "58mm MODE 通常モード", f)
-            m("setPrintAppendBitmap", Bitmap::class.java, Layout.Alignment::class.java).invoke(p, blackBar(), Layout.Alignment.ALIGN_CENTER)
-            m("setPrintStart").invoke(p)
-        }
-        step("待機3") { waitIdle(p) }
+        // No switch to the 58 mm type here: it stays in the printer, and on an 80 mm unit every
+        // receipt then came out small and to one side.
         // Print density: the SDK takes 0 (light) to 6 (dark) and keeps it in the printer; neither this
         // app nor the previous one ever set it, so a low value left by another app would stay.
         step("⑧濃度を最大(6)に") { m("setPrintGray", Byte::class.java).invoke(p, 6.toByte()) }
@@ -329,9 +325,22 @@ class ReceiptPrinter(private val context: Context) {
             if (isPaperOut(status)) return PrintResult.Error("用紙がありません")
             if (status == ZcsSdk.DEVICE_BUSY) return PrintResult.Error("印刷できませんでした（コード $status）", busy = true)
             // An 80 mm printer prints a 384-dot line small and to one side: switch the SDK to the
-            // 80 mm width (576 dots) and draw everything 1.5 times as large.
-            val wide = try { p.javaClass.getMethod("is80MMPrinter").invoke(p) == true } catch (_: Throwable) { false }
-            if (wide) p.javaClass.getMethod("setPrinterWidthType", Boolean::class.java).invoke(p, true)
+            // 80 mm width (576 dots) and draw everything 1.5 times as large. When the printer does
+            // not say it is one, 用紙幅 80mm in the settings forces the same.
+            val reports80 = try { p.javaClass.getMethod("is80MMPrinter").invoke(p) == true } catch (_: Throwable) { false }
+            val wide = reports80 || force80mm
+            if (wide) {
+                // The SDK's own switch: sets the printer's 80 mm type and, when the printer then says
+                // it is an 80 mm one, the 576-dot line. Some units were left in the 58 mm type by an
+                // earlier 印刷の詳細テスト (its step ⑥, since removed), which this puts back.
+                p.javaClass.getMethod("setPrinterWidthType", Boolean::class.java).invoke(p, true)
+                val now80 = try { p.javaClass.getMethod("is80MMPrinter").invoke(p) == true } catch (_: Throwable) { false }
+                if (!now80) p.javaClass.getMethod("forceAppend80mmContent").invoke(p)
+                setWide = true
+            } else if (setWide) {
+                p.javaClass.getMethod("setPrinterWidthType", Boolean::class.java).invoke(p, false)
+                setWide = false
+            }
             w = Writer(p, wide)
             lines.forEach(w::add)
             w.flush()
