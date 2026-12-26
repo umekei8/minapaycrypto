@@ -122,6 +122,12 @@ object Receipts {
  * setPrintStart. [preview] draws the same way, so it shows what the paper will look like.
  */
 class ReceiptPrinter(private val context: Context) {
+    /**
+     * Moves the whole print this many dots to the right (negative: to the left), set in the
+     * terminal's settings when a printer's head sits off the middle of the paper.
+     */
+    @Volatile var shiftDots: Int = 0
+
     companion object {
         private const val TAG = "ReceiptPrinter"
         private const val FMT = "com.zcs.sdk.print.PrnStrFormat"
@@ -132,17 +138,41 @@ class ReceiptPrinter(private val context: Context) {
         private const val LOGO_DOTS = 320
         /**
          * Every line is laid out as columns of the 384-dot line (the SDK splits it by weight:
-         * width = weight / sum × 384). A blank column on each side keeps text off the paper edge:
-         * 2 of 48 = 16 dots, about 2 mm, on the left and on the right.
+         * width = weight / sum × 384), so the weights are given in dots and sum to 384.
+         * A blank column on each side keeps text off the paper edge: 16 dots, about 2 mm.
          */
-        private const val WEIGHT_MARGIN = 2
-        private const val WEIGHT_ROW_LEFT = 19
-        private const val WEIGHT_ROW_RIGHT = 25
-        private const val WEIGHT_TEXT = 44
+        private const val MARGIN_DOTS = 16
+        /** The row's label and value share the space between the margins 19 : 25. */
+        private const val ROW_LEFT_SHARE = 19
+        private const val ROW_RIGHT_SHARE = 25
         private const val SEPARATOR = "------------------------------"
+
+        /** 1 mm on the 58 mm printer (8 dots per mm). */
+        const val DOTS_PER_MM = 8
+        /** How far the print can be moved to either side, in mm. */
+        const val MAX_SHIFT_MM = 6
 
         /** Column widths in dots, computed as the SDK does. */
         fun columnDots(weights: IntArray): IntArray = weights.sum().let { sum -> IntArray(weights.size) { (weights[it].toFloat() / sum * PAPER_DOTS).toInt() } }
+
+        /**
+         * Left margin, inner columns and right margin in dots for a line moved [shift] dots to the
+         * right (negative: to the left). The inner width stays the same while both margins can give
+         * way; past that it narrows, so nothing is pushed off the paper. A margin never drops below
+         * 1 dot (the SDK lays out every column).
+         */
+        fun weights(shift: Int, inner: (Int) -> IntArray): IntArray {
+            val left = (MARGIN_DOTS + shift).coerceIn(1, PAPER_DOTS / 4)
+            val right = (MARGIN_DOTS - shift).coerceIn(1, PAPER_DOTS / 4)
+            return intArrayOf(left, *inner(PAPER_DOTS - left - right), right)
+        }
+
+        fun textWeights(shift: Int) = weights(shift) { intArrayOf(it) }
+
+        fun rowWeights(shift: Int) = weights(shift) { w ->
+            val l = w * ROW_LEFT_SHARE / (ROW_LEFT_SHARE + ROW_RIGHT_SHARE)
+            intArrayOf(l, w - l)
+        }
 
         /** Lines sent per setPrintStart, as the earlier app did (about 20). */
         private const val LINES_PER_BLOCK = 20
@@ -337,7 +367,15 @@ class ReceiptPrinter(private val context: Context) {
         fun add(line: ReceiptLine) {
             when (line) {
                 ReceiptLine.Logo -> {
-                    val bmp = receiptLogo(context) ?: return
+                    val logo = receiptLogo(context) ?: return
+                    // A full-width bitmap with the logo placed by hand, so the shift applies to it too.
+                    val bmp = Bitmap.createBitmap(PAPER_DOTS, logo.height, Bitmap.Config.ARGB_8888)
+                    Canvas(bmp).apply {
+                        drawColor(Color.WHITE)
+                        val x = ((PAPER_DOTS - logo.width) / 2 + shiftDots).coerceIn(0, PAPER_DOTS - logo.width)
+                        drawBitmap(logo, x.toFloat(), 0f, null)
+                    }
+                    logo.recycle()
                     addBmp.invoke(p, bmp, Layout.Alignment.ALIGN_CENTER)
                     flush()
                     bmp.recycle()
@@ -346,7 +384,7 @@ class ReceiptPrinter(private val context: Context) {
                 is ReceiptLine.Text -> padded(line.text, line.size, line.bold)
                 is ReceiptLine.Row -> columns(
                     arrayOf(" ", line.left, line.right, " "),
-                    intArrayOf(WEIGHT_MARGIN, WEIGHT_ROW_LEFT, WEIGHT_ROW_RIGHT, WEIGHT_MARGIN),
+                    rowWeights(shiftDots),
                     listOf(
                         fmt(line.size, Layout.Alignment.ALIGN_NORMAL, false),
                         fmt(labelSize(line), Layout.Alignment.ALIGN_NORMAL, line.bold),
@@ -363,7 +401,7 @@ class ReceiptPrinter(private val context: Context) {
         /** Centered text between the side margins. */
         private fun padded(text: String, size: Int, isBold: Boolean) = columns(
             arrayOf(" ", text, " "),
-            intArrayOf(WEIGHT_MARGIN, WEIGHT_TEXT, WEIGHT_MARGIN),
+            textWeights(shiftDots),
             listOf(
                 fmt(size, Layout.Alignment.ALIGN_NORMAL, false),
                 fmt(size, Layout.Alignment.ALIGN_CENTER, isBold),
@@ -396,15 +434,15 @@ class ReceiptPrinter(private val context: Context) {
             when (line) {
                 ReceiptLine.Logo -> receiptLogo(context)
                 is ReceiptLine.Text -> columnsBitmap(
-                    listOf(line.text), intArrayOf(WEIGHT_MARGIN, WEIGHT_TEXT, WEIGHT_MARGIN), line.size,
+                    listOf(line.text), textWeights(0), line.size,
                     listOf(Layout.Alignment.ALIGN_CENTER), line.bold,
                 )
                 is ReceiptLine.Row -> columnsBitmap(
-                    listOf(line.left, line.right), intArrayOf(WEIGHT_MARGIN, WEIGHT_ROW_LEFT, WEIGHT_ROW_RIGHT, WEIGHT_MARGIN), line.size,
+                    listOf(line.left, line.right), rowWeights(0), line.size,
                     listOf(Layout.Alignment.ALIGN_NORMAL, Layout.Alignment.ALIGN_OPPOSITE), line.bold, sizes = listOf(labelSize(line), line.size),
                 )
                 ReceiptLine.Separator -> columnsBitmap(
-                    listOf(SEPARATOR), intArrayOf(WEIGHT_MARGIN, WEIGHT_TEXT, WEIGHT_MARGIN), 24,
+                    listOf(SEPARATOR), textWeights(0), 24,
                     listOf(Layout.Alignment.ALIGN_CENTER), false,
                 )
                 ReceiptLine.Blank -> layoutBitmap(" ", 20, Layout.Alignment.ALIGN_CENTER, false, PAPER_DOTS)

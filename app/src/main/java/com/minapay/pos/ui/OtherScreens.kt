@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.minapay.pos.BuildConfig
 import com.minapay.pos.data.Payment
+import com.minapay.pos.device.ReceiptPrinter
 import com.minapay.pos.util.Format
 
 @Composable
@@ -115,6 +116,17 @@ fun SettingsScreen(s: UiState, vm: AppViewModel) {
         KeyValue("通信", if (s.online) "オンライン" else "オフライン")
         Hint("設定の変更は加盟店管理画面で行います。")
         SecondaryButton("プリンターのテスト印刷") { vm.printTest() }
+        val shift = s.printShiftMm
+        KeyValue("印字位置", when {
+            shift == 0 -> "中央"
+            shift < 0 -> "左へ ${-shift}mm"
+            else -> "右へ ${shift}mm"
+        })
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SecondaryButton("← 左へ1mm", modifier = Modifier.weight(1f), enabled = shift > -ReceiptPrinter.MAX_SHIFT_MM) { vm.shiftPrint(-1) }
+            SecondaryButton("右へ1mm →", modifier = Modifier.weight(1f), enabled = shift < ReceiptPrinter.MAX_SHIFT_MM) { vm.shiftPrint(1) }
+        }
+        Hint("レシートが左右にずれるときは、ずれと反対の方向へ動かして、テスト印刷で確かめてください。")
         SecondaryButton("最新の設定を取得") { vm.refreshConfig() }
         SecondaryButton("端末の診断") { vm.diagnose() }
         SecondaryButton("印刷の詳細テスト") { vm.printProbe() }

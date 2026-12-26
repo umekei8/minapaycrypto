@@ -24,6 +24,11 @@ class Session(context: Context) {
         get() = prefs.getString("customer_lang", "ja") ?: "ja"
         set(v) { prefs.edit().putString("customer_lang", v).apply() }
 
+    /** Print position of this terminal's printer in mm (negative: to the left); kept across logins. */
+    var printShiftMm: Int
+        get() = prefs.getInt("print_shift_mm", 0)
+        set(v) { prefs.edit().putInt("print_shift_mm", v).apply() }
+
     fun save(token: String, config: TerminalConfig) {
         this.token = token
         this.config = config
@@ -31,7 +36,9 @@ class Session(context: Context) {
 
     fun clear() {
         val lang = customerLang
+        val shift = printShiftMm
         prefs.edit().clear().apply()
         customerLang = lang
+        printShiftMm = shift
     }
 }

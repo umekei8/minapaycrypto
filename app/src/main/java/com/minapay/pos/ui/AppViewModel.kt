@@ -66,6 +66,8 @@ data class UiState(
     val diagnosisTitle: String = "端末の診断",
     // Language of what the customer sees (customer display, QR hint, receipt).
     val customerLang: Lang = Lang.JA,
+    // Print position of this terminal's printer in mm (negative: to the left).
+    val printShiftMm: Int = 0,
 )
 
 class AppViewModel(app: Application, background: Boolean) : AndroidViewModel(app) {
@@ -74,11 +76,11 @@ class AppViewModel(app: Application, background: Boolean) : AndroidViewModel(app
 
     private val session = Session(app)
     private val api = TerminalApi({ session.token })
-    private val printer = ReceiptPrinter(app)
+    private val printer = ReceiptPrinter(app).apply { shiftDots = session.printShiftMm * ReceiptPrinter.DOTS_PER_MM }
     private val display = CustomerDisplay(app)
     private val updater = AppUpdater(app)
 
-    private val _state = MutableStateFlow(UiState(customerLang = Lang.of(session.customerLang)))
+    private val _state = MutableStateFlow(UiState(customerLang = Lang.of(session.customerLang), printShiftMm = session.printShiftMm))
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     /** Server time minus device time, from the last heartbeat (for the QR countdown). */
@@ -363,6 +365,14 @@ class AppViewModel(app: Application, background: Boolean) : AndroidViewModel(app
             val full = if (p.transactions == null) runCatching { api.payment(p.id) }.getOrDefault(p) else p
             report(withContext(Dispatchers.IO) { printer.printPayment(full, config, _state.value.customerLang) })
         }
+    }
+
+    /** Moves the print [deltaMm] to the right (negative: left), within the printer's range. */
+    fun shiftPrint(deltaMm: Int) {
+        val mm = (_state.value.printShiftMm + deltaMm).coerceIn(-ReceiptPrinter.MAX_SHIFT_MM, ReceiptPrinter.MAX_SHIFT_MM)
+        session.printShiftMm = mm
+        printer.shiftDots = mm * ReceiptPrinter.DOTS_PER_MM
+        _state.update { it.copy(printShiftMm = mm) }
     }
 
     fun printTest() {
