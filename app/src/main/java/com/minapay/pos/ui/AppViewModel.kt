@@ -76,7 +76,7 @@ class AppViewModel(app: Application, background: Boolean) : AndroidViewModel(app
 
     private val session = Session(app)
     private val api = TerminalApi({ session.token })
-    private val printer = ReceiptPrinter(app).apply { shiftDots = session.printShiftMm * ReceiptPrinter.DOTS_PER_MM }
+    private val printer = ReceiptPrinter(app).apply { shiftMm = session.printShiftMm }
     private val display = CustomerDisplay(app)
     private val updater = AppUpdater(app)
 
@@ -371,7 +371,7 @@ class AppViewModel(app: Application, background: Boolean) : AndroidViewModel(app
     fun shiftPrint(deltaMm: Int) {
         val mm = (_state.value.printShiftMm + deltaMm).coerceIn(-ReceiptPrinter.MAX_SHIFT_MM, ReceiptPrinter.MAX_SHIFT_MM)
         session.printShiftMm = mm
-        printer.shiftDots = mm * ReceiptPrinter.DOTS_PER_MM
+        printer.shiftMm = mm
         _state.update { it.copy(printShiftMm = mm) }
     }
 

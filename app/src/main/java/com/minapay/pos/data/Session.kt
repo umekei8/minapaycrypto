@@ -26,8 +26,8 @@ class Session(context: Context) {
 
     /** Print position of this terminal's printer in mm (negative: to the left); kept across logins. */
     var printShiftMm: Int
-        get() = prefs.getInt("print_shift_mm", 0)
-        set(v) { prefs.edit().putInt("print_shift_mm", v).apply() }
+        get() = prefs.getInt("print_shift_mm_v2", 0)
+        set(v) { prefs.edit().putInt("print_shift_mm_v2", v).apply() }
 
     fun save(token: String, config: TerminalConfig) {
         this.token = token

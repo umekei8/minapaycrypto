@@ -1,31 +1,28 @@
 package com.minapay.pos.device
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PrintShiftTest {
-    @Test fun centeredByDefault() {
-        val w = ReceiptPrinter.textWeights(0)
-        assertEquals(384, w.sum())
-        assertEquals(w.first(), w.last())
+    @Test fun middleSendsTheUsualWeights() {
+        assertArrayEquals(intArrayOf(2, 44, 2), ReceiptPrinter.textWeights(0))
+        assertArrayEquals(intArrayOf(2, 19, 25, 2), ReceiptPrinter.rowWeights(0))
     }
 
-    @Test fun shiftMovesTheTextWithoutNarrowingIt() {
-        val center = ReceiptPrinter.rowWeights(0)
-        val left = ReceiptPrinter.rowWeights(-1 * ReceiptPrinter.DOTS_PER_MM)
-        assertEquals(384, left.sum())
-        assertEquals(center.first() - 8, left.first())
-        assertEquals(center.last() + 8, left.last())
-        assertEquals(center[1] + center[2], left[1] + left[2])
+    @Test fun oneMmLeftMovesEveryColumn8Dots() {
+        val center = ReceiptPrinter.columnDots(ReceiptPrinter.rowWeights(0))
+        val left = ReceiptPrinter.columnDots(ReceiptPrinter.rowWeights(-1))
+        assertEquals(center[0] - 8, left[0])
+        assertEquals(center[3] + 8, left[3])
     }
 
     @Test fun everyShiftStaysOnThePaper() {
         for (mm in -ReceiptPrinter.MAX_SHIFT_MM..ReceiptPrinter.MAX_SHIFT_MM) {
-            for (w in listOf(ReceiptPrinter.textWeights(mm * 8), ReceiptPrinter.rowWeights(mm * 8))) {
-                assertEquals(384, w.sum())
+            for (w in listOf(ReceiptPrinter.textWeights(mm), ReceiptPrinter.rowWeights(mm))) {
                 assertTrue(w.all { it >= 1 })
-                assertEquals(w.toList(), ReceiptPrinter.columnDots(w).toList())
+                assertTrue(ReceiptPrinter.columnDots(w).sum() <= 384)
             }
         }
     }
