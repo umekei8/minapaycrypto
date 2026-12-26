@@ -156,22 +156,26 @@ class ReceiptPrinter(private val context: Context) {
         /** Column widths in dots, computed as the SDK does. */
         fun columnDots(weights: IntArray): IntArray = weights.sum().let { sum -> IntArray(weights.size) { (weights[it].toFloat() / sum * PAPER_DOTS).toInt() } }
 
+        /** Dots per line of an 80 mm printer, which the SDK uses once it is switched to that width. */
+        const val WIDE_DOTS = 576
+
         /**
-         * Weights for a line moved [mm] to the right (negative: to the left). In the middle these are
-         * the usual weights. Otherwise they are counted in half millimetres (96 = 48 mm, small whole
-         * numbers like the usual ones): each margin gives way by the shift, never below half a mm,
-         * and the text keeps its width as long as it can.
+         * Weights for a line moved [mm] to the right (negative: to the left), on a 58 mm line or a
+         * [wide] (80 mm) one. On 58 mm in the middle these are the usual weights. Otherwise they are
+         * counted in half millimetres (96 = 48 mm, 144 = 72 mm; small whole numbers like the usual
+         * ones): each 2 mm margin gives way by the shift, never below half a mm.
          */
-        private fun shifted(mm: Int, usual: IntArray, inner: (Int) -> IntArray): IntArray {
-            if (mm == 0) return usual
+        private fun shifted(mm: Int, wide: Boolean, usual: IntArray, inner: (Int) -> IntArray): IntArray {
+            if (mm == 0 && !wide) return usual
+            val total = if (wide) WIDE_DOTS / 4 else PAPER_DOTS / 4
             val left = (4 + 2 * mm).coerceAtLeast(1)
             val right = (4 - 2 * mm).coerceAtLeast(1)
-            return intArrayOf(left, *inner(96 - left - right), right)
+            return intArrayOf(left, *inner(total - left - right), right)
         }
 
-        fun textWeights(mm: Int) = shifted(mm, intArrayOf(WEIGHT_MARGIN, WEIGHT_TEXT, WEIGHT_MARGIN)) { intArrayOf(it) }
+        fun textWeights(mm: Int, wide: Boolean = false) = shifted(mm, wide, intArrayOf(WEIGHT_MARGIN, WEIGHT_TEXT, WEIGHT_MARGIN)) { intArrayOf(it) }
 
-        fun rowWeights(mm: Int) = shifted(mm, intArrayOf(WEIGHT_MARGIN, WEIGHT_ROW_LEFT, WEIGHT_ROW_RIGHT, WEIGHT_MARGIN)) { w ->
+        fun rowWeights(mm: Int, wide: Boolean = false) = shifted(mm, wide, intArrayOf(WEIGHT_MARGIN, WEIGHT_ROW_LEFT, WEIGHT_ROW_RIGHT, WEIGHT_MARGIN)) { w ->
             val l = w * WEIGHT_ROW_LEFT / (WEIGHT_ROW_LEFT + WEIGHT_ROW_RIGHT)
             intArrayOf(l, w - l)
         }
@@ -324,7 +328,11 @@ class ReceiptPrinter(private val context: Context) {
             val status = p.javaClass.getMethod("getPrinterStatus").invoke(p) as Int
             if (isPaperOut(status)) return PrintResult.Error("用紙がありません")
             if (status == ZcsSdk.DEVICE_BUSY) return PrintResult.Error("印刷できませんでした（コード $status）", busy = true)
-            w = Writer(p)
+            // An 80 mm printer prints a 384-dot line small and to one side: switch the SDK to the
+            // 80 mm width (576 dots) and draw everything 1.5 times as large.
+            val wide = try { p.javaClass.getMethod("is80MMPrinter").invoke(p) == true } catch (_: Throwable) { false }
+            if (wide) p.javaClass.getMethod("setPrinterWidthType", Boolean::class.java).invoke(p, true)
+            w = Writer(p, wide)
             lines.forEach(w::add)
             w.flush()
             PrintResult.Success
@@ -341,7 +349,9 @@ class ReceiptPrinter(private val context: Context) {
     private class PrintFailed(message: String, val code: Int) : Exception(message)
 
     /** Appends lines through the SDK's append calls and prints them in blocks. */
-    private inner class Writer(private val p: Any) {
+    private inner class Writer(private val p: Any, private val wide: Boolean) {
+        private val lineDots = if (wide) WIDE_DOTS else PAPER_DOTS
+        private val scale = lineDots.toFloat() / PAPER_DOTS
         private val fmtClass = Class.forName(FMT)
         private val styleClass = Class.forName(STYLE)
         private val aliClass = Layout.Alignment::class.java
@@ -360,7 +370,7 @@ class ReceiptPrinter(private val context: Context) {
 
         private fun fmt(size: Int, ali: Layout.Alignment, isBold: Boolean): Any {
             val f = fmtClass.getDeclaredConstructor().newInstance()
-            fmtClass.getMethod("setTextSize", Int::class.java).invoke(f, size)
+            fmtClass.getMethod("setTextSize", Int::class.java).invoke(f, Math.round(size * scale))
             fmtClass.getMethod("setAli", aliClass).invoke(f, ali)
             setStyle.invoke(f, if (isBold) bold else normal)
             return f
@@ -369,10 +379,10 @@ class ReceiptPrinter(private val context: Context) {
         fun add(line: ReceiptLine) {
             when (line) {
                 ReceiptLine.Logo -> {
-                    val logo = receiptLogo(context) ?: return
+                    val logo = receiptLogo(context, Math.round(LOGO_DOTS * scale)) ?: return
                     // In the middle: the logo as before. Moved: the logo with blank space on one side,
                     // still narrower than the line, so the centred bitmap lands where it should.
-                    val pad = (kotlin.math.abs(shiftMm) * DOTS_PER_MM * 2).coerceAtMost(PAPER_DOTS - 8 - logo.width)
+                    val pad = (kotlin.math.abs(shiftMm) * DOTS_PER_MM * 2).coerceAtMost(lineDots - 8 - logo.width)
                     val bmp = if (shiftMm == 0 || pad <= 0) logo else Bitmap.createBitmap(logo.width + pad, logo.height, Bitmap.Config.ARGB_8888).also {
                         Canvas(it).apply {
                             drawColor(Color.WHITE)
@@ -388,7 +398,7 @@ class ReceiptPrinter(private val context: Context) {
                 is ReceiptLine.Text -> padded(line.text, line.size, line.bold)
                 is ReceiptLine.Row -> columns(
                     arrayOf(" ", line.left, line.right, " "),
-                    rowWeights(shiftMm),
+                    rowWeights(shiftMm, wide),
                     listOf(
                         fmt(line.size, Layout.Alignment.ALIGN_NORMAL, false),
                         fmt(labelSize(line), Layout.Alignment.ALIGN_NORMAL, line.bold),
@@ -405,7 +415,7 @@ class ReceiptPrinter(private val context: Context) {
         /** Centered text between the side margins. */
         private fun padded(text: String, size: Int, isBold: Boolean) = columns(
             arrayOf(" ", text, " "),
-            textWeights(shiftMm),
+            textWeights(shiftMm, wide),
             listOf(
                 fmt(size, Layout.Alignment.ALIGN_NORMAL, false),
                 fmt(size, Layout.Alignment.ALIGN_CENTER, isBold),

@@ -96,6 +96,21 @@ fun HistoryScreen(s: UiState, vm: AppViewModel) {
     }
 }
 
+/** 印字位置: moves the receipt left or right in 1 mm steps; the buttons are never disabled (the view model keeps the range). */
+@Composable
+private fun PrintPosition(shift: Int, vm: AppViewModel) {
+    KeyValue("印字位置", when {
+        shift == 0 -> "中央"
+        shift < 0 -> "左へ ${-shift}mm"
+        else -> "右へ ${shift}mm"
+    })
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SecondaryButton("← 左へ1mm", modifier = Modifier.weight(1f)) { vm.shiftPrint(-1) }
+        SecondaryButton("右へ1mm →", modifier = Modifier.weight(1f)) { vm.shiftPrint(1) }
+    }
+    Hint("レシートが左右にずれるときは、ずれと反対の方向へ動かして、テスト印刷で確かめてください（最大${ReceiptPrinter.MAX_SHIFT_MM}mm）。")
+}
+
 @Composable
 fun SettingsScreen(s: UiState, vm: AppViewModel) {
     var confirmLogout by remember { mutableStateOf(false) }
@@ -103,34 +118,26 @@ fun SettingsScreen(s: UiState, vm: AppViewModel) {
     Page(c?.merchant?.storeName ?: "", s.online, footer = {
         SecondaryButton("戻る", modifier = Modifier.weight(1f)) { vm.back() }
     }) {
-        Text("設定", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-        if (c != null) {
-            KeyValue("店舗", c.merchant.storeName)
-            KeyValue("加盟店コード", c.merchant.code)
-            KeyValue("端末", c.terminal.deviceNo)
-            KeyValue("決済モード", Format.mode(c.mode))
-            KeyValue("受取ウォレット", "加盟店管理画面で設定済み（${c.currencies.size}通貨）")
+        // The settings are longer than the screen: scroll, so every button stays reachable.
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("設定", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            if (c != null) {
+                KeyValue("店舗", c.merchant.storeName)
+                KeyValue("加盟店コード", c.merchant.code)
+                KeyValue("端末", c.terminal.deviceNo)
+                KeyValue("決済モード", Format.mode(c.mode))
+                KeyValue("受取ウォレット", "加盟店管理画面で設定済み（${c.currencies.size}通貨）")
+            }
+            KeyValue("アプリ版", "${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）" + if (s.update == null) "　最新" else "")
+            UpdateBanner(s) { vm.startUpdate() }
+            KeyValue("通信", if (s.online) "オンライン" else "オフライン")
+            Hint("設定の変更は加盟店管理画面で行います。")
+            SecondaryButton("プリンターのテスト印刷") { vm.printTest() }
+            PrintPosition(s.printShiftMm, vm)
+            SecondaryButton("最新の設定を取得") { vm.refreshConfig() }
+            SecondaryButton("端末の診断") { vm.diagnose() }
+            SecondaryButton("印刷の詳細テスト") { vm.printProbe() }
         }
-        KeyValue("アプリ版", "${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）" + if (s.update == null) "　最新" else "")
-        UpdateBanner(s) { vm.startUpdate() }
-        KeyValue("通信", if (s.online) "オンライン" else "オフライン")
-        Hint("設定の変更は加盟店管理画面で行います。")
-        SecondaryButton("プリンターのテスト印刷") { vm.printTest() }
-        val shift = s.printShiftMm
-        KeyValue("印字位置", when {
-            shift == 0 -> "中央"
-            shift < 0 -> "左へ ${-shift}mm"
-            else -> "右へ ${shift}mm"
-        })
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SecondaryButton("← 左へ1mm", modifier = Modifier.weight(1f), enabled = shift > -ReceiptPrinter.MAX_SHIFT_MM) { vm.shiftPrint(-1) }
-            SecondaryButton("右へ1mm →", modifier = Modifier.weight(1f), enabled = shift < ReceiptPrinter.MAX_SHIFT_MM) { vm.shiftPrint(1) }
-        }
-        Hint("レシートが左右にずれるときは、ずれと反対の方向へ動かして、テスト印刷で確かめてください。")
-        SecondaryButton("最新の設定を取得") { vm.refreshConfig() }
-        SecondaryButton("端末の診断") { vm.diagnose() }
-        SecondaryButton("印刷の詳細テスト") { vm.printProbe() }
-        Spacer(Modifier.weight(1f))
         SecondaryButton("ログアウト", enabled = !s.busy) { confirmLogout = true }
     }
     val askStorage = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {

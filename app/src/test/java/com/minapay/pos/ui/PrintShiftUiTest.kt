@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Rule
 import org.junit.Test
@@ -30,5 +31,13 @@ class PrintShiftUiTest {
         compose.onNodeWithText("右へ1mm →").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("右へ 1mm").assertExists()
+        // The buttons stay pressable at the end of the range and after a test print.
+        repeat(8) { compose.onNodeWithText("← 左へ1mm").performClick() }
+        compose.onNodeWithText("左へ 6mm").assertExists()
+        vm.printTest()
+        compose.waitForIdle()
+        compose.onNodeWithText("右へ1mm →").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("左へ 5mm").assertExists()
     }
 }

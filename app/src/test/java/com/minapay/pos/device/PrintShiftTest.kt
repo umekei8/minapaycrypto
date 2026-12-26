@@ -18,9 +18,16 @@ class PrintShiftTest {
         assertEquals(center[3] + 8, left[3])
     }
 
+    @Test fun wideLineIs72mmWith2mmMargins() {
+        val w = ReceiptPrinter.textWeights(0, wide = true)
+        assertArrayEquals(intArrayOf(4, 136, 4), w)
+        val left = ReceiptPrinter.textWeights(-1, wide = true)
+        assertArrayEquals(intArrayOf(2, 136, 6), left)
+    }
+
     @Test fun everyShiftStaysOnThePaper() {
         for (mm in -ReceiptPrinter.MAX_SHIFT_MM..ReceiptPrinter.MAX_SHIFT_MM) {
-            for (w in listOf(ReceiptPrinter.textWeights(mm), ReceiptPrinter.rowWeights(mm))) {
+            for (w in listOf(ReceiptPrinter.textWeights(mm), ReceiptPrinter.rowWeights(mm), ReceiptPrinter.textWeights(mm, true), ReceiptPrinter.rowWeights(mm, true))) {
                 assertTrue(w.all { it >= 1 })
                 assertTrue(ReceiptPrinter.columnDots(w).sum() <= 384)
             }
