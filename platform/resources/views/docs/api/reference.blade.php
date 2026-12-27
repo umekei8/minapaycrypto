@@ -6,13 +6,13 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any"><link rel="icon" type="image/png" sizes="192x192" href="{{ asset('icon-192.png') }}"><link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>API リファレンス｜みなペイ Crypto</title>
 <meta name="description" content="みなペイ Crypto 加盟店API（v1）のリファレンス。決済の作成、返金記録、決済リンク、請求書、Webhook。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ asset('css/apidoc.css') }}?v={{ filemtime(public_path('css/apidoc.css')) }}">
-<link rel="icon" href="{{ asset('img/mark.png') }}">
 </head>
 <body>
 @if (app()->environment('staging'))<div class="envbar" role="note">検証環境（staging）のリファレンスです。ベース URL は {{ $base }} です。</div>@endif
