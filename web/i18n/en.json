@@ -1141,6 +1141,16 @@
   "「端末＋オンライン」のご利用方法なら、API の初期費用・月額費用は追加でかかりません（初期費用は端末代金のみ、月額費用0円）。利用料は月末締めで、翌月に適格請求書をお届けし、翌月末までに銀行振込でお支払いいただきます。": "With \"Terminal + online\", the API adds no initial cost or monthly fee (the initial cost is the terminal price only, and the monthly fee is ¥0). Fees close at the end of each month; a qualified invoice is sent the following month, payable by bank transfer by the end of that month.",
   "本番開始は初期費用の入金後": "Live after the initial cost is paid",
   "「オンラインのみ」の初期費用43,780円（税込）は、審査の承認時に請求書をお送りし、14日以内に銀行振込でお支払いいただきます。入金を確認してから本番の決済を開始します。それまでもテスト用のキーで開発を進められます。": "For \"Online only\", we invoice the ¥43,780 initial cost (tax incl.) when your application is approved, payable by bank transfer within 14 days. Live payments start once payment is confirmed; until then you can keep building with a test key.",
-  "まだ加盟店でない方は、オンラインでお申し込みいただけます。API は「オンラインのみ」（初期費用43,780円・月額11,000円、税込）にも「端末＋オンライン」にも含まれ、追加費用はかかりません。": "Not a merchant yet? Apply online. The API is included in both \"Online only\" (initial cost ¥43,780, monthly fee ¥11,000, tax incl.) and \"Terminal + online\" at no extra cost."
+  "まだ加盟店でない方は、オンラインでお申し込みいただけます。API は「オンラインのみ」（初期費用43,780円・月額11,000円、税込）にも「端末＋オンライン」にも含まれ、追加費用はかかりません。": "Not a merchant yet? Apply online. The API is included in both \"Online only\" (initial cost ¥43,780, monthly fee ¥11,000, tax incl.) and \"Terminal + online\" at no extra cost.",
+  "売上の振込日（入金サイクル）はありますか？": "Is there a payout schedule for sales?",
+  "ありません。お客様の送金は運営を通らず、加盟店が登録したウォレットへ直接届きます。運営からの振込を待つ必要はなく、決済が完了した時点で売上はお手元のウォレットにあります。": "No. The customer's transfer goes straight to the wallet you registered, without passing through the operator. There is no payout to wait for: once a payment completes, the sales are already in your wallet.",
+  "受け取った暗号資産を円に換えてもらえますか？": "Can you convert the crypto I receive into yen?",
+  "いいえ。日本国内で暗号資産を円に交換するには暗号資産交換業の登録が必要なため、みなペイ Crypto は暗号資産で受け取るところまでのサービスです。円に換える場合は、加盟店ご自身で国内の暗号資産交換業者をご利用ください。": "No. Exchanging crypto for yen in Japan requires registration as a crypto-asset exchange service provider, so MinaPay Crypto covers receiving payments in crypto only. To convert to yen, please use a registered crypto-asset exchange in Japan yourself.",
+  "受け取る通貨を絞れますか？": "Can I limit the currencies I accept?",
+  "はい。加盟店管理画面の設定で、使う通貨を選べます。1つの通貨だけにすることもできます。お客様の画面には、選んだ通貨だけが表示されます。受取ウォレットは、使う通貨ごとに登録します。": "Yes. In the merchant portal settings you choose the currencies to accept, even a single one. Customers see only the currencies you chose. You register a receiving wallet for each currency you use.",
+  "価格の変動を受けにくい通貨はありますか？": "Is there a currency less affected by price swings?",
+  "円と連動するステーブルコインの JPYC があります。JPYC だけを受け取る設定にすれば、受け取った後の価格変動の影響を受けにくくなります。": "JPYC, a stablecoin pegged to the yen. Accepting JPYC only keeps what you receive largely unaffected by price swings.",
+  "決済が完了したことは、どこで確認できますか？": "How do I know a payment has completed?",
+  "店頭では端末の画面に完了が表示され、レシートを印刷できます。すべての決済は加盟店管理画面の取引一覧で確認でき、決済の完了をメールで受け取ることもできます（通知設定で選べます）。": "In store, the terminal shows that the payment completed and can print a receipt. Every payment is listed in the merchant portal, and you can also receive an email when a payment completes (choose this in the notification settings)."
  }
 }
