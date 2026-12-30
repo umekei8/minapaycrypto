@@ -22,7 +22,6 @@
       <tr><td>{{ __('お支払い方法') }}</td><td>{{ __('暗号資産（みなペイ Crypto）') }}</td></tr>
       @if ($c && $paid !== null)<tr><td>{{ __('お支払い数量') }}</td><td>{{ PV::amount($paid, $c) }} {{ $c }}</td></tr>@endif
       @if ($c && $p->rate_jpy)<tr><td>{{ __('適用レート') }}</td><td>1 {{ $c }} = {{ \App\Services\Billing\FeeBilling::rateText((string) $p->rate_jpy) }}</td></tr>@endif
-      @if ($p->fee_payer === 'customer' && (int) $p->fee_jpy > 0)<tr><td>{{ __('うち決済手数料') }}</td><td>{{ PV::yen($p->fee_jpy) }}</td></tr>@endif
       @if ($tx)<tr><td>TxID</td><td><code style="word-break:break-all">{{ $tx->tx_hash }}</code></td></tr>@endif
     </tbody></table>
     <p class="hint">{{ __('この領収書は :store が発行するものです。商品・サービスの内容や消費税についてのお問い合わせは :store へお願いします。', ['store' => $m->store_name]) }}</p>

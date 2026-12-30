@@ -202,13 +202,13 @@ class MerchantInvoiceTest extends TestCase
         $this->assertNull($d->fresh()->number);
     }
 
-    public function test_customer_paid_fee_is_added_on_the_invoice_page(): void
+    public function test_customer_paid_fee_is_added_on_the_invoice_page_without_being_shown(): void
     {
         Mail::fake();
         $this->merchant->update(['fee_payer' => 'customer']);
         $i = $this->invoice(['lines' => [['description' => '作業費', 'quantity' => '1', 'unit_price' => '10000', 'tax_rate' => '0']]]);
         // 1% fixture fee: ¥100 + 10% tax = ¥110
-        $this->get('/i/'.$i->token)->assertOk()->assertSee('プラットフォーム利用料（税込）')->assertSee('¥10,110');
+        $this->get('/i/'.$i->token)->assertOk()->assertSeeInOrder(['お支払い金額', '¥10,110'])->assertDontSee('利用料');
     }
 
     public function test_owner_uploads_a_seal_printed_on_invoices(): void

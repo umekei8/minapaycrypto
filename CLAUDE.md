@@ -74,9 +74,9 @@ staging `https://staging.minapay-crypto.com/api/terminal/v1/`, production `https
 ## Display rules (customer-facing output)
 
 The customer display, the QR screen and printed receipts never show the merchant's receiving
-amount, fee rates, wallet address text or operator information. The platform fee appears only when
-the merchant set it to be paid by the customer, as a line of the price breakdown
-(商品代金 / 利用料（税込） / お支払い合計).
+amount, fee rates, wallet address text or operator information, and never the platform fee: when the
+customer pays it, only the total (yen and the coin amount) is shown, with no breakdown. The fee is
+shown in the admin and merchant portals only.
 
 ## Code Comments
 

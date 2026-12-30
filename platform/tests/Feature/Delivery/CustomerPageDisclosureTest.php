@@ -62,14 +62,19 @@ class CustomerPageDisclosureTest extends TestCase
         $this->assertNothingPrivate($this->get('/pay/'.$p->public_id.'/status')->assertOk()->getContent(), 'status JSON');
     }
 
-    /** お客様負担の決済では、利用料は「商品代金／利用料（税込）／お支払い合計」の内訳としてのみ表示され、料率は表示されない */
-    public function test_customer_paid_fee_is_shown_only_as_a_breakdown_line(): void
+    /** お客様負担の決済でも、お客様にはお支払い金額だけを表示し、利用料・その内訳・料率は表示しない */
+    public function test_customer_paid_fee_is_never_shown_to_the_customer(): void
     {
         $this->merchant->update(['fee_payer' => 'customer']);
         $p = $this->online([]);
         $this->assertSame([10000, 110, 10110], [(int) $p->amount_jpy, (int) $p->fee_jpy, (int) $p->total_jpy]);   // 1 % + 10 % tax
         $res = $this->get('/pay/'.$p->public_id)->assertOk();
-        $res->assertSeeInOrder(['商品代金', '¥10,000', '利用料（税込）', '¥110', 'お支払い合計', '¥10,110']);
+        $res->assertSeeInOrder(['お支払い金額', '¥10,110']);
+        foreach (['利用料', '商品代金', '¥10,000', '¥110'] as $hidden) {
+            $res->assertDontSee($hidden);
+        }
+        $this->post('/pay/'.$p->public_id.'/currency', ['currency' => 'BTC'])->assertRedirect();
+        $this->get('/pay/'.$p->public_id)->assertOk()->assertSee('¥10,110')->assertDontSee('利用料')->assertDontSee('商品代金');
         $this->assertNothingPrivate($res->getContent(), 'customer-paid choice');
     }
 

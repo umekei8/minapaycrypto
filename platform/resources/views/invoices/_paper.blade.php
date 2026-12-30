@@ -1,12 +1,10 @@
 {{-- A4 invoice from a merchant to its customer. $qr: SVG of the payment URL (issued invoices only). --}}
 @php
     use App\Models\MerchantInvoice as I;
-    use App\Services\Payments\PaymentService;
     use App\Support\PaymentView as PV;
     $m = $invoice->merchant;
     $incl = $invoice->price_mode === 'incl';
     $reduced = collect($invoice->lines)->contains(fn ($l) => (string) $l['tax_rate'] === '8');
-    $fee = PaymentService::quote($invoice->total_jpy, $m->fee_payer)['fee_jpy'];
 @endphp
 <div class="pdfwrap"><div class="pdfbar"><span>{{ $invoice->label() }}</span><span class="row"><button class="btn s" type="button" onclick="window.print()">{{ __('印刷・PDF保存') }}</button></span></div>
 <div class="paper"><h2 class="ttl">{{ __('請求書') }}</h2>
@@ -48,7 +46,6 @@
     @if ($qr ?? null)<div style="width:110px;flex:none">{!! $qr !!}</div>@endif
     <p style="margin:0">{{ ($qr ?? null) ? __('QRコード、または下記URLからお支払いください。') : __('お支払い用のURLは、発行時にメールでお送りします。') }}
       {{ __(':currencies がご利用いただけます。お支払い時点のレートで数量が決まります。', ['currencies' => PV::list($m->enabled_currencies ?? [])]) }}
-      @if ($fee > 0){{ __('お支払い時に、プラットフォーム利用料（税込）:fee が加算されます。', ['fee' => PV::yen($fee)]) }}@endif
       @if ($invoice->url())<br><code style="word-break:break-all">{{ $invoice->url() }}</code>@endif</p>
   </div>
   @if ($invoice->notes)<h3>{{ __('備考') }}</h3><p style="white-space:pre-line">{{ $invoice->notes }}</p>@endif

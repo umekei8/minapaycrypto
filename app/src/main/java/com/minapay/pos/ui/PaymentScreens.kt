@@ -59,12 +59,6 @@ fun AmountScreen(s: UiState, vm: AppViewModel) {
             if (amount > 0) Format.yen(amount) else "¥0", fontSize = 40.sp, fontWeight = FontWeight.Bold,
             color = if (amount > 0) Ink else Line, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth(),
         )
-        if (q != null && q.platformFee.payer == "customer" && q.platformFee.amountJpy > 0) {
-            Text(
-                "＋利用料（税込）${Format.yen(q.platformFee.amountJpy)} ＝ お支払い ${Format.yen(q.totalJpy)}",
-                fontSize = 13.sp, color = Mid, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth(),
-            )
-        }
         Row(
             Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(10.dp)).border(1.dp, Line, RoundedCornerShape(10.dp)).padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,

@@ -62,14 +62,8 @@ object Receipts {
         add(ReceiptLine.Row(t("端末", "Terminal"), config.terminal.deviceNo, size = SMALL_SIZE))
         add(ReceiptLine.Row(t("決済ID", "Payment ID"), p.id, size = SMALL_SIZE))
         add(ReceiptLine.Separator)
-        val fee = p.platformFee
-        if (fee != null && fee.payer == "customer" && fee.amountJpy > 0) {
-            add(ReceiptLine.Row(t("商品代金", "Price"), Format.yen(p.amountJpy)))
-            add(ReceiptLine.Row(t("利用料（税込）", "Fee (incl. tax)"), Format.yen(fee.amountJpy)))
-            add(ReceiptLine.Row(t("お支払い合計", "Total"), Format.yen(p.totalJpy), bold = true, size = BIG_SIZE))
-        } else {
-            add(ReceiptLine.Row(t("金額", "Amount"), Format.yen(p.totalJpy), bold = true, size = BIG_SIZE))
-        }
+        // One amount only: the platform fee is never printed for the customer.
+        add(ReceiptLine.Row(t("金額", "Amount"), Format.yen(p.totalJpy), bold = true, size = BIG_SIZE))
         add(ReceiptLine.Separator)
         add(ReceiptLine.Row(t("通貨", "Currency"), p.currency ?: "—", bold = true))
         add(ReceiptLine.Row(t("数量", "Quantity"), "${Format.crypto(p.cryptoAmount)} ${p.currency ?: ""}", bold = true))

@@ -216,12 +216,12 @@ class PaymentLinkTest extends TestCase
         $this->getJson('/pay/'.$p->public_id.'/status')->assertNotFound();
     }
 
-    public function test_customer_paid_fee_is_shown_before_paying(): void
+    public function test_customer_paid_fee_is_included_but_not_shown_before_paying(): void
     {
         Mail::fake();
         $this->merchant->update(['fee_payer' => 'customer']);
         $l = $this->link(['amount_jpy' => 10000]);
         // 1% fixture fee: ¥100 + 10% tax = ¥110
-        $this->get('/l/'.$l->token)->assertSee('プラットフォーム利用料（税込）')->assertSee('¥110')->assertSee('¥10,110');
+        $this->get('/l/'.$l->token)->assertSee('¥10,110')->assertDontSee('利用料')->assertDontSee('¥110');
     }
 }

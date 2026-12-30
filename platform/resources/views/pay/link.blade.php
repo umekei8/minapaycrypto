@@ -12,15 +12,8 @@
     <div class="alert i" style="white-space:pre-line">{{ $link->message }}</div>
   @endif
 
-  @if ($quote['fee_jpy'] > 0)
-    <dl class="kv" style="grid-template-columns:1fr auto;font-size:14px;margin:8px 0">
-      <dt>{{ __('商品代金') }}</dt><dd style="text-align:right">{{ PV::yen($link->amount_jpy) }}</dd>
-      <dt>{{ __('プラットフォーム利用料（税込）') }}</dt><dd style="text-align:right">{{ PV::yen($quote['fee_jpy']) }}</dd>
-      <dt><b>{{ __('お支払い合計') }}</b></dt><dd style="text-align:right"><b>{{ PV::yen($quote['total_jpy']) }}</b></dd>
-    </dl>
-  @else
-    <p style="text-align:center;margin:14px 0 4px"><span class="hint">{{ __('お支払い金額') }}</span><br><b style="font-size:32px">{{ PV::yen($quote['total_jpy']) }}</b></p>
-  @endif
+  {{-- One amount only: the fee is shown in the merchant and admin portals, never to the customer. --}}
+  <p style="text-align:center;margin:14px 0 4px"><span class="hint">{{ __('お支払い金額') }}</span><br><b style="font-size:32px">{{ PV::yen($quote['total_jpy']) }}</b></p>
 
   @if (! $open)
     <div class="alert {{ $state === 'completed' ? 'ok' : 'w' }}" style="margin-top:12px">

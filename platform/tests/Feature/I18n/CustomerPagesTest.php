@@ -164,9 +164,9 @@ class CustomerPagesTest extends TestCase
     public function test_customer_pages_keep_their_japanese_wording(): void
     {
         $expect = [
-            'link' => ['支払う暗号資産を選択', '商品代金', 'プラットフォーム利用料（税込）', 'に同意したものとみなします', '有効期限：'],
+            'link' => ['支払う暗号資産を選択', 'お支払い金額', 'に同意したものとみなします', '有効期限：'],
             'invoice' => ['請求書', 'ご請求金額（税込）', 'Sample Corp 御中', 'ご担当：Sato 様', '下記のとおりご請求申し上げます。', '登録番号：T1234567890123', 'BTC・XRP がご利用いただけます。'],
-            'button' => ['支払う暗号資産を選択', 'お支払い合計', '商品・返金についてのお問い合わせは Acme Store へお願いします。'],
+            'button' => ['支払う暗号資産を選択', 'お支払い金額', '商品・返金についてのお問い合わせは Acme Store へお願いします。'],
             'requires_currency' => ['支払う暗号資産を選択', 'お支払いをやめて Acme Store に戻る'],
             'awaiting_payment' => ['送金先', '送金数量', 'メモ（宛先タグ）', '残り時間', '15分', 'このお支払いを取り消す', 'data-confirm="このお支払いを取り消しますか？'],
             'awaiting_payment (test mode)' => ['テストモード', 'テスト操作', '送金して確定', '（残り'],

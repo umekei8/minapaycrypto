@@ -8,16 +8,9 @@
     @unless ($invoice->livemode)
       <div class="alert w" role="note" style="margin-top:10px"><b>{{ __('テストモード') }}</b>　{{ __('この請求書はテスト用です。実際の送金はできません。') }}</div>
     @endunless
-    @if ($quote['fee_jpy'] > 0)
-      <dl class="kv" style="grid-template-columns:1fr auto;font-size:14px;margin:12px 0 8px">
-        <dt>{{ __('ご請求金額（税込）') }}</dt><dd style="text-align:right">{{ PV::yen($invoice->total_jpy) }}</dd>
-        <dt>{{ __('プラットフォーム利用料（税込）') }}</dt><dd style="text-align:right">{{ PV::yen($quote['fee_jpy']) }}</dd>
-        <dt><b>{{ __('お支払い合計') }}</b></dt><dd style="text-align:right"><b>{{ PV::yen($quote['total_jpy']) }}</b></dd>
-      </dl>
-    @else
-      <p style="text-align:center;margin:14px 0 4px"><span class="hint">{{ __('ご請求金額（税込）') }}</span><br><b style="font-size:32px">{{ PV::yen($quote['total_jpy']) }}</b><br>
+    {{-- One amount only: the fee is shown in the merchant and admin portals, never to the customer. --}}
+    <p style="text-align:center;margin:14px 0 4px"><span class="hint">{{ __($quote['fee_jpy'] > 0 ? 'お支払い金額' : 'ご請求金額（税込）') }}</span><br><b style="font-size:32px">{{ PV::yen($quote['total_jpy']) }}</b><br>
         <span class="hint">{{ __('お支払期限 :date', ['date' => $invoice->due_on->format('Y-m-d')]) }}</span></p>
-    @endif
 
     @if (! $open)
       <div class="alert {{ $state === 'paid' ? 'ok' : 'w' }}" style="margin-top:12px">

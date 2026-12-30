@@ -800,7 +800,7 @@
   "ご利用方法はあとから変えられますか？": "Can I change my plan later?",
   "はい。加盟店管理画面から変更を申請し、運営の確認後に反映します。契約と紹介代理店はそのままです。端末をやめる場合、端末の停止・返却は運営からご案内し、停止するまでは端末での決済もこれまでどおり使えます。": "Yes. Request the change in the merchant dashboard; it takes effect once the operator has checked it. Your contract and referring agent stay the same. If you stop using terminals, the operator explains how to stop and return them, and they keep working until stopped.",
   "お客様負担にすると、お客様にはどう見えますか？": "If the customer bears the fee, what do they see?",
-  "支払画面に「商品代金・利用料（税込）・お支払い合計」の内訳を表示します。加盟店負担の場合、利用料はお客様の画面に表示されません。どちらの場合も、運営への利用料のお支払いは加盟店から行います。": "The payment screen shows a breakdown: price, fee (incl. tax) and total. When the merchant bears the fee, it is not shown to the customer. Either way, the merchant pays the fee to the operator.",
+  "お客様の画面やレシートには、利用料を含めたお支払い金額（暗号資産の数量と円の金額）だけを表示し、利用料の内訳は表示しません。利用料の内訳は、加盟店管理画面で確認できます。どちらの場合も、運営への利用料のお支払いは加盟店から行います。": "The customer's screens and receipts show only the amount to pay, fee included (the crypto quantity and the yen amount), without a fee breakdown. The breakdown is shown in the merchant portal. Either way, the merchant pays the fee to the operator.",
   "利用料はいつ、どのように支払いますか？": "When and how do I pay the fee?",
   "暗号資産の価格が下がったらどうなりますか？": "What if the crypto price falls?",
   "請求は円建てで、お客様が通貨を選んだ時点のレートを15分間固定して数量を決めます。受け取った暗号資産はそのまま加盟店のウォレットに入るため、受け取ったあとの価格変動による損益は加盟店に帰属します。": "You charge in yen; the amount is set at the rate when the customer picks a currency, fixed for 15 minutes. The crypto goes straight into your wallet, so gains or losses from later price changes are yours.",
