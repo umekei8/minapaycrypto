@@ -26,7 +26,7 @@ use Illuminate\Support\Str;
  * must be distinguishable on chain:
  *  - SOL: a Solana Pay reference key;
  *  - XRP: a destination tag (or, for a wallet with its own fixed tag, an amount tail);
- *  - BTC / ETH / JPYC / USDC: a unique tail added to the last digits of the amount.
+ *  - BTC / ETH / JPYC / USDC / USDT: a unique tail added to the last digits of the amount.
  */
 class PaymentService
 {
@@ -133,7 +133,8 @@ class PaymentService
         $code = strtoupper($code);
         $merchant = $payment->merchant;
         $currency = Currency::where('code', $code)->where('enabled', true)->first();
-        if (! $currency || ! in_array($code, $merchant->enabled_currencies ?? [], true)) {
+        if (! $currency || ! in_array($code, $merchant->enabled_currencies ?? [], true)
+            || ($currency->restricted && ! in_array($code, (array) $merchant->allowed_currencies, true))) {
             throw new PaymentException('currency_not_available', __(':code はこの加盟店では利用できません。', ['code' => $code]));
         }
         // Test payments never use a real wallet: nothing can be sent to them by mistake.

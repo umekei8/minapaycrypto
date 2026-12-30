@@ -43,6 +43,14 @@ return [
     // The currency master's "enabled" flag follows this on every deploy (MasterSeeder).
     'usdc_enabled' => (bool) env('USDC_ENABLED', false),
 
+    // TronGrid (USDT TRC-20). The key is optional (it raises TronGrid's rate limit).
+    // Testnet: Nile; USDT_TESTNET_CONTRACT names the test token, without it USDT is not watched there.
+    'tron' => [
+        'url' => env('TRON_API_URL', $testnet ? 'https://nile.trongrid.io' : 'https://api.trongrid.io'),
+        'key' => env('TRONGRID_API_KEY'),
+        'testnet_contract' => env('USDT_TESTNET_CONTRACT'),
+    ],
+
     'solana' => [
         // Any Solana JSON-RPC endpoint; a Helius URL with its key for production volume.
         'url' => env('SOLANA_RPC_URL') ?: ($testnet ? 'https://api.devnet.solana.com' : 'https://api.mainnet-beta.solana.com'),

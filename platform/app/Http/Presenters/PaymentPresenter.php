@@ -93,6 +93,8 @@ class PaymentPresenter
             // The amount (with its tail) and the tag are shown beside the QR; a transfer without the tag is
             // still matched by its exact amount (XrplWatcher).
             'XRP' => $p->pay_to_address,
+            // TRC-20 has no common payment URI: the bare address; the amount is shown beside the QR.
+            'USDT' => $p->pay_to_address,
             default => null,
         };
     }

@@ -181,7 +181,7 @@ class ReviewController extends Controller
         }
         $attrs = $application->only(['business_type', 'company', 'store_name', 'industry', 'usage', 'representative', 'email', 'phone',
             'postal_code', 'address', 'website', 'agent_id']) + [
-                'enabled_currencies' => Currency::where('enabled', true)->orderBy('sort')->pluck('code')->all(),
+                'enabled_currencies' => Currency::where('enabled', true)->where('restricted', false)->orderBy('sort')->pluck('code')->all(),
             ];
         // Proxy entries carry the settings only the admin form asks for (fee payer, currencies, payout account).
         $attrs = array_merge($attrs, array_filter((array) $application->proxy_settings, fn ($v) => $v !== null));

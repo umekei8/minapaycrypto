@@ -33,6 +33,14 @@
           <div class="row" style="flex-wrap:wrap;gap:14px">@foreach ($currencies as $c)<label class="chk"><input type="checkbox" name="enabled_currencies[]" value="{{ $c->code }}" @checked(in_array($c->code, $enabled, true))> {!! \App\Support\PaymentView::coinIcon($c->code) !!}{{ $c->code }}</label>@endforeach</div>
           @error('enabled_currencies')<div class="err">{{ $message }}</div>@enderror
         </div>
+        @if ($restricted->isNotEmpty())
+          @php($allowed = old('allowed_currencies', (array) $m->allowed_currencies))
+          <div class="f"><label>個別に許可する通貨</label>
+            <div class="row" style="flex-wrap:wrap;gap:14px">@foreach ($restricted as $c)<label class="chk"><input type="checkbox" name="allowed_currencies[]" value="{{ $c->code }}" @checked(in_array($c->code, $allowed, true))> {!! \App\Support\PaymentView::coinIcon($c->code) !!}{{ $c->code }}（{{ $c->name }}）を使えるようにする</label>@endforeach</div>
+            <div class="hint">日本国外の加盟店で、希望があった場合だけ許可します。許可すると、この加盟店の利用する通貨に加わり、加盟店の設定画面でも選べるようになります。受取ウォレットの登録は加盟店が行います。サイトや公開資料には表示しません。</div>
+            @error('allowed_currencies')<div class="err">{{ $message }}</div>@enderror
+          </div>
+        @endif
       </div>
     </div>
     <div class="card form" style="margin-top:16px"><h3>キャッシュバックの振込先口座</h3>

@@ -39,6 +39,7 @@ final class PaymentView
         'USDC' => 'https://etherscan.io/tx/',
         'SOL' => 'https://solscan.io/tx/',
         'XRP' => 'https://livenet.xrpl.org/transactions/',
+        'USDT' => 'https://tronscan.org/#/transaction/',
     ];
 
     /** Test-network explorers ({h}: the transaction id). */
@@ -49,9 +50,10 @@ final class PaymentView
         'USDC' => 'https://sepolia.etherscan.io/tx/{h}',
         'SOL' => 'https://solscan.io/tx/{h}?cluster=devnet',
         'XRP' => 'https://testnet.xrpl.org/transactions/{h}',
+        'USDT' => 'https://nile.tronscan.org/#/transaction/{h}',
     ];
 
-    public const NETWORK = ['bitcoin' => 'Bitcoin', 'ethereum' => 'Ethereum', 'solana' => 'Solana', 'xrpl' => 'XRP Ledger'];
+    public const NETWORK = ['bitcoin' => 'Bitcoin', 'ethereum' => 'Ethereum', 'solana' => 'Solana', 'xrpl' => 'XRP Ledger', 'tron' => 'TRON'];
 
     /** Every known currency (aggregates over stored data); screens list coins(). */
     public const COINS = Chains::ALL;
@@ -67,6 +69,18 @@ final class PaymentView
 
         // No database or an empty master (e.g. the API reference built before seeding): the long-standing set.
         return $codes ?: ['BTC', 'ETH', 'SOL', 'XRP', 'JPYC'];
+    }
+
+    /** The offered currencies without those allowed merchant by merchant (USDT): for public pages and the API docs. */
+    public static function publicCoins(): array
+    {
+        try {
+            $restricted = Currency::where('restricted', true)->pluck('code')->all();
+        } catch (QueryException) {
+            $restricted = [];
+        }
+
+        return array_values(array_diff(self::coins(), $restricted, ['USDT']));
     }
 
     public static function badge(string $status): string

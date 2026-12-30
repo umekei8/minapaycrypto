@@ -20,7 +20,7 @@ class SettingsController extends Controller
     {
         return view('merchant.settings', [
             'm' => $request->user('merchant')->merchant,
-            'currencies' => Currency::where('enabled', true)->orderBy('sort')->get(),
+            'currencies' => Currency::offeredTo($request->user('merchant')->merchant)->get(),
             'isOwner' => $request->user('merchant')->role === 'owner',
         ]);
     }
@@ -29,7 +29,7 @@ class SettingsController extends Controller
     {
         $user = $request->user('merchant');
         abort_unless($user->role === 'owner', 403, '設定の変更は、オーナー権限のユーザーだけが行えます。');
-        $codes = Currency::where('enabled', true)->orderBy('sort')->pluck('code')->all();
+        $codes = Currency::offeredTo($user->merchant)->pluck('code')->all();
         $data = $request->validate([
             'payment_mode' => ['required', Rule::in(array_keys(Merchant::PAYMENT_MODES))],
             'fee_payer' => ['required', Rule::in(array_keys(Merchant::FEE_PAYERS))],

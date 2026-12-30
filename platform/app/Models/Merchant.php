@@ -39,7 +39,7 @@ class Merchant extends Model
         return in_array($event, self::NOTIFY_LEVELS[$this->notify_level][1] ?? [], true);
     }
 
-    protected $casts = ['enabled_currencies' => 'array', 'bank_account' => 'encrypted:array', 'map_listed' => 'boolean',
+    protected $casts = ['enabled_currencies' => 'array', 'allowed_currencies' => 'array', 'bank_account' => 'encrypted:array', 'map_listed' => 'boolean',
         'latitude' => 'decimal:7', 'longitude' => 'decimal:7', 'location_checked_at' => 'datetime',
         'online_fees_from' => 'date', 'online_fees_until' => 'date', 'online_initial_fee_pending' => 'boolean'];
 

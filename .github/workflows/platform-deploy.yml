@@ -82,6 +82,7 @@ jobs:
       solana_rpc_url: ${{ secrets.SOLANA_RPC_URL }}
       coingecko_api_key: ${{ secrets.COINGECKO_API_KEY }}
       coinmarketcap_api_key: ${{ secrets.COINMARKETCAP_API_KEY }}
+      trongrid_api_key: ${{ secrets.TRONGRID_API_KEY }}
 
   staging:
     needs: test
@@ -114,3 +115,4 @@ jobs:
       solana_rpc_url: ${{ secrets.STG_SOLANA_RPC_URL }}
       coingecko_api_key: ${{ secrets.COINGECKO_API_KEY }}
       coinmarketcap_api_key: ${{ secrets.COINMARKETCAP_API_KEY }}
+      trongrid_api_key: ${{ secrets.TRONGRID_API_KEY }}

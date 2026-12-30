@@ -51,7 +51,7 @@ class MerchantController extends Controller
         'business_type' => '法人／個人', 'company' => '会社名・屋号', 'store_name' => '店舗名', 'industry' => '業種',
         'usage' => 'ご利用方法', 'representative' => '代表者名', 'email' => 'メールアドレス', 'phone' => '電話番号',
         'postal_code' => '郵便番号', 'address' => '住所', 'website' => 'WebサイトURL', 'agent_code' => '紹介代理店コード',
-        'payment_mode' => '決済モード', 'fee_payer' => '利用料の負担', 'enabled_currencies' => '利用する通貨', 'consent' => '規約への同意', ...BankAccount::LABELS,
+        'payment_mode' => '決済モード', 'fee_payer' => '利用料の負担', 'enabled_currencies' => '利用する通貨', 'allowed_currencies' => '個別に許可する通貨', 'consent' => '規約への同意', ...BankAccount::LABELS,
     ];
 
     public function __construct(private Invitations $invitations, private Onboarding $onboarding) {}
@@ -127,7 +127,7 @@ class MerchantController extends Controller
 
     public function create(): View
     {
-        return view('admin.merchants.form', ['m' => new Merchant(['enabled_currencies' => $this->allCurrencies()]), 'currencies' => $this->currencies()]);
+        return view('admin.merchants.form', ['m' => new Merchant(['enabled_currencies' => $this->allCurrencies()]), 'currencies' => $this->currencies(), 'restricted' => $this->restricted()]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -150,7 +150,7 @@ class MerchantController extends Controller
                         'public_id' => MerchantApplication::nextId(), 'source' => 'proxy', 'created_by' => $admin->id,
                         'monthly_volume' => $data['monthly_volume'] ?? null,
                         'terminal_count' => $attrs['usage'] === 'online' ? null : (int) ($data['terminal_count'] ?? 1),
-                        'proxy_settings' => collect($attrs)->only(['payment_mode', 'fee_payer', 'enabled_currencies', 'bank_account'])->all(),
+                        'proxy_settings' => collect($attrs)->only(['payment_mode', 'fee_payer', 'enabled_currencies', 'allowed_currencies', 'bank_account'])->all(),
                         'terms_version_id' => $terms->id, 'terms_agreed_at' => now(), 'ip' => $request->ip(), 'submitted_at' => now(),
                     ]);
                 foreach (array_keys(IdentityDocuments::KINDS) as $kind) {
@@ -207,13 +207,13 @@ class MerchantController extends Controller
 
     public function edit(Merchant $merchant): View
     {
-        return view('admin.merchants.form', ['m' => $merchant, 'currencies' => $this->currencies()]);
+        return view('admin.merchants.form', ['m' => $merchant, 'currencies' => $this->currencies(), 'restricted' => $this->restricted()]);
     }
 
     public function update(Request $request, Merchant $merchant): RedirectResponse
     {
         $data = $request->validate($this->rules(false), [], self::LABELS);
-        $new = $this->attributes($data);
+        $new = $this->attributes($data, $merchant);
         $before = $merchant->only(array_keys($new));
         $merchant->update($new);
         app(OnlineFees::class)->usageChanged($merchant, $before['usage'] ?? null, $merchant->usage, $request->user('admin'));
@@ -332,26 +332,42 @@ class MerchantController extends Controller
             'fee_payer' => ['required', Rule::in(array_keys(Merchant::FEE_PAYERS))],
             'enabled_currencies' => ['required', 'array', 'min:1'],
             'enabled_currencies.*' => [Rule::in($this->allCurrencies())],
+            'allowed_currencies' => ['nullable', 'array'],
+            'allowed_currencies.*' => [Rule::in($this->restricted()->pluck('code')->all())],
             ...BankAccount::rules(),
             ...($creating ? ['consent' => ['accepted']] : []),
         ];
     }
 
-    private function attributes(array $data): array
+    private function attributes(array $data, ?Merchant $merchant = null): array
     {
         $out = collect($data)->only(['business_type', 'company', 'store_name', 'industry', 'usage', 'representative', 'phone', 'address', 'website', 'payment_mode', 'fee_payer'])->all();
         $out['email'] = mb_strtolower(trim($data['email']));
         $out['postal_code'] = isset($data['postal_code']) ? preg_replace('/^(\d{3})-?(\d{4})$/', '$1-$2', $data['postal_code']) : null;
         $out['agent_id'] = ! empty($data['agent_code']) ? Agent::where('code', strtoupper($data['agent_code']))->value('id') : null;
-        $out['enabled_currencies'] = array_values(array_intersect($this->allCurrencies(), $data['enabled_currencies']));
+        // Restricted currencies (USDT): allowing one also turns it on; while it stays allowed, the
+        // merchant's own choice in its settings is kept; taking the permission away turns it off.
+        $allowed = array_values(array_intersect($this->restricted()->pluck('code')->all(), (array) ($data['allowed_currencies'] ?? [])));
+        $keep = array_filter($allowed, fn ($c) => ! $merchant || ! in_array($c, (array) $merchant->allowed_currencies, true)
+            || in_array($c, (array) $merchant->enabled_currencies, true));
+        $out['enabled_currencies'] = array_values(array_intersect(Currency::where('enabled', true)->orderBy('sort')->pluck('code')->all(),
+            [...array_intersect($this->allCurrencies(), $data['enabled_currencies']), ...$keep]));
+        $out['allowed_currencies'] = $allowed ?: null;
         $out['bank_account'] = BankAccount::fromInput($data);
 
         return $out;
     }
 
+    /** Currencies every merchant may use (the admin form's 利用する通貨). */
     private function currencies()
     {
-        return Currency::where('enabled', true)->orderBy('sort')->get();
+        return Currency::where('enabled', true)->where('restricted', false)->orderBy('sort')->get();
+    }
+
+    /** Currencies allowed merchant by merchant (USDT, for merchants outside Japan). */
+    private function restricted()
+    {
+        return Currency::where('enabled', true)->where('restricted', true)->orderBy('sort')->get();
     }
 
     private function allCurrencies(): array

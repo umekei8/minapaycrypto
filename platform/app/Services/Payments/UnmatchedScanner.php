@@ -91,6 +91,7 @@ class UnmatchedScanner
             'BTC' => BitcoinWatcher::class,
             'XRP' => XrplWatcher::class,
             'ETH', 'JPYC', 'USDC' => EthereumWatcher::class,
+            'USDT' => \App\Services\Chain\TronWatcher::class,
             'SOL' => SolanaWatcher::class,
         });
     }

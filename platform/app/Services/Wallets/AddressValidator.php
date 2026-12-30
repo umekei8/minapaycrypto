@@ -28,6 +28,7 @@ class AddressValidator
             'ETH', 'JPYC', 'USDC' => $this->ethereum($address),
             'SOL' => $this->solana($address),
             'XRP' => $this->xrp($address),
+            'USDT' => $this->tron($address),
             default => '対応していない通貨です。',
         };
     }
@@ -190,5 +191,19 @@ class AddressValidator
         $p = str_starts_with($a, 'r') ? Base58::decodeCheck($a, Base58::RIPPLE) : null;
 
         return $p !== null && strlen($p) === 21 && $p[0] === "\0" ? null : 'XRP のアドレス（r で始まる）として正しくありません。';
+    }
+
+    /** TRON (USDT TRC-20): base58check, 21 bytes starting with 0x41, written T… (same on the test network). */
+    private function tron(string $a): ?string
+    {
+        if (str_starts_with($a, '0x') || str_starts_with($a, '0X')) {
+            return 'TRON のアドレス（T で始まる34文字）を入力してください。0x… は Ethereum のアドレスです。';
+        }
+        if (! preg_match('/^T[1-9A-HJ-NP-Za-km-z]{33}$/', $a)) {
+            return preg_match('/^t/', $a) ? 'TRON のアドレスは大文字の T で始まります。'.self::CAPITAL : 'TRON のアドレス（T で始まる34文字）を入力してください。';
+        }
+        $p = Base58::decodeCheck($a);
+
+        return $p !== null && strlen($p) === 21 && ord($p[0]) === 0x41 ? null : 'TRON のアドレスとして正しくありません（文字の誤りがないか確認してください）。';
     }
 }

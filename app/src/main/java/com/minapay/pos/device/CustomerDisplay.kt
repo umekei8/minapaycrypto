@@ -243,5 +243,6 @@ fun coinIcon(code: String): Int? = when (code) {
     "XRP" -> R.drawable.ic_xrp
     "JPYC" -> R.drawable.ic_jpyc
     "USDC" -> R.drawable.ic_usdc
+    "USDT" -> R.drawable.ic_usdt
     else -> null
 }

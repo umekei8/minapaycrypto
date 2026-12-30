@@ -61,7 +61,8 @@ class UsdcTest extends TestCase
         config(['chains.usdc_enabled' => true]);
         $this->seed(MasterSeeder::class);
         $this->assertTrue(Currency::where('code', 'USDC')->value('enabled'));
-        $this->assertSame(['BTC', 'ETH', 'SOL', 'XRP', 'JPYC', 'USDC'], PaymentView::coins());
+        $this->assertSame(['BTC', 'ETH', 'SOL', 'XRP', 'JPYC', 'USDC', 'USDT'], PaymentView::coins());
+        $this->assertSame(['BTC', 'ETH', 'SOL', 'XRP', 'JPYC', 'USDC'], PaymentView::publicCoins());
 
         config(['chains.usdc_enabled' => false]);
         $this->seed(MasterSeeder::class);

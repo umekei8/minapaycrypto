@@ -27,6 +27,7 @@ on:
       solana_rpc_url: { required: false }        # e.g. a Helius URL with its key; public RPC when empty
       coingecko_api_key: { required: false }
       coinmarketcap_api_key: { required: false }
+      trongrid_api_key: { required: false }      # USDT (TRC-20) monitoring; TronGrid's low anonymous limit when empty
 
 env:
   SSH_HOST: mpcrypto.xsrv.jp
@@ -51,6 +52,7 @@ jobs:
       SOLANA_RPC_URL: ${{ secrets.solana_rpc_url }}
       COINGECKO_API_KEY: ${{ secrets.coingecko_api_key }}
       COINMARKETCAP_API_KEY: ${{ secrets.coinmarketcap_api_key }}
+      TRONGRID_API_KEY: ${{ secrets.trongrid_api_key }}
       APP_BASE: ${{ inputs.app_base }}
       APP_URL: ${{ inputs.app_url }}
       TARGET: ${{ inputs.target }}
@@ -116,7 +118,7 @@ jobs:
           # Secrets pasted from a web page often carry a trailing newline or spaces,
           # which then become part of the password. Strip them and say so (lengths only).
           trim() { local v="$1"; v="${v#"${v%%[![:space:]]*}"}"; printf '%s' "${v%"${v##*[![:space:]]}"}"; }
-          for n in DB_DATABASE DB_USERNAME DB_PASSWORD MAIL_USERNAME MAIL_PASSWORD ALCHEMY_API_KEY SOLANA_RPC_URL COINGECKO_API_KEY COINMARKETCAP_API_KEY; do
+          for n in DB_DATABASE DB_USERNAME DB_PASSWORD MAIL_USERNAME MAIL_PASSWORD ALCHEMY_API_KEY SOLANA_RPC_URL COINGECKO_API_KEY COINMARKETCAP_API_KEY TRONGRID_API_KEY; do
             raw="${!n}"; t="$(trim "$raw")"
             [ "$raw" != "$t" ] && echo "::warning::$n had spaces/newlines around it; they were removed."
             printf -v "$n" '%s' "$t"
@@ -143,10 +145,10 @@ jobs:
           fi
           # Optional provider keys: written only when registered (empty = default / skipped).
           KEYS=""
-          for n in ALCHEMY_API_KEY SOLANA_RPC_URL COINGECKO_API_KEY COINMARKETCAP_API_KEY; do
+          for n in ALCHEMY_API_KEY SOLANA_RPC_URL COINGECKO_API_KEY COINMARKETCAP_API_KEY TRONGRID_API_KEY; do
             [ -n "${!n}" ] && KEYS="$KEYS$n=$(q "${!n}")"$'\n'
           done
-          echo "Provider keys set: $(for n in ALCHEMY_API_KEY SOLANA_RPC_URL COINGECKO_API_KEY COINMARKETCAP_API_KEY; do [ -n "${!n}" ] && printf '%s ' "$n"; done)"
+          echo "Provider keys set: $(for n in ALCHEMY_API_KEY SOLANA_RPC_URL COINGECKO_API_KEY COINMARKETCAP_API_KEY TRONGRID_API_KEY; do [ -n "${!n}" ] && printf '%s ' "$n"; done)"
           cat > env.incoming <<ENV
           APP_NAME="MinaPay Crypto"
           APP_ENV=$TARGET

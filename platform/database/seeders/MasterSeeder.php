@@ -33,12 +33,17 @@ class MasterSeeder extends Seeder
             // USDC issued by Circle, Ethereum mainnet (6 decimals on chain; 4 shown, so the amount tail
             // stays under about 0.01 USDC). Source: github.com/circlefin (official).
             ['USDC', 'USD Coin', 'ethereum', 4, '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', [0, 1, 12], 30],
+            // USDT issued by Tether, TRC-20 on TRON mainnet (6 decimals on chain; 4 shown). Solidified
+            // transfers are final, so 1 confirmation is the most there is. For merchants outside Japan:
+            // offered only where the operator allows it merchant by merchant (restricted), never on public pages.
+            ['USDT', 'Tether USD (TRC-20)', 'tron', 4, 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t', [0, 1, 1], 30],
         ];
         foreach ($currencies as $i => [$code, $name, $network, $dec, $contract, [$speed, $normal, $security], $alert]) {
             Currency::updateOrCreate(['code' => $code], [
                 'name' => $name, 'network' => $network, 'decimals' => $dec, 'contract_address' => $contract,
                 'confirmations' => compact('speed', 'normal', 'security'), 'delay_alert_minutes' => $alert, 'sort' => $i,
-            ] + ($code === 'USDC' ? ['enabled' => (bool) config('chains.usdc_enabled')] : []));
+            ] + ($code === 'USDC' ? ['enabled' => (bool) config('chains.usdc_enabled')] : [])
+              + ($code === 'USDT' ? ['restricted' => true] : []));
         }
 
         FeeRate::updateOrCreate(['effective_from' => self::FROM], ['rate' => '0.065000']);   // 6.5%, tax-exclusive (owner, 2026-12)

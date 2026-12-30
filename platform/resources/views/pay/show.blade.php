@@ -101,6 +101,7 @@
             @endif
           </dl>
           @if (isset(\App\Support\Chains::TOKENS[$c]))<div class="alert w">{{ __(':coin は必ず Ethereum ネットワークで送ってください。ほかのネットワーク（Polygon・Solana・Base など）で送ると、届かず取り戻せないことがあります。', ['coin' => $c]) }}</div>@endif
+          @if (isset(\App\Support\Chains::TRC20[$c]))<div class="alert w">{{ __(':coin は必ず TRON（TRC-20）ネットワークで送ってください。ほかのネットワーク（Ethereum・BNB Chain など）で送ると、届かず取り戻せないことがあります。', ['coin' => $c]) }}</div>@endif
           <p class="hint">{{ __('数量は1桁でも違うと自動で確認できません。表示どおりの数量を送ってください。取引所から送る場合は、手数料が差し引かれない設定かご確認ください。') }}</p>
         </div>
         <div class="payexp" data-expire-show role="alert" hidden><b>{{ __('有効期限が切れました。送金しないでください。') }}</b>{{ __('この数量での送金は受け付けを終了しました。') }} {{ __('すでに送金された場合は、:store にお問い合わせください。', ['store' => $merchant->store_name]) }}</div>
