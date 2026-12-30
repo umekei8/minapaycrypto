@@ -5,6 +5,7 @@
     <a href="{{ route('admin.merchants.index', $keep) }}" @class(['on' => ! $status])><b>{{ $counts->sum() }}</b><span>すべて</span></a>
     <a href="{{ route('admin.merchants.index', ['status' => 'active'] + $keep) }}" @class(['on' => $status === 'active'])><b>{{ $counts['active'] ?? 0 }}</b><span>稼働中</span></a>
     <a href="{{ route('admin.merchants.index', ['status' => 'suspended'] + $keep) }}" @class(['on' => $status === 'suspended'])><b>{{ $counts['suspended'] ?? 0 }}</b><span>停止中</span></a>
+    <a href="{{ route('admin.merchants.index', ['status' => 'terminated'] + $keep) }}" @class(['on' => $status === 'terminated'])><b>{{ $counts['terminated'] ?? 0 }}</b><span>解約</span></a>
   </div>
   <div class="row" style="margin-bottom:10px;align-items:center">
     <form class="filters" method="get" style="margin:0">@if ($status)<input type="hidden" name="status" value="{{ $status }}">@endif @if ($f['live'])<input type="hidden" name="live" value="blocked">@endif
@@ -27,7 +28,7 @@
         <td>{{ M::INDUSTRIES[$m->industry] ?? $m->industry }}</td><td>{{ M::USAGES[$m->usage] ?? $m->usage }}@if ($m->liveBlocked())<br><span class="b w">初期費用の入金待ち</span>@endif</td><td>{{ $m->agent?->code ?? '—' }}</td>
         <td>{{ M::PAYMENT_MODES[$m->payment_mode] ?? $m->payment_mode }}</td><td>{{ M::FEE_PAYERS[$m->fee_payer] ?? $m->fee_payer }}</td>
         <td class="n">{{ number_format($monthCounts[$m->id] ?? 0) }}</td>
-        <td>@if ($m->status === 'active')<span class="b ok">稼働中</span>@else<span class="b r">停止中</span>@endif</td></tr>
+        <td>{!! $m->statusBadge() !!}</td></tr>
     @empty
       <tr><td colspan="9" class="hint" style="text-align:center;padding:20px">加盟店はまだありません。</td></tr>
     @endforelse

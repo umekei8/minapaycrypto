@@ -2,12 +2,12 @@
     use App\Models\Merchant as M;
     use App\Support\PaymentView as PV;
     $portal = \App\Support\Portal::Admin;
-    $ACTIONS = ['merchant.created' => 'アカウント発行', 'merchant.updated' => '情報を変更', 'merchant.suspended' => '利用停止', 'merchant.resumed' => '利用再開', 'merchant.invitation_resent' => '案内メールを再送', 'merchant.login_email_changed' => 'ログイン用メールアドレスを変更', 'terminal.key_issued' => 'アクティベートキーを発行', 'terminal.app_downloaded' => '端末アプリをダウンロード'];
+    $ACTIONS = ['merchant.created' => 'アカウント発行', 'merchant.updated' => '情報を変更', 'merchant.suspended' => '利用停止', 'merchant.resumed' => '利用再開', 'merchant.terminated' => '強制解約（未納）', 'merchant.invitation_resent' => '案内メールを再送', 'merchant.login_email_changed' => 'ログイン用メールアドレスを変更', 'terminal.key_issued' => 'アクティベートキーを発行', 'terminal.app_downloaded' => '端末アプリをダウンロード'];
     $FIELD = ['business_type' => '法人／個人', 'company' => '会社名', 'store_name' => '店舗名', 'industry' => '業種', 'usage' => 'ご利用方法', 'representative' => '代表者', 'email' => 'メール', 'phone' => '電話', 'postal_code' => '郵便番号', 'address' => '住所', 'website' => 'Web', 'agent_id' => '紹介代理店', 'payment_mode' => '決済モード', 'fee_payer' => '利用料負担', 'enabled_currencies' => '通貨'];
 @endphp
 <x-app :portal="$portal" :title="'加盟店詳細：'.$m->store_name" :crumbs="[['加盟店管理', route('admin.merchants.index')]]">
   <div class="row" style="margin-bottom:14px;align-items:center;flex-wrap:wrap">
-    @if ($m->status === 'active')<span class="b ok">稼働中</span>@else<span class="b r">停止中</span>@endif
+    {!! $m->statusBadge() !!}
     <span class="hint">{{ $m->code }} ／ 紹介代理店 {{ $m->agent?->code ?? 'なし' }} ／ 登録 {{ $m->created_at->format('Y-m-d') }}</span>
     <span class="sp" style="flex:1"></span>
     @if ($canEdit)<a class="btn" href="{{ route('admin.merchants.edit', $m) }}">編集</a>
@@ -21,7 +21,8 @@
     @endif
   </div>
   @error('view')<div class="alert r">{{ $message }}</div>@enderror
-  @if ($m->status === 'suspended')<div class="alert r">利用停止中：{{ $m->suspend_reason }}（ログイン・決済・端末は使えません）</div>@endif
+  @if ($m->status === 'suspended')<div class="alert r">利用停止中：{{ $m->suspend_reason }}（ログイン・決済・端末は使えません）@if ($m->nonpayment_suspended_at)<br><span class="hint">未納による自動停止（{{ $m->nonpayment_suspended_at->format('Y-m-d') }}）。未納の請求書がお支払期限から2か月以内になれば（入金・取消）、自動で再開します。お支払期限から3か月で強制解約になります。</span>@endif</div>@endif
+  @if ($m->status === 'terminated')<div class="alert r">解約（{{ $m->terminated_at?->format('Y-m-d') }}）：{{ $m->suspend_reason }}（ログイン・決済・端末は使えません。未納の利用料は引き続き請求の対象です。「利用再開」で稼働中に戻せます）</div>@endif
   @error('reason')<div class="alert err">{{ $message }}</div>@enderror
 
   @php($pendingChanges = $changes->where('status', 'pending')->count())

@@ -47,7 +47,7 @@ class FeeInvoiceDunningTest extends TestCase
         $this->assertFalse($inv->fresh()->isDunning());
         $this->travelTo(Carbon::parse('2027-01-07 10:00'));
         $this->assertSame(1, $d->run());                           // due + 7
-        Mail::assertSent(FeeInvoiceMail::class, fn ($m) => $m->kind === 'final' && str_contains($m->render(), '停止させていただくことがあります'));
+        Mail::assertSent(FeeInvoiceMail::class, fn ($m) => $m->kind === 'final' && str_contains($m->render(), '2か月続いた場合はサービスのご利用を停止し'));
         $this->assertTrue($inv->fresh()->isDunning());
         $this->assertSame(['due_soon', 'overdue', 'final'], array_keys($inv->fresh()->reminders));
         Mail::assertSent(FeeInvoiceMail::class, 3);
@@ -59,13 +59,13 @@ class FeeInvoiceDunningTest extends TestCase
         $this->assertSame(['due_soon' => 'skipped', 'overdue' => 'skipped'], array_intersect_key($late->fresh()->reminders, array_flip(['due_soon', 'overdue'])));
         Mail::assertSent(FeeInvoiceMail::class, 4);
 
-        // the operator sees 督促中, then the suspension decision after 30 days (never automatic)
+        // the operator sees 督促中, then the warning after 30 days (suspension comes at + 2 months, see NonpaymentTest)
         $admin = AdminUser::create(['name' => 'a', 'email' => 'a@example.com', 'password' => 'correct-horse-42', 'role' => 'admin']);
         $this->actingAs($admin, 'admin')->get('/admin/fee-invoices?status=dunning')->assertOk()->assertSee('INV-2611-0001')->assertSee('督促中')->assertDontSee('INV-2611-0002');
         $this->travelTo(Carbon::parse('2027-01-30 10:00'));
-        $this->actingAs($admin, 'admin')->get('/admin/fee-invoices?status=suspend')->assertOk()->assertSee('INV-2611-0001')->assertSee('利用停止の判断');
+        $this->actingAs($admin, 'admin')->get('/admin/fee-invoices?status=suspend')->assertOk()->assertSee('INV-2611-0001')->assertSee('期限+30日・2か月で利用停止');
         $this->assertSame('active', Merchant::first()->status);
         $this->actingAs($admin, 'admin')->get('/admin/fee-invoices/INV-2611-0001')->assertOk()->assertSee('督促（2回目）を自動送信');
-        $this->actingAs($admin, 'admin')->get('/admin')->assertOk()->assertSee('利用料 期限+30日（利用停止の判断）')->assertSee('収益サマリー');
+        $this->actingAs($admin, 'admin')->get('/admin')->assertOk()->assertSee('利用料 期限+30日以上（2か月で利用停止・3か月で解約）')->assertSee('収益サマリー');
     }
 }

@@ -66,7 +66,7 @@ class DashboardController extends Controller
             ['名刺の返金（要返金）', route('admin.business-card-orders.index', ['status' => 'refund']), BusinessCardOrder::where('refund_status', 'pending')->count()],
             ['出荷指示（代理店の出荷待ち）', route('admin.shipping.index'), TerminalShipment::where('status', 'requested')->count()],
             ['プラットフォーム利用料の未入金', route('admin.fee-invoices.index', ['status' => 'overdue']), FeeInvoice::where('status', 'unpaid')->where('due_on', '<', today())->count()],
-            ['利用料 期限+30日（利用停止の判断）', route('admin.fee-invoices.index', ['status' => 'suspend']), FeeInvoice::filterSuspensionReview(FeeInvoice::query())->count()],
+            ['利用料 期限+30日以上（2か月で利用停止・3か月で解約）', route('admin.fee-invoices.index', ['status' => 'suspend']), FeeInvoice::filterSuspensionReview(FeeInvoice::query())->count()],
             [MonthClose::label($last).'分の月末レート確定'.($close?->isConfirmed() ? '' : '：未実行'), route('admin.fee-invoices.index'), $close?->isConfirmed() ? 0 : 1],
         ];
     }

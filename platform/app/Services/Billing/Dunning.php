@@ -13,7 +13,8 @@ use Throwable;
  *  - 7 days before the due date: notice
  *  - the day after the due date: first unpaid notice
  *  - due date + 7 days: second reminder; the invoice shows as 督促中 to the operator
- *  - due date + 30 days: listed for the operator to decide on a suspension (never automatic)
+ *  - due date + 30 days: listed for the operator as the warning before the automatic suspension at + 2 months and
+ *    termination at + 3 months (Nonpayment)
  * Each step is mailed once. An invoice found late (e.g. paid status fixed afterwards) gets only its
  * latest step, so a merchant never receives several reminders at once.
  */

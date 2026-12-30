@@ -144,6 +144,10 @@ class Receivables
             if ($type === 'settlement' && $doc->kind !== 'invoice') {
                 throw new DomainException("{$name} は運営からの支払いのため、入金として取り消せません。");
             }
+            if (in_array($type, ['fee', 'online'], true) && $doc->agent_settlement_id) {
+                throw new DomainException("{$name} の入金で確定した紹介報酬が代理店精算に含まれているため、未入金に戻せません。"
+                    .'入金が誤りの場合は、紹介報酬と代理店精算の扱いを確認したうえで、手作業で対応してください。');
+            }
             if ($type === 'join') {
                 $this->assertJoinFeeRevertible($doc, $name);
                 $set += ['referral_rate' => null, 'referral_amount' => null];

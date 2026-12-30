@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Agent;
 
 use App\Http\Controllers\Controller;
+use App\Models\FeeInvoice;
 use App\Models\MerchantApplication;
 use App\Models\Payment;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
@@ -46,7 +47,11 @@ class AgentPagesController extends Controller
             ->where('confirmed_at', '>=', now()->startOfMonth())->toBase()
             ->selectRaw('merchant_id, count(*) as n, sum(total_jpy) as yen')->groupBy('merchant_id')->get()->keyBy('merchant_id');
 
-        return view('agent.merchants', ['merchants' => $merchants, 'month' => $month,
+        // Overdue platform fees, so the agent can press the merchant for payment (amounts and due dates only).
+        $unpaid = FeeInvoice::whereIn('merchant_id', $merchants->pluck('id')->all() ?: [0])->where('status', 'unpaid')->where('due_on', '<', today())
+            ->toBase()->selectRaw('merchant_id, count(*) as n, sum(total_jpy) as yen, min(due_on) as due_on')->groupBy('merchant_id')->get()->keyBy('merchant_id');
+
+        return view('agent.merchants', ['merchants' => $merchants, 'month' => $month, 'unpaid' => $unpaid,
             'applications' => MerchantApplication::where('agent_id', $agent->id)->whereIn('status', [...MerchantApplication::OPEN, 'rejected'])
                 ->orderByDesc('id')->limit(50)->get()]);
     }

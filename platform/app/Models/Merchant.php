@@ -41,7 +41,7 @@ class Merchant extends Model
 
     protected $casts = ['enabled_currencies' => 'array', 'allowed_currencies' => 'array', 'bank_account' => 'encrypted:array', 'map_listed' => 'boolean',
         'latitude' => 'decimal:7', 'longitude' => 'decimal:7', 'location_checked_at' => 'datetime',
-        'online_fees_from' => 'date', 'online_fees_until' => 'date', 'online_initial_fee_pending' => 'boolean'];
+        'online_fees_from' => 'date', 'online_fees_until' => 'date', 'online_initial_fee_pending' => 'boolean', 'nonpayment_suspended_at' => 'datetime', 'terminated_at' => 'datetime'];
 
     protected static function booted(): void
     {
@@ -132,6 +132,15 @@ class Merchant extends Model
             ->map(fn ($c) => (int) substr($c, 2))->max() ?? 0;
 
         return sprintf('M-%04d', $max + 1);
+    }
+
+    public const STATUS = ['active' => ['稼働中', 'ok'], 'suspended' => ['停止中', 'r'], 'terminated' => ['解約', 'r']];
+
+    public function statusBadge(): string
+    {
+        [$l, $c] = self::STATUS[$this->status] ?? [$this->status, ''];
+
+        return '<span class="b '.$c.'">'.e($l).'</span>';
     }
 
     public function isActive(): bool

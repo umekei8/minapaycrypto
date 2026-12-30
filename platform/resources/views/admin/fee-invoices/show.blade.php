@@ -6,6 +6,7 @@
   @if ($errors->any())<div class="alert err" style="margin-bottom:12px">{{ $errors->first() }}</div>@endif
   <div class="row" style="margin-bottom:12px">{!! $inv->badge() !!}
     <span class="hint">@if ($inv->status === 'paid'){{ $inv->paid_on->format('Y-m-d') }} 入金@if ($inv->payment_note)（{{ $inv->payment_note }}）@endif @else支払期限 {{ $inv->due_on->format('Y-m-d') }}@endif ／ メール：{{ $inv->mailed_at?->format('Y-m-d H:i') ?? '未送信' }}</span>
+    @if ($inv->referral_amount !== null)<br><span class="hint">紹介報酬（オンライン月額費用）：{{ $inv->referralAgent?->code }} {{ $inv->referralAgent?->company }} {{ PV::yen($inv->referral_amount) }}（{{ PV::yen($inv->referral_base) }} × {{ rtrim(rtrim(number_format((float) $inv->referral_rate * 100, 4), '0'), '.') }}%）</span>@endif
     <span class="sp" style="flex:1"></span>
     <a class="btn" href="{{ route('admin.merchants.show', $inv->merchant) }}">加盟店を開く</a>
     @if ($canEdit && $inv->status !== 'void')<form method="post" action="{{ route('admin.fee-invoices.resend', $inv) }}" data-confirm="請求書のメールを再送する">@csrf<button class="btn" type="submit">メールを再送</button></form>@endif

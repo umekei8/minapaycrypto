@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Agents\OnlineFeeReferrals;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -15,11 +16,22 @@ class MerchantInitialFee extends Model
     protected $guarded = [];
 
     protected $casts = ['issuer' => 'array', 'issued_on' => 'date', 'due_on' => 'date', 'paid_on' => 'date', 'voided_at' => 'datetime',
-        'mailed_at' => 'datetime', 'reminders' => 'array', 'tax_rate' => 'decimal:4'];
+        'mailed_at' => 'datetime', 'reminders' => 'array', 'referral_rate' => 'decimal:6', 'tax_rate' => 'decimal:4'];
 
     public function getRouteKeyName(): string
     {
         return 'number';
+    }
+
+    protected static function booted(): void
+    {
+        // Referral reward on online-only plan fees, fixed when paid (see OnlineFeeReferrals).
+        static::saving(fn (self $doc) => OnlineFeeReferrals::track($doc));
+    }
+
+    public function referralAgent(): BelongsTo
+    {
+        return $this->belongsTo(Agent::class, 'referral_agent_id');
     }
 
     public function merchant(): BelongsTo

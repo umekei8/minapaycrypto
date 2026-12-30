@@ -88,7 +88,7 @@ class MerchantController extends Controller
                             Merchant::INDUSTRIES[$m->industry] ?? $m->industry, Merchant::USAGES[$m->usage] ?? $m->usage, $m->representative,
                             $m->email, $m->phone, $m->postal_code, $m->address, $m->website, $m->agent?->code,
                             Merchant::PAYMENT_MODES[$m->payment_mode] ?? $m->payment_mode, Merchant::FEE_PAYERS[$m->fee_payer] ?? $m->fee_payer,
-                            implode(' ', (array) $m->enabled_currencies), $m->status === 'active' ? '稼働中' : '停止中', $m->suspend_reason,
+                            implode(' ', (array) $m->enabled_currencies), Merchant::STATUS[$m->status][0] ?? $m->status, $m->suspend_reason,
                             $m->created_at->format('Y-m-d'), (int) ($counts[$m->id] ?? 0),
                             $m->online_fees_from?->format('Y-m-d'), $m->online_fees_until?->format('Y-m-d'), $m->liveBlocked() ? '初期費用の入金待ち' : '']);
                     }
@@ -101,7 +101,7 @@ class MerchantController extends Controller
         $pick = fn (string $k, array $allowed) => array_key_exists((string) $request->query($k), $allowed) ? $request->query($k) : null;
 
         return [
-            'status' => in_array($request->query('status'), ['active', 'suspended'], true) ? $request->query('status') : null,
+            'status' => in_array($request->query('status'), ['active', 'suspended', 'terminated'], true) ? $request->query('status') : null,
             'q' => trim((string) $request->query('q')),
             'industry' => $pick('industry', Merchant::INDUSTRIES), 'usage' => $pick('usage', Merchant::USAGES),
             'business_type' => $pick('business_type', Merchant::BUSINESS_TYPES),
@@ -291,7 +291,9 @@ class MerchantController extends Controller
             return back();
         }
         $before = $merchant->status;
-        $merchant->update(['status' => $status, 'suspend_reason' => $status === 'suspended' ? $data['reason'] : null]);
+        // An operator's decision replaces the nonpayment rule's (Billing\Nonpayment): it is not lifted automatically.
+        $merchant->update(['status' => $status, 'suspend_reason' => $status === 'suspended' ? $data['reason'] : null,
+            'nonpayment_suspended_at' => null] + ($status === 'active' ? ['terminated_at' => null] : []));
         AuditLog::record($status === 'suspended' ? 'merchant.suspended' : 'merchant.resumed', $request->user('admin'), $merchant,
             ['status' => $before], ['status' => $status], $data['reason']);
         try {

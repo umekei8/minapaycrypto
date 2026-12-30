@@ -9,7 +9,9 @@ use App\Models\AgentRankHistory;
 use App\Models\AgentRankTerm;
 use App\Models\AgentSettlement;
 use App\Models\BusinessCardOrder;
+use App\Models\FeeInvoice;
 use App\Models\Merchant;
+use App\Models\MerchantInitialFee;
 use App\Models\MonthClose;
 use App\Models\Payment;
 use App\Models\TerminalOrder;
@@ -24,7 +26,8 @@ use Illuminate\Support\Collection;
  *  - terminal sales: terminals shipped to merchants (shipment registered) in the month × the reward per unit;
  *  - continuing: referred merchants' completed payments of the month (refunded ones included), each converted
  *    to yen at its own payment rate (received qty × applied rate, yen truncated), × the rate, truncated per merchant;
- *  - referral: join fees of referred agents paid in the month, at the reward fixed on payment (JoinFees::markPaid);
+ *  - referral: join fees of referred agents, and online-only plan fees (initial and monthly) of referred merchants,
+ *    paid in the month, at the reward fixed on payment (JoinFees::markPaid, OnlineFeeReferrals);
  *  - the month's monthly fee (tax-inclusive) is deducted (see monthlyFee()).
  * Each event uses the rank the agent had on its date (rank history) and that rank's terms in force on that date.
  *
@@ -119,7 +122,20 @@ class Rewards
             ->where(fn ($q) => $scope($q, 'paid_on'))->orderBy('paid_on')->orderBy('id')->get()
             ->map(fn (AgentJoinFee $f) => ['fee' => $f, 'id' => $f->id, 'number' => $f->number, 'date' => $f->paid_on,
                 'agent_code' => $f->agent->code, 'agent_name' => $f->agent->company, 'base' => (int) $f->amount_jpy, 'rate' => (string) $f->referral_rate,
-                'amount' => (int) $f->referral_amount, 'carried' => $f->paid_on->lt($from), 'later' => $closed && $f->agent_settlement_id === null]);
+                'amount' => (int) $f->referral_amount, 'carried' => $f->paid_on->lt($from), 'later' => $closed && $f->agent_settlement_id === null,
+                'kind' => 'join']);
+        // Online-only plan fees of referred merchants (initial fee, monthly fee), fixed on payment (OnlineFeeReferrals).
+        foreach ([['online_initial', MerchantInitialFee::class], ['online_monthly', FeeInvoice::class]] as [$kind, $model]) {
+            $model::with('merchant:id,code,store_name')->where('referral_agent_id', $agent->id)->where('status', 'paid')
+                ->where(fn ($q) => $scope($q, 'paid_on'))->orderBy('paid_on')->orderBy('id')->get()
+                ->each(function ($d) use (&$referralRows, $kind, $from, $closed) {
+                    $referralRows->push(['fee' => $d, 'id' => $d->id, 'number' => $d->number, 'date' => $d->paid_on,
+                        'agent_code' => $d->merchant?->code, 'agent_name' => $d->merchant?->store_name, 'base' => (int) $d->referral_base,
+                        'rate' => (string) $d->referral_rate, 'amount' => (int) $d->referral_amount, 'carried' => $d->paid_on->lt($from),
+                        'later' => $closed && $d->agent_settlement_id === null, 'kind' => $kind]);
+                });
+        }
+        $referralRows = $referralRows->sortBy(fn ($r) => $r['date']->format('Y-m-d').'|'.$r['kind'].'|'.$r['number'])->values();
 
         [$rank, $monthTerms, $monthlyFee] = $this->monthlyFee($agent, $from, $to, $history);
         $terminal = (int) $terminalRows->sum('amount');
@@ -177,7 +193,8 @@ class Rewards
             [$code, $name] = $split((string) $f['agent']);
 
             return ['number' => $f['join_fee'], 'date' => Carbon::parse($f['paid_on']), 'agent_code' => $code, 'agent_name' => $name,
-                'base' => (int) $f['base'], 'rate' => (string) $f['rate'], 'amount' => (int) $f['amount'], 'carried' => (bool) ($f['carried'] ?? false), 'later' => false];
+                'base' => (int) $f['base'], 'rate' => (string) $f['rate'], 'amount' => (int) $f['amount'], 'carried' => (bool) ($f['carried'] ?? false), 'later' => false,
+                'kind' => $f['kind'] ?? 'join'];
         });
         $rank = new AgentRank(['code' => $s->rank['code'] ?? '', 'name' => $s->rank['name'] ?? '']);
 

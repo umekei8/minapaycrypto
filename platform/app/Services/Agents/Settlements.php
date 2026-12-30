@@ -6,6 +6,8 @@ use App\Mail\AgentSettlementMail;
 use App\Models\AdminUser;
 use App\Models\Agent;
 use App\Models\AgentJoinFee;
+use App\Models\FeeInvoice;
+use App\Models\MerchantInitialFee;
 use App\Models\AgentSettlement;
 use App\Models\MonthClose;
 use App\Models\TerminalShipment;
@@ -106,7 +108,9 @@ class Settlements
                         'status' => $kind === 'none' ? 'none' : 'unpaid', 'confirmed_by' => $by->id,
                     ]);
                     // Stamp what this settlement pays; a row stamped meanwhile by another confirmation aborts this one.
-                    foreach ([[TerminalShipment::class, $r['terminal']['rows']], [AgentJoinFee::class, $r['referral']['rows']]] as [$model, $rows]) {
+                    $referral = $r['referral']['rows']->groupBy(fn ($f) => $f['kind'] ?? 'join');
+                    foreach ([[TerminalShipment::class, $r['terminal']['rows']], [AgentJoinFee::class, $referral->get('join', collect())],
+                        [MerchantInitialFee::class, $referral->get('online_initial', collect())], [FeeInvoice::class, $referral->get('online_monthly', collect())]] as [$model, $rows]) {
                         $ids = $rows->pluck('id')->all();
                         if ($ids && $model::whereIn('id', $ids)->whereNull('agent_settlement_id')->update(['agent_settlement_id' => $s->id]) !== count($ids)) {
                             throw new AlreadyConfirmed;
@@ -164,7 +168,7 @@ class Settlements
             ])->values()->all(),
             'referral' => $r['referral']['rows']->map(fn ($f) => [
                 'join_fee' => $f['number'], 'paid_on' => $f['date']->toDateString(), 'agent' => $f['agent_code'].' '.$f['agent_name'],
-                'base' => $f['base'], 'rate' => $f['rate'], 'amount' => $f['amount'], 'carried' => $f['carried'],
+                'base' => $f['base'], 'rate' => $f['rate'], 'amount' => $f['amount'], 'carried' => $f['carried'], 'kind' => $f['kind'] ?? 'join',
             ])->values()->all(),
         ];
     }

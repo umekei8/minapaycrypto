@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Services\Billing\Dunning;
+use App\Services\Billing\Nonpayment;
+use App\Services\Agents\OnlineFeeReferrals;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -14,11 +16,22 @@ class FeeInvoice extends Model
     protected $guarded = [];
 
     protected $casts = ['lines' => 'array', 'issuer' => 'array', 'tax_rate' => 'decimal:4', 'issued_on' => 'date', 'due_on' => 'date',
-        'paid_on' => 'date', 'mailed_at' => 'datetime', 'reminders' => 'array'];
+        'paid_on' => 'date', 'mailed_at' => 'datetime', 'reminders' => 'array', 'referral_rate' => 'decimal:6'];
 
     public function getRouteKeyName(): string
     {
         return 'number';
+    }
+
+    protected static function booted(): void
+    {
+        // Referral reward on online-only plan fees, fixed when paid (see OnlineFeeReferrals).
+        static::saving(fn (self $doc) => OnlineFeeReferrals::track($doc));
+    }
+
+    public function referralAgent(): BelongsTo
+    {
+        return $this->belongsTo(Agent::class, 'referral_agent_id');
     }
 
     public function merchant(): BelongsTo
@@ -54,7 +67,7 @@ class FeeInvoice extends Model
         return $this->status === 'unpaid' && isset(($this->reminders ?? [])['final']);
     }
 
-    /** Due date + 30 days and still unpaid: the operator decides whether to suspend (never automatic). */
+    /** Due date + 30 days and still unpaid: shown as the warning before the automatic suspension (Billing\Nonpayment). */
     public function needsSuspensionReview(): bool
     {
         return $this->status === 'unpaid' && $this->due_on->copy()->addDays(Dunning::SUSPEND_REVIEW_DAYS)->lte(today());
@@ -73,7 +86,13 @@ class FeeInvoice extends Model
     public function badge(): string
     {
         if ($this->needsSuspensionReview()) {
-            return '<span class="b r">期限+30日・利用停止の判断</span>';
+            $due = $this->due_on->copy();
+
+            return match (true) {
+                today()->gte($due->copy()->addMonthsNoOverflow(Nonpayment::TERMINATE_MONTHS)) => '<span class="b r">期限+3か月・強制解約</span>',
+                today()->gte($due->copy()->addMonthsNoOverflow(Nonpayment::SUSPEND_MONTHS)) => '<span class="b r">期限+2か月・利用停止</span>',
+                default => '<span class="b r">期限+30日・2か月で利用停止</span>',
+            };
         }
         if ($this->isDunning()) {
             return '<span class="b r">督促中</span>';

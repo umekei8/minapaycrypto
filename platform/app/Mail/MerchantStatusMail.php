@@ -5,14 +5,15 @@ namespace App\Mail;
 use App\Models\Merchant;
 use App\Support\Portal;
 
-/** Tells a merchant that its account was suspended or resumed by the operator. */
+/** Tells a merchant that its account was suspended, resumed or terminated (by the operator or the nonpayment rule). */
 class MerchantStatusMail extends SystemMail
 {
-    public const LABEL = '加盟店の利用停止・再開';
+    public const LABEL = '加盟店の利用停止・再開・解約';
 
     public const RECIPIENT = '加盟店';
 
-    public function __construct(public Merchant $merchant, public bool $suspended, public string $reason) {}
+    /** $suspended: true (停止), false (再開) or 'terminated' (強制解約). */
+    public function __construct(public Merchant $merchant, public bool|string $suspended, public string $reason) {}
 
     public static function texts(): array
     {
@@ -22,6 +23,10 @@ class MerchantStatusMail extends SystemMail
                 'outro' => ['ご不明な点は、運営までお問い合わせください。']],
             'resumed' => ['label' => '再開', 'subject' => '【みなペイ Crypto】ご利用を再開しました',
                 'intro' => ['加盟店アカウントのご利用を再開しました。加盟店管理画面へのログインと決済が、これまでどおりご利用いただけます。'],
+                'outro' => ['ご不明な点は、運営までお問い合わせください。']],
+            'terminated' => ['label' => '強制解約', 'subject' => '【みなペイ Crypto】ご契約を解約しました',
+                'intro' => ['利用料の未納が3か月続いたため、加盟店契約を解約しました。加盟店管理画面へのログインと、決済端末・オンラインでの決済はできません。',
+                    '未納の利用料は、引き続きお支払いいただく必要があります。'],
                 'outro' => ['ご不明な点は、運営までお問い合わせください。']],
         ];
     }
@@ -33,7 +38,7 @@ class MerchantStatusMail extends SystemMail
 
     public function variant(): string
     {
-        return $this->suspended ? 'suspended' : 'resumed';
+        return is_string($this->suspended) ? $this->suspended : ($this->suspended ? 'suspended' : 'resumed');
     }
 
     protected function vars(): array
@@ -53,6 +58,6 @@ class MerchantStatusMail extends SystemMail
 
     protected function button(): ?array
     {
-        return $this->suspended ? null : ['加盟店管理画面を開く', Portal::Merchant->route('login')];
+        return $this->variant() === 'resumed' ? ['加盟店管理画面を開く', Portal::Merchant->route('login')] : null;
     }
 }
