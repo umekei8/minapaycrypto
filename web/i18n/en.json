@@ -1197,6 +1197,12 @@
   "紹介も端末の手配も報酬の確認も、すべて代理店管理画面で行えます。あわせて、紹介した加盟店の利用料が未納のときは、加盟店へのお支払いの督促をお願いしています。": "Referrals, terminal orders and reward checks are all done in the agent portal. We also ask you to press merchants you referred for payment when their fees are unpaid.",
   "加盟店のご利用方法は「端末＋オンライン」と「オンラインのみ」の2つです。端末を使わない「オンラインのみ」は、加盟店の初期費用43,780円・月額費用11,000円（いずれも税込）と決済手数料6.5%（税別）で始められます。「端末＋オンライン」は端末代金132,000円（税込・1台）のみで、月額費用はかかりません。API はどちらにも追加費用なしで含まれます。": "Merchants can choose “Terminal + online” or “Online only”. “Online only”, without a terminal, starts with a merchant initial fee of 43,780 yen and a monthly fee of 11,000 yen (both incl. tax) plus a 6.5% payment fee (excl. tax). “Terminal + online” costs only the terminal (132,000 yen incl. tax, per unit), with no monthly fee. The API is included in both at no extra cost.",
   "「端末＋オンライン」のご利用方法なら、API の初期費用・月額費用は追加でかかりません（初期費用は端末代金132,000円（税込・1台）のみ、月額費用0円）。利用料は月末締めで、翌月に適格請求書をお届けし、翌月末までに銀行振込でお支払いいただきます。": "With “Terminal + online”, the API adds no initial or monthly fee (the only initial cost is the terminal, 132,000 yen incl. tax per unit; monthly fee 0 yen). Fees are closed at month end; the qualified invoice is delivered the next month and paid by bank transfer by the end of that month.",
-  "種類": "currencies"
+  "種類": "currencies",
+  "あなたの紹介で登録された代理店の加盟金と、紹介した加盟店の「オンラインのみ」の初期費用・月額費用（いずれも税込）× ランクごとの料率。入金が確認された月に計上します。": "Join fees of agents who registered through your referral, plus the “Online only” initial and monthly fees of merchants you referred (all tax incl.), × your rank's rate. Counted in the month the payment is confirmed.",
+  "加盟金・オンライン費用の 5%〜10%": "5%–10% of join fees and online fees",
+  "紹介した代理店の加盟金と、紹介した加盟店のオンライン初期費用・オンライン月額費用は、入金が確認されると紹介報酬の対象になります。": "Join fees of agents you referred, and the online initial and monthly fees of merchants you referred, earn a referral reward once their payment is confirmed.",
+  "紹介代理店の加盟金・紹介加盟店のオンライン費用に対して": "on referred agents' join fees and referred merchants' online fees",
+  "あなたの紹介で登録された代理店の加盟金と、紹介した加盟店の「オンラインのみ」の初期費用・月額費用（いずれも税込）× 料率": "Join fees of agents who registered through your referral, plus the “Online only” initial and monthly fees of merchants you referred (all tax incl.) × rate",
+  "入金を確認した月": "The month the payment is confirmed"
  }
 }
