@@ -1203,6 +1203,7 @@
   "紹介した代理店の加盟金と、紹介した加盟店のオンライン初期費用・オンライン月額費用は、入金が確認されると紹介報酬の対象になります。": "Join fees of agents you referred, and the online initial and monthly fees of merchants you referred, earn a referral reward once their payment is confirmed.",
   "紹介代理店の加盟金・紹介加盟店のオンライン費用に対して": "on referred agents' join fees and referred merchants' online fees",
   "あなたの紹介で登録された代理店の加盟金と、紹介した加盟店の「オンラインのみ」の初期費用・月額費用（いずれも税込）× 料率": "Join fees of agents who registered through your referral, plus the “Online only” initial and monthly fees of merchants you referred (all tax incl.) × rate",
-  "入金を確認した月": "The month the payment is confirmed"
+  "入金を確認した月": "The month the payment is confirmed",
+  "「端末＋オンライン」は端末代金132,000円（税込・1台）のみで、月額費用はかかりません。端末を使わない「オンラインのみ」は、初期費用43,780円（税込）・月額費用11,000円（税込）です。決済手数料はどちらも6.5%（税別）です。": "With “Terminal + online”, you pay only for the terminal (132,000 yen incl. tax, per unit), with no monthly fee. “Online only”, without a terminal, has an initial fee of 43,780 yen (incl. tax) and a monthly fee of 11,000 yen (incl. tax). The payment fee is 6.5% (excl. tax) for both."
  }
 }
