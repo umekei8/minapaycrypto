@@ -97,6 +97,38 @@ footer a{color:#d8c690}
 @media(max-width:760px){.who{grid-template-columns:1fr}}
 .who div{border-left:4px solid #e60012;background:#0b0904;padding:12px 16px;border-radius:0 10px 10px 0;font-size:14px;line-height:1.75}
 .who b{color:#f3d06a}
+.sim h2{font-size:clamp(26px,3.8vw,46px)}
+.sim .lead{margin-bottom:22px}
+.simg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:22px;align-items:stretch}
+@media(max-width:900px){.simg{grid-template-columns:1fr}}
+.chart{border:2px solid #c99a3a;border-radius:14px;background:linear-gradient(180deg,rgba(40,28,4,.7),rgba(8,6,2,.95));padding:16px 16px 12px;display:flex;flex-direction:column}
+.chart .ct{margin:0 0 8px;text-align:center;font-weight:900;color:#f3d06a}
+.bars{flex:1;display:flex;align-items:flex-end;gap:10px;min-height:300px}
+.bar{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.bar i{display:block;width:100%;border-radius:6px 6px 0 0;background:linear-gradient(180deg,#fff3c4,#f3d06a 30%,#a8741c);box-shadow:0 0 18px rgba(243,208,106,.35)}
+.bar .v{font-weight:900;font-size:clamp(13px,1.6vw,18px);margin-bottom:6px;white-space:nowrap}.bar .v small{font-size:.65em}
+.bar .y{margin-top:6px;font-size:13px;color:#eee4c8}
+.panel{border:2px solid #c99a3a;border-radius:14px;background:rgba(8,6,2,.92);padding:16px 18px}
+.pre{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:12px}
+.pre caption{font-weight:900;color:#2a1a00;background:linear-gradient(180deg,#fff3c4,#f3d06a);border-radius:6px 6px 0 0;padding:3px}
+.pre th,.pre td{border:1px solid #5a4416;padding:5px 8px;text-align:left}.pre th{color:#cbbf9c;font-weight:700;background:#120e05}.pre td{font-weight:900}
+.total{text-align:center;border-top:1px solid #5a4416;border-bottom:1px solid #5a4416;padding:10px 0;margin-bottom:6px}
+.total p{margin:0;font-weight:900}.total p small{display:block;font-size:12px;color:#cbbf9c;font-weight:700}
+.total strong{display:block;font-size:clamp(40px,5vw,60px);line-height:1.1}.total strong small{font-size:.4em}
+.total .bd{font-size:12px;color:#cbbf9c;font-weight:500}
+.row{display:grid;grid-template-columns:9.5em 1fr;gap:10px;padding:8px 0;border-bottom:1px dashed #4a3812;font-size:14px}
+.row b{color:#cbbf9c}.row em{font-style:normal;font-weight:900;font-size:1.25em}.row small{display:block;color:#cbbf9c;font-size:12px;line-height:1.6}
+.prem{margin:18px 0 0;font-size:13px;line-height:1.8;color:#eee4c8;border:1px solid #7a5c1c;border-radius:10px;padding:12px 16px;background:rgba(0,0,0,.5)}
+@media(max-width:600px){.bars{gap:6px;min-height:240px}.bar .v{font-size:12px;text-align:center;line-height:1.2}.bar .v small{display:block}.row{grid-template-columns:1fr;gap:2px}}
+.cmpw{overflow-x:auto}
+.cmp{width:100%;min-width:760px;border-collapse:collapse;font-size:14px;text-align:center}
+.cmp th,.cmp td{border:1px solid #5a4416;padding:9px 8px}
+.cmp thead th{font-size:20px;font-weight:900;color:#2a1a00;background:linear-gradient(180deg,#fff3c4,#f3d06a 50%,#b8862a)}
+.cmp thead th:first-child{background:transparent;border:0}
+.cmp tbody th{text-align:left;color:#f3d06a;background:#120e05;font-weight:900;white-space:normal}.cmp tbody th small{display:block;color:#cbbf9c;font-size:11px;font-weight:500}
+.cmp td small{color:#cbbf9c;font-size:11px}
+.cmp tr.hl td{background:rgba(243,208,106,.1);font-size:16px}
+.cmp td:last-child{background:rgba(230,0,18,.12)}
 .fix{position:fixed;left:0;right:0;bottom:0;z-index:40;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.92) 30%);display:none;justify-content:center}
 .fix .btn{min-height:54px;width:min(100%,460px);font-size:18px}
 @media(max-width:760px){.fix{display:flex}.top .btn{display:none}}
@@ -224,16 +256,139 @@ Idempotency-Key: <span class="s">order-1001</span>
   <img class="slide" src="s/20.webp" width="1600" height="900" alt="あなたの「覚悟」が、ランクを決める。L2スタンダード¥398,000（月額¥10,000）、L3プレミアム¥980,000（月額¥30,000）、L4エグゼクティブ¥5,000,000（月額¥50,000）、L5マスター¥10,000,000（月額¥0）。" loading="lazy">
   <img class="slide" src="s/21.webp" width="1600" height="900" alt="圧倒的報酬①「ショット（端末販売報酬）」1台あたり20,000円から最大60,000円。" loading="lazy">
   <img class="slide" src="s/22.webp" width="1600" height="900" alt="圧倒的報酬②「リカーリング（継続報酬）」決済額の0.2%から最大1.0%。" loading="lazy">
-  <img class="slide" src="s/23.webp" width="1600" height="900" alt="ランク1 収入シミュレーション。5年間総収入2,280万円。" loading="lazy">
-  <img class="slide" src="s/24.webp" width="1600" height="900" alt="ランク2「スタンダード」収入シミュレーション。5年間総収入3,936万円。" loading="lazy">
-  <img class="slide" src="s/25.webp" width="1600" height="900" alt="ランク3「プレミアム」収入シミュレーション。5年間総収入5,514万円。" loading="lazy">
-  <img class="slide" src="s/26.webp" width="1600" height="900" alt="ランク4 エグゼクティブ 収入シミュレーション。5年間総収入7,092万円。" loading="lazy">
-  <img class="slide" src="s/27.webp" width="1600" height="900" alt="ランク5「マスター」収入シミュレーション。5年間総収入9,090万円。" loading="lazy">
-  <img class="slide" src="s/28.webp" width="1600" height="900" alt="ランク5「2つの報酬」の仕組み。ショット報酬¥60,000＋継続報酬1%。" loading="lazy">
-  <img class="slide" src="s/29.webp" width="1600" height="900" alt="グループの力、結集。売れるネット広告社とGANECCIが手を組む。ランク5代理店 限定特典。" loading="lazy">
-  <img class="slide" src="s/30.webp" width="1600" height="900" alt="全ランク比較。あなたの「覚悟」が、未来を決める。" loading="lazy">
+  <!-- Rebuilt: L1 income simulation (numbers from gen.py) -->
+  <section class="dk sim" id="sim-l1">
+    <h2><span class="gold">ランク1「ベーシック」</span> 収入シミュレーション</h2>
+    <p class="lead">毎月10台×5年間 ── 加盟金0円からのスタート。<span class="red">（既存代理店のみ・新規募集は終了）</span></p>
+    <div class="simg">
+      <div class="chart"><p class="ct">年ごとの収入（月額費用控除後）</p><div class="bars"><div class="bar"><span class="v">283.2<small>万円</small></span><i style="height:45.0%"></i><span class="y">1年目</span></div><div class="bar"><span class="v">369.6<small>万円</small></span><i style="height:58.8%"></i><span class="y">2年目</span></div><div class="bar"><span class="v">456<small>万円</small></span><i style="height:72.5%"></i><span class="y">3年目</span></div><div class="bar"><span class="v">542.4<small>万円</small></span><i style="height:86.3%"></i><span class="y">4年目</span></div><div class="bar"><span class="v">628.8<small>万円</small></span><i style="height:100.0%"></i><span class="y">5年目</span></div></div></div>
+      <div class="panel">
+        <table class="pre"><caption>前提条件</caption>
+          <tr><th>端末販売報酬</th><td>2万円／台</td><th>継続報酬</th><td>0.2%</td></tr>
+          <tr><th>導入台数</th><td>毎月10台（10店舗）</td><th>月額費用</th><td>3,000円</td></tr>
+          <tr><th>加盟金（税込）</th><td>0円</td><th>期間</th><td>5年間（60か月）</td></tr>
+          <tr><th colspan="2">みなペイクリプト経由の報酬対象決済額</th><td colspan="2">1店舗当たり月30万円</td></tr>
+        </table>
+        <div class="total"><p>5年間の収入<small>（月額費用控除後・加盟金、その他経費等控除前）</small></p><strong class="gold">2,280<small>万円</small></strong>
+          <p class="bd">ショット1,200万円＋継続報酬1,098万円−月額費用18万円</p></div>
+        <div class="row"><b>60か月目の月間継続報酬</b><span><em class="gold">月36万円</em><small>月額費用控除後：月35.7万円</small></span></div>
+        <div class="row"><b>年換算額</b><span><em>432万円</em><small>60か月目の月間継続報酬を12倍した年換算額（月額費用控除後：428.4万円）</small></span></div>
+        <div class="row"><b>加盟金の回収</b><span><em class="gold">加盟金0円</em></span></div>
+      </div>
+    </div>
+    <p class="prem">毎月10台をそれぞれ別の新規加盟店へ導入し、各店舗が導入月から毎月30万円の対象決済を継続する想定です。5年間で600店舗となり、解約・休止・決済額の変動は織り込んでいません。キャンペーン報酬は含みません。回収期間・将来の収入を含め、この前提による試算であり、実際の収入を保証するものではありません。</p>
+  </section>
+  <!-- Rebuilt: L2 income simulation (numbers from gen.py) -->
+  <section class="dk sim" id="sim-l2">
+    <h2><span class="gold">ランク2「スタンダード」</span> 収入シミュレーション</h2>
+    <p class="lead">毎月10台×5年間 ── 加盟金39.8万円を、試算上<span class="red">2か月目</span>に回収。</p>
+    <div class="simg">
+      <div class="chart"><p class="ct">年ごとの収入（月額費用控除後）</p><div class="bars"><div class="bar"><span class="v">441.6<small>万円</small></span><i style="height:39.0%"></i><span class="y">1年目</span></div><div class="bar"><span class="v">614.4<small>万円</small></span><i style="height:54.2%"></i><span class="y">2年目</span></div><div class="bar"><span class="v">787.2<small>万円</small></span><i style="height:69.5%"></i><span class="y">3年目</span></div><div class="bar"><span class="v">960<small>万円</small></span><i style="height:84.7%"></i><span class="y">4年目</span></div><div class="bar"><span class="v">1,132.8<small>万円</small></span><i style="height:100.0%"></i><span class="y">5年目</span></div></div></div>
+      <div class="panel">
+        <table class="pre"><caption>前提条件</caption>
+          <tr><th>端末販売報酬</th><td>3万円／台</td><th>継続報酬</th><td>0.4%</td></tr>
+          <tr><th>導入台数</th><td>毎月10台（10店舗）</td><th>月額費用</th><td>1万円</td></tr>
+          <tr><th>加盟金（税込）</th><td>39.8万円</td><th>期間</th><td>5年間（60か月）</td></tr>
+          <tr><th colspan="2">みなペイクリプト経由の報酬対象決済額</th><td colspan="2">1店舗当たり月30万円</td></tr>
+        </table>
+        <div class="total"><p>5年間の収入<small>（月額費用控除後・加盟金、その他経費等控除前）</small></p><strong class="gold">3,936<small>万円</small></strong>
+          <p class="bd">ショット1,800万円＋継続報酬2,196万円−月額費用60万円</p></div>
+        <div class="row"><b>60か月目の月間継続報酬</b><span><em class="gold">月72万円</em><small>月額費用控除後：月71万円</small></span></div>
+        <div class="row"><b>年換算額</b><span><em>864万円</em><small>60か月目の月間継続報酬を12倍した年換算額（月額費用控除後：852万円）</small></span></div>
+        <div class="row"><b>加盟金の回収</b><span><em class="gold">報酬発生ベース 2か月目</em><small>（1か月累計30.2万円 → 2か月累計61.6万円）</small><small>報酬は月末締め・翌月末払いのため、入金ベースでは3か月目末の回収になります。</small></span></div><div class="row"><b>ROI</b><span><em class="gold">約9,789%</em><small>（5年間の収入−加盟金）÷加盟金×100</small></span></div><div class="row"><b>加盟金に対する収入倍率</b><span><em class="gold">約99倍</em><small>5年間の収入÷加盟金（加盟金を差し引く前）</small></span></div><div class="row"><b>加盟金も控除した場合</b><span><em>3,896.2万円</em><small>営業経費・税金などは差し引いていないため、純利益・手取りではありません。</small></span></div>
+      </div>
+    </div>
+    <p class="prem">毎月10台をそれぞれ別の新規加盟店へ導入し、各店舗が導入月から毎月30万円の対象決済を継続する想定です。5年間で600店舗となり、解約・休止・決済額の変動は織り込んでいません。キャンペーン報酬は含みません。回収期間・将来の収入を含め、この前提による試算であり、実際の収入を保証するものではありません。</p>
+  </section>
+  <!-- Rebuilt: L3 income simulation (numbers from gen.py) -->
+  <section class="dk sim" id="sim-l3">
+    <h2><span class="gold">ランク3「プレミアム」</span> 収入シミュレーション</h2>
+    <p class="lead">毎月10台×5年間 ── 加盟金98万円を、試算上<span class="red">3か月目</span>に回収。</p>
+    <div class="simg">
+      <div class="chart"><p class="ct">年ごとの収入（月額費用控除後）</p><div class="bars"><div class="bar"><span class="v">584.4<small>万円</small></span><i style="height:36.0%"></i><span class="y">1年目</span></div><div class="bar"><span class="v">843.6<small>万円</small></span><i style="height:52.0%"></i><span class="y">2年目</span></div><div class="bar"><span class="v">1,102.8<small>万円</small></span><i style="height:68.0%"></i><span class="y">3年目</span></div><div class="bar"><span class="v">1,362<small>万円</small></span><i style="height:84.0%"></i><span class="y">4年目</span></div><div class="bar"><span class="v">1,621.2<small>万円</small></span><i style="height:100.0%"></i><span class="y">5年目</span></div></div></div>
+      <div class="panel">
+        <table class="pre"><caption>前提条件</caption>
+          <tr><th>端末販売報酬</th><td>4万円／台</td><th>継続報酬</th><td>0.6%</td></tr>
+          <tr><th>導入台数</th><td>毎月10台（10店舗）</td><th>月額費用</th><td>3万円</td></tr>
+          <tr><th>加盟金（税込）</th><td>98万円</td><th>期間</th><td>5年間（60か月）</td></tr>
+          <tr><th colspan="2">みなペイクリプト経由の報酬対象決済額</th><td colspan="2">1店舗当たり月30万円</td></tr>
+        </table>
+        <div class="total"><p>5年間の収入<small>（月額費用控除後・加盟金、その他経費等控除前）</small></p><strong class="gold">5,514<small>万円</small></strong>
+          <p class="bd">ショット2,400万円＋継続報酬3,294万円−月額費用180万円</p></div>
+        <div class="row"><b>60か月目の月間継続報酬</b><span><em class="gold">月108万円</em><small>月額費用控除後：月105万円</small></span></div>
+        <div class="row"><b>年換算額</b><span><em>1,296万円</em><small>60か月目の月間継続報酬を12倍した年換算額（月額費用控除後：1,260万円）</small></span></div>
+        <div class="row"><b>加盟金の回収</b><span><em class="gold">報酬発生ベース 3か月目</em><small>（2か月累計79.4万円 → 3か月累計121.8万円）</small><small>報酬は月末締め・翌月末払いのため、入金ベースでは4か月目末の回収になります。</small></span></div><div class="row"><b>ROI</b><span><em class="gold">約5,527%</em><small>（5年間の収入−加盟金）÷加盟金×100</small></span></div><div class="row"><b>加盟金に対する収入倍率</b><span><em class="gold">約56倍</em><small>5年間の収入÷加盟金（加盟金を差し引く前）</small></span></div><div class="row"><b>加盟金も控除した場合</b><span><em>5,416万円</em><small>営業経費・税金などは差し引いていないため、純利益・手取りではありません。</small></span></div>
+      </div>
+    </div>
+    <p class="prem">毎月10台をそれぞれ別の新規加盟店へ導入し、各店舗が導入月から毎月30万円の対象決済を継続する想定です。5年間で600店舗となり、解約・休止・決済額の変動は織り込んでいません。キャンペーン報酬は含みません。回収期間・将来の収入を含め、この前提による試算であり、実際の収入を保証するものではありません。</p>
+  </section>
+  <!-- Rebuilt: L4 income simulation (numbers from gen.py) -->
+  <section class="dk sim" id="sim-l4">
+    <h2><span class="gold">ランク4「エグゼクティブ」</span> 収入シミュレーション</h2>
+    <p class="lead">毎月10台×5年間 ── 加盟金500万円を、試算上<span class="red">9か月目</span>に回収。</p>
+    <div class="simg">
+      <div class="chart"><p class="ct">年ごとの収入（月額費用控除後）</p><div class="bars"><div class="bar"><span class="v">727.2<small>万円</small></span><i style="height:34.5%"></i><span class="y">1年目</span></div><div class="bar"><span class="v">1,072.8<small>万円</small></span><i style="height:50.9%"></i><span class="y">2年目</span></div><div class="bar"><span class="v">1,418.4<small>万円</small></span><i style="height:67.2%"></i><span class="y">3年目</span></div><div class="bar"><span class="v">1,764<small>万円</small></span><i style="height:83.6%"></i><span class="y">4年目</span></div><div class="bar"><span class="v">2,109.6<small>万円</small></span><i style="height:100.0%"></i><span class="y">5年目</span></div></div></div>
+      <div class="panel">
+        <table class="pre"><caption>前提条件</caption>
+          <tr><th>端末販売報酬</th><td>5万円／台</td><th>継続報酬</th><td>0.8%</td></tr>
+          <tr><th>導入台数</th><td>毎月10台（10店舗）</td><th>月額費用</th><td>5万円</td></tr>
+          <tr><th>加盟金（税込）</th><td>500万円</td><th>期間</th><td>5年間（60か月）</td></tr>
+          <tr><th colspan="2">みなペイクリプト経由の報酬対象決済額</th><td colspan="2">1店舗当たり月30万円</td></tr>
+        </table>
+        <div class="total"><p>5年間の収入<small>（月額費用控除後・加盟金、その他経費等控除前）</small></p><strong class="gold">7,092<small>万円</small></strong>
+          <p class="bd">ショット3,000万円＋継続報酬4,392万円−月額費用300万円</p></div>
+        <div class="row"><b>60か月目の月間継続報酬</b><span><em class="gold">月144万円</em><small>月額費用控除後：月139万円</small></span></div>
+        <div class="row"><b>年換算額</b><span><em>1,728万円</em><small>60か月目の月間継続報酬を12倍した年換算額（月額費用控除後：1,668万円）</small></span></div>
+        <div class="row"><b>加盟金の回収</b><span><em class="gold">報酬発生ベース 9か月目</em><small>（8か月累計446.4万円 → 9か月累計513万円）</small><small>報酬は月末締め・翌月末払いのため、入金ベースでは10か月目末の回収になります。</small></span></div><div class="row"><b>ROI</b><span><em class="gold">約1,318%</em><small>（5年間の収入−加盟金）÷加盟金×100</small></span></div><div class="row"><b>加盟金に対する収入倍率</b><span><em class="gold">約14倍</em><small>5年間の収入÷加盟金（加盟金を差し引く前）</small></span></div><div class="row"><b>加盟金も控除した場合</b><span><em>6,592万円</em><small>営業経費・税金などは差し引いていないため、純利益・手取りではありません。</small></span></div>
+      </div>
+    </div>
+    <p class="prem">毎月10台をそれぞれ別の新規加盟店へ導入し、各店舗が導入月から毎月30万円の対象決済を継続する想定です。5年間で600店舗となり、解約・休止・決済額の変動は織り込んでいません。キャンペーン報酬は含みません。回収期間・将来の収入を含め、この前提による試算であり、実際の収入を保証するものではありません。</p>
+  </section>
+  <!-- Rebuilt: L5 income simulation (numbers from gen.py) -->
+  <section class="dk sim" id="sim-l5">
+    <h2><span class="gold">ランク5「マスター」</span> 収入シミュレーション</h2>
+    <p class="lead">毎月10台×5年間 ── 加盟金1,000万円を、試算上<span class="red">13か月目</span>に回収。</p>
+    <div class="simg">
+      <div class="chart"><p class="ct">年ごとの収入（月額費用控除後）</p><div class="bars"><div class="bar"><span class="v">954<small>万円</small></span><i style="height:35.6%"></i><span class="y">1年目</span></div><div class="bar"><span class="v">1,386<small>万円</small></span><i style="height:51.7%"></i><span class="y">2年目</span></div><div class="bar"><span class="v">1,818<small>万円</small></span><i style="height:67.8%"></i><span class="y">3年目</span></div><div class="bar"><span class="v">2,250<small>万円</small></span><i style="height:83.9%"></i><span class="y">4年目</span></div><div class="bar"><span class="v">2,682<small>万円</small></span><i style="height:100.0%"></i><span class="y">5年目</span></div></div></div>
+      <div class="panel">
+        <table class="pre"><caption>前提条件</caption>
+          <tr><th>端末販売報酬</th><td>6万円／台</td><th>継続報酬</th><td>1.0%</td></tr>
+          <tr><th>導入台数</th><td>毎月10台（10店舗）</td><th>月額費用</th><td>0円（永久無料）</td></tr>
+          <tr><th>加盟金（税込）</th><td>1,000万円</td><th>期間</th><td>5年間（60か月）</td></tr>
+          <tr><th colspan="2">みなペイクリプト経由の報酬対象決済額</th><td colspan="2">1店舗当たり月30万円</td></tr>
+        </table>
+        <div class="total"><p>5年間の収入<small>（月額費用控除後・加盟金、その他経費等控除前）</small></p><strong class="gold">9,090<small>万円</small></strong>
+          <p class="bd">ショット3,600万円＋継続報酬5,490万円（月額費用0円）</p></div>
+        <div class="row"><b>60か月目の月間継続報酬</b><span><em class="gold">月180万円</em><small>月額費用控除後：月180万円</small></span></div>
+        <div class="row"><b>年換算額</b><span><em>2,160万円</em><small>60か月目の月間継続報酬を12倍した年換算額（月額費用控除後：2,160万円）</small></span></div>
+        <div class="row"><b>加盟金の回収</b><span><em class="gold">報酬発生ベース 13か月目</em><small>（12か月累計954万円 → 13か月累計1,053万円）</small><small>報酬は月末締め・翌月末払いのため、入金ベースでは14か月目末の回収になります。</small></span></div><div class="row"><b>ROI</b><span><em class="gold">809%</em><small>（5年間の収入−加盟金）÷加盟金×100</small></span></div><div class="row"><b>加盟金に対する収入倍率</b><span><em class="gold">約9.1倍</em><small>5年間の収入÷加盟金（加盟金を差し引く前）</small></span></div><div class="row"><b>加盟金も控除した場合</b><span><em>8,090万円</em><small>営業経費・税金などは差し引いていないため、純利益・手取りではありません。</small></span></div>
+      </div>
+    </div>
+    <p class="prem">毎月10台をそれぞれ別の新規加盟店へ導入し、各店舗が導入月から毎月30万円の対象決済を継続する想定です。5年間で600店舗となり、解約・休止・決済額の変動は織り込んでいません。キャンペーン報酬は含みません。回収期間・将来の収入を含め、この前提による試算であり、実際の収入を保証するものではありません。</p>
+  </section>
 
-  <div class="warn"><b>収入シミュレーションについて：</b>収入を保証するものではありません。毎月10台を設置し、設置した店舗が5年間すべて月商30万円で決済を続けた場合の試算です。開業資金回収はショット報酬のみで計算しています。加盟金・端末の仕入れ代金・送料・税金などの経費は含みません。L1 ベーシックは既存代理店のみで、新規募集を終了しています。金額はすべて消費税込です。</div>
+  <img class="slide" src="s/28.webp" width="1600" height="900" alt="ランク5「2つの報酬」の仕組み。ショット報酬¥60,000＋継続報酬1%。例：対象決済額が月30万円の店舗なら毎月3,000円。" loading="lazy">
+  <img class="slide" src="s/29.webp" width="1600" height="900" alt="グループの力、結集。売れるネット広告社とGANECCIが手を組む。ランク5代理店 限定特典。" loading="lazy">
+  <!-- Rebuilt: all ranks comparison (numbers from gen.py) -->
+  <section class="dk sim" id="sim-all">
+    <h2><span class="gold">全ランク比較</span><br>あなたの「覚悟」が、未来を決める。</h2>
+    <p class="lead">同じ600台。同じ努力。ランクの選択だけで、5年後が変わる。</p>
+    <div class="cmpw"><table class="cmp">
+      <thead><tr><th></th><th class="l1">L1</th><th class="l2">L2</th><th class="l3">L3</th><th class="l4">L4</th><th class="l5">L5</th></tr></thead>
+      <tbody>
+        <tr class=""><th>加盟金（税込）</th><td>0円</td><td>39.8万円</td><td>98万円</td><td>500万円</td><td>1,000万円</td></tr>
+        <tr class=""><th>月額費用</th><td>3,000円</td><td>1万円</td><td>3万円</td><td>5万円</td><td>0円<br><small>永久無料</small></td></tr>
+        <tr class=""><th>加盟金の回収<small>報酬発生ベース（入金ベース）</small></th><td>加盟金0円</td><td>2か月目<br><small>（3か月目末）</small></td><td>3か月目<br><small>（4か月目末）</small></td><td>9か月目<br><small>（10か月目末）</small></td><td>13か月目<br><small>（14か月目末）</small></td></tr>
+        <tr class="hl"><th>5年間の収入<small>月額費用控除後・加盟金、その他経費等控除前</small></th><td><b class="gold">2,280万円</b></td><td><b class="gold">3,936万円</b></td><td><b class="gold">5,514万円</b></td><td><b class="gold">7,092万円</b></td><td><b class="gold">9,090万円</b></td></tr>
+        <tr class=""><th>加盟金も控除した場合<small>純利益・手取りではありません</small></th><td>2,280万円</td><td>3,896.2万円</td><td>5,416万円</td><td>6,592万円</td><td>8,090万円</td></tr>
+        <tr class=""><th>ROI<small>（5年間の収入−加盟金）÷加盟金</small></th><td>—</td><td>約9,789%</td><td>約5,527%</td><td>約1,318%</td><td>809%</td></tr>
+        <tr class=""><th>加盟金に対する収入倍率</th><td>—</td><td>約99倍</td><td>約56倍</td><td>約14倍</td><td>約9.1倍</td></tr>
+        <tr class="hl"><th>60か月目の月間継続報酬<small>報酬総額／月額費用控除後</small></th><td><b>月36万円</b><br><small>控除後 月35.7万円</small></td><td><b>月72万円</b><br><small>控除後 月71万円</small></td><td><b>月108万円</b><br><small>控除後 月105万円</small></td><td><b>月144万円</b><br><small>控除後 月139万円</small></td><td><b>月180万円</b><br><small>控除後 月180万円</small></td></tr>
+        <tr class=""><th>年換算額<small>60か月目の月間継続報酬×12</small></th><td>432万円<br><small>控除後 428.4万円</small></td><td>864万円<br><small>控除後 852万円</small></td><td>1,296万円<br><small>控除後 1,260万円</small></td><td>1,728万円<br><small>控除後 1,668万円</small></td><td>2,160万円<br><small>控除後 2,160万円</small></td></tr>
+      </tbody></table></div>
+    <p class="prem">L1は既存代理店のみで、新規募集は終了しています。毎月10台をそれぞれ別の新規加盟店へ導入し、各店舗が導入月から毎月30万円の対象決済を継続する想定です。5年間で600店舗となり、解約・休止・決済額の変動は織り込んでいません。キャンペーン報酬は含みません。回収期間・将来の収入を含め、この前提による試算であり、実際の収入を保証するものではありません。</p>
+  </section>
+
 
   <div class="cta">
     <p>最初にどれだけ<span class="gold">覚悟</span>を決められるかで、<br>5年後の人生が変わる。</p>
