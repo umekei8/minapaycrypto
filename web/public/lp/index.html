@@ -75,6 +75,12 @@ details p{margin:0;padding:0 18px 18px;color:#eee4c8;font-size:15px}
 .warn b{color:#f3d06a}
 footer{padding:34px 20px 110px;font-size:13px;color:#9c927a;text-align:center;line-height:1.9}
 footer a{color:#d8c690}
+.btn.gd{color:#2a1a00;text-shadow:0 1px 0 rgba(255,255,255,.5);background:linear-gradient(180deg,#fff3c4 0%,#f3d06a 45%,#b8862a 100%);box-shadow:0 0 0 3px #fff3c4,0 0 0 5px #6b4a0e,0 12px 30px rgba(243,208,106,.4),inset 0 2px 0 rgba(255,255,255,.6)}
+.btn.sm.gd{box-shadow:0 0 0 2px #fff3c4,0 6px 16px rgba(243,208,106,.35)}
+.pair{display:flex;flex-wrap:wrap;gap:22px 28px;justify-content:center}
+.pair .btn{min-width:min(100%,340px)}
+.top .pair{gap:10px;flex-wrap:nowrap}.top .pair .btn{min-width:0}
+.fix .pair{gap:8px;width:min(100%,560px);flex-wrap:nowrap}.fix .pair .btn{flex:1;min-width:0;width:auto;padding:0 10px;font-size:15px}
 .fix{position:fixed;left:0;right:0;bottom:0;z-index:40;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.92) 30%);display:none;justify-content:center}
 .fix .btn{min-height:54px;width:min(100%,460px);font-size:18px}
 @media(max-width:760px){.fix{display:flex}.top .btn{display:none}}
@@ -84,7 +90,7 @@ footer a{color:#d8c690}
 
 <div class="top"><div>
   <img src="img/ganecci-visual.png" alt="GANECCI" width="600" height="120">
-  <a class="btn sm" href="https://agent.minapay-crypto.com/apply">代理店に申し込む</a>
+  <span class="pair"><a class="btn sm" href="https://agent.minapay-crypto.com/apply">代理店に申し込む</a><a class="btn sm gd" href="https://merchant.minapay-crypto.com/apply">加盟店に申し込む</a></span>
 </div></div>
 
 <main>
@@ -93,7 +99,7 @@ footer a{color:#d8c690}
 
   <div class="cta">
     <p><span class="gold">日本限定 8,250社。</span>先行者利益のすべてを、あなたに。</p>
-    <a class="btn pulse" href="https://agent.minapay-crypto.com/apply">代理店に申し込む <small>▶</small></a>
+    <div class="pair"><a class="btn pulse" href="https://agent.minapay-crypto.com/apply">代理店に申し込む <small>▶</small></a><a class="btn gd" href="https://merchant.minapay-crypto.com/apply">加盟店に申し込む <small>▶</small></a></div>
     <span class="sub">お申し込みはオンラインで完結（審査あり）</span>
   </div>
 
@@ -108,7 +114,7 @@ footer a{color:#d8c690}
 
   <div class="cta">
     <p>加盟店が<span class="red">「断る理由」</span>が見つからない。<br><span class="gold">だから、売れる。</span></p>
-    <a class="btn pulse" href="https://agent.minapay-crypto.com/apply">代理店に申し込む <small>▶</small></a>
+    <div class="pair"><a class="btn pulse" href="https://agent.minapay-crypto.com/apply">代理店に申し込む <small>▶</small></a><a class="btn gd" href="https://merchant.minapay-crypto.com/apply">加盟店に申し込む <small>▶</small></a></div>
   </div>
 
   <img class="slide" src="s/11.webp" width="1600" height="900" alt="カフェ、花屋、コンビニでの決済イメージ" loading="lazy">
@@ -181,7 +187,7 @@ Idempotency-Key: <span class="s">order-1001</span>
 
   <div class="cta">
     <p><span class="red">「迷っている間に、あなたの席は誰かに奪われる。」</span></p>
-    <a class="btn pulse" href="https://agent.minapay-crypto.com/apply">今すぐ席を確保する <small>▶</small></a>
+    <div class="pair"><a class="btn pulse" href="https://agent.minapay-crypto.com/apply">今すぐ代理店の席を確保する <small>▶</small></a><a class="btn gd" href="https://merchant.minapay-crypto.com/apply">加盟店に申し込む <small>▶</small></a></div>
   </div>
 
   <img class="slide" src="s/20.webp" width="1600" height="900" alt="あなたの「覚悟」が、ランクを決める。L2スタンダード¥398,000（月額¥10,000）、L3プレミアム¥980,000（月額¥30,000）、L4エグゼクティブ¥5,000,000（月額¥50,000）、L5マスター¥10,000,000（月額¥0）。" loading="lazy">
@@ -200,7 +206,7 @@ Idempotency-Key: <span class="s">order-1001</span>
 
   <div class="cta">
     <p>最初にどれだけ<span class="gold">覚悟</span>を決められるかで、<br>5年後の人生が変わる。</p>
-    <a class="btn pulse" href="https://agent.minapay-crypto.com/apply">代理店に申し込む <small>▶</small></a>
+    <div class="pair"><a class="btn pulse" href="https://agent.minapay-crypto.com/apply">代理店に申し込む <small>▶</small></a><a class="btn gd" href="https://merchant.minapay-crypto.com/apply">加盟店に申し込む <small>▶</small></a></div>
   </div>
 
   <img class="slide" src="s/31.webp" width="1600" height="900" alt="紹介者ボーナス。紹介した代理店の加盟金 × ボーナス率（L1 5%、L2 6%、L3 7%、L4 8%、L5 10%）。" loading="lazy">
@@ -263,8 +269,8 @@ Idempotency-Key: <span class="s">order-1001</span>
 
   <div class="cta" style="padding:60px 16px 70px">
     <p style="font-size:clamp(22px,3.4vw,40px)"><span class="gold">全国 8,250枠。</span><br>この席が埋まった瞬間、<span class="red">二度と開かない扉。</span></p>
-    <a class="btn pulse" href="https://agent.minapay-crypto.com/apply">代理店に申し込む <small>▶</small></a>
-    <span class="sub">報酬の詳しい仕組みは <a href="https://www.minapay-crypto.com/agent.html" style="color:#f3d06a">代理店募集ページ</a> をご覧ください</span>
+    <div class="pair"><a class="btn pulse" href="https://agent.minapay-crypto.com/apply">代理店に申し込む <small>▶</small></a><a class="btn gd" href="https://merchant.minapay-crypto.com/apply">加盟店に申し込む <small>▶</small></a></div>
+    <span class="sub">報酬の詳しい仕組みは <a href="https://www.minapay-crypto.com/agent.html" style="color:#f3d06a">代理店募集ページ</a>、加盟店の料金・機能は <a href="https://www.minapay-crypto.com/merchant.html" style="color:#f3d06a">加盟店募集ページ</a> をご覧ください</span>
   </div>
 </main>
 
@@ -276,6 +282,6 @@ Idempotency-Key: <span class="s">order-1001</span>
   © 2026 GANECCI Inc.
 </footer>
 
-<div class="fix"><a class="btn" href="https://agent.minapay-crypto.com/apply">代理店に申し込む ▶</a></div>
+<div class="fix"><div class="pair"><a class="btn" href="https://agent.minapay-crypto.com/apply">代理店に申し込む</a><a class="btn gd" href="https://merchant.minapay-crypto.com/apply">加盟店に申し込む</a></div></div>
 </body>
 </html>
